@@ -264,7 +264,7 @@ io.use((socket, next) => {
 const isNativeApp = (req) =>
   /\b(Electron|DialogApp)\b/i.test(req.headers["user-agent"] || "");
 const MARKETING_PATHS = new Set([
-  "/", "/landing.html", "/download", "/downloads", "/download.html"
+  "/", "/landing.html", "/download", "/downloads", "/download.html", "/dialos"
 ]);
 app.use((req, res, next) => {
   if (isNativeApp(req) && MARKETING_PATHS.has(req.path)) {
@@ -428,6 +428,10 @@ app.get(["/privacy", "/privacy-policy"], (_req, res) =>
 );
 app.get(["/guidelines", "/dcg", "/rules"], (_req, res) =>
   res.sendFile(join(__dirname, "public", "guidelines.html"))
+);
+// DialOS: the easter egg (a pretend OS with a terminal, tetris, snake and a dramatic exit to the app).
+app.get(["/dialos", "/dialos/"], (_req, res) =>
+  res.sendFile(join(__dirname, "public", "dialos.html"))
 );
 // Bot API documentation.
 app.get(["/bots", "/bot-api", "/docs", "/api-docs"], (_req, res) =>
