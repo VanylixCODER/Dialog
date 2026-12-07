@@ -6020,26 +6020,6 @@ body.motion-off #chatPane.anim-close #emptyState { animation: none; }
 .act-panel.fs #gaCanvas, .act-panel.max #gaCanvas { max-width: 100%; max-height: 100%; width: auto; height: auto; flex: 1; object-fit: contain; }
 
 /* ---- Uno ---- */
-.uno-wrap { display: flex; flex-direction: column; gap: 10px; }
-.uno-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--accent-200); flex-wrap: wrap; }
-.uno-players { display: flex; flex-wrap: wrap; gap: 8px; font-size: 11.5px; color: var(--text-dim); }
-.uno-players .on { color: var(--accent-300); font-weight: 700; }
-.uno-table { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 6px 0; }
-.uno-pile { position: relative; display: flex; align-items: center; gap: 8px; }
-.uno-color { width: 14px; height: 14px; border-radius: calc(50% * var(--rc)); border: 1px solid rgba(255,255,255,.35); }
-.uno-card {
-  display: inline-grid; place-items: center;
-  min-width: 34px; height: 48px; padding: 0 6px; border-radius: calc(7px * var(--rk));
-  color: #fff; font-weight: 800; font-size: 15px;
-  border: 2px solid rgba(255,255,255,.35); cursor: default; text-shadow: 0 1px 2px rgba(0,0,0,.5);
-}
-.uno-hand { display: flex; flex-wrap: wrap; gap: 6px; }
-.uno-hand .uno-card.ok { cursor: pointer; }
-.uno-hand .uno-card.ok:hover { transform: translateY(-4px); }
-.uno-hand .uno-card.no { opacity: 0.45; }
-.uno-pick { flex-basis: 100%; display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
-.uno-pick-l { font-size: 12px; color: var(--text-dim); }
-.uno-sw { width: 26px; height: 26px; border-radius: calc(7px * var(--rk)); border: 2px solid rgba(255,255,255,.35); cursor: pointer; }
 
 /* ---- Poker ---- */
 .pk-wrap { display: flex; flex-direction: column; gap: 10px; }
@@ -6118,8 +6098,6 @@ body.motion-off #chatPane.anim-close #emptyState { animation: none; }
 .ie-size.on { background: var(--accent-400); border-color: transparent; color: var(--on-accent); }
 .ie-note { text-align: center; font-size: 11.5px; color: var(--text-dim); margin-bottom: 4px; }
 
-/* Activities are disabled — keep the launcher out of the call bar. */
-#activityBtn { display: none !important; }
 /* Mic test + camera preview (Settings → Voice & Video) */
 .mt-row, .cp-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 6px 0; }
 .mt-meter { flex: 1 1 120px; height: 8px; min-width: 100px; background: var(--surface-2); border-radius: calc(5px * var(--rk)); overflow: hidden; }
