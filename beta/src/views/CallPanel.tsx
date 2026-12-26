@@ -5,9 +5,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import { Camera, CameraOff, Ear, EarOff, Lock, Maximize2, MessageSquare, Mic, MicOff, Minimize2, Minus, MonitorUp, MonitorX, Move, PanelLeft, PanelRight, PanelTop, Phone, PhoneOff, PictureInPicture2, Pin, PinOff, Square, Scan, Settings2, SwitchCamera, UserX, VolumeX, X } from "lucide-react";
+import { Camera, CameraOff, ChevronDown, Ear, EarOff, Lock, Maximize2, MessageSquare, Mic, MicOff, Minimize2, Minus, MonitorUp, MonitorX, Move, PanelLeft, PanelRight, PanelTop, Phone, PhoneOff, PictureInPicture2, Pin, PinOff, Square, Scan, Settings2, SwitchCamera, UserX, VolumeX, X } from "lucide-react";
 import { useStore } from "../lib/store";
-import { go } from "../lib/router";
+import { go, useRoute } from "../lib/router";
 import { t as tr, useT, type Key } from "../lib/i18n";
 import { dur } from "../lib/format";
 import { answer, camOf, canShare, decline, devices, endCall, flipCam, mod, noise, noiseOn, ptt, screenTrackOf, setDeaf, setDevice, setMic, setPtt, setVolume, toggleCam, toggleScreen, volumeOf } from "../call/engine";
@@ -112,7 +112,7 @@ export function DropZones() {
 }
 
 export function CallPanel({ mode, doc = document }: { mode: "dock" | "full" | "window"; doc?: Document }) {
-  const t = useT(), s = useCall(), full = useFull(doc), dock = mode === "dock", own = mode === "window", small = usePhone(), phone = small && !own, win = useWin(), canDock = !small && win.w >= 980, side = useSide((x) => x.at), pinned = useCallWin((x) => x.pinned), sh = own ? shell() : null, mac = /Mac/.test(navigator.platform), me = useStore((x) => x.me!), touch = useMedia("(pointer: coarse)"), area = useRef<HTMLDivElement>(null), [box, setBox] = useState({ w: 0, h: 0 }), [focus, setFocus] = useState(""), link = useStore((x) => x.chats.find((c) => c.room === s.room)?.link), root = useRef<HTMLDivElement>(null);
+  const t = useT(), here = useRoute(), s = useCall(), link = useStore((x) => x.chats.find((c) => c.room === s.room)?.link), full = useFull(doc), dock = mode === "dock", own = mode === "window", small = usePhone(), phone = small && !own, win = useWin(), canDock = !small && win.w >= 980, side = useSide((x) => x.at), pinned = useCallWin((x) => x.pinned), sh = own ? shell() : null, pick = !small && canPop, under = dock && side === "top" && !!link && here.view === "chat" && here.key === link, mac = /Mac/.test(navigator.platform), me = useStore((x) => x.me!), touch = useMedia("(pointer: coarse)"), area = useRef<HTMLDivElement>(null), [box, setBox] = useState({ w: 0, h: 0 }), [focus, setFocus] = useState(""), root = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => { const el = area.current!, f = () => setBox({ w: el.clientWidth, h: el.clientHeight }); f(); const o = new (doc.defaultView as typeof window || window).ResizeObserver(f); o.observe(el); return () => o.disconnect(); }, [doc]);
   useEffect(() => { if (!dock) root.current?.focus({ preventScroll: true }); }, [dock]);
   useEffect(() => () => { if (doc.fullscreenElement) void doc.exitFullscreen(); }, [doc]);
@@ -125,16 +125,16 @@ export function CallPanel({ mode, doc = document }: { mode: "dock" | "full" | "w
   const shrink = () => { if (doc.fullscreenElement) void doc.exitFullscreen(); if (own) return popIn(); useCall.setState({ view: canDock && !dock ? "dock" : "mini" }); };
   return (
     <section className="call-panel" data-mode={mode} data-side={dock ? side : undefined} aria-label={t("call")}><div className="stage" ref={root} tabIndex={-1} onKeyDown={(e) => { if (e.key === "Escape" && mode === "full") shrink(); }}>
-      <header className="stage-head" data-mac={(own && mac && !!sh) || undefined} data-drag={dock || undefined} onPointerDown={dock ? dragCall : undefined}><span><b>{s.locked && <Lock size={14} />}{s.title}</b><small><Clock />{s.declinedBy ? " · " + t("call_declined", { name: s.declinedBy }) : ""}</small></span>
+      <header className="stage-head" data-mac={(own && mac && !!sh) || undefined} data-drag={dock || undefined} onPointerDown={dock ? dragCall : undefined}><span>{(!under || s.locked) && <b>{s.locked && <Lock size={14} />}{!under && s.title}</b>}<small><Clock />{s.declinedBy ? " · " + t("call_declined", { name: s.declinedBy }) : ""}</small></span>
         {link && mode === "full" && <CB label={t("message")} onClick={() => { shrink(); go(link); }}><MessageSquare size={18} /></CB>}{!small && canPop && <CB label={t("call_place")} onClick={(e) => placeMenu(e.currentTarget)}><Move size={17} /></CB>}{dock && <CB label={t("enlarge")} onClick={() => useCall.setState({ view: "full" })}><Maximize2 size={17} /></CB>}{!dock && !phone && doc.fullscreenEnabled && <CB label={t("fullscreen")} onClick={() => (full ? doc.exitFullscreen() : doc.documentElement.requestFullscreen().catch(() => {}))}>{full ? <Scan size={18} /> : <Maximize2 size={18} />}</CB>}{sh && <CB label={t(pinned ? "win_unpin" : "win_pin")} on={pinned} onClick={() => void pin()}>{pinned ? <PinOff size={17} /> : <Pin size={17} />}</CB>}
         {!own ? <CB label={t("shrink")} onClick={shrink}>{dock ? <Minus size={18} /> : <Minimize2 size={18} />}</CB> : sh && !mac ? <span className="win-bs"><CB label={t("shrink")} onClick={() => void sh("min")}><Minus size={17} /></CB><CB label={t("enlarge")} onClick={() => void sh("max")}><Square size={14} /></CB><CB label={t("win_back")} onClick={shrink}><X size={18} /></CB></span> : null}</header>
       <div className="tiles" ref={area} data-pip={pip || undefined}>{tiles.map((x, i) => at[x.key] && <TileView key={x.key} x={x} r={at[x.key]} pip={pip && i === 0} focused={on === x.key} onFocus={() => setFocus(on === x.key ? "" : x.key)} />)}</div>
       <footer className="stage-bar">
-        <CB label={t(s.mic ? "mic_off" : "mic_on")} off={!s.mic} onClick={() => setMic(!s.mic)}>{s.mic ? <Mic size={21} /> : <MicOff size={21} />}</CB>
+        <Split label={pick ? t("microphone") : ""} off={!s.mic} open={(el) => void choose(el, "mic")}><CB label={t(s.mic ? "mic_off" : "mic_on")} off={!s.mic} onClick={() => setMic(!s.mic)}>{s.mic ? <Mic size={21} /> : <MicOff size={21} />}</CB></Split>
         <CB label={t(s.cam ? "cam_off" : "cam_on")} on={s.cam} onClick={() => void toggleCam()}>{s.cam ? <Camera size={21} /> : <CameraOff size={21} />}</CB>
         {s.cam && touch && <CB label={t("flip_cam")} onClick={() => void flipCam()}><SwitchCamera size={21} /></CB>}
         {canShare && <CB label={t(s.sharing ? "share_stop" : "share")} on={s.sharing} onClick={(e) => (s.sharing ? void toggleScreen() : openMenu(e.currentTarget, [{ icon: <MonitorUp size={17} />, label: t("share"), run: () => void toggleScreen(false, doc.defaultView || window) }, { icon: <Ear size={17} />, label: t("share_sound"), run: () => void toggleScreen(true, doc.defaultView || window) }]))}>{s.sharing ? <MonitorX size={21} /> : <MonitorUp size={21} />}</CB>}
-        <CB label={t(s.deaf ? "undeafen" : "deafen")} off={s.deaf} onClick={() => setDeaf(!s.deaf)}>{s.deaf ? <EarOff size={21} /> : <Ear size={21} />}</CB>
+        <Split label={pick && canSpk ? t("speaker") : ""} off={s.deaf} open={(el) => void choose(el, "spk")}><CB label={t(s.deaf ? "undeafen" : "deafen")} off={s.deaf} onClick={() => setDeaf(!s.deaf)}>{s.deaf ? <EarOff size={21} /> : <Ear size={21} />}</CB></Split>
         <CB label={t("call_settings")} onClick={(e) => void settings(e.currentTarget)}><Settings2 size={21} /></CB>
         <CB label={t("hang_up")} className="bad wide" onClick={() => endCall()}><PhoneOff size={22} /></CB>
       </footer>
@@ -143,11 +143,21 @@ export function CallPanel({ mode, doc = document }: { mode: "dock" | "full" | "w
 }
 function CB({ label, on, off, className, children, onClick }: { label: string; on?: boolean; off?: boolean; className?: string; children: ReactNode; onClick: (e: React.MouseEvent<HTMLButtonElement>) => void }) { return <button type="button" className={cx("call-b", className)} data-on={on || undefined} data-off={off || undefined} aria-label={label} data-tip={label} onClick={onClick}>{children}</button>; }
 
+// The arrow beside the microphone and sound buttons: pick the device without leaving the call. Computers only.
+function Split({ label, off, open, children }: { label: string; off?: boolean; open: (el: HTMLElement) => void; children: ReactNode }) { return label ? <span className="call-split" data-off={off || undefined}>{children}<button type="button" className="call-more" aria-label={label} data-tip={label} aria-haspopup="menu" onClick={(e) => open(e.currentTarget)}><ChevronDown size={15} /></button></span> : <>{children}</>; }
+const canSpk = "setSinkId" in HTMLMediaElement.prototype;
+const KINDS = { mic: "audioinput", spk: "audiooutput", cam: "videoinput" } as const;
+const found = () => navigator.mediaDevices.enumerateDevices().catch((): MediaDeviceInfo[] => []);
+function choices(all: MediaDeviceInfo[], k: "mic" | "spk" | "cam"): Item[] {
+  const now = devices()[k], list = all.filter((d) => d.kind === KINDS[k] && d.deviceId && d.deviceId !== "default" && d.deviceId !== "communications"), here = list.some((d) => d.deviceId === now);   // an unplugged one falls back to the system's
+  return [{ label: tr("default_dev"), radio: true, checked: !here, run: () => void setDevice(k, "") }, ...list.map((d): Item => ({ label: d.label || tr(k === "mic" ? "microphone" : k === "spk" ? "speaker" : "camera"), radio: true, checked: d.deviceId === now, run: () => void setDevice(k, d.deviceId) }))];
+}
+const voice = (): Item[] => [{ label: tr("noise"), checked: noiseOn(), run: () => void noise(!noiseOn()) }, { label: tr("ptt"), checked: ptt(), run: () => setPtt(!ptt()) }];
+async function choose(el: HTMLElement, k: "mic" | "spk") { const all = await found(); openMenu(el, [{ head: tr(k === "mic" ? "microphone" : "speaker") }, ...choices(all, k), ...(k === "mic" ? ["-" as const, ...voice()] : [])]); }
+
 async function settings(el: HTMLElement) {
-  const all = await navigator.mediaDevices.enumerateDevices().catch(() => []), cur = devices(), s = useCall.getState(), owner = useStore.getState().chats.find((c) => c.room === s.room)?.owner && s.kind === "group";
-  const list = (kind: MediaDeviceKind, k: "mic" | "spk" | "cam"): Item[] => [{ label: tr("default_dev"), checked: !cur[k], run: () => void setDevice(k, "") }, ...all.filter((d) => d.kind === kind && d.deviceId && d.deviceId !== "default").map((d) => ({ label: d.label || kind, checked: cur[k] === d.deviceId, run: () => void setDevice(k, d.deviceId) }))];
-  openMenu(el, [{ icon: <Mic size={17} />, label: tr("microphone"), sub: list("audioinput", "mic") }, ...("setSinkId" in HTMLMediaElement.prototype ? [{ icon: <Ear size={17} />, label: tr("speaker"), sub: list("audiooutput", "spk") }] : []), { icon: <Camera size={17} />, label: tr("camera"), sub: list("videoinput", "cam") }, "-",
-    { label: tr("noise"), checked: noiseOn(), run: () => void noise(!noiseOn()) }, { label: tr("ptt"), checked: ptt(), run: () => setPtt(!ptt()) },
+  const all = await found(), s = useCall.getState(), owner = useStore.getState().chats.find((c) => c.room === s.room)?.owner && s.kind === "group";
+  openMenu(el, [{ icon: <Mic size={17} />, label: tr("microphone"), sub: choices(all, "mic") }, ...(canSpk ? [{ icon: <Ear size={17} />, label: tr("speaker"), sub: choices(all, "spk") }] : []), { icon: <Camera size={17} />, label: tr("camera"), sub: choices(all, "cam") }, "-", ...voice(),
     ...(owner ? ["-", { icon: <VolumeX size={17} />, label: tr("mute_all"), run: () => mod("mute-all") }, { label: tr("mute_entry"), checked: s.muteOnEntry, run: () => mod(s.muteOnEntry ? "moe-off" : "moe-on") }, { label: tr("lock_call"), checked: s.locked, run: () => mod(s.locked ? "unlock" : "lock") }] as Item[] : [])]);
 }
 function Vol({ login, name }: { login: string; name: string }) { const t = useT(), [v, set] = useState(() => volumeOf(login)); return <label className="vol"><span>{name}</span><input type="range" min={0} max={1} step={0.05} value={v} aria-label={`${t("volume")}: ${name}`} onChange={(e) => { const n = Number(e.target.value); set(n); setVolume(login, n); }} /><small>{Math.round(v * 100)}%</small></label>; }

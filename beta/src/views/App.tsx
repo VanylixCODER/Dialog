@@ -47,7 +47,7 @@ function Shell() {
   const main = r.view === "chat" ? <ChatView key={r.key} link={r.key} wantCall={r.call} /> : r.view === "people" ? <People tab={r.tab} /> : r.view === "alerts" ? <Alerts /> : r.view === "settings" ? <Settings tab={r.tab} /> : r.view === "admin" ? <Admin tab={r.tab} /> : null;
   // On a phone the list and the open screen are two layers; on a wide window they sit side by side.
   return (
-    <div className={cx("app", phone && "phone")} data-view={r.view} data-call={mode || undefined} data-at={dock ? at : undefined} style={{ "--side": side + "px", "--call": call + "px", "--tall": tall + "px" } as React.CSSProperties}>
+    <div className={cx("app", phone && "phone")} data-view={r.view} data-call={mode || undefined} data-at={dock ? at : undefined} data-under={(top && r.view === "chat") || undefined} style={{ "--side": side + "px", "--call": call + "px", "--tall": tall + "px" } as React.CSSProperties}>
       <AnimatePresence>{phone && (mode === "mini" || mode === "window") && <CallBar />}</AnimatePresence>
       <Offline show={was && !live} />
       {(!phone || r.view === "home") && <Sidebar />}
