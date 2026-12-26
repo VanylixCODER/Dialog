@@ -12,6 +12,7 @@ import {
   getUserDMs, groupsOf, getPinnedChats, savePinnedChats, lastMessagesFor, namesFor, unreadCounts, markRead, hideDm,
   messagesBefore, messagesFrom, getPinned, getDmSettings, favMessageIds, listGroupAddRequests,
   listNotifications, getNotification, unreadNotifications, readNotifications, pendingWarnings, isBlockedBy, mutualGroups,
+  addFeedback, feedbackSince, feedbackOf, getFeedback, setFeedback, adminFeedback, adminReports, adminUsers, adminTrends, adminStats, reportMediaSummary, countPendingReports,
 } from "./db.js";
 import { parseLink, parseRoom, partnerOf, linkTo, toBeta, toClassic } from "./links.js";
 
@@ -100,11 +101,12 @@ export function mountV2(app, io, d) {
       invites: invites.map((i) => ({ id: i.id, groupId: String(i.groupId), name: i.groupName, channel: !!i.channel, from: i.fromLogin, fromName: (names.get(i.fromLogin) || {}).name || i.fromLogin })),
     };
   }
+  const adminTodo = async () => (await countPendingReports()) + ((await adminFeedback({ limit: 1 })).counts.new || 0);
   route("get", "/api/v2/boot", async (req, res, me) => {
     const [chats, people, card, prefs, push, alerts, warnings] = await Promise.all([
       chatsOf(me), peopleOf(me), getProfileCard(me.login), getPrefs(me.login), d.prefsFor(me.login), unreadNotifications(me.login), pendingWarnings(me.login)]);
     res.json({ me: { login: me.login, name: card.name, description: card.description || "", status: card.status, activity: card.activity, accountStatus: card.accountStatus, admin: d.isAdmin(me.login) },
-      chats, people, prefs, push, alerts, warnings, pushKey: d.vapidPublic, maxFile: d.MAX_FILE_BYTES, beta: wantsBeta(req) });
+      chats, people, prefs, push, alerts, warnings, todo: d.isAdmin(me.login) ? await adminTodo() : 0, pushKey: d.vapidPublic, maxFile: d.MAX_FILE_BYTES, beta: wantsBeta(req) });
   });
 
   // ---------- opening a chat ----------
@@ -324,16 +326,88 @@ export function mountV2(app, io, d) {
     });
     socket.on("read", async ({ room, id } = {}) => {
       const m = me();
-      try {
-        if (!m || !(await canAccessRoom(m.login, room))) return;
-        const at = await markRead(room, m.login, id);
-        if (!at) return;
-        const n = await readNotifications(m.login, { room, upTo: at });
-        notifyUser(m.login, "read", { room, id: at });
-        if (n) await tellUnread(m.login, { room });
-        // Others learn you've read it only if you share read receipts.
-        if ((await getPrefs(m.login)).readReceipts) await d.applyWatermarkBump(room, [m.login], { seen: at, delivered: at });
-      } catch (e) { console.error("read", e.message); }
+      try { if (m) await read(m, room, id); } catch (e) { console.error("read", e.message); }
     });
+  });
+  async function read(m, room, id) {
+    if (!(await canAccessRoom(m.login, room))) return false;
+    const at = await markRead(room, m.login, id);
+    if (!at) return true;
+    const n = await readNotifications(m.login, { room, upTo: at });
+    d.clearPushed(m.login, room);
+    notifyUser(m.login, "read", { room, id: at });
+    if (n) await tellUnread(m.login, { room });
+    // Others learn you've read it only if you share read receipts.
+    if ((await getPrefs(m.login)).readReceipts) await d.applyWatermarkBump(room, [m.login], { seen: at, delivered: at });
+    return true;
+  }
+
+  // ---------- buttons on a phone notification ----------
+  // The Android app calls these itself: the page usually isn't running when they're pressed.
+  const quick = new Map();   // login → what the flood limit remembers, as a socket would
+  setInterval(() => { if (quick.size > 500) quick.clear(); }, 600e3).unref();
+  route("post", "/api/v2/quick/reply", async (req, res, me) => {
+    const b = req.body || {};
+    if (!/^[\w-]{6,64}$/.test(String(b.localId || ""))) return res.status(400).json({ error: "bad_message" });
+    if (!quick.has(me.login)) quick.set(me.login, { id: me.login });
+    const key = me.login + ":" + b.localId;
+    if (!sent.has(key)) sent.set(key, { at: Date.now(), p: send(quick.get(me.login), me, { room: b.room, text: b.text, localId: b.localId }) });
+    const r = await sent.get(key).p;
+    if (r.error) { sent.delete(key); return res.status(400).json({ error: r.error }); }
+    await read(me, b.room, r.msg.id);
+    res.json({ ok: true, id: r.msg.id });
+  });
+  route("post", "/api/v2/quick/read", async (req, res, me) => {
+    if (!(await read(me, String((req.body || {}).room || ""), Number.MAX_SAFE_INTEGER))) return res.status(403).json({ error: "no_access" });
+    res.json({ ok: true });
+  });
+
+  // ---------- feedback ----------
+  const FB_KINDS = ["idea", "problem", "question"], FB_STATUS = ["new", "progress", "done", "closed"];
+  const tellAdmins = (ev, x) => { for (const a of d.adminLogins) notifyUser(a, ev, x); };
+  route("get", "/api/v2/feedback", async (req, res, me) => res.json({ items: await feedbackOf(me.login) }));
+  route("post", "/api/v2/feedback", async (req, res, me) => {
+    const b = req.body || {}, text = String(b.text || "").trim();
+    if (!FB_KINDS.includes(b.kind)) return res.status(400).json({ error: "bad_args" });
+    if (text.length < 3) return res.status(400).json({ error: "fb_short" });
+    if (text.length > 4000) return res.status(400).json({ error: "too_long" });
+    if ((await feedbackSince(me.login, Date.now() - 86400e3)) >= 10) return res.status(429).json({ error: "fb_limit" });
+    let media = null;
+    if (b.upload) { const u = uploads.get(String(b.upload)); if (!u || u.login !== me.login || u.exp < Date.now()) return res.status(400).json({ error: "upload_gone" }); if (u.type !== "image") return res.status(400).json({ error: "bad_image" }); media = u.media; }
+    const client = [String(b.where || "").slice(0, 60), String(req.headers["user-agent"] || "").slice(0, 220)].filter(Boolean).join(" · ");
+    const id = await addFeedback({ login: me.login, kind: b.kind, text, media, client });
+    tellAdmins("admin-news", { what: "feedback", id });
+    res.json({ ok: true, id });
+  });
+
+  // ---------- admin panel ----------
+  const admin = (method, path, fn) => route(method, path, async (req, res, me) => (d.isAdmin(me.login) ? fn(req, res, me) : res.status(403).json({ error: "forbidden" })));
+  const one = (v, list) => (list.includes(v) ? v : ""), text = (v) => String(v || "").trim().slice(0, 80).toLowerCase(), from = (v) => Math.max(0, Math.min(100000, Number(v) || 0));
+  let trends = null;   // counting two weeks of messages once a minute is plenty
+  admin("get", "/api/v2/admin/overview", async (req, res) => {
+    if (!trends || Date.now() - trends.at > 60e3) trends = { at: Date.now(), days: await adminTrends(14), stats: await adminStats() };
+    const [reports, feedback, sys] = await Promise.all([adminReports({ status: "pending", limit: 5 }), adminFeedback({ status: "new", limit: 5 }), d.sysInfo()]);
+    res.json({ stats: { ...trends.stats, online: d.onlineLogins().size }, days: trends.days, reports, feedback, sys });
+  });
+  admin("get", "/api/v2/admin/system", async (req, res) => res.json(await d.sysInfo()));
+  admin("get", "/api/v2/admin/reports", async (req, res) => {
+    const r = await adminReports({ status: one(req.query.status, ["pending", "actioned", "false"]), reason: String(req.query.reason || "").replace(/\W/g, "").slice(0, 40), q: text(req.query.q), sort: req.query.sort, offset: from(req.query.offset) });
+    const media = await reportMediaSummary([...new Set(r.items.map((x) => x.messageId).filter(Boolean))]);
+    res.json({ ...r, items: r.items.map((x) => { const m = media.get(x.messageId); return m ? { ...x, msgType: m.msgType, media: m.msgMedia, mediaInline: m.msgMediaInline } : x; }) });
+  });
+  admin("get", "/api/v2/admin/feedback", async (req, res) => res.json(await adminFeedback({ status: one(req.query.status, FB_STATUS), kind: one(req.query.kind, FB_KINDS), q: text(req.query.q), sort: req.query.sort, offset: from(req.query.offset) })));
+  admin("post", "/api/v2/admin/feedback/:id", async (req, res, me) => {
+    const f = await getFeedback(req.params.id); if (!f) return res.status(404).json({ error: "not_found" });
+    const b = req.body || {}, status = one(b.status, FB_STATUS) || f.status, reply = b.reply === undefined ? f.reply : String(b.reply || "").trim().slice(0, 2000);
+    await setFeedback(f.id, { status, reply, by: me.login });
+    // The person hears back when there's something to hear: an answer, or that it's done.
+    if ((reply && reply !== f.reply) || (status === "done" && f.status !== "done"))
+      await d.alertUser(f.login, { kind: "feedback", title: "Dialog", body: reply || "", link: "/go/settings/feedback" }, { kind: "feedback", title: "Dialog", body: reply || "Your feedback is done ✓" });
+    tellAdmins("admin-news", { what: "feedback", id: f.id });
+    res.json({ ok: true, item: await getFeedback(f.id) });
+  });
+  admin("get", "/api/v2/admin/users", async (req, res) => {
+    const on = d.onlineLogins(), r = await adminUsers({ filter: one(req.query.filter, ["online", "banned", "unstable", "unverified", "admins", "bots"]), q: text(req.query.q), online: [...on.keys()].slice(0, 5000), admins: [...d.adminLogins], offset: from(req.query.offset) });
+    res.json({ ...r, items: r.items.map((u) => ({ ...u, admin: d.isAdmin(u.login), online: on.has(u.login), devices: on.get(u.login)?.size || 0 })) });
   });
 }

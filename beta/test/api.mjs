@@ -184,6 +184,45 @@ check("signing in again to one of the five is fine", !!(await web("/api/login", 
 await web("/api/session/signout", { login: names[0] }); check("signing out of one makes room", !!(await signUp(names[5])).token);
 check("no list without a session", !(await (await fetch(BASE + "/api/session/accounts")).json()).accounts.length);
 
+console.log("feedback, admin panel, buttons on phone notifications");
+{
+  const x = await user("fb"), y = await user("fc"), reg = await fetch(BASE + "/api/register", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ login: "boss_test", name: "Boss", password: "secret12", email: "boss_test@example.invalid" }) }).then((r) => r.json());
+  const token = reg.token || (await fetch(BASE + "/api/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ login: "boss_test", password: "secret12" }) }).then((r) => r.json())).token;
+  const boss = async (path, body) => { const r = await fetch(BASE + path, { method: body ? "POST" : "GET", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" }, body: body && JSON.stringify(body) }); return { status: r.status, data: await r.json().catch(() => null) }; };
+  const word = "purple" + run, png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+  const up = await fetch(BASE + "/api/v2/upload?name=a.png&type=image/png", { method: "POST", headers: { Authorization: "Bearer " + x.token, "Content-Type": "application/octet-stream" }, body: png }).then((r) => r.json());
+  check("feedback is taken, with a screenshot", (await x.api("/api/v2/feedback", { kind: "idea", text: `Make it ${word}`, upload: up.id, where: "chat" })).data?.ok);
+  check("two letters aren't feedback", (await x.api("/api/v2/feedback", { kind: "idea", text: "ok" })).data?.error === "fb_short");
+  check("someone else's upload can't be attached", (await y.api("/api/v2/feedback", { kind: "idea", text: "hello there", upload: up.id })).data?.error === "upload_gone");
+  for (let i = 0; i < 9; i++) await x.api("/api/v2/feedback", { kind: "question", text: "question " + i });
+  check("ten a day is the limit", (await x.api("/api/v2/feedback", { kind: "idea", text: "one more" })).status === 429);
+  check("you see only your own", (await y.api("/api/v2/feedback")).data?.items.length === 0 && (await x.api("/api/v2/feedback")).data?.items.length === 10);
+  const closed = await Promise.all(["overview", "system", "reports", "feedback", "users"].map((p) => x.api("/api/v2/admin/" + p))); check("the admin panel is closed to everyone else", closed.every((r) => r.status === 403), closed.map((r) => r.status));
+  check("…and so is answering", (await x.api("/api/v2/admin/feedback/1", { status: "done" })).status === 403);
+  await y.api("/api/report", { target: x.login, reason: "spam", description: "sells " + word });
+  const o = (await boss("/api/v2/admin/overview")).data; check("overview has counts, two weeks and the machine", o?.stats.users > 0 && o.days.messages.length === 14 && o.days.users.at(-1) > 0 && o.sys.mem.total > 0 && o.reports.counts.pending > 0, o && Object.keys(o));
+  const f = (await boss("/api/v2/admin/feedback?q=" + word)).data; check("feedback is found by its text", f?.items.length === 1 && f.items[0].media?.startsWith("/uploads/"), f?.items.length);
+  const none = (await boss("/api/v2/admin/feedback?q=%25" + word)).data; check("% in a search is just a character", none?.items.length === 0);
+  check("filters combine", (await boss(`/api/v2/admin/feedback?status=done&q=${word}`)).data?.items.length === 0 && (await boss(`/api/v2/admin/feedback?kind=question&q=${x.login}`)).data?.items.length === 9);
+  x.clear(); await boss("/api/v2/admin/feedback/" + f.items[0].id, { status: "done", reply: "Painted!" }); await wait(300);
+  check("the answer reaches the person", (await x.api("/api/v2/feedback")).data?.items.find((i) => i.id === f.items[0].id)?.reply === "Painted!" && (await x.api("/api/v2/notifs")).data?.items?.some((n) => n.kind === "feedback"), x.ev.map((e) => e[0]));
+  const r = (await boss("/api/v2/admin/reports?status=pending&reason=spam&q=" + x.login)).data; check("reports: status, reason and search together", r?.items.length === 1 && r.items[0].total === 1 && r.reasons.spam > 0, r);
+  check("people: found by username, with status", (await boss("/api/v2/admin/users?q=" + x.login)).data?.items[0]?.online === true && (await boss("/api/v2/admin/users?filter=banned&q=" + x.login)).data?.items.length === 0);
+  check("boot tells an admin what waits, others nothing", (await boss("/api/v2/boot")).data?.todo > 0 && (await x.api("/api/v2/boot")).data?.todo === 0);
+
+  await x.api("/api/friend", { target: y.login, action: "request" }); await y.api("/api/friend", { target: x.login, action: "accept" });
+  const room = dm(x, y); await x.join(room); await y.join(room); await wait(100);
+  y.clear(); await x.send(room, { text: "are you there" }); await wait(500); check("looking at the chat: no notification", y.got("push").length === 0);
+  y.sock.emit("away", true); await wait(100); y.clear(); await x.send(room, { text: "hello?" }); await wait(500);
+  const p = y.got("push")[0]; check("window in the background: notification with a name, a text and a link", p?.title === "User FB" && p.body.includes("hello?") && /^\/go\/dm\//.test(p.link), y.ev.map((e) => e[0]));
+  y.sock.disconnect(); await wait(100); const id = crypto.randomUUID();
+  const q1 = await y.api("/api/v2/quick/reply", { room, text: "from the lock screen", localId: id }), q2 = await y.api("/api/v2/quick/reply", { room, text: "from the lock screen", localId: id }); await wait(200);
+  check("reply from a notification arrives once", q1.data?.ok && q1.data.id === q2.data?.id && x.got("message", (m) => m.text === "from the lock screen").length + x.got("msg", (m) => m.text === "from the lock screen").length === 1, [q1.data, q2.data, x.ev.map((e) => e[0])]);
+  check("a stranger can't use those buttons", (await (await user("fd")).api("/api/v2/quick/reply", { room, text: "hi", localId: crypto.randomUUID() })).status === 400);
+  await x.send(room, { text: "read me" }); await y.api("/api/v2/quick/read", { room }); check("mark as read works too", (await y.api("/api/v2/boot")).data.chats.find((c) => c.room === room)?.unread === 0);
+  x.sock.disconnect();
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 for (const u of [a, b, c, d]) u.sock.disconnect();
 process.exit(fail ? 1 : 0);

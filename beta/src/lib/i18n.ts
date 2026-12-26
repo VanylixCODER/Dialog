@@ -5,7 +5,7 @@ import en from "../../locales/en.json";
 
 export type Key = keyof typeof en;
 type Dict = Partial<Record<Key, string>>;
-export const LANGS = { en: "English", ru: "Русский", uk: "Українська", es: "Español", "pt-BR": "Português (Brasil)", de: "Deutsch", fr: "Français", it: "Italiano", pl: "Polski", tr: "Türkçe" } as const;
+export const LANGS = { en: "English", ru: "Русский", es: "Español", "pt-BR": "Português (Brasil)", de: "Deutsch", fr: "Français", it: "Italiano", pl: "Polski", tr: "Türkçe", hy: "Հայերեն" } as const;
 export type Lang = keyof typeof LANGS;
 const files = import.meta.glob<{ default: Dict }>(["../../locales/*.json", "!../../locales/en.json"]);
 

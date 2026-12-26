@@ -294,7 +294,7 @@ export const mod = (action: string, target?: string) => emit("call-mod", { actio
 
 // ---------- ringing ----------
 export function answer(r: Ring) { set({ ring: null }); void joinCall(r.room, r.title, r.group ? "group" : "dm"); }
-export function decline(r: Ring) { set({ ring: null }); stopLoop("ringtone"); emit("call-decline", { room: r.room }); }
+export function decline(r: { room: string }) { set({ ring: null }); stopLoop("ringtone"); emit("call-decline", { room: r.room }); }
 const quietNow = () => useStore.getState().me?.status === "dnd";
 on("call-ring", (p) => {
   const s = get(); if (s.phase === "active" && s.room === p.room) return;

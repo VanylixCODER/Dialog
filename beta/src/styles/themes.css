@@ -49,8 +49,8 @@
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-pop: cubic-bezier(0.22, 1.12, 0.36, 1);  
   --t-pop: 0.46s;                                 
-  --font-ui: "Montserrat", "Segoe UI", "Open Sans", system-ui, -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
-  --display: "Montserrat", "Segoe UI", "Open Sans", system-ui, -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  --font-ui: "Montserrat", "Noto Sans Armenian", "Segoe UI", "Open Sans", system-ui, -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  --display: "Montserrat", "Noto Sans Armenian", "Segoe UI", "Open Sans", system-ui, -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
 }
 body[data-theme="matrix"] {
   --primary-rgb: 0, 255, 90;                       
@@ -120,55 +120,6 @@ body[data-theme="mono"] {
   background: var(--bg-1);
   color: var(--text);
 }
-body[data-theme="aero"] {
-  --primary-rgb: 78, 145, 40;                      
-  --accent-100: #14290c;                           
-  --accent-200: #234718;
-  --accent-300: #3f7d1f;
-  --accent-400: #4e9128;                           
-  --accent-500: #3f7d1f;
-  --accent-600: #2f6015;
-  --accent-700: rgba(var(--primary-rgb), 0.35);
-  --accent-glow: rgba(var(--primary-rgb), 0.45);
-  --accent-soft: rgba(var(--primary-rgb), 0.14);
-  --accent-faint: rgba(var(--primary-rgb), 0.07);
-  --cyan-300: #2aa79b;                             
-  --danger: #d13a2f;
-  --warn: #e08a1e;
-  --bg-0: #eef3e6;
-  --bg-1: #e9efdf;
-  --bg-2: #f4f8ee;
-  --bg-3: #ffffff;
-  --bg-4: #dde8cc;
-  --surface-1: rgba(255, 255, 255, 0.50);
-  --surface-2: rgba(255, 255, 255, 0.70);
-  --surface-3: rgba(var(--primary-rgb), 0.16);
-  --border-1: rgba(60, 110, 30, 0.22);
-  --border-2: rgba(60, 110, 30, 0.36);
-  --border-3: rgba(60, 110, 30, 0.54);
-  --text: #244018;
-  --text-strong: #14290c;
-  --text-dim: #5f7a4d;
-  --glow-sm: 0 1px 0 rgba(255, 255, 255, 0.7) inset;
-  --glow-md: 0 1px 0 rgba(255, 255, 255, 0.7) inset, 0 2px 10px rgba(30, 70, 15, 0.16);
-  --glow-lg: 0 1px 0 rgba(255, 255, 255, 0.8) inset, 0 4px 18px rgba(30, 70, 15, 0.22);
-  --shadow-sm: inset 0 1px 0 rgba(255, 255, 255, 0.65), 0 2px 8px rgba(40, 80, 20, 0.16);
-  --shadow-md: inset 0 1px 0 rgba(255, 255, 255, 0.75), 0 10px 30px rgba(40, 80, 20, 0.24);
-  --shadow-lg: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 22px 60px rgba(40, 80, 20, 0.30);
-  background:
-    url("/src/aerobg.png") center center / cover no-repeat,
-    linear-gradient(180deg, #1f8a82 0%, #12507f 60%, #0e3a6b 100%);
-  background-attachment: fixed;
-  color: var(--text);
-  text-shadow: none;
-  --font-ui: "Segoe UI", "Selawik", "Open Sans", Tahoma, Verdana, system-ui, -apple-system, sans-serif;
-  --display: "Segoe UI", "Selawik", "Open Sans", Tahoma, Verdana, system-ui, -apple-system, sans-serif;
-  font-family: var(--font-ui);
-}
-body[data-theme="aero"] {
-  --xp-title: linear-gradient(180deg, #8ecb58 0%, #62a834 6%, #4e9128 48%, #3f7d1f 92%, #367018 100%);
-  --xp-btn: linear-gradient(180deg, #b6ea7f 0%, #79c246 48%, #57a12c 50%, #46901f 100%);
-}
 body {
   --rc: min(1, calc(var(--rk) * 3));
   --r-s: calc(8px * var(--rk)); --r-m: calc(12px * var(--rk)); --r-l: calc(18px * var(--rk)); --r-xl: calc(24px * var(--rk)); --round: calc(999px * var(--rc));
@@ -181,5 +132,5 @@ body.ava-circle { --ava-r: 50%; } body.ava-rounded { --ava-r: 28%; } body.ava-sq
 body[data-theme="matrix"] { --panel: var(--bg-2); --pop: #020d08; --theirs: var(--bg-2); --theirs-b: var(--border-1); --mine: var(--bg-4); --mine-b: var(--border-2); }
 body[data-theme="mono"] { --theirs: var(--bg-3); --theirs-b: var(--border-1); --mine: #ffffff; --mine-fg: #000000; --mine-dim: rgba(0, 0, 0, .62); --st-online: #ffffff; --st-dnd: #a1a1aa; --st-offline: #52525b; --cyan-300: #ffffff; }
 body[data-theme="flashbang"] { --panel: #ffffff; --pop: #ffffff; --veil: rgba(255, 255, 255, .72); --mine: var(--accent-500); --mine-fg: #ffffff; --mine-dim: rgba(255, 255, 255, .8); --theirs: #ffffff; --badge-bg: var(--accent-500); --badge-fg: #fff; }
-body[data-theme="aero"] { --rk: 0; --rc: 0; --panel: #f4f8ee; --pop: #ffffff; --veil: linear-gradient(180deg, rgba(244, 248, 238, .78), rgba(224, 234, 208, .72)); --mine: #d9efc4; --theirs: #ffffff; --head: var(--xp-title); --head-fg: #ffffff; --badge-bg: #c8442f; --badge-fg: #fff; }
-body[data-theme="user"] { --theirs: var(--bg-3); --mine: rgba(var(--primary-rgb), .22); }
+/* Said again here: what :root computed from its own --primary-rgb would stay Matrix green. */
+body[data-theme="user"] { --accent-soft: rgba(var(--primary-rgb), .16); --accent-faint: rgba(var(--primary-rgb), .08); --surface-1: rgba(var(--primary-rgb), .04); --surface-2: rgba(var(--primary-rgb), .08); --surface-3: rgba(var(--primary-rgb), .15); --theirs: var(--bg-3); --mine: rgba(var(--primary-rgb), .22); }

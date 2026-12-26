@@ -20,6 +20,9 @@ npm run beta:build            # language check + types + build into public/beta/
 | `src/views/` | Screens |
 | `src/ui/`, `src/bencho/` | Shared pieces |
 | `src/styles/themes.css` | The classic themes, token for token. Change them in the classic app first |
+| `src/views/{Settings,Look,Admin}.tsx` | Settings window, themes and theme studio, admin pages |
+| `src/lib/native.ts` | The bridge to the desktop and Android apps |
+| `src/styles/xp.css` | "Dialog 2003", the `aero` theme of the beta only |
 | `locales/` | Text, one file per language. `en.json` is the source |
 | `../links.js`, `../v2.js` | Server side: `/go/…` links, alerts, and the `/api/v2` routes |
 

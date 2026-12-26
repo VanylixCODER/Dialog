@@ -1,0 +1,89 @@
+// The desktop app (window.dialogDesktop) and the Android app (window.Android) around this page.
+// Which notifications exist, and whether they may show, is the server's decision (server.js,
+// sendPush): the desktop shell has no push service, so the page passes the server's "push" event on
+// to it; the Android app gets them through Firebase even when closed. In a browser all this is idle.
+import { api } from "./api";
+import { getRoute, openLink } from "./router";
+import { emit, on, useStore } from "./store";
+import { useCall } from "../call/state";
+import { answer, decline, endCall, joinCall, setMic } from "../call/engine";
+import { create } from "zustand";
+import type { Status } from "./types";
+
+export type Pushed = { kind: string; title: string; body: string; room?: string; link?: string; icon?: string; sender?: string; group?: string };
+export type ShellPrefs = { notify: boolean; startup: boolean; tray: boolean };
+export type DesktopShell = {
+  version?: string; notify?: (p: Pushed) => void; clear?: (room: string) => void; clearRing?: (room: string) => void; badge?: (n: number) => void; presence?: (s: Status) => void;
+  onLink?: (f: (link: string) => void) => void; onStatus?: (f: (s: Status) => void) => void; prefs?: () => Promise<ShellPrefs>; setPrefs?: (p: Partial<ShellPrefs>) => Promise<ShellPrefs>; checkUpdate?: () => void; test?: () => void;
+};
+export type AndroidShell = {
+  getFcmToken?: () => void; incomingCall?: (room: string, name: string, login: string, title: string, group: boolean) => void; cancelIncomingCall?: () => void; callStarted?: (title: string, sub: string) => void;
+  callUpdate?: (title: string, sub: string, mic: boolean, since: number, room: string) => void; callEnded?: () => void; appVersion?: () => string; installUpdate?: (url: string) => void; clear?: (room: string) => void;
+  notifState?: () => string; openNotifSettings?: (what: string) => void; pageOpened?: () => void; keepAlive?: (on: boolean) => void; setSpeaker?: (on: boolean) => void;
+};
+export const desktop = window.dialogDesktop?.notify ? window.dialogDesktop : null, android = window.Android?.getFcmToken ? window.Android : null;
+export const appVersion = desktop?.version || (() => { try { return android?.appVersion?.() || ""; } catch { return ""; } })();
+const W = window as any;
+
+// ---------- desktop ----------
+if (desktop) {
+  on("push", (p: Pushed) => desktop.notify!(p));
+  on("read", ({ room }) => desktop.clear?.(room)); on("call-cancelled", ({ room }) => desktop.clearRing?.(room));
+  desktop.onLink?.((l) => void openLink(l));
+  desktop.onStatus?.((s) => { useStore.setState((x) => (x.me ? { me: { ...x.me, status: s } } : {})); emit("set-status", s); });
+  let n = -1, st = "";
+  useStore.subscribe((s) => {
+    const c = s.phase === "ready" ? s.chats.reduce((a, x) => a + (x.muted ? 0 : x.unread), 0) : 0; if (c !== n) desktop.badge?.((n = c));
+    if (s.me && s.me.status !== st) desktop.presence?.((st = s.me.status) as Status);
+  });
+}
+
+// ---------- Android ----------
+export const useUpdate = create<{ version: string; apk: string; state: "" | "downloading" | "installing" | "needperm" | "error"; pct: number }>(() => ({ version: "", apk: "", state: "", pct: 0 }));
+const newer = (a: string, b: string) => { const x = a.split(".").map(Number), y = b.split(".").map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
+export async function checkUpdate() {
+  if (desktop) return desktop.checkUpdate?.();
+  if (!android?.installUpdate || !appVersion) return;
+  try { const r = await api<{ version: string; apk: string }>("/api/app-version"); useUpdate.setState(r.version && r.apk && newer(r.version, appVersion) ? { version: r.version, apk: r.apk, state: "" } : { version: "" }); } catch { /* next time */ }
+}
+if (android) {
+  let told = "";
+  W.dialogFcmToken = (tk: string) => { if (!tk || !useStore.getState().me) return; localStorage.setItem("dialog_fcm", tk); void api("/api/push/fcm", { token: tk }).catch(() => {}); };
+  addEventListener("dialog-signing-out", () => { const tk = localStorage.getItem("dialog_fcm"); if (tk) { localStorage.removeItem("dialog_fcm"); void api("/api/push/fcm/delete", { token: tk }).catch(() => {}); } });
+  useStore.subscribe((s) => { const l = s.me?.login || ""; if (l !== told) { told = l; if (l) { android.getFcmToken!(); setTimeout(checkUpdate, 5000); } } });
+  setInterval(checkUpdate, 3 * 36e5);
+  W.__dialogUpdate = (state: any, pct: number) => useUpdate.setState({ state, pct });
+  on("read", ({ room }) => android.clear?.(room));
+  // Ringing belongs to the system there (ringtone, vibration, lock screen); the call itself too.
+  useCall.subscribe((s, o) => {
+    if (s.ring !== o.ring) { if (s.ring && document.hidden) android.incomingCall?.(s.ring.room, s.ring.name, s.ring.login, s.ring.title, s.ring.group); else if (!s.ring) android.cancelIncomingCall?.(); }
+    if (s.phase === "active" && o.phase !== "active") android.callStarted?.(s.title, "");
+    if (s.phase === "active" && (o.phase !== "active" || s.mic !== o.mic || s.peers.length !== o.peers.length)) android.callUpdate?.(s.title, s.peers.map((p) => p.name).join(", "), s.mic, s.since || Date.now(), s.room);
+    if (s.phase === "idle" && o.phase !== "idle") android.callEnded?.();
+  });
+}
+
+// ---------- what the shells call ----------
+const live = async () => { for (let i = 0; i < 80 && !useStore.getState().live; i++) await new Promise((r) => setTimeout(r, 250)); return useStore.getState().live; };
+W.__dialogOpen = (link: string) => void openLink(link);
+W.__dialogCall = {
+  // "Answer" was pressed outside the page, maybe before it even loaded.
+  async answerRoom(room: string) {
+    if (!(await live())) return; const s = useCall.getState(), st = useStore.getState(), me = st.me!.login, c = st.chats.find((x) => x.room === room); if (s.room === room && s.phase !== "idle") return;
+    await openLink(room.startsWith("@grp:") ? "/go/g/" + room.slice(5) : "/go/dm/" + room.slice(4).split("~").find((x) => x !== me));
+    if (s.ring?.room === room) return answer(s.ring);
+    if (c && !c.call) return;                                    // it ended while the app was opening
+    void joinCall(room, c?.name || "", room.startsWith("@grp:") ? "group" : "dm");
+  },
+  answer() { const r = useCall.getState().ring; if (r) answer(r); }, decline(room?: string) { const r = useCall.getState().ring; if (r || room) decline(r || { room: room! }); },
+  declineDnd(room?: string) { W.__dialogCall.decline(room); emit("set-status", "dnd"); useStore.setState((x) => (x.me ? { me: { ...x.me, status: "dnd" } } : {})); },
+  mute() { setMic(!useCall.getState().mic); }, end() { endCall(); },
+};
+// Android's Back button: close what's on top, else go back a screen; false = leave the app.
+W.dialogOnBack = () => {
+  const top = [...document.querySelectorAll<HTMLElement>(".menu-wrap, .lb, .sheet")].at(-1);
+  if (top) { (top.contains(document.activeElement) ? document.activeElement! : top).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); return true; }
+  if (useCall.getState().phase !== "idle" && useCall.getState().view === "full") { useCall.setState({ view: "mini" }); return true; }
+  if (getRoute().view === "home" || getRoute().view === "auth") return false;
+  void import("./router").then((r) => r.back()); return true;
+};

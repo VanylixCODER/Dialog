@@ -11,7 +11,8 @@ import { wallpaperFor } from "../lib/theme";
 import { endCall, joinCall } from "../call/engine";
 import { useCall } from "../call/state";
 import type { Msg, Room } from "../lib/types";
-import { Avatar, Empty, IconBtn, openMenu, Spinner, usePhone } from "../ui/ui";
+import { Avatar, Empty, IconBtn, openMenu, usePhone } from "../ui/ui";
+import { SkComp, SkHead, SkMsgs, SkOlder } from "../ui/Skeleton";
 import { chatMenu, Dots } from "./Sidebar";
 import { Bubble, SysLine } from "./Message";
 import { Composer, type Mode } from "./Composer";
@@ -27,7 +28,7 @@ export function ChatView({ link, wantCall }: { link: string; wantCall: boolean }
     if (c?.call && room.can.call && useCall.getState().phase === "idle") useCall.setState({ ring: { room: room.room, name: room.name, login: room.login || "", title: room.name, group, link } });
   }, [wantCall, room, link]);
   if (err) return <Closed err={err} />;
-  if (!room) return <section className="chat panel"><header className="chat-head"><Back /><span className="skel ava-sk" /><span className="skel line-sk" /></header><div className="chat-load"><Spinner /></div></section>;
+  if (!room) return <section className="chat panel"><header className="chat-head"><Back /><SkHead /></header><SkMsgs /><SkComp /></section>;
   return (
     <div className="chat-wrap">
       <section className="chat panel" aria-label={room.name}>
@@ -154,7 +155,7 @@ function List({ room, setMode }: { room: Room; setMode: (m: Mode) => void }) {
     <div className="msgs-box" style={wp ? ({ "--wallpaper": `url("${wp}")` } as React.CSSProperties) : undefined}>
       <div className="msgs" ref={box} onScroll={scroll} role="log" aria-label={room.name} tabIndex={0}>
         <div className="msgs-in" ref={inner}>
-          {room.more ? <div className="more-sk"><Spinner /></div> : <div className="chat-start"><Avatar login={room.login} group={room.id} channel={room.kind === "channel"} name={room.name} size={72} /><b>{room.name}</b><p>{room.about || t("chat_start")}</p></div>}
+          {room.more ? <div className="more-sk"><SkOlder /></div> : <div className="chat-start"><Avatar login={room.login} group={room.id} channel={room.kind === "channel"} name={room.name} size={72} /><b>{room.name}</b><p>{room.about || t("chat_start")}</p></div>}
           {rows}
         </div>
       </div>

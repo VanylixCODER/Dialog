@@ -4,7 +4,7 @@ import { create } from "zustand";
 import { io, type Socket } from "socket.io-client";
 import { api, ApiError, getBearer, setBearer, upload, whenSignedOut, type Uploaded } from "./api";
 import { errText, t } from "./i18n";
-import { getRoute, go } from "./router";
+import { getRoute, getUnder, go } from "./router";
 import { messageSound } from "./sound";
 import { encrypt, isSecret, remember as rememberText } from "./e2e";
 import type { Chat, Me, Msg, Notif, People, Prefs, Push, Room, Status } from "./types";
@@ -13,14 +13,14 @@ export type Toast = { id: number; kind: "info" | "error" | "ok" | "message"; tit
 type State = {
   phase: "loading" | "auth" | "ready" | "down"; me: Me | null; chats: Chat[]; people: People; prefs: Prefs; push: Push; pushKey: string; maxFile: number; betaDefault: boolean;
   alerts: number; notifs: Notif[] | null; notifsMore: boolean; warnings: { id: number; text: string }[];
-  live: boolean; everLive: boolean;
+  live: boolean; everLive: boolean; todo: number;   // todo: open reports and new feedback, admins only
   room: string; rooms: Record<string, Room>; roomError: { key: string; code: string; data: any } | null;
   typing: Record<string, Record<string, { name: string; kind: string; at: number }>>; toasts: Toast[]; ava: Record<string, number>;
 };
 const EMPTY: People = { friends: [], incoming: [], sent: [], blocked: [], invites: [] };
 export const useStore = create<State>(() => ({
   phase: "loading", me: null, chats: [], people: EMPTY, prefs: { friendReq: "everyone", groupAdd: true, readReceipts: true, dmOpen: false }, push: {}, pushKey: "", maxFile: 75 * 1048576, betaDefault: false,
-  alerts: 0, notifs: null, notifsMore: false, warnings: [], live: false, everLive: false, room: "", rooms: {}, roomError: null, typing: {}, toasts: [], ava: {},
+  alerts: 0, notifs: null, notifsMore: false, warnings: [], live: false, everLive: false, todo: 0, room: "", rooms: {}, roomError: null, typing: {}, toasts: [], ava: {},
 }));
 const get = useStore.getState, set = useStore.setState;
 
@@ -44,7 +44,7 @@ export async function boot(first = false) {
   try {
     const b = await api("/api/v2/boot");
     set((s) => ({
-      phase: "ready", me: b.me, people: b.people, prefs: b.prefs, push: b.push, pushKey: b.pushKey, maxFile: b.maxFile, betaDefault: b.beta, alerts: b.alerts, warnings: b.warnings,
+      phase: "ready", me: b.me, people: b.people, prefs: b.prefs, push: b.push, pushKey: b.pushKey, maxFile: b.maxFile, betaDefault: b.beta, alerts: b.alerts, todo: b.todo || 0, warnings: b.warnings,
       chats: b.chats.map((c: Chat) => ({ ...c, mention: s.chats.find((o) => o.room === c.room)?.mention && c.unread > 0 })),
     }));
     if (first) { connect(); remember(b.me); void import("./push").then((p) => p.pushRefresh()); }
@@ -70,7 +70,7 @@ export async function signedIn(token: string, next: string) {
   await boot(true);
   if (next.startsWith("/go/")) { const { openLink } = await import("./router"); void openLink(next); }
 }
-export async function signOut() { const l = get().me?.login; await act(api("/api/logout", {})); keepAccounts(accounts().filter((a) => a.login !== l)); signedOut(); await boot(true); }
+export async function signOut() { dispatchEvent(new Event("dialog-signing-out")); const l = get().me?.login; await act(api("/api/logout", {})); keepAccounts(accounts().filter((a) => a.login !== l)); signedOut(); await boot(true); }
 
 // Accounts used on this device (names only; the sessions are HttpOnly cookies). Shared with the classic app.
 export type Acc = { login: string; name: string; token?: string };
@@ -99,6 +99,7 @@ const listeners: [string, (d: any) => void][] = [];
 export const on = (ev: string, f: (d: any) => void) => { listeners.push([ev, f]); };
 const readyHooks: (() => void)[] = [];
 export const onReady = (f: () => void) => { readyHooks.push(f); };
+export const setStatus = (s: Status) => { set((x) => ({ me: { ...x.me!, status: s } })); emit("set-status", s); };
 export const emit = (ev: string, d?: unknown) => { sock?.emit(ev, d); };
 
 function connect() {
@@ -107,6 +108,7 @@ function connect() {
   s.on("connect", () => s.emit("identify", { token: getBearer() || undefined }, () => {
     const again = get().everLive;
     set({ live: true, everLive: true });
+    tellAway(true);
     if (get().room) joinRoom(get().room);
     readyHooks.forEach((f) => f());
     flush();
@@ -117,7 +119,10 @@ function connect() {
 }
 addEventListener("online", () => { if (sock && !sock.connected) sock.connect(); });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { if (sock && !sock.connected) sock.connect(); maybeRead(); } });
-addEventListener("focus", () => maybeRead());
+addEventListener("focus", () => { tellAway(); maybeRead(); }); addEventListener("blur", () => tellAway()); document.addEventListener("visibilitychange", () => tellAway());
+// The server only skips the phone's notification for a chat somebody is really looking at.
+let away: boolean | null = null;
+function tellAway(force = false) { const v = document.hidden || !document.hasFocus(); if (force || v !== away) { away = v; sock?.emit("away", v); } }
 
 // ---------- the open chat ----------
 const patchRoom = (room: string, f: (r: Room) => Partial<Room>) => set((s) => (s.rooms[room] ? { rooms: { ...s.rooms, [room]: { ...s.rooms[room], ...f(s.rooms[room]) } } } : {}));
@@ -154,7 +159,7 @@ export async function openPath(path: string, key: string) {
 function firstUnread(r: Room, n: number) { if (!n) return 0; const theirs = r.msgs.filter((m) => m.fromLogin !== get().me?.login && !SYS.has(m.type)); const f = theirs[Math.max(0, theirs.length - n)]; const i = r.msgs.indexOf(f); return i > 0 ? r.msgs[i - 1].id : 0; }
 export const SYS = new Set(["call_started", "call_ended", "call_missed", "join", "leave"]);
 export function leaveRoom() { openSeq++; if (get().room) { patchRoom(get().room, () => ({ readTo: 0 })); set({ room: "" }); emit("leave"); } set({ roomError: null }); }
-export function reload() { const r = getRoute(); if (r.view === "chat") void openPath(r.key, r.key); }
+export function reload() { const r = get().room ? getUnder() : getRoute(); if (r.view === "chat") void openPath(r.key, r.key); }
 const withPending = (msgs: Msg[], room: string) => { const have = new Set(msgs.map((m) => m.id)); return [...msgs, ...[...outbox.values()].filter((o) => o.msg.room === room && !have.has(o.msg.id)).map((o) => o.msg)]; };
 
 const loadingRoom = new Set<string>();
@@ -176,7 +181,7 @@ let atBottom = true;
 export function setAtBottom(v: boolean) { atBottom = v; if (v) maybeRead(); }
 const readSent = new Map<string, number>();
 export function maybeRead() {
-  const r = get().rooms[get().room]; if (!r || document.hidden || !document.hasFocus() || !atBottom || r.newer || !get().live) return;
+  const r = get().rooms[get().room]; if (!r || document.hidden || !document.hasFocus() || !atBottom || r.newer || !get().live || getRoute().view !== "chat") return;
   const id = Math.max(0, ...r.msgs.map((m) => m.id || 0)); if (!id || (readSent.get(r.room) || 0) >= id) return;
   readSent.set(r.room, id); emit("read", { room: r.room, id }); patchChat(r.room, { unread: 0, mention: false });
 }
@@ -305,17 +310,18 @@ on("presence", ({ login, status }: { login: string; status: Status }) => set((s)
 })));
 on("profile-updated", ({ login }) => { set((s) => ({ ava: { ...s.ava, [login]: Date.now() } })); refresh(); });
 on("call-live", ({ room, count }) => patchChat(room, { call: count }));
-on("relations-changed", () => { refresh(); const r = getRoute(); if (r.view === "chat" && r.key.startsWith("/beta/dm/")) reload(); });
+on("relations-changed", () => { refresh(); const r = getUnder(); if (r.view === "chat" && r.key.startsWith("/beta/dm/")) reload(); });
 for (const ev of ["group-updated", "groups-changed", "group-deleted", "chats-changed", "group-invite", "pending-new", "pending-resolved"]) on(ev, () => refresh());
 on("group-updated", ({ id }) => { if (get().room === "@grp:" + id) reload(); set((s) => ({ ava: { ...s.ava, ["g" + id]: Date.now() } })); });
 on("notif", (n: Notif) => {
   set((s) => ({ alerts: s.alerts + 1, notifs: s.notifs ? [n, ...s.notifs] : null }));
-  if (["friend", "invite"].includes(n.kind) && get().me?.status !== "dnd" && !document.hidden) toast({ kind: "message", title: n.title, body: n.body, link: "/go/n/" + n.id, login: n.actor || undefined });
+  if (["friend", "invite", "feedback"].includes(n.kind) && get().me?.status !== "dnd" && !document.hidden) toast({ kind: "message", title: n.title, body: n.body, link: "/go/n/" + n.id, login: n.actor || undefined });
 });
 on("notif-read", async (w) => {
   set((s) => ({ notifs: s.notifs?.map((n) => (w.all || n.id === w.id || (w.room && n.room === w.room) || (w.actor && n.actor === w.actor && n.kind === "friend") ? { ...n, read: true } : n)) || null }));
   if (typeof w.unread === "number") set({ alerts: w.unread }); else refresh();
 });
+for (const ev of ["new-report", "admin-news"]) on(ev, () => { refresh(); dispatchEvent(new Event("dialog-admin-news")); });
 on("warning", () => refresh()); on("user-warning", () => refresh());
 on("force-logout", () => { signedOut(); void boot(true); });
 on("auth-error", (m) => { if (m === "Session expired") void boot(); });

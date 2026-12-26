@@ -10,6 +10,7 @@ import { joinCall } from "../call/engine";
 import type { Msg, Room, Status } from "../lib/types";
 import { Field } from "../bencho/Field";
 import { Avatar, confirm, Sheet, Spinner } from "../ui/ui";
+import { SkProfile } from "../ui/Skeleton";
 import { useSorted } from "./Sidebar";
 import { block } from "./Info";
 
@@ -46,7 +47,7 @@ function Fwd({ id }: { id: number }) {
   const to = async (room: string) => { setBusy(room); if (await forward(room, id)) { setDone((d) => [...d, room]); toast({ kind: "ok", title: t("forwarded_ok") }); } setBusy(""); };
   return <div className="chooser"><label className="find-in"><Search size={16} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("search")} aria-label={t("search")} /></label><div className="choose">{list.length ? list.map((c) => <button key={c.room} type="button" className="person" disabled={!!busy || done.includes(c.room)} onClick={() => to(c.room)}><Avatar login={c.login} group={c.id} channel={c.kind === "channel"} name={c.name} size={36} /><span><b>{c.name}</b></span>{busy === c.room ? <Spinner /> : done.includes(c.room) && <Check size={17} />}</button>) : <p className="dim">{t("nothing_found")}</p>}</div></div>;
 }
-const REASONS = ["harassment", "hate", "threats", "nsfw", "spam", "doxxing", "illegal", "impersonation", "selfharm", "other"];
+export const REASONS = ["harassment", "hate", "threats", "nsfw", "spam", "doxxing", "illegal", "impersonation", "selfharm", "other"];
 function Report({ d }: { d: Extract<D, { kind: "report" }> }) {
   const t = useT(), [reason, setReason] = useState(""), [text, setText] = useState("");
   const submit = async (e: FormEvent) => { e.preventDefault(); if (reason && await act(api("/api/report", { target: d.login, reason, description: text, room: d.room, messageId: d.m?.id, msgPreview: d.m && d.m.type !== "e2e" ? d.m.text.slice(0, 200) : "" }), t("report_sent"))) shut(); };
@@ -59,7 +60,7 @@ function Profile({ login }: { login: string }) {
   const t = useT(), [p, setP] = useState<Card | null>(null), [aw, setAw] = useState<Award[]>([]), [banner, setBanner] = useState(true), rel = useStore((s) => s.people), prefix = "/beta/dm/" + login;
   useEffect(() => { let on = true; api<Card>("/api/v2/profile/" + login).then((x) => on && setP(x), (e) => { if (on) { fail(e); shut(); } }); return () => { on = false; }; }, [login, rel]);
   useEffect(() => { let on = true; api<{ awards: Award[] }>("/api/awards/" + login).then((x) => on && setAw(x.awards || []), () => {}); return () => { on = false; }; }, [login]);
-  if (!p) return <div className="chat-load"><Spinner /></div>;
+  if (!p) return <SkProfile />;
   const friend = (action: string, ok?: Key) => act(api("/api/friend", { target: login, action }), ok && t(ok)), r = p.relation;
   return (
     <div className="prof">

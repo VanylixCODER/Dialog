@@ -28,7 +28,7 @@ import { dirname, join } from "path";
 import { readFileSync, existsSync, mkdirSync, writeFileSync } from "fs";
 import { statfs, readdir } from "fs/promises";
 import { exec } from "child_process";
-import { networkInterfaces, totalmem, freemem, loadavg, uptime as osUptime } from "os";
+import { networkInterfaces, totalmem, freemem, loadavg, availableParallelism, uptime as osUptime } from "os";
 import crypto from "crypto";
 import { lookup as dnsLookup } from "dns";
 import { promisify } from "util";
@@ -163,17 +163,28 @@ async function sendPush(login, payload) {
     const st = userStatus.has(login) ? userStatus.get(login) : await getStatus(login);
     if (st === "dnd") return;
   } catch {}
-  // Web Push (browser / desktop) — VAPID.
+  // The desktop apps have no push service: their page hands this to the shell (see desktop/README.md).
+  // Same rules as every other push, because they were applied above.
+  notifyUser(login, "push", payload);
+  // Web Push (browsers) — VAPID.
   if (pushOn) {
     let subs = [];
     try { subs = await getPushSubs(login); } catch { subs = []; }
     const body = JSON.stringify(payload);
     await Promise.all(subs.map((s) =>
-      webpush.sendNotification(s, body).catch((e) => { if (e.statusCode === 404 || e.statusCode === 410) deletePushSub(s.endpoint).catch(() => {}); })
+      webpush.sendNotification(s, body, payload.kind === "call" ? { TTL: 45, urgency: "high" } : { TTL: 3 * 86400 }).catch((e) => { if (e.statusCode === 404 || e.statusCode === 410) deletePushSub(s.endpoint).catch(() => {}); })
     ));
   }
   // FCM (native Android app) — the WebView can't receive Web Push.
+  if (payload.kind === "msg" && payload.room) { if (!pushedRooms.has(login)) pushedRooms.set(login, new Set()); pushedRooms.get(login).add(payload.room); }
   sendFcm(login, payload).catch(() => {});
+}
+// Chats with a notification possibly still showing on a phone. Read somewhere else → take it down.
+const pushedRooms = new Map();
+function clearPushed(login, room) {
+  const s = pushedRooms.get(login); if (!s || !s.delete(room)) return;
+  if (!s.size) pushedRooms.delete(login);
+  sendFcm(login, { kind: "read", room }).catch(() => {});
 }
 
 // ---------- FCM (Firebase Cloud Messaging, HTTP v1) ----------
@@ -235,8 +246,10 @@ async function sendFcm(login, payload) {
   await Promise.all(tokens.map((tk) => fetch(url, {
     method: "POST", headers: { Authorization: "Bearer " + at, "Content-Type": "application/json" },
     body: JSON.stringify({ message: {
-      token: tk, android: { priority: "high" },
-      data: { kind: String(payload.kind || ""), title: String(payload.title || "Dialog"), body: String(payload.body || ""), room: String(payload.room || ""), icon: String(payload.icon || ""), link: String(payload.link || "") },
+      // A ring that arrives late is worse than none: it expires with the call.
+      token: tk, android: { priority: payload.kind === "read" ? "normal" : "high", ttl: /^call/.test(payload.kind) ? "45s" : payload.kind === "read" ? "3600s" : "259200s" },
+      data: { kind: String(payload.kind || ""), title: String(payload.title || "Dialog"), body: String(payload.body || ""), room: String(payload.room || ""), icon: String(payload.icon || ""), link: String(payload.link || ""),
+        sender: String(payload.sender || ""), group: String(payload.group || ""), at: String(Date.now()) },
     } }),
   }).then((r) => { if (r.status === 404 || r.status === 400) deleteFcmToken(tk).catch(() => {}); }).catch(() => {})));
 }
@@ -2343,6 +2356,7 @@ async function deliverMessage({ room, fromLogin, name, from, type, text, media, 
   const mentions = payload.type === "e2e" ? new Set() : resolveMentions(payload.text, recips, fromLogin, room);
   // Groups: being replied to is worth an alert. In a DM every message already is one.
   const repliedTo = !dmTo && payload.replyTo ? payload.replyLogin : null;
+  const group = dmTo ? "" : ((await getGroup(room.slice(5)).catch(() => null)) || {}).name || "";
   for (const login of recips) {
     if (login === fromLogin) continue;
     const mentioned = mentions.has(login);
@@ -2354,7 +2368,7 @@ async function deliverMessage({ room, fromLogin, name, from, type, text, media, 
       alertUser(login, { kind: mentioned ? "mention" : "reply", actor: fromLogin, room, messageId: payload.id, title: name, body: preview, link });
     }
     // A mention pushes even if the recipient is elsewhere; normal msgs push only when not in the room.
-    if (mentioned || !isUserInRoom(login, room)) sendPush(login, { kind: "msg", mention: mentioned, title: name, body: (mentioned ? "@ " : "") + preview, room, link, icon: `${APP_ORIGIN}/api/avatar/${fromLogin}` });
+    if (mentioned || !isLooking(login, room)) sendPush(login, { kind: "msg", mention: mentioned, title: group ? `${name} · ${group}` : name, sender: name, group, body: (mentioned ? "@ " : "") + preview, room, link, icon: `${APP_ORIGIN}/api/avatar/${fromLogin}` });
   }
   maybeDeliverToBots(room, payload).catch((e) => console.error("bot fanout", e.message));
   return payload;
@@ -2472,6 +2486,9 @@ const getPeers = (room) => { if (!rooms.has(room)) rooms.set(room, new Map()); r
 function addUserSocket(login, id) { if (!userSockets.has(login)) userSockets.set(login, new Set()); userSockets.get(login).add(id); }
 function removeUserSocket(login, id) { const s = userSockets.get(login); if (s) { s.delete(id); if (!s.size) userSockets.delete(login); } }
 function isUserInRoom(login, room) { const ids = userSockets.get(login); if (!ids) return false; for (const id of ids) if (socketRoom.get(id) === room) return true; return false; }
+// Has the chat open AND in front of them. A chat left open on a PC nobody is at must not keep the
+// phone quiet. Clients report it ("away"); one that never does counts as looking, as before.
+function isLooking(login, room) { for (const id of userSockets.get(login) || []) if (socketRoom.get(id) === room && !(io.sockets.sockets.get(id) || {})._away) return true; return false; }
 function notifyUser(login, event, data) { const ids = userSockets.get(login); if (ids) for (const id of ids) io.to(id).emit(event, data); }
 function dmPartner(room, me) { if (!room.startsWith("@dm:")) return null; return room.slice(4).split("~").find((p) => p !== me) || null; }
 
@@ -2633,6 +2650,7 @@ io.on("connection", (socket) => {
   if (ipIsBanned(sockIp)) { socket.emit("banned", { ip: true }); socket.disconnect(true); return; }
   socket.emit("server-info", { region: SERVER_REGION });
 
+  socket.on("away", (v) => { socket._away = v === true; });
   socket.on("latency", (cb) => { if (typeof cb === "function") cb(Date.now()); });
 
   socket.on("identify", async ({ token } = {}, ack) => {
@@ -2860,7 +2878,7 @@ io.on("connection", (socket) => {
     applyWatermarkBump(currentRoom, [userLogin], { seen: id, delivered: id }).catch((e) => console.error("seen bump", e.message));
     // Read here = read everywhere: alerts about this chat are done, other devices drop the badge.
     const room = currentRoom, me = userLogin;
-    readNotifications(me, { room, upTo: id }).then((n) => { notifyUser(me, "read", { room, id }); if (n) notifyUser(me, "notif-read", { room }); }).catch(() => {});
+    readNotifications(me, { room, upTo: id }).then((n) => { clearPushed(me, room); notifyUser(me, "read", { room, id }); if (n) notifyUser(me, "notif-read", { room }); }).catch(() => {});
   });
 
   socket.on("msg-delete", async ({ id }) => {
@@ -3636,6 +3654,11 @@ mountV2(app, io, {
   authUser, sessionToken, notifyUser, isUserInRoom, effectiveStatus, canAccessRoom, postGate, mayReach, forwardOf, deliverMessage, deliverToOnline,
   applyWatermarkBump, getRoomWatermarkSnapshot, callStatePayload, prefsFor, spamReason, canFriendRequest, safeMedia, saveSystemMessage,
   savePushPrefs: async (login, p) => { await setPushPrefs(login, p); pushPrefs.set(login, p); }, parseCookies, appendCookie, isAdmin: auth.isAdmin,
+  adminLogins: auth.ADMIN_LOGINS, onlineLogins: () => userSockets, clearPushed, alertUser,
+  sysInfo: async () => {
+    let disk = null; try { const s = await statfs("/"); disk = { total: s.blocks * s.bsize, free: s.bavail * s.bsize }; } catch {}
+    return { mem: { total: totalmem(), free: freemem(), rss: process.memoryUsage().rss }, disk, load: loadavg(), cores: availableParallelism(), uptime: osUptime(), procUptime: process.uptime(), push: pushOn, fcm: fcmOn, mail: mailEnabled() };
+  },
   UPLOAD_DIR, UPLOAD_TYPES, MIME_EXT, MAX_FILE_BYTES, vapidPublic: pushOn ? VAPID_PUBLIC : "",
 });
 

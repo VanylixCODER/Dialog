@@ -4,7 +4,7 @@ export type Chat = { room: string; link: string; kind: "dm" | "group" | "channel
 export type Person = { login: string; name: string; bot?: boolean; status?: Status };
 export type Invite = { id: number; groupId: string; name: string; channel: boolean; from: string; fromName: string };
 export type People = { friends: Person[]; incoming: Person[]; sent: Person[]; blocked: Person[]; invites: Invite[] };
-export type Notif = { id: number; kind: "mention" | "reply" | "call" | "friend" | "invite"; actor: string | null; room: string | null; messageId: number | null; title: string; body: string; link: string; at: number; read: boolean };
+export type Notif = { id: number; kind: "mention" | "reply" | "call" | "friend" | "invite" | "feedback"; actor: string | null; room: string | null; messageId: number | null; title: string; body: string; link: string; at: number; read: boolean };
 export type Msg = {
   id: number; localId?: string; room: string; fromLogin: string; name: string; ts: number; type: string; text: string; media?: string | null; mediaName?: string | null; mediaSize?: number | null;
   reactions?: Record<string, string[]>; edited?: boolean; replyTo?: number | null; replyName?: string | null; replyType?: string | null; replyText?: string | null; fwdFrom?: string | null; fwdName?: string | null;

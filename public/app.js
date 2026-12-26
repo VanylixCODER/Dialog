@@ -1475,6 +1475,7 @@ function scheduleChatList() {
 }
 function renderChatList(filter = "") {
   if (_chatListRaf) { cancelAnimationFrame(_chatListRaf); _chatListRaf = 0; }
+  if (window.dialogDesktop && window.dialogDesktop.badge) { let n = 0; for (const c of chats.values()) if (!isMuted(c.key)) n += c.unread || 0; window.dialogDesktop.badge(n); }
   const ul = $("chatList"); ul.innerHTML = ""; filter = filter.toLowerCase();
   for (const c of chats.values()) if (c.type === "dm") repairDM(c);
   const oi = (k) => { const i = chatOrder.indexOf(k); return i === -1 ? 1e9 : i; };
@@ -7598,6 +7599,7 @@ function ntVibrate(ms) { if (NT.vibrate && !ntQuietNow() && navigator.vibrate) t
 function ntToast(text, room, o) { if (NT.toast && !ntQuietNow()) notify(text, room, o); }
 // System notification, only when Dialog isn't the window being looked at.
 function ntDesktop(title, body, room) {
+  if (window.dialogDesktop && window.dialogDesktop.notify) { if (!room) window.dialogDesktop.test(); return; }   // the app shows its own, from the server's pushes
   if (!NT.desktop || ntQuietNow() || document.visibilityState === "visible") return;
   try {
     if (!("Notification" in window) || Notification.permission !== "granted") return;
@@ -8511,8 +8513,25 @@ window.addEventListener("load", () => {
   };
   setTimeout(go, 400);
 });
-// Desktop app: clicking a notification focuses the window and asks the page to open that chat.
-if (window.dialogDesktop && window.dialogDesktop.onNavigateChat) window.dialogDesktop.onNavigateChat((room) => { if (room) openRoomByKey(room); });
+// The apps ask the page to open what a notification pointed at.
+window.__dialogOpen = (link, room) => { if (room) openRoomByKey(room); else if (/^\/go\//.test(link || "") && link !== "/go/") location.href = link; };
+// Desktop app: it has no push service, so the page passes on what the server decided is worth a
+// notification (mutes, quiet hours and do-not-disturb are already applied there).
+const SHELL = window.dialogDesktop && window.dialogDesktop.notify ? window.dialogDesktop : null;
+if (SHELL) {
+  socket.on("push", (p) => SHELL.notify(p));
+  socket.on("read", ({ room } = {}) => { if (room) SHELL.clear(room); });
+  socket.on("call-cancelled", ({ room } = {}) => { if (room) SHELL.clearRing(room); });
+  SHELL.onLink((link, room) => window.__dialogOpen(link, room));
+} else if (window.dialogDesktop && window.dialogDesktop.onNavigateChat) window.dialogDesktop.onNavigateChat((room) => { if (room) openRoomByKey(room); });
+// A chat left open on a computer nobody is at must not keep the phone quiet.
+{
+  let away = null;
+  const tell = (force) => { const v = document.hidden || !document.hasFocus(); if (force || v !== away) { away = v; socket.emit("away", v); } };
+  socket.on("connect", () => tell(true));
+  for (const ev of ["focus", "blur"]) window.addEventListener(ev, () => tell());
+  document.addEventListener("visibilitychange", () => tell());
+}
 
 // ---------- Соединение ----------
 let connEl;

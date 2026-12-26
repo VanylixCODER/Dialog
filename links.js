@@ -7,6 +7,7 @@
 //               /go/people[/requests]   friends, requests
 //               /go/alerts              the notification list
 //               /go/settings[/<tab>]
+//               /go/admin[/<tab>]       admins only; the pages behind it check again
 //               /go/n/<id>              a stored notification: marks it read, then redirects
 //
 // /go/… is what notifications, pushes and copied links carry. It redirects to whichever client
@@ -15,7 +16,8 @@
 
 export const LOGIN_RE = /^[a-z0-9_]{3,24}$/;
 const GROUP_RE = /^\d{1,18}$/;
-export const SETTINGS_TABS = ["profile", "account", "look", "sound", "notifications", "privacy", "devices"];
+export const SETTINGS_TABS = ["general", "feedback", "profile", "account", "look", "sound", "notifications", "privacy", "devices"];
+export const ADMIN_TABS = ["reports", "feedback", "users", "system"];
 
 export const dmRoom = (a, b) => "@dm:" + [a, b].sort().join("~");
 export const groupRoom = (id) => "@grp:" + id;
@@ -63,6 +65,7 @@ export function parseLink(path, viewer) {
   if (kind === "people" && !sub && (!id || id === "requests")) return { kind: "people", tab: id || "" };
   if (kind === "alerts" && !id) return { kind: "alerts" };
   if (kind === "settings" && !sub && (!id || SETTINGS_TABS.includes(id))) return { kind: "settings", tab: id || "" };
+  if (kind === "admin" && !sub && (!id || ADMIN_TABS.includes(id))) return { kind: "admin", tab: id || "" };
   return null;
 }
 
@@ -75,6 +78,7 @@ export function toBeta(t) {
     case "group": return "/beta/g/" + t.id + (t.call ? "/call" : "") + q;
     case "people": return "/beta/people" + (t.tab ? "/" + t.tab : "");
     case "alerts": return "/beta/alerts";
+    case "admin": return "/beta/admin" + (t.tab ? "/" + t.tab : "");
     case "settings": return "/beta/settings" + (t.tab ? "/" + t.tab : "");
     default: return "/beta";
   }

@@ -452,6 +452,23 @@ export async function initSchema() {
     KEY idx_notif_login (login, id),
     KEY idx_notif_unread (login, read_at)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`);
+  // Ideas, problems and questions people send from Settings → Feedback.
+  await pool.query(`CREATE TABLE IF NOT EXISTS feedback (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    login VARCHAR(24) NOT NULL,
+    kind VARCHAR(12) NOT NULL,
+    text VARCHAR(4000) NOT NULL,
+    media VARCHAR(190) NULL,
+    client VARCHAR(300) NOT NULL DEFAULT '',
+    status VARCHAR(12) NOT NULL DEFAULT 'new',
+    reply VARCHAR(2000) NULL,
+    handled_by VARCHAR(24) NULL,
+    created_at BIGINT NOT NULL,
+    updated_at BIGINT NOT NULL,
+    KEY idx_feedback_status (status, id),
+    KEY idx_feedback_login (login, id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`);
+  try { await pool.query("CREATE INDEX idx_messages_ts ON messages (ts)"); } catch {}   // messages per day, admin overview
 }
 
 // ---------- Пользователи / профиль ----------
@@ -1051,7 +1068,8 @@ export async function countUserThemes(owner) { const r = await query("SELECT COU
 export async function countPublished(owner) { const r = await query("SELECT COUNT(*) n FROM themes WHERE owner=? AND published=1", [owner]); return Number(r[0].n); }
 export async function saveTheme(owner, { id, name, tokens }) {
   const now = Date.now();
-  const json = JSON.stringify(tokens || {}).slice(0, 60000);
+  const json = JSON.stringify(tokens || {});
+  if (json.length > 60000) return { error: "theme_too_big" };   // cutting it short would save a broken theme
   name = String(name || "Untitled").slice(0, 48);
   if (id) {
     const cur = await getTheme(id);
@@ -1740,4 +1758,66 @@ export async function readNotifications(login, what = {}) {
 }
 export async function pruneNotifications() {
   await execute("DELETE FROM notifications WHERE created_at < ?", [Date.now() - 60 * 86400000]);
+}
+
+// ---------- feedback ----------
+const FB_COLS = "f.id, f.login, f.kind, f.text, f.media, f.client, f.status, f.reply, f.handled_by AS handledBy, f.created_at AS at, f.updated_at AS updatedAt";
+const fbRow = (r) => ({ ...r, id: Number(r.id), at: Number(r.at), updatedAt: Number(r.updatedAt) });
+export async function addFeedback({ login, kind, text, media, client }) {
+  const at = Date.now();
+  return (await execute("INSERT INTO feedback (login, kind, text, media, client, created_at, updated_at) VALUES (?,?,?,?,?,?,?)", [login, kind, text, media || null, client || "", at, at])).insertId;
+}
+export async function feedbackSince(login, since) { return Number((await query("SELECT COUNT(*) n FROM feedback WHERE login=? AND created_at>?", [login, since]))[0].n); }
+export async function feedbackOf(login) { return (await query("SELECT id, kind, text, status, reply, created_at AS at FROM feedback WHERE login=? ORDER BY id DESC LIMIT 20", [login])).map((r) => ({ ...r, id: Number(r.id), at: Number(r.at) })); }
+export async function getFeedback(id) { const r = await query(`SELECT ${FB_COLS} FROM feedback f WHERE f.id=?`, [Number(id) || 0]); return r[0] ? fbRow(r[0]) : null; }
+export async function setFeedback(id, { status, reply, by }) { await execute("UPDATE feedback SET status=?, reply=?, handled_by=?, updated_at=? WHERE id=?", [status, reply || null, by, Date.now(), id]); }
+
+// ---------- admin panel: lists with filters, search and paging done by the database ----------
+const likeOf = (q) => "%" + String(q).toLowerCase().replace(/[\\%_]/g, "\\$&") + "%";
+const countsBy = async (table) => Object.fromEntries((await query(`SELECT status, COUNT(*) n FROM ${table} GROUP BY status`)).map((r) => [r.status, Number(r.n)]));
+export async function adminFeedback({ status, kind, q, sort, offset = 0, limit = 40 }) {
+  const where = [], args = [];
+  if (status) { where.push("f.status=?"); args.push(status); }
+  if (kind) { where.push("f.kind=?"); args.push(kind); }
+  if (q) { const l = likeOf(q); where.push("(LOWER(f.text) LIKE ? OR f.login LIKE ? OR LOWER(u.name) LIKE ? OR CAST(f.id AS CHAR)=?)"); args.push(l, l, l, q); }
+  const items = (await query(`SELECT ${FB_COLS}, u.name FROM feedback f LEFT JOIN users u ON u.login=f.login ${where.length ? "WHERE " + where.join(" AND ") : ""} ORDER BY f.id ${sort === "old" ? "ASC" : "DESC"} LIMIT ? OFFSET ?`, [...args, limit + 1, offset])).map(fbRow);
+  return { items: items.slice(0, limit), more: items.length > limit, counts: await countsBy("feedback") };
+}
+export async function adminReports({ status, reason, q, sort, offset = 0, limit = 40 }) {
+  const where = [], args = [];
+  if (status) { where.push("r.status=?"); args.push(status); }
+  if (reason) { where.push("r.reason=?"); args.push(reason); }
+  if (q) { const l = likeOf(q); where.push("(r.target LIKE ? OR r.reporter LIKE ? OR LOWER(t.name) LIKE ? OR LOWER(COALESCE(r.description,'')) LIKE ? OR LOWER(COALESCE(r.msg_preview,'')) LIKE ? OR CAST(r.id AS CHAR)=?)"); args.push(l, l, l, l, l, q); }
+  const items = (await query(
+    `SELECT r.*, t.name AS targetName, t.banned AS targetBanned, p.name AS reporterName, (SELECT COUNT(*) FROM reports x WHERE x.target=r.target) AS total
+     FROM reports r LEFT JOIN users t ON t.login=r.target LEFT JOIN users p ON p.login=r.reporter ${where.length ? "WHERE " + where.join(" AND ") : ""}
+     ORDER BY ${sort === "most" ? "total DESC, r.id DESC" : sort === "old" ? "r.id ASC" : "r.id DESC"} LIMIT ? OFFSET ?`, [...args, limit + 1, offset]))
+    .map((r) => ({ id: Number(r.id), reporter: r.reporter, reporterName: r.reporterName, target: r.target, targetName: r.targetName, targetBanned: !!r.targetBanned, total: Number(r.total), room: r.room, messageId: Number(r.message_id) || 0, preview: r.msg_preview || "",
+      reason: r.reason, text: r.description || "", status: r.status, resolution: r.resolution, by: r.resolved_by, at: Number(r.created_at), resolvedAt: Number(r.resolved_at) || 0, banUntil: Number(r.ban_until) || 0 }));
+  const reasons = Object.fromEntries((await query("SELECT reason, COUNT(*) n FROM reports WHERE status='pending' GROUP BY reason")).map((r) => [r.reason, Number(r.n)]));
+  return { items: items.slice(0, limit), more: items.length > limit, counts: await countsBy("reports"), reasons };
+}
+export async function adminUsers({ filter, q, online = [], admins = [], offset = 0, limit = 50 }) {
+  const where = ["u.is_bot=?"], args = [filter === "bots" ? 1 : 0];
+  if (filter === "banned") where.push("u.banned=1");
+  if (filter === "unstable") where.push("u.report_reason IS NOT NULL");
+  if (filter === "unverified") where.push("u.email_verified=0");
+  if (filter === "online" || filter === "admins") { const l = filter === "online" ? online : admins; if (!l.length) return { items: [], more: false }; where.push("u.login IN (?)"); args.push(l); }
+  if (q) { const l = likeOf(q); where.push("(u.login LIKE ? OR LOWER(u.name) LIKE ? OR LOWER(COALESCE(u.email,'')) LIKE ? OR u.last_ip LIKE ?)"); args.push(l, l, l, l); }
+  const items = (await query(
+    `SELECT u.login, u.name, u.email, u.email_verified, u.banned, u.last_ip, u.report_reason, UNIX_TIMESTAMP(u.created_at) AS since,
+       (SELECT MAX(last_seen) FROM sessions s WHERE s.login=u.login) AS seen, (SELECT COUNT(*) FROM reports r WHERE r.target=u.login) AS reports
+     FROM users u WHERE ${where.join(" AND ")} ORDER BY ${q ? "(u.login=?) DESC, " : ""}u.created_at DESC LIMIT ? OFFSET ?`, [...args, ...(q ? [q] : []), limit + 1, offset]))
+    .map((u) => ({ login: u.login, name: u.name, email: u.email || "", verified: !!u.email_verified, banned: !!u.banned, ip: u.last_ip || "", unstable: u.report_reason || "", since: Number(u.since) * 1000, seen: Number(u.seen) || 0, reports: Number(u.reports) }));
+  return { items: items.slice(0, limit), more: items.length > limit };
+}
+// Per-day counts for the last `days` days (UTC), oldest first, zeros included.
+export async function adminTrends(days = 14) {
+  const DAY = 86400000, first = Math.floor(Date.now() / DAY) - days + 1;
+  const [users, msgs, reps] = await Promise.all([
+    query("SELECT FLOOR(UNIX_TIMESTAMP(created_at)/86400) d, COUNT(*) n FROM users WHERE is_bot=0 AND created_at>=FROM_UNIXTIME(?) GROUP BY d", [first * 86400]),
+    query("SELECT FLOOR(ts/86400000) d, COUNT(*) n FROM messages WHERE ts>=? GROUP BY d", [first * DAY]),
+    query("SELECT FLOOR(created_at/86400000) d, COUNT(*) n FROM reports WHERE created_at>=? GROUP BY d", [first * DAY])]);
+  const line = (rows) => { const m = new Map(rows.map((r) => [Number(r.d), Number(r.n)])); return Array.from({ length: days }, (_, i) => m.get(first + i) || 0); };
+  return { from: first * DAY, users: line(users), messages: line(msgs), reports: line(reps) };
 }

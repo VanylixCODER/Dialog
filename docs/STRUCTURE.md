@@ -41,7 +41,7 @@ React + TypeScript app served at `/beta`. Layout, build, tests and languages: `b
 
 | Path | Responsibility |
 |---|---|
-| `desktop/` | Electron wrapper that loads the hosted URL. `src/main.js` (windows, tray, updater), `src/preload.js` (the page ↔ shell bridge), `src/loader/` (terminal boot splash). **Holds the desktop version in `package.json`.** |
+| `desktop/` | Electron wrapper that loads the hosted URL. `src/main.js` (window, themed title bar in `src/titlebar/`, tray, updater), `src/preload.js` (the page ↔ shell bridge), `src/notify.js`, `src/links.js` (what opens in the browser), `src/loader/` (terminal boot splash). **Holds the desktop version in `package.json`.** |
 | `android/` | Native WebView wrapper. `MainActivity.kt`, `WebAppInterface.kt` (the JS bridge), `BootLoader.kt` + `res/layout/loader.xml` (terminal boot screen). **Holds `versionCode` / `versionName` in `app/build.gradle.kts`.** |
 
 ## Infrastructure

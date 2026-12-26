@@ -14,6 +14,8 @@ const { dialog, app, BrowserWindow } = require("electron");
 
 let autoUpdater = null;
 let getMainWindow = () => null;
+let onReady = () => {};
+let ready = false; // downloaded, waiting for a restart
 let listenersReady = false;
 let manualCheck = false; // true when the current check came from the tray
 let downloading = false;
@@ -88,21 +90,18 @@ function registerListeners(u) {
     }
   });
 
+  // No pop-up in the middle of a chat: the title bar and the tray offer the restart, and quitting
+  // installs it anyway. (macOS has no title bar of ours, so it asks.)
   u.on("update-downloaded", async (info) => {
     downloading = false;
+    ready = true;
+    onReady(info.version);
+    if (process.platform !== "darwin") return;
     const { response } = await box({
-      type: "info",
-      title: "Update ready",
-      message: `Dialog ${info.version} has been downloaded.`,
-      detail: "Restart now to finish updating.",
-      buttons: ["Restart now", "Later"],
-      defaultId: 0,
-      cancelId: 1
+      type: "info", title: "Update ready", message: `Dialog ${info.version} has been downloaded.`,
+      detail: "Restart now to finish updating.", buttons: ["Restart now", "Later"], defaultId: 0, cancelId: 1
     });
-    if (response === 0) {
-      app.isQuitting = true;
-      setImmediate(() => u.quitAndInstall());
-    }
+    if (response === 0) install();
   });
 
   u.on("error", (err) => {
@@ -120,10 +119,17 @@ function registerListeners(u) {
   });
 }
 
-// ctx.getMainWindow lets dialogs attach to the main window.
-function setupAutoUpdate(ctx) {
-  if (ctx && ctx.getMainWindow) getMainWindow = ctx.getMainWindow;
-  if (SELF_UPDATE_OFF) return;
+function install() {
+  if (!ready || !autoUpdater) return;
+  app.isQuitting = true;
+  setImmediate(() => autoUpdater.quitAndInstall());
+}
+
+// ctx: getMainWindow (dialogs attach to it), auto (check by itself), onReady(version).
+function setup(ctx) {
+  getMainWindow = ctx.getMainWindow;
+  onReady = ctx.onReady;
+  if (!ctx.auto || SELF_UPDATE_OFF) return;
   const u = load();
   if (!u) return;
   registerListeners(u);
@@ -133,11 +139,8 @@ function setupAutoUpdate(ctx) {
   setInterval(() => run(false), 6 * 60 * 60 * 1000);
 }
 
-// Manual check from the tray.
-function checkNow(ctx) {
-  if (ctx && ctx.getMainWindow) getMainWindow = ctx.getMainWindow;
-  run(true);
-}
+// Asked for by hand: the tray, or Settings in the app.
+const checkNow = () => run(true);
 
 function run(manual) {
   if (SELF_UPDATE_OFF) {
@@ -211,4 +214,4 @@ function run(manual) {
   });
 }
 
-module.exports = { setupAutoUpdate, checkNow };
+module.exports = { setup, checkNow, install };

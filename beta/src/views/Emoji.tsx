@@ -11,6 +11,7 @@ const load = () => (set ||= new Promise((ok) => { const s = document.createEleme
 const recent = (): string[] => { try { return JSON.parse(localStorage.getItem("dialog_beta_emoji") || "[]"); } catch { return []; } };
 const DEF = ["👍", "❤️", "😂", "🔥", "🎉", "😮", "😢", "🙏"];
 
+const GIFSK = [110, 76, 92, 130, 84, 104, 72, 118].map((h, i) => <i key={i} className="sk" style={{ height: h, display: "block", marginBottom: 6 }} />);
 export function EmojiGrid({ onPick }: { onPick: (e: string) => void }) {
   const [all, setAll] = useState<Record<string, string[]> | null>(null), box = useRef<HTMLDivElement>(null), first = useMemo(() => [...recent(), ...DEF.filter((e) => !recent().includes(e))].slice(0, 24), []);
   useEffect(() => { void load().then(setAll); }, []);
@@ -41,7 +42,7 @@ function Gifs({ onPick }: { onPick: (u: string) => void }) {
   const get = async (offset: number) => { const r = await api<{ results: G[]; nokey?: boolean }>(`/api/gif?q=${encodeURIComponent(q.trim())}&offset=${offset}`); setOff(!!r.nokey); more.current = r.results.length > 0; return r.results; };
   useEffect(() => { let live = true; setList(null); const i = setTimeout(() => get(0).then((r) => live && setList(r), () => live && setList([])), q ? 300 : 0); return () => { live = false; clearTimeout(i); }; }, [q]);
   const scroll = async (e: React.UIEvent<HTMLDivElement>) => { const b = e.currentTarget; if (busy.current || !more.current || !list || b.scrollHeight - b.scrollTop - b.clientHeight > 300) return; busy.current = true; try { const r = await get(list.length); setList((l) => [...(l || []), ...r]); } catch { /* scroll again */ } finally { busy.current = false; } };
-  return <div className="gifs"><input className="plain" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("search")} aria-label={t("gifs")} /><div className="gif-box" onScroll={scroll}>{!list ? <Spinner /> : list.length ? list.map((g, i) => <button key={g.url + i} type="button" onClick={() => onPick(g.url)}><img src={g.preview} alt="GIF" loading="lazy" /></button>) : <Empty title={t(off ? "gifs_off" : "no_gifs")} />}</div></div>;
+  return <div className="gifs"><input className="plain" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("search")} aria-label={t("gifs")} /><div className="gif-box" onScroll={scroll}>{!list ? GIFSK : list.length ? list.map((g, i) => <button key={g.url + i} type="button" onClick={() => onPick(g.url)}><img src={g.preview} alt="GIF" loading="lazy" /></button>) : <Empty title={t(off ? "gifs_off" : "no_gifs")} />}</div></div>;
 }
 
 type S = { id?: number; name: string | null; media: string };
@@ -56,7 +57,7 @@ function Stickers({ onPick }: { onPick: (m: string, n: string) => void }) {
   useEffect(() => { void get(); }, []);
   const add = async (f?: File) => { if (!f) return; setBusy(true); try { await api("/api/stickers", { name: f.name.replace(/\.[^.]+$/, ""), media: await shrink(f) }); await get(); } catch (e) { fail(e instanceof ApiError ? e : new ApiError("bad_image", 0, null)); } finally { setBusy(false); } };
   const drop = async (s: S, mine: boolean) => { if (await confirm(tr("remove") + "?", tr("remove"))) { await act(mine ? api(`/api/stickers/${s.id}`, undefined, "DELETE") : api("/api/stickers/fav", { media: s.media, on: false })); void get(); } };
-  if (!d) return <div className="gif-box"><Spinner /></div>;
+  if (!d) return <div className="stk-box">{Array.from({ length: 12 }, (_, i) => <i key={i} className="sk" style={{ aspectRatio: 1 }} />)}</div>;
   const one = (s: S, mine: boolean) => <button key={(mine ? "m" : "f") + s.media} type="button" title={s.name || ""} onClick={() => onPick(s.media, s.name || "")} onContextMenu={(e) => { e.preventDefault(); void drop(s, mine); }}><img src={s.media} alt={s.name || t("sticker")} loading="lazy" />{!mine && <Star size={11} />}</button>;
   return <div className="stk-box"><button type="button" className={cx("stk-add")} disabled={busy} onClick={() => file.current?.click()} aria-label={t("add_sticker")}>{busy ? <Spinner /> : <Plus size={24} />}</button><input ref={file} type="file" hidden accept="image/png,image/webp,image/jpeg,image/gif" onChange={(e) => { void add(e.target.files?.[0]); e.target.value = ""; }} />{d.mine.map((s) => one(s, true))}{d.favs.map((s) => one(s, false))}{!d.mine.length && !d.favs.length && <p className="dim">{t("no_stickers")}</p>}</div>;
 }

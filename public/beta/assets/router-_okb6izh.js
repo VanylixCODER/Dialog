@@ -1,0 +1,1 @@
+export{t as back,a as openLink}from"./router-802n7zbV.js";

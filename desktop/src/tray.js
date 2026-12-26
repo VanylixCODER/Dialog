@@ -2,6 +2,7 @@
 
 const { Tray, Menu, app, nativeImage } = require("electron");
 const path = require("path");
+const { t } = require("./text");
 
 let tray = null;
 let ctx = null;
@@ -9,7 +10,8 @@ let state = {
   connectivity: "connecting", // offline | connecting | authenticating | online
   presence: "online", // online | dnd | invisible
   unread: 0,
-  muted: false
+  muted: false,
+  update: false // a new version is downloaded and waiting
 };
 
 function iconPath(name) {
@@ -38,74 +40,25 @@ function buildMenu() {
   const win = ctx.getMainWindow && ctx.getMainWindow();
   const visible = !!(win && win.isVisible());
 
-  return Menu.buildFromTemplate([
-    {
-      label: state.unread > 0 ? `Dialog — ${state.unread} unread` : "Dialog",
-      enabled: false
-    },
+  const items = [
+    { label: state.unread > 0 ? `Dialog — ${state.unread} ${t("unread")}` : "Dialog", enabled: false },
     { type: "separator" },
-    {
-      label: visible ? "Hide window" : "Open Dialog",
-      click: () => {
-        if (visible) win.hide();
-        else ctx.onOpen();
-      }
-    },
-    {
-      label: "Status",
-      submenu: [
-        radio("Online", "online"),
-        radio("Do Not Disturb", "dnd"),
-        radio("Invisible", "invisible")
-      ]
-    },
-    {
-      label: "Mute notifications",
-      type: "checkbox",
-      checked: state.muted,
-      click: (item) => {
-        state.muted = item.checked;
-        if (win) win.webContents.send("set-muted", state.muted);
-      }
-    },
+    { label: visible ? t("hide") : t("open"), click: () => { if (visible) win.hide(); else ctx.onOpen(); } },
+    { label: t("status"), submenu: [radio("online"), radio("dnd"), radio("invisible")] },
+    // The same two switches as in Settings → Notifications.
+    { label: t("mute"), type: "checkbox", checked: state.muted, click: (item) => ctx.onMute(item.checked) },
+    { label: t("startup"), type: "checkbox", checked: ctx.startup(), click: (item) => { ctx.onStartup(item.checked); refresh(); } },
     { type: "separator" },
-    {
-      label: "Start at login",
-      type: "checkbox",
-      checked: app.getLoginItemSettings().openAtLogin,
-      click: (item) => {
-        app.setLoginItemSettings({ openAtLogin: item.checked });
-      }
-    },
-    {
-      label: "Reload Dialog",
-      click: () => { if (ctx.onReload) ctx.onReload(); }
-    },
-    {
-      label: "Check for updates",
-      click: () => {
-        try {
-          require("./updater").checkNow({ getMainWindow: ctx.getMainWindow });
-        } catch (_) {}
-      }
-    },
+    { label: t("reload"), click: () => ctx.onReload() },
+    state.update ? { label: t("restart"), click: () => ctx.onInstall() } : { label: t("update"), click: () => ctx.onUpdate() },
     { type: "separator" },
-    { label: "Quit Dialog", click: () => ctx.onQuit() }
-  ]);
+    { label: t("quit"), click: () => ctx.onQuit() }
+  ];
+  return Menu.buildFromTemplate(items);
 }
 
-function radio(label, value) {
-  return {
-    label,
-    type: "radio",
-    checked: state.presence === value,
-    click: () => {
-      state.presence = value;
-      const win = ctx.getMainWindow && ctx.getMainWindow();
-      if (win) win.webContents.send("set-presence", value);
-      refresh();
-    }
-  };
+function radio(value) {
+  return { label: t(value), type: "radio", checked: state.presence === value, click: () => { state.presence = value; ctx.onPresence(value); refresh(); } };
 }
 
 function refresh() {
@@ -114,9 +67,9 @@ function refresh() {
   tray.setContextMenu(buildMenu());
   const label =
     state.connectivity === "offline"
-      ? "Dialog — No Internet Access"
+      ? "Dialog — " + t("offline")
       : state.unread > 0
-        ? `Dialog — ${state.unread} unread`
+        ? `Dialog — ${state.unread} ${t("unread")}`
         : "Dialog";
   tray.setToolTip(label);
 }

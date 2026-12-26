@@ -4,9 +4,10 @@
 // The shell is a thin wrapper that loads the hosted web app — change APP_URL
 // here (or via the DIALOG_URL env var) before building if the domain changes.
 
-// Load straight into the messenger (/login), never the marketing landing page.
+// /go/ is the server's own "wherever this person uses Dialog": the beta or the classic app, or the
+// sign-in page. Never the marketing landing page.
 const APP_BASE = process.env.DIALOG_URL || "https://dialogmsg.xyz";
-const APP_URL = APP_BASE.replace(/\/+$/, "") + "/login";
+const APP_URL = APP_BASE.replace(/\/+$/, "") + "/go/";
 
 module.exports = {
   APP_URL,
@@ -14,9 +15,10 @@ module.exports = {
   APP_ORIGIN: new URL(APP_URL).origin,
 
   // Paths that belong to the public marketing site — the app must never land
-  // on these; navigating to one bounces back to /login.
+  // on these ("/" goes to the messenger, the others open in the browser).
   MARKETING_PATHS: ["/", "/landing.html", "/download", "/downloads", "/download.html"],
-  LOGIN_PATH: "/login",
+  // Our own title bar (Windows and Linux; macOS keeps the native window frame).
+  BAR: process.platform === "darwin" ? 0 : 32,
 
   // Frameless "hacker boot" loader window — kept at a 3:4 portrait ratio.
   LOADER: {

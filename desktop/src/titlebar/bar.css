@@ -1,0 +1,25 @@
+/* The window's own title bar, in the colours of the theme the page is using. */
+* { box-sizing: border-box; margin: 0; }
+:root { --bg: #000; --fg: #cfe9dc; --accent: #00ff88; }
+html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(--fg); font: 500 12.5px/1 "Segoe UI", "Open Sans", system-ui, "Noto Sans Armenian", sans-serif; user-select: none; }
+header { height: 32px; display: flex; align-items: stretch; -webkit-app-region: drag; position: relative; }
+.brand { display: flex; align-items: center; gap: 7px; padding-left: 11px; }
+.brand img { width: 16px; height: 16px; } .brand b { font-weight: 700; letter-spacing: .01em; opacity: .82; }
+.where { position: absolute; inset: 0 190px; display: flex; align-items: center; justify-content: center; opacity: .62; white-space: nowrap; overflow: hidden; pointer-events: none; }
+button { -webkit-app-region: no-drag; border: 0; padding: 0; background: none; color: inherit; display: grid; place-items: center; outline: 0; }
+svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 1.15; }
+.up { margin-left: auto; width: 34px; color: #2fbf71; } .up svg { width: 16px; height: 16px; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; } .up:hover { filter: brightness(1.25); } .up[hidden] { display: none; }
+.btns { display: flex; margin-left: auto; } .up:not([hidden]) + .btns { margin-left: 2px; }
+.btns button { width: 46px; opacity: .78; transition: background .12s; } .btns button:hover { opacity: 1; background: color-mix(in srgb, var(--fg) 13%, transparent); } .btns button:active { background: color-mix(in srgb, var(--fg) 22%, transparent); }
+#close:hover { background: #da373c; color: #fff; } #close:active { background: #b52d31; }
+button:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+.m2 { display: none; } body.max .m1 { display: none; } body.max .m2 { display: inline; }
+body.blur .brand, body.blur .btns, body.blur .where { opacity: .55; }
+
+/* "Dialog 2003" brings its own window frame. */
+body.xp { background: linear-gradient(180deg, #0997ff 0%, #0053ee 8%, #0050ee 40%, #06f 88%, #06f 93%, #005bff 95%, #003dd7 96%, #003dd7 100%); color: #fff; font-family: "Trebuchet MS", Tahoma, Verdana, sans-serif; text-shadow: 1px 1px 1px #0f1089; }
+body.xp .brand b { opacity: 1; font-size: 13.5px; } body.xp .where { display: none; }
+body.xp .btns { gap: 2px; padding: 5px 5px 5px 0; }
+body.xp .btns button { width: 22px; height: 22px; opacity: 1; border: 1px solid #fff; border-radius: 3px; background: linear-gradient(145deg, #7ba6f7, #3c81f3 35%, #1c4fd0 80%, #3f77e6); }
+body.xp .btns #close { background: linear-gradient(145deg, #f0a28c, #e35a35 35%, #c22c10 80%, #da5a30); } body.xp .btns button:hover { filter: brightness(1.18); } body.xp svg { stroke-width: 1.9; }
+body.xp.blur { background: linear-gradient(180deg, #a5bff0, #7a99e2 10%, #7a96df 90%, #6d87d0); }

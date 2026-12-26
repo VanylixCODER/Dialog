@@ -45,4 +45,4 @@ export function when(ts: number) { if (!ts) return ""; if (dayKey(ts) === dayKey
 export const fullDate = (ts: number) => df({ day: "numeric", month: "long", year: "numeric" }).format(ts);
 export const exact = (ts: number) => df({ dateStyle: "medium", timeStyle: "short" }).format(ts);
 export const dur = (s: number) => { s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(s % 60).padStart(2, "0"); };
-export const size = (n?: number | null) => (!n ? "" : n < 1024 ? n + " B" : n < 1048576 ? (n / 1024).toFixed(0) + " KB" : (n / 1048576).toFixed(1) + " MB");
+export const size = (n?: number | null) => (!n ? "" : n < 1024 ? n + " B" : n < 1048576 ? (n / 1024).toFixed(0) + " KB" : n < 1073741824 ? (n / 1048576).toFixed(1) + " MB" : (n / 1073741824).toFixed(1) + " GB");

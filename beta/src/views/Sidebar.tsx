@@ -1,16 +1,16 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Bell, BellOff, ChevronDown, EyeOff, LogOut, Megaphone, MessageCircle, Phone, Pin, PinOff, Plus, Search, Settings as Cog, UserRound, UserRoundPlus, Users, UsersRound, Volume2 } from "lucide-react";
-import { accounts, act, emit, fail, loadAccounts, MAX_ACCOUNTS, preview, signedOut, signOut, switchAccount, useStore, type Acc } from "../lib/store";
+import { Bell, BellOff, ChevronDown, EyeOff, Gauge, LogOut, Megaphone, MessageCircle, Phone, Pin, PinOff, Plus, Search, Settings as Cog, UserRound, UserRoundPlus, Users, UsersRound, Volume2, X } from "lucide-react";
+import { accounts, act, fail, loadAccounts, MAX_ACCOUNTS, preview, setStatus, signedOut, signOut, switchAccount, useStore, type Acc } from "../lib/store";
 import { api, ApiError } from "../lib/api";
-import { go, useRoute } from "../lib/router";
+import { go, useRoute, useUnder } from "../lib/router";
 import { t, useT, type Key } from "../lib/i18n";
 import { when } from "../lib/format";
 import { useCall } from "../call/state";
-import type { Chat, Status } from "../lib/types";
+import type { Chat, Person } from "../lib/types";
 import { Avatar, confirm, cx, Empty, IconBtn, openMenu, useHold, usePhone, type Item } from "../ui/ui";
+import { SkRows } from "../ui/Skeleton";
 import { CallBar, useCallMode } from "./CallPanel";
-import { openPalette } from "./palette-open";
 import { openDialog } from "./Dialogs";
 
 export function useSorted() {
@@ -19,6 +19,14 @@ export function useSorted() {
 }
 export function Sidebar() {
   const t = useT(), mode = useCallMode(), phone = usePhone(), me = useStore((s) => s.me)!, live = useStore((s) => s.live), was = useStore((s) => s.everLive), all = useSorted(), [tab, setTab] = useState<"all" | "unread" | "groups">("all");
+  const [q, setQ] = useState(""), [hit, setHit] = useState(0), box = useRef<HTMLInputElement>(null), count = useRef(0), x = q.trim().toLowerCase().replace(/^@/, "");
+  // "/" goes to the search from anywhere that isn't a text field.
+  useEffect(() => { const f = (e: KeyboardEvent) => { if (e.key !== "/" || e.ctrlKey || e.metaKey || document.querySelector(".scrim, .adm") || (e.target as HTMLElement).matches?.("input, textarea, [contenteditable]")) return; e.preventDefault(); box.current?.focus(); }; addEventListener("keydown", f); return () => removeEventListener("keydown", f); }, []);
+  const keys = (e: React.KeyboardEvent) => {
+    if (e.key === "Escape") { if (q) { e.stopPropagation(); setQ(""); } else box.current?.blur(); }
+    else if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); if (count.current) setHit((h) => (h + (e.key === "ArrowDown" ? 1 : -1) + count.current) % count.current); }
+    else if (e.key === "Enter") document.querySelector<HTMLElement>("#side-hits [data-hit]")?.click();
+  };
   const list = all.filter((c) => (tab === "unread" ? c.unread > 0 : tab === "groups" ? c.kind !== "dm" : true));
   const add = (e: React.MouseEvent<HTMLElement>) => openMenu(e.currentTarget, [
     { icon: <UserRoundPlus size={17} />, label: t("new_chat"), run: () => go("/beta/people") }, { icon: <UsersRound size={17} />, label: t("new_group"), run: () => openDialog({ kind: "create", channel: false }) }, { icon: <Megaphone size={17} />, label: t("new_channel"), run: () => openDialog({ kind: "create", channel: true }) }]);
@@ -26,34 +34,52 @@ export function Sidebar() {
     <aside className="side panel">
       <header className="side-head">
         <button type="button" className="me" aria-haspopup="menu" onClick={(e) => void meMenu(e.currentTarget)} aria-label={`${me.name}, ${t(me.status as Key)}`}><Avatar login={me.login} name={me.name} size={38} status={live ? me.status : "offline"} /><span><b>{me.name}</b><small>{was && !live ? t("reconnecting") : t(me.status as Key)}</small></span><ChevronDown size={16} className="me-more" /></button>
-        <IconBtn label={t("search")} onClick={openPalette}><Search size={19} /></IconBtn><IconBtn label={t("new_chat")} onClick={add}><Plus size={20} /></IconBtn>
+        <IconBtn label={t("new_chat")} onClick={add}><Plus size={20} /></IconBtn>
       </header>
-      <div className="tabs" role="tablist">
+      <label className="find-in side-find"><Search size={17} /><input ref={box} value={q} onChange={(e) => { setQ(e.target.value); setHit(0); }} onKeyDown={keys} placeholder={t("side_find")} aria-label={t("side_find")} role="combobox" aria-expanded={!!x} aria-controls="side-hits" autoCapitalize="none" autoComplete="off" spellCheck={false} />{q ? <IconBtn label={t("close")} tip={false} className="small" onClick={() => { setQ(""); box.current?.focus(); }}><X size={16} /></IconBtn> : !phone && <kbd>/</kbd>}</label>
+      {x ? <Hits q={x} at={hit} setCount={(n) => { count.current = n; }} done={() => { if (phone) return; setQ(""); }} /> : <><div className="tabs" role="tablist">
         {(["all", "unread", "groups"] as const).map((k) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{tab === k && <motion.i layoutId="list-tab" className="tab-ind" transition={{ type: "spring", stiffness: 500, damping: 38 }} />}<span>{t(k)}</span></button>)}
       </div>
       <nav className="list" aria-label={t("chats")}>
         {list.length ? list.map((c) => <Row key={c.room} c={c} />) : <Empty title={t(tab === "all" ? "no_chats" : "nothing_found")} sub={tab === "all" ? t("no_chats_sub") : undefined} />}
-      </nav>
+      </nav></>}
       <AnimatePresence>{!phone && mode === "mini" && <CallBar />}</AnimatePresence>
       <Dock />
     </aside>
   );
 }
+// Typing in the search box: chats you have, then people you know, then everyone else on the server.
+function Hits({ q, at, setCount, done }: { q: string; at: number; setCount: (n: number) => void; done: () => void }) {
+  const t = useT(), chats = useSorted(), people = useStore((s) => s.people), [found, setFound] = useState<{ q: string; l: Person[] } | null>(null), box = useRef<HTMLElement>(null), has = (...s: (string | undefined)[]) => s.some((y) => y?.toLowerCase().includes(q));
+  useEffect(() => { if (q.length < 2) return; let on = true; const i = setTimeout(() => api<{ users: Person[] }>("/api/users/search?q=" + encodeURIComponent(q)).then((r) => on && setFound({ q, l: r.users }), () => on && setFound({ q, l: [] })), 160); return () => { on = false; clearTimeout(i); }; }, [q]);
+  const mine = chats.filter((c) => has(c.name, c.login)), dm = new Set(chats.map((c) => c.login)), known = people.friends.filter((f) => !dm.has(f.login) && has(f.name, f.login)), skip = new Set([...dm, ...people.friends.map((f) => f.login), useStore.getState().me?.login]), more = (found?.l || []).filter((p) => !skip.has(p.login) && (found!.q === q || has(p.name, p.login))), wait = q.length > 1 && found?.q !== q;
+  const n = mine.length + known.length + more.length; setCount(n); useEffect(() => { box.current?.querySelector("[data-hit]")?.scrollIntoView({ block: "nearest" }); }, [at]);
+  const Man = ({ p, i }: { p: Person; i: number }) => <div className="chat-row hit" data-hit={i === at || undefined} role="option" aria-selected={i === at} onClick={() => { go("/beta/dm/" + p.login); done(); }}><Avatar login={p.login} name={p.name} size={42} status={p.bot ? undefined : p.status} /><span className="row-main"><span className="row-top"><b>{p.name}</b></span><span className="row-sub"><span>@{p.login}{p.bot ? " · " + t("bot") : ""}</span></span></span>{!skip.has(p.login) && !p.bot && (people.sent.some((s) => s.login === p.login) ? <small className="dim">{t("request_sent")}</small> : <IconBtn label={t("add_friend")} onClick={(e) => { e.stopPropagation(); void act(api("/api/friend", { target: p.login, action: "request" }), t("request_sent")); }}><UserRoundPlus size={18} /></IconBtn>)}</div>;
+  return (
+    <nav className="list hits" id="side-hits" role="listbox" aria-label={t("search")} ref={box}>
+      {mine.length > 0 && <h4>{t("chats")}</h4>}{mine.map((c, i) => <div key={c.room} data-hit={i === at || undefined} className="hit-wrap" onClick={done}><Row c={c} /></div>)}
+      {known.length > 0 && <h4>{t("friends")}</h4>}{known.map((p, i) => <Man key={p.login} p={p} i={mine.length + i} />)}
+      {(more.length > 0 || wait) && <h4>{t("people")}</h4>}{more.map((p, i) => <Man key={p.login} p={p} i={mine.length + known.length + i} />)}{wait && !more.length && <SkRows n={3} size={42} />}
+      {!n && !wait && <Empty icon={<Search size={26} />} title={t("nothing_found")} sub={t(q.length < 2 ? "search_min" : "side_none")} />}
+    </nav>
+  );
+}
 // Status, profile and accounts, all behind your own name.
 async function meMenu(el: HTMLElement) {
+  const phone = matchMedia("(max-width: 760px)").matches;   // there the accounts are at the top of Settings
   const r = el.getBoundingClientRect(), at = { clientX: r.left, clientY: r.bottom + 6 };
-  const pick = (s: Status) => { useStore.setState((x) => ({ me: { ...x.me!, status: s } })); emit("set-status", s); };
   const show = (list: Acc[]) => {
-    const me = useStore.getState().me!, full = list.length >= MAX_ACCOUNTS;
+    const { me: m, todo } = useStore.getState(), me = m!, full = list.length >= MAX_ACCOUNTS;
     openMenu(at, [
       { icon: <UserRound size={17} />, label: t("tab_profile"), run: () => go("/beta/settings/profile") }, "-", { head: t("status") },
-      ...(["online", "dnd", "invisible"] as const).map((s): Item => ({ icon: <i className="st in" data-st={s === "invisible" ? "offline" : s} />, label: t(s), radio: true, checked: me.status === s, run: () => pick(s) })), "-", { head: `${t("accounts")} ${list.length}/${MAX_ACCOUNTS}` },
+      ...(["online", "dnd", "invisible"] as const).map((s): Item => ({ icon: <i className="st in" data-st={s === "invisible" ? "offline" : s} />, label: t(s), radio: true, checked: me.status === s, run: () => setStatus(s) })), ...(phone ? [] : ["-", { head: `${t("accounts")} ${list.length}/${MAX_ACCOUNTS}` },
       ...list.map((a): Item => ({ icon: <Avatar login={a.login} name={a.name} size={28} />, label: a.name, note: "@" + a.login, radio: true, checked: a.login === me.login, run: async () => { if (a.login !== me.login && !(await switchAccount(a.login))) fail(new ApiError("unauth", 401, null)); } })),
-      { icon: <Plus size={17} />, label: t(full ? "accounts_full" : "add_account"), off: full, run: () => signedOut() }, "-",
-      { icon: <Cog size={17} />, label: t("tab_account"), run: () => go("/beta/settings/account") },
+      { icon: <Plus size={17} />, label: t(full ? "accounts_full" : "add_account"), off: full, run: () => signedOut() }] as Item[]), "-",
+      ...(me.admin ? [{ icon: <Gauge size={17} />, label: t("admin"), note: todo ? t("admin_wait", { n: todo }) : undefined, run: () => go("/beta/admin") }] : []),
+      { icon: <Cog size={17} />, label: t("settings"), run: () => go("/beta/settings") },
       { icon: <LogOut size={17} />, label: t("sign_out"), danger: true, run: async () => { if (await confirm(t("sign_out_q"), t("sign_out"))) void signOut(); } }]);
   };
-  show(await Promise.race([loadAccounts(), new Promise<Acc[]>((ok) => setTimeout(() => ok(accounts()), 400))]));
+  show(phone ? [] : await Promise.race([loadAccounts(), new Promise<Acc[]>((ok) => setTimeout(() => ok(accounts()), 400))]));
 }
 
 export function chatMenu(c: Chat): Item[] {
@@ -65,7 +91,7 @@ export function chatMenu(c: Chat): Item[] {
   ];
 }
 function Row({ c }: { c: Chat }) {
-  const t = useT(), r = useRoute(), on = r.view === "chat" && r.key === c.link, typing = useStore((s) => s.typing[c.room]), who = typing && Object.values(typing)[0], here = useCall((s) => s.phase === "active" && s.room === c.room);
+  const t = useT(), r = useUnder(), on = r.view === "chat" && r.key === c.link, typing = useStore((s) => s.typing[c.room]), who = typing && Object.values(typing)[0], here = useCall((s) => s.phase === "active" && s.room === c.room);
   const hold = useHold((e) => openMenu(e, chatMenu(c)));
   return (
     <a href={c.link} className="chat-row" data-on={on || undefined} aria-current={on ? "page" : undefined} {...hold} onClick={(e) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); go(c.link, { replace: r.view === "chat" }); }}>
@@ -83,9 +109,9 @@ function Row({ c }: { c: Chat }) {
 export const Dots = () => <span className="dots" aria-hidden="true"><i /><i /><i /></span>;
 
 export function Dock() {
-  const t = useT(), r = useRoute(), alerts = useStore((s) => s.alerts), unread = useStore((s) => s.chats.reduce((n, c) => n + (c.unread && !c.muted ? 1 : 0), 0)), reqs = useStore((s) => s.people.incoming.length + s.people.invites.length);
-  const at = r.view === "people" ? 1 : r.view === "alerts" ? 2 : r.view === "settings" ? 3 : 0;
-  const items = [["/beta", "dock_chats", MessageCircle, unread], ["/beta/people", "people", Users, reqs], ["/beta/alerts", "alerts", Bell, alerts], ["/beta/settings", "dock_settings", Cog, 0]] as const;
+  const t = useT(), r = useRoute(), todo = useStore((s) => s.todo), alerts = useStore((s) => s.alerts), unread = useStore((s) => s.chats.reduce((n, c) => n + (c.unread && !c.muted ? 1 : 0), 0)), reqs = useStore((s) => s.people.incoming.length + s.people.invites.length);
+  const at = r.view === "people" ? 1 : r.view === "alerts" ? 2 : r.view === "settings" || r.view === "admin" ? 3 : 0;
+  const items = [["/beta", "dock_chats", MessageCircle, unread], ["/beta/people", "people", Users, reqs], ["/beta/alerts", "alerts", Bell, alerts], ["/beta/settings", "dock_settings", Cog, todo]] as const;
   return (
     <nav className="dock" aria-label={t("menu")}>
       {items.map(([to, k, Icon, n], i) => (

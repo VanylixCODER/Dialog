@@ -1,11 +1,12 @@
 import { lazy, Suspense, useEffect } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { MessageCircle, WifiOff } from "lucide-react";
-import { act, boot, leaveRoom, openPath, useStore } from "../lib/store";
-import { go, useRoute } from "../lib/router";
+import { act, boot, leaveRoom, maybeRead, openPath, useStore } from "../lib/store";
+import { go, useRoute, useUnder } from "../lib/router";
 import { useT } from "../lib/i18n";
 import { api } from "../lib/api";
-import { Confirm, cx, Empty, MenuHost, Sheet, Spinner, usePhone, useWin } from "../ui/ui";
+import { Confirm, cx, Empty, MenuHost, Sheet, usePhone, useWin } from "../ui/ui";
+import { SkApp, SkPage } from "../ui/Skeleton";
 import { Toasts } from "../bencho/Toasts";
 import { Auth } from "./Auth";
 import { Dock, Sidebar } from "./Sidebar";
@@ -17,29 +18,31 @@ import { Dialogs } from "./Dialogs";
 import { Lightbox } from "./Lightbox";
 
 // The chat screen comes first; the rest is fetched right after, before anyone clicks.
-const parts = { People: () => import("./People"), Alerts: () => import("./Alerts"), Settings: () => import("./Settings"), Palette: () => import("./Palette") };
-const People = lazy(() => parts.People().then((m) => ({ default: m.People }))), Alerts = lazy(() => parts.Alerts().then((m) => ({ default: m.Alerts }))), Settings = lazy(() => parts.Settings().then((m) => ({ default: m.Settings }))), Palette = lazy(() => parts.Palette().then((m) => ({ default: m.Palette })));
-setTimeout(() => { for (const f of Object.values(parts)) void f().catch(() => {}); void parts.Palette().then(() => usePalette.setState({ used: true })).catch(() => {}); }, 1200);   // mounted ahead, so Ctrl+K takes the very first keystroke
+const parts = { People: () => import("./People"), Alerts: () => import("./Alerts"), Settings: () => import("./Settings"), Palette: () => import("./Palette"), Admin: () => import("./Admin") };
+const People = lazy(() => parts.People().then((m) => ({ default: m.People }))), Alerts = lazy(() => parts.Alerts().then((m) => ({ default: m.Alerts }))), Settings = lazy(() => parts.Settings().then((m) => ({ default: m.Settings }))), SettingsWindow = lazy(() => parts.Settings().then((m) => ({ default: m.SettingsWindow }))), Admin = lazy(() => parts.Admin().then((m) => ({ default: m.Admin }))), Palette = lazy(() => parts.Palette().then((m) => ({ default: m.Palette })));
+setTimeout(() => { for (const [k, f] of Object.entries(parts)) if (k !== "Admin") void f().catch(() => {}); void parts.Palette().then(() => usePalette.setState({ used: true })).catch(() => {}); }, 1200);   // mounted ahead, so Ctrl+K takes the very first keystroke
 
 export function App() {
-  const phase = useStore((s) => s.phase), r = useRoute(), t = useT();
+  const phase = useStore((s) => s.phase), r = useRoute(), t = useT(), phone = usePhone();
   useEffect(() => {
     if (phase === "ready" && r.view === "auth") go(r.next || "/beta", { replace: true });
     if (phase === "ready" && r.view === "lost") go("/beta", { replace: true });
   }, [phase, r]);
   return (
     <>
-      {phase === "auth" ? <Auth /> : phase === "ready" ? <Shell /> : <div className="splash"><img src="/src/lil_dialog.webp" alt="Dialog" width={72} height={72} />{phase === "down" ? <p>{t("e_network")}</p> : <Spinner />}</div>}
+      {phase === "auth" ? <Auth /> : phase === "ready" ? <Shell /> : phase === "down" ? <div className="splash"><img src="/src/lil_dialog.webp" alt="Dialog" width={72} height={72} /><p>{t("e_network")}</p></div> : <SkApp phone={phone} />}
       <Toasts /><MenuHost /><Confirm />
     </>
   );
 }
 
 function Shell() {
-  const r = useRoute(), t = useT(), phone = usePhone(), live = useStore((s) => s.live), was = useStore((s) => s.everLive), pal = usePalette((s) => s.used), mode = useCallMode(), win = useWin(), [side, setSide] = useWidth("side", Math.min(372, Math.max(290, win.w * 0.26)), 250, Math.min(520, win.w * 0.4)), [call, setCall] = useWidth("call", Math.min(460, win.w * 0.27), 330, Math.max(330, win.w - side - 380));
+  const now = useRoute(), below = useUnder(), t = useT(), phone = usePhone(), over = !phone && now.view === "settings", r = over ? below : now, live = useStore((s) => s.live), was = useStore((s) => s.everLive), pal = usePalette((s) => s.used), mode = useCallMode(), win = useWin(), [side, setSide] = useWidth("side", Math.min(372, Math.max(290, win.w * 0.26)), 250, Math.min(520, win.w * 0.4)), [call, setCall] = useWidth("call", Math.min(460, win.w * 0.27), 330, Math.max(330, win.w - side - 380));
   const key = r.view === "chat" ? r.key : "", path = r.view === "chat" ? r.path : "";
   useEffect(() => { if (path) void openPath(path, key); else leaveRoom(); }, [path, key]);
-  const main = r.view === "chat" ? <ChatView key={r.key} link={r.key} wantCall={r.call} /> : r.view === "people" ? <People tab={r.tab} /> : r.view === "alerts" ? <Alerts /> : r.view === "settings" ? <Settings tab={r.tab} /> : null;
+  useEffect(() => { if (!over) maybeRead(); }, [over]);   // messages that came while settings covered the chat
+  useEffect(() => { const f = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key === ",") { e.preventDefault(); go("/beta/settings"); } }; addEventListener("keydown", f); return () => removeEventListener("keydown", f); }, []);
+  const main = r.view === "chat" ? <ChatView key={r.key} link={r.key} wantCall={r.call} /> : r.view === "people" ? <People tab={r.tab} /> : r.view === "alerts" ? <Alerts /> : r.view === "settings" ? <Settings tab={r.tab} /> : r.view === "admin" ? <Admin tab={r.tab} /> : null;
   // On a phone the list and the open screen are two layers; on a wide window they sit side by side.
   return (
     <div className={cx("app", phone && "phone")} data-view={r.view} data-call={mode || undefined} style={{ "--side": side + "px", "--call": (mode === "dock" ? call : 0) + "px" } as React.CSSProperties}>
@@ -48,9 +51,9 @@ function Shell() {
       {(!phone || r.view === "home") && <Sidebar />}
       {!phone && <Grip col={1} w={side} set={setSide} />}
       {(mode === "dock" || mode === "full") && <CallPanel mode={mode} />}{mode === "dock" && <Grip col={2} w={call} set={setCall} />}
-      {(!phone || main) && <main className="main" key={phone ? (r.view === "chat" ? key : r.view) : "main"}><Suspense fallback={<div className="page panel" />}>{main || <Blank />}</Suspense></main>}
+      {(!phone || main) && <main className="main" key={phone ? (r.view === "chat" ? key : r.view) : "main"}><Suspense fallback={<SkPage />}>{main || <Blank />}</Suspense></main>}
       {phone && r.view !== "chat" && !(r.view === "settings" && r.tab) && <Dock />}
-      <Incoming /><Suspense fallback={null}>{pal && <Palette />}</Suspense><Dialogs /><Lightbox /><Warning />
+      <Incoming />{!phone && <Suspense fallback={null}><SettingsWindow open={over} tab={now.view === "settings" ? now.tab : ""} /></Suspense>}<Suspense fallback={null}>{pal && <Palette />}</Suspense><Dialogs /><Lightbox /><Warning />
       <span className="sr" aria-live="polite">{was && !live ? t("offline_banner") : ""}</span>
     </div>
   );

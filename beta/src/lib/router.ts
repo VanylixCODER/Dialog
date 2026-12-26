@@ -6,7 +6,7 @@ import { api } from "./api";
 
 export type Route =
   | { view: "home" } | { view: "chat"; path: string; key: string; msg: number; call: boolean }
-  | { view: "people"; tab: string } | { view: "alerts" } | { view: "settings"; tab: string } | { view: "auth"; mode: "login" | "signup" | "forgot"; next: string } | { view: "lost" };
+  | { view: "people"; tab: string } | { view: "alerts" } | { view: "settings"; tab: string } | { view: "admin"; tab: string } | { view: "auth"; mode: "login" | "signup" | "forgot"; next: string } | { view: "lost" };
 
 export function parse(loc: string): Route {
   const u = new URL(loc, location.origin), [, , a, b, c] = u.pathname.split("/");
@@ -15,6 +15,7 @@ export function parse(loc: string): Route {
   if (a === "people") return { view: "people", tab: b || "" };
   if (a === "alerts") return { view: "alerts" };
   if (a === "settings") return { view: "settings", tab: b || "" };
+  if (a === "admin") return { view: "admin", tab: b || "" };
   if (a === "login" || a === "signup" || a === "forgot") return { view: "auth", mode: a, next: safeNext(u.searchParams.get("next")) };
   return { view: "lost" };
 }
@@ -25,7 +26,10 @@ const subs = new Set<() => void>();
 let depth = 0;   // how many of our own entries are behind the current one
 const here = () => location.pathname + location.search;
 let cached = here(), route = parse(cached);
-function sync() { const h = here(); if (h !== cached) { cached = h; route = parse(h); } subs.forEach((f) => f()); }
+// On a computer settings are a window over the screen you were on: that screen stays as it was.
+const floats = (r: Route) => r.view === "settings" || r.view === "auth";
+let under: Route = floats(route) ? { view: "home" } : route;
+function sync() { const h = here(); if (h !== cached) { cached = h; route = parse(h); if (!floats(route)) under = route; } subs.forEach((f) => f()); }
 addEventListener("popstate", () => { depth = Math.max(0, (history.state?.d as number) ?? 0); sync(); });
 
 export function go(path: string, o: { replace?: boolean } = {}) {
@@ -34,8 +38,9 @@ export function go(path: string, o: { replace?: boolean } = {}) {
   sync();
 }
 export function back(fallback = "/beta") { if (depth > 0) history.back(); else go(fallback, { replace: true }); }
-export const getRoute = () => route;
-export const useRoute = () => useSyncExternalStore((f) => (subs.add(f), () => subs.delete(f)), getRoute);
+export const getRoute = () => route, getUnder = () => under;
+const listen = (f: () => void) => (subs.add(f), () => { subs.delete(f); });
+export const useRoute = () => useSyncExternalStore(listen, getRoute), useUnder = () => useSyncExternalStore(listen, getUnder);
 
 // Follow any Dialog link (/go/…, from a notification, a push or a message). The server resolves
 // it: marks the notification read, drops a stale "join call", answers with the page to show.

@@ -1,40 +1,127 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowLeft, Bell, Camera, ChevronRight, Copy, Download, FlaskConical, ImageIcon, LogOut, MonitorSmartphone, Palette, Play, Plus, Shield, Smartphone, Trash2, UserRound, Volume2, KeyRound } from "lucide-react";
+import { ArrowLeft, Bell, Bug, Camera, ChevronRight, CircleHelp, Copy, Download, Flag, FlaskConical, Gauge, ImageIcon, ImagePlus, KeyRound, LayoutGrid, Lightbulb, LogOut, MessageSquareHeart, Mic, MonitorSmartphone, Paintbrush, Palette, Play, Plus, Search, Shield, Smartphone, Trash2, UserRound, UserRoundPlus, UsersRound, Volume2, X } from "lucide-react";
 import { PLACES, setPlace, usePlace, type Place } from "../call/state";
-import { accounts, loadAccounts, MAX_ACCOUNTS, act, boot, dropAccount, fail, signedOut, signOut, switchAccount, useStore } from "../lib/store";
-import { api, ApiError } from "../lib/api";
-import { back, go } from "../lib/router";
-import { useT, type Key } from "../lib/i18n";
+import { accounts, loadAccounts, MAX_ACCOUNTS, act, boot, dropAccount, fail, setStatus, signedOut, signOut, switchAccount, toast, useStore } from "../lib/store";
+import { api, ApiError, upload } from "../lib/api";
+import { back, go, useUnder } from "../lib/router";
+import { getLang, LANGS, setLang, t as t0, useT, type Key, type Lang } from "../lib/i18n";
 import { fullDate, when } from "../lib/format";
-import { applyDisplay, applyTheme, currentTheme, THEMES, type Tokens, zoom } from "../lib/theme";
 import { preview, setSoundPrefs, soundPrefs, type SoundPrefs, type VolKey } from "../lib/sound";
 import { devices, level, noise, noiseOn, ptt, setDevice, setPtt, testMic } from "../call/engine";
 import { pushOff, pushOn, pushState } from "../lib/push";
+import { android, appVersion, checkUpdate, desktop, useUpdate, type ShellPrefs } from "../lib/native";
 import type { Prefs, Push } from "../lib/types";
 import { Switch } from "../bencho/Switch";
 import { Field } from "../bencho/Field";
 import { Code } from "../bencho/Code";
 import { Avatar, confirm, cx, IconBtn, Sheet, usePhone } from "../ui/ui";
-import { LangPicker } from "../ui/LangPicker";
+import { SkRows } from "../ui/Skeleton";
 import { cropped, pickImage } from "../ui/image";
+import { REASONS } from "./Dialogs";
+import { Look, Scale } from "./Look";
 import { copy } from "./Message";
 
-const TABS: [string, Key, typeof Bell][] = [["profile", "tab_profile", UserRound], ["account", "tab_account", KeyRound], ["look", "tab_look", Palette], ["sound", "tab_sound", Volume2], ["notifications", "tab_notifications", Bell], ["privacy", "tab_privacy", Shield], ["devices", "tab_devices", MonitorSmartphone]];
-export function Settings({ tab }: { tab: string }) {
-  const t = useT(), phone = usePhone(), known = TABS.find((x) => x[0] === tab), cur = known ? tab : phone ? "" : "profile", V = { profile: Profile, account: Account, look: Look, sound: Sound, notifications: Notifications, privacy: Privacy, devices: Devices }[cur as "profile"];
-  const title = phone && known ? t(known[1]) : t("settings");
+type Tab = "general" | "profile" | "account" | "look" | "sound" | "notifications" | "privacy" | "devices" | "feedback";
+const TABS: [Tab, Key, typeof Bell, number][] = [["general", "tab_general", LayoutGrid, 210], ["profile", "tab_profile", UserRound, 160], ["account", "tab_account", KeyRound, 40], ["look", "tab_look", Palette, 285], ["sound", "tab_sound", Volume2, 330], ["notifications", "tab_notifications", Bell, 4], ["privacy", "tab_privacy", Shield, 130], ["devices", "tab_devices", MonitorSmartphone, 235], ["feedback", "tab_feedback", MessageSquareHeart, 350]];
+// What the search box knows: a setting's name and the page it is on.
+const FIND: [Tab, Key[]][] = [["general", ["language", "ui_scale", "shortcuts", "beta_default"]], ["profile", ["change_photo", "change_banner", "display_name", "about", "activity"]], ["account", ["accounts", "add_account", "change_password", "change_email", "twofa", "export"]], ["look", ["theme", "studio", "workshop", "wallpaper", "ui_scale", "text_size", "dense", "ava_shape", "motion"]],
+  ["sound", ["snd_all", "snd_msg", "snd_mention", "snd_ring", "snd_call", "microphone", "speaker", "camera", "ring_place", "noise", "ptt"]], ["notifications", ["nt_push", "nt_dm", "nt_group", "nt_mention", "nt_call", "nt_preview", "nt_quiet"]], ["privacy", ["pv_friend", "pv_group", "pv_dm", "pv_receipts", "blocked"]], ["devices", ["devices_others"]], ["feedback", ["fb_idea", "fb_problem", "fb_question", "fb_person"]]];
+const PANES = { general: General, profile: Profile, account: Account, look: Look, sound: Sound, notifications: Notifications, privacy: Privacy, devices: Devices, feedback: Feedback };
+const open = (tab: string, replace = false) => go("/beta/settings/" + tab, { replace });
+const leave = async () => { if (await confirm(t0("sign_out_q"), t0("sign_out"))) void signOut(); };
+
+// On a computer: a window over the chats. On a phone: a page, sections first.
+export function Settings({ tab, onClose }: { tab: string; onClose?: () => void }) {
+  const t = useT(), phone = !onClose, known = TABS.find((x) => x[0] === tab.split("-")[0]), cur = known ? known[0] : phone ? "" : "general", V = cur ? PANES[cur] : null, body = useRef<HTMLDivElement>(null), [hit, setHit] = useState("");
+  useEffect(() => {   // found by search → point at it
+    if (!hit) return; const i = setTimeout(() => { const el = [...(body.current?.querySelectorAll<HTMLElement>(".set-row b, .set h4, .set-btn") || [])].find((x) => x.textContent?.trim().startsWith(hit)), row = el?.closest<HTMLElement>(".set-row, .set"); row?.scrollIntoView({ block: "center" }); row?.classList.add("found"); setHit(""); setTimeout(() => row?.classList.remove("found"), 1800); }, 260);
+    return () => clearTimeout(i);
+  }, [hit, cur]);
+  const nav = <Nav cur={cur} phone={phone} onHit={setHit} />, pane = V && <div className="set-body" data-pane={cur} key={cur} ref={body}><V /></div>;
+  if (!phone) return <div className="set-wrap">{nav}<div className="set-main"><header><h3>{t(known ? known[1] : "tab_general")}</h3></header>{pane}</div></div>;
   return (
     <section className="page panel settings">
-      <header className="page-head">{phone && known && <IconBtn label={t("back")} tip={false} onClick={() => back("/beta/settings")}><ArrowLeft size={21} /></IconBtn>}<h1>{title}</h1></header>
-      <div className="set-wrap">
-        {(!phone || !known) && <nav className="set-nav" aria-label={t("settings")}>{TABS.map(([k, l, Icon]) => <a key={k} href={"/beta/settings/" + k} aria-current={cur === k ? "page" : undefined} onClick={(e) => { e.preventDefault(); go("/beta/settings/" + k, { replace: !phone }); }}><Icon size={18} /><span>{t(l)}</span>{phone && <ChevronRight size={17} />}</a>)}<a className="bad" href="#" onClick={async (e) => { e.preventDefault(); if (await confirm(t("sign_out_q"), t("sign_out"))) void signOut(); }}><LogOut size={18} /><span>{t("sign_out")}</span></a></nav>}
-        {V && <div className="set-body" key={cur}><V /></div>}
-      </div>
+      <header className="page-head">{known && <IconBtn label={t("back")} tip={false} onClick={() => back("/beta/settings")}><ArrowLeft size={21} /></IconBtn>}<h1>{known ? t(known[1]) : t("settings")}</h1></header>
+      <div className="set-wrap">{known ? pane : <><Who />{nav}</>}</div>
     </section>
   );
 }
-const Row = ({ title, sub, children }: { title: ReactNode; sub?: ReactNode; children?: ReactNode }) => <div className="set-row"><span><b>{title}</b>{sub && <small>{sub}</small>}</span>{children}</div>;
-const Card = ({ title, children }: { title?: string; children: ReactNode }) => <div className="set">{title && <h4>{title}</h4>}{children}</div>;
+export function SettingsWindow({ tab, open: on }: { tab: string; open: boolean }) {
+  const t = useT(), keep = useRef(tab); if (on) keep.current = tab;
+  return <Sheet open={on} onClose={() => back("/beta")} title={t("settings")} className="setwin"><Settings tab={keep.current} onClose={() => back("/beta")} /></Sheet>;
+}
+function Nav({ cur, phone, onHit }: { cur: string; phone: boolean; onHit: (s: string) => void }) {
+  const t = useT(), [q, setQ] = useState(""), admin = useStore((s) => s.me!.admin), todo = useStore((s) => s.todo), x = q.trim().toLowerCase();
+  const hits = x ? FIND.flatMap(([tab, keys]) => keys.filter((k) => t(k).toLowerCase().includes(x) || t(TABS.find((y) => y[0] === tab)![1]).toLowerCase().includes(x)).map((k) => [tab, k] as const)).slice(0, 14) : [];
+  const pick = (tab: string, k: Key) => { open(tab, !phone); onHit(t(k)); if (phone) setQ(""); };
+  return (
+    <nav className="set-nav" aria-label={t("settings")}>
+      <label className="find-in"><Search size={16} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("set_find")} aria-label={t("set_find")} onKeyDown={(e) => { if (e.key === "Enter" && hits[0]) pick(...hits[0]); if (e.key === "Escape" && q) { e.stopPropagation(); setQ(""); } }} />{q && <IconBtn label={t("close")} tip={false} className="small" onClick={() => setQ("")}><X size={15} /></IconBtn>}</label>
+      {x ? (hits.length ? hits.map(([tab, k]) => { const [, l, Icon, h] = TABS.find((y) => y[0] === tab)!; return <button type="button" key={tab + k} onClick={() => pick(tab, k)}><Tile h={h}><Icon size={16} /></Tile><span>{t(k)}<small>{t(l)}</small></span></button>; }) : <p className="dim">{t("nothing_found")}</p>) : <>
+        {TABS.map(([k, l, Icon, h]) => <a key={k} href={"/beta/settings/" + k} aria-current={cur === k ? "page" : undefined} data-autofocus={cur === k || undefined} onClick={(e) => { e.preventDefault(); open(k, !phone); }}><Tile h={h}><Icon size={16} /></Tile><span>{t(l)}</span>{phone && <ChevronRight size={17} />}</a>)}
+        {admin && <a href="/beta/admin" onClick={(e) => { e.preventDefault(); go("/beta/admin", { replace: !phone }); }}><Tile h={265}><Gauge size={16} /></Tile><span>{t("admin")}</span>{todo > 0 && <b className="badge">{todo}</b>}</a>}
+        <button type="button" className="bad" onClick={leave}><Tile h={0}><LogOut size={16} /></Tile><span>{t("sign_out")}</span></button></>}
+    </nav>
+  );
+}
+const Tile = ({ h, children }: { h: number; children: ReactNode }) => <i className="tile-ic" style={{ "--h": h } as React.CSSProperties}>{children}</i>;
+// Phones: your card and the accounts on this device come first (on a computer they are behind your name).
+function Who() {
+  const t = useT(), me = useStore((s) => s.me!), [list, setList] = useState(accounts); useEffect(() => { void loadAccounts().then(setList); }, []);
+  return (
+    <div className="set-who"><button type="button" className="person-go" onClick={() => open("profile")}><Avatar login={me.login} name={me.name} size={62} status={me.status} /><span><b>{me.name}</b><small>@{me.login}</small></span><ChevronRight size={18} /></button>
+      <div className="acc-row" aria-label={t("switch_account")}>{list.filter((a) => a.login !== me.login).map((a) => <button key={a.login} type="button" onClick={() => void switchAccount(a.login)}><Avatar login={a.login} name={a.name} size={46} /><small>{a.name}</small></button>)}{list.length < MAX_ACCOUNTS && <button type="button" onClick={() => signedOut()}><i><Plus size={20} /></i><small>{t("add_account")}</small></button>}</div></div>
+  );
+}
+
+const APPS = "/download";
+function General() {
+  const t = useT(), phone = usePhone(), me = useStore((s) => s.me!), beta = useStore((s) => s.betaDefault), [ban, setBan] = useState(true), [snd, setSnd] = useState(() => soundPrefs().sound), [lang, setL] = useState(getLang), up = useUpdate();
+  const tiles: [Key, typeof Bell, number, () => void][] = [["studio", Paintbrush, 285, () => open("look-studio", !phone)], ["test_mic", Mic, 330, () => open("sound", !phone)], ["tab_notifications", Bell, 4, () => open("notifications", !phone)], ["switch_account", UsersRound, 40, () => open("account", !phone)], ["tab_devices", MonitorSmartphone, 235, () => open("devices", !phone)], ["tab_feedback", MessageSquareHeart, 350, () => open("feedback", !phone)], ["find_people", UserRoundPlus, 160, () => go("/beta/people")], ...(appVersion ? [] : [["sc_apps", Download, 210, () => window.open(APPS, "_blank", "noopener")] as [Key, typeof Bell, number, () => void]])];
+  const mod = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl";
+  return (
+    <>
+      {!phone && <div className="hero"><span className="hero-ban">{ban && <img src={`/api/banner/${me.login}`} alt="" onLoad={(e) => { if (e.currentTarget.naturalWidth <= 1) setBan(false); }} onError={() => setBan(false)} />}</span><Avatar login={me.login} name={me.name} size={76} /><span className="hero-tx"><b>{me.name}</b><small>@{me.login}</small></span><button type="button" className="btn small" onClick={() => open("profile", true)}>{t("edit_profile")}</button></div>}
+      {up.version && <div className="set update"><Row title={t("update_ready", { v: up.version })} sub={up.state === "downloading" ? t("up_down", { n: up.pct }) : up.state === "installing" ? t("up_inst") : up.state === "needperm" ? t("up_perm") : up.state === "error" ? t("up_fail") : undefined}><button type="button" className="btn primary small" disabled={up.state === "downloading"} onClick={() => android?.installUpdate?.(up.apk)}>{t("update_now")}</button></Row></div>}
+      <Card title={t("status")}><div className="seg" role="radiogroup" aria-label={t("status")}>{(["online", "dnd", "invisible"] as const).map((s) => <button key={s} type="button" role="radio" aria-checked={me.status === s} onClick={() => setStatus(s)}><i className="st in" data-st={s === "invisible" ? "offline" : s} />{t(s)}</button>)}</div></Card>
+      <Card title={t("shortcuts")}><div className="tiles-g">{tiles.map(([k, Icon, h, run]) => <button key={k} type="button" onClick={run}><Tile h={h}><Icon size={19} /></Tile><span>{t(k)}</span></button>)}</div></Card>
+      <Card title={t("language")}><div className="langs" role="radiogroup" aria-label={t("language")}>{(Object.entries(LANGS) as [Lang, string][]).map(([k, n]) => <button key={k} type="button" role="radio" lang={k} aria-checked={lang === k} onClick={() => { setL(k); void setLang(k); }}><small>{k.slice(0, 2).toUpperCase()}</small><span>{n}</span></button>)}</div></Card>
+      <Card title={t("quick")}><Scale /><Row title={t("snd_all")}><Switch on={snd} label={t("snd_all")} onChange={(sound) => { setSoundPrefs({ sound }); setSnd(sound); }} /></Row><Row title={t("beta_default")} sub={t("beta_default_d")}><Switch on={beta} label={t("beta_default")} onChange={async (v) => { if (await act(api("/api/v2/ui", { beta: v }))) useStore.setState({ betaDefault: v }); }} /></Row></Card>
+      {!phone && <Card title={t("keys")}>{([["k_search", mod + " K"], ["settings", mod + " ,"], ["k_edit", "↑"], ["k_close", "Esc"]] as [Key, string][]).map(([k, x]) => <Row key={k} title={t(k)}><span className="row">{x.split(" ").map((y) => <kbd key={y}>{y}</kbd>)}</span></Row>)}</Card>}
+      <Card title="Dialog">{appVersion && <Row title={t("version", { v: appVersion })}><button type="button" className="btn small" onClick={() => void checkUpdate()}>{t("check_update")}</button></Row>}<button type="button" className="set-btn" onClick={async () => { await act(api("/api/v2/ui", { beta: false })); location.href = "/app"; }}><FlaskConical size={18} />{t("beta_back")}</button></Card>
+    </>
+  );
+}
+
+const FB = [["idea", Lightbulb, 45], ["problem", Bug, 4], ["question", CircleHelp, 210], ["person", Flag, 330]] as const;
+type Sent = { id: number; kind: string; text: string; status: string; reply: string | null; at: number };
+function Feedback() {
+  const t = useT(), [kind, setKind] = useState<(typeof FB)[number][0]>("idea"), [text, setText] = useState(""), [shot, setShot] = useState<File | null>(null), [url, setUrl] = useState(""), [who, setWho] = useState(""), [why, setWhy] = useState(""), [busy, setBusy] = useState(false), [list, setList] = useState<Sent[] | null>(null), under = useUnder();
+  const get = () => api<{ items: Sent[] }>("/api/v2/feedback").then((r) => setList(r.items), () => setList([])); useEffect(() => { void get(); }, []);
+  useEffect(() => { if (!shot) return setUrl(""); const u = URL.createObjectURL(shot); setUrl(u); return () => URL.revokeObjectURL(u); }, [shot]);
+  const person = kind === "person", ready = person ? !!who.trim() && !!why : text.trim().length > 2;
+  const send = async (e: FormEvent) => {
+    e.preventDefault(); if (!ready || busy) return; setBusy(true);
+    try {
+      if (person) await api("/api/report", { target: who.trim().replace(/^@/, "").toLowerCase(), reason: why, description: text });
+      else { const up = shot ? await upload(shot, { name: shot.name }).done : null; await api("/api/v2/feedback", { kind, text, upload: up?.id, where: under.view + (appVersion ? " · app " + appVersion : "") }); void get(); }
+      toast({ kind: "ok", title: t(person ? "report_sent" : "fb_sent") }); setText(""); setShot(null); setWho(""); setWhy("");
+    } catch (x) { fail(x); } setBusy(false);
+  };
+  return (
+    <>
+      <div className="fb-kinds" role="radiogroup" aria-label={t("tab_feedback")}>{FB.map(([k, Icon, h]) => <button key={k} type="button" role="radio" aria-checked={kind === k} onClick={() => setKind(k)}><Tile h={h}><Icon size={20} /></Tile><span>{t(("fb_" + k) as Key)}</span></button>)}</div>
+      <form className="set fb" onSubmit={send}>
+        {person && <><Field label={t("username")} value={who} maxLength={25} autoCapitalize="none" spellCheck={false} onChange={(e) => setWho(e.target.value)} /><div className="radios" role="radiogroup" aria-label={t("report")}>{REASONS.map((r) => <label key={r}><input type="radio" name="why" checked={why === r} onChange={() => setWhy(r)} /><span>{t(("r_" + r) as Key)}</span></label>)}</div></>}
+        <textarea className="plain" rows={5} maxLength={person ? 1000 : 4000} value={text} placeholder={t(person ? "report_ph" : (("fb_ph_" + kind) as Key))} aria-label={t("tab_feedback")} onChange={(e) => setText(e.target.value)} onPaste={(e) => { const f = [...e.clipboardData.files].find((x) => x.type.startsWith("image/")); if (f && !person) { e.preventDefault(); setShot(f); } }} />
+        <div className="row fb-end">{!person && (shot ? <span className="fb-shot"><img src={url} alt="" /><button type="button" aria-label={t("remove")} onClick={() => setShot(null)}><X size={13} /></button></span> : <button type="button" className="btn ghost small" onClick={async () => { const f = await pickImage(); if (f) setShot(f); }}><ImagePlus size={16} /> {t("fb_shot")}</button>)}<button className={cx("btn", person ? "danger" : "primary")} disabled={!ready || busy}>{t(person ? "report" : "send")}</button></div>
+      </form>
+      {list === null ? <SkRows n={2} /> : list.length > 0 && <Card title={t("fb_mine")}>{list.map((f) => <article key={f.id} className="fb-it"><span><b>{t(("fb_" + f.kind) as Key)}</b><time>{when(f.at)}</time><i className="pill" data-s={f.status}>{t(("fb_" + f.status) as Key)}</i></span><p className="pre">{f.text}</p>{f.reply && <blockquote><small>{t("fb_answer")}</small>{f.reply}</blockquote>}</article>)}</Card>}
+    </>
+  );
+}
+export const Row = ({ title, sub, children }: { title: ReactNode; sub?: ReactNode; children?: ReactNode }) => <div className="set-row"><span><b>{title}</b>{sub && <small>{sub}</small>}</span>{children}</div>;
+export const Card = ({ title, children }: { title?: string; children: ReactNode }) => <div className="set">{title && <h4>{title}</h4>}{children}</div>;
 
 function Profile() {
   const t = useT(), me = useStore((s) => s.me!), v = useStore((s) => s.ava[me.login]), [name, setName] = useState(me.name), [about, setAbout] = useState(me.description), [activity, setAct] = useState(me.activity || ""), [ban, setBan] = useState(true);
@@ -53,7 +140,7 @@ function Profile() {
 }
 
 function Account() {
-  const t = useT(), me = useStore((s) => s.me!), beta = useStore((s) => s.betaDefault), [pw, setPw] = useState({ a: "", b: "", c: "" }), [mail, setMail] = useState(""), [list, setList] = useState(accounts); useEffect(() => { void loadAccounts().then(setList); }, []);
+  const t = useT(), me = useStore((s) => s.me!), [pw, setPw] = useState({ a: "", b: "", c: "" }), [mail, setMail] = useState(""), [list, setList] = useState(accounts); useEffect(() => { void loadAccounts().then(setList); }, []);
   const password = async (e: FormEvent) => { e.preventDefault(); if (pw.b !== pw.c) return; if (await act(api("/api/account/password", { current: pw.a, password: pw.b }), t("password_changed"))) setPw({ a: "", b: "", c: "" }); };
   return (
     <>
@@ -61,7 +148,6 @@ function Account() {
       <Card title={t("change_password")}><form className="stack" onSubmit={password}><input type="text" hidden autoComplete="username" defaultValue={me.login} /><Field label={t("current_password")} type="password" autoComplete="current-password" required value={pw.a} onChange={(e) => setPw({ ...pw, a: e.target.value })} /><Field label={t("new_password")} type="password" autoComplete="new-password" required minLength={6} value={pw.b} onChange={(e) => setPw({ ...pw, b: e.target.value })} /><Field label={t("password_again")} type="password" autoComplete="new-password" required value={pw.c} error={pw.c && pw.b !== pw.c ? t("password_mismatch") : undefined} onChange={(e) => setPw({ ...pw, c: e.target.value })} /><div className="row end"><button className="btn primary" disabled={!pw.a || !pw.b || pw.b !== pw.c}>{t("save")}</button></div></form></Card>
       <Card title={t("change_email")}><form className="stack" onSubmit={async (e) => { e.preventDefault(); if (await act(api("/api/account/email", { email: mail }), t("email_sent"))) setMail(""); }}><Field label={t("email")} type="email" autoComplete="email" required value={mail} onChange={(e) => setMail(e.target.value)} /><div className="row end"><button className="btn primary" disabled={!mail}>{t("save")}</button></div></form></Card>
       <TwoFa />
-      <Card title={t("beta_title")}><Row title={t("beta_default")} sub={t("beta_default_d")}><Switch on={beta} label={t("beta_default")} onChange={async (v) => { if (await act(api("/api/v2/ui", { beta: v }))) useStore.setState({ betaDefault: v }); }} /></Row><p className="dim small"><FlaskConical size={14} /> {t("beta_missing")}</p><button type="button" className="set-btn" onClick={async () => { await act(api("/api/v2/ui", { beta: false })); location.href = "/app"; }}>{t("beta_back")}</button></Card>
       <Card><a className="set-btn" href="/api/export" download><Download size={18} /> {t("export")}</a></Card>
     </>
   );
@@ -76,29 +162,6 @@ function TwoFa() {
       <Sheet open={off} onClose={() => setOff(false)} title={t("twofa_disable")}><form className="stack" onSubmit={async (e) => { e.preventDefault(); if (await act(api("/api/2fa/disable", { password: pw }))) { setOn(false); setOff(false); setPw(""); } }}><p>{t("twofa_password")}</p><Field label={t("password")} type="password" autoComplete="current-password" required value={pw} onChange={(e) => setPw(e.target.value)} /><div className="row end"><button className="btn danger" disabled={!pw}>{t("twofa_disable")}</button></div></form></Sheet></Card>
   );
 }
-
-type Theme = { id: number; name: string; owner: string; tokens: Partial<Tokens>; published?: boolean };
-function Look() {
-  const t = useT(), [cur, setCur] = useState(currentTheme()), [mine, setMine] = useState<Theme[]>([]), [shop, setShop] = useState<Theme[] | null>(null), [scale, setScale] = useState(() => Math.round(zoom() * 100)), [auto, setAuto] = useState(!localStorage.getItem("dialog_ui_scale")), [shape, setShape] = useState(localStorage.getItem("dialog_ava_shape") || "theme"), [mot, setMot] = useState(localStorage.getItem("dialog_beta_motion") !== "0"), [wp, setWp] = useState(!!localStorage.getItem("dialog_bg_global"));
-  useEffect(() => { api<{ themes: Theme[] }>("/api/themes").then((r) => setMine(r.themes), () => {}); api<{ themes: Theme[] }>("/api/themes/workshop").then((r) => setShop(r.themes), () => setShop([])); }, []);
-  const use = (k: string, tk?: Partial<Tokens>) => { applyTheme(k, tk, true); setCur(k); };
-  const T = ({ th, by }: { th: Theme; by?: boolean }) => <button type="button" className="theme" onClick={async () => { if (by) void api(`/api/themes/${th.id}/install`, {}).catch(() => {}); use("user", th.tokens); }}><i style={{ background: `linear-gradient(135deg, ${safe(th.tokens.bg)} 0 50%, ${safe(th.tokens.primary)} 50% 78%, ${safe(th.tokens.secondary)} 78%)` }} /><b>{th.name}</b>{by && <small>{t("workshop_by", { name: th.owner })}</small>}</button>;
-  const background = async () => { const f = await pickImage(); if (!f) return; try { const b = await createImageBitmap(f), k = Math.min(1, 1600 / Math.max(b.width, b.height)); localStorage.setItem("dialog_bg_global", await cropped(f, Math.round(b.width * k), Math.round(b.height * k))); setWp(true); } catch { fail(new ApiError("bad_image", 0, null)); } };
-  return (
-    <>
-      <Card title={t("language")}><LangPicker /></Card>
-      <Card title={t("theme")}><div className="themes">{THEMES.map((x) => <button key={x.key} type="button" className="theme" aria-pressed={cur === x.key} onClick={() => use(x.key)}><i style={{ background: `linear-gradient(135deg, ${x.swatch[0]} 0 50%, ${x.swatch[1]} 50% 78%, ${x.swatch[2]} 78%)` }} /><b>{t(x.name)}</b></button>)}</div></Card>
-      {mine.length > 0 && <Card title={t("my_themes")}><div className="themes">{mine.map((x) => <T key={x.id} th={x} />)}</div></Card>}
-      <Card title={t("workshop")}>{shop?.length ? <div className="themes">{shop.map((x) => <T key={x.id} th={x} by />)}</div> : <p className="dim">{shop ? t("workshop_empty") : t("loading")}</p>}<p className="dim small">{t("studio_d")}</p></Card>
-      <Card><Row title={t("wallpaper")} sub={t("wallpaper_d")}><span className="row">{wp && <button type="button" className="btn ghost small" onClick={() => { localStorage.removeItem("dialog_bg_global"); setWp(false); }}>{t("remove")}</button>}<button type="button" className="btn small" onClick={background}>{t("choose")}</button></span></Row>
-        <Row title={t("ui_scale")}><span className="range"><input type="range" min={80} max={200} step={5} value={scale} aria-label={t("ui_scale")} onChange={(e) => setScale(Number(e.target.value))} onPointerUp={() => size()} onKeyUp={() => size()} /><small>{scale}%</small><button type="button" className="btn small ghost" aria-pressed={auto} onClick={() => { localStorage.removeItem("dialog_ui_scale"); applyDisplay(); setScale(Math.round(zoom() * 100)); setAuto(true); dispatchEvent(new Event("resize")); }}>{t("auto")}</button></span></Row>
-        <Row title={t("ava_shape")}><select value={shape} aria-label={t("ava_shape")} onChange={(e) => { setShape(e.target.value); localStorage.setItem("dialog_ava_shape", e.target.value); applyDisplay(); }}>{(["theme", "circle", "rounded", "square"] as const).map((k) => <option key={k} value={k}>{t(("av_" + k) as Key)}</option>)}</select></Row>
-        <Row title={t("motion")} sub={t("motion_d")}><Switch on={mot} label={t("motion")} onChange={(v) => { localStorage.setItem("dialog_beta_motion", v ? "1" : "0"); setMot(v); applyDisplay(); }} /></Row></Card>
-    </>
-  );
-  function size() { setAuto(false); localStorage.setItem("dialog_ui_scale", String(scale / 100)); applyDisplay(); dispatchEvent(new Event("resize")); }
-}
-const safe = (c?: string) => (/^#[0-9a-f]{3,8}$/i.test(c || "") ? c : "#000");
 
 function Sound() {
   const t = useT(), place = usePlace((s) => s.at), [p, setP] = useState(soundPrefs), [d, setD] = useState<MediaDeviceInfo[]>([]), [cur, setCur] = useState(devices), [nz, setNz] = useState(noiseOn), [hold, setHold] = useState(ptt), [test, setTest] = useState(false), bar = useRef<HTMLElement>(null), stop = useRef<(() => void) | null>(null);
@@ -117,15 +180,20 @@ function Sound() {
   );
 }
 
+const phoneState = () => { try { return { on: true, full: true, ...JSON.parse(android?.notifState?.() || "{}") } as { on: boolean; full: boolean }; } catch { return { on: true, full: true }; } };
 function Notifications() {
   const t = useT(), p = useStore((s) => s.push), key = useStore((s) => s.pushKey), [st, setSt] = useState<"on" | "off" | "blocked" | "none">("off"), [busy, setBusy] = useState(false), q = p.quiet || { on: false, from: "23:00", to: "08:00", tz: 0 };
   useEffect(() => { void pushState().then(setSt); }, []);
   const put = async (x: Partial<Push>) => { try { useStore.setState({ push: (await api<{ push: Push }>("/api/v2/push", x)).push }); } catch (e) { fail(e); } };
   const quiet = (x: object) => put({ quiet: { ...q, ...x, tz: new Date().getTimezoneOffset() } });
   const kinds: ["dm" | "group" | "mention" | "call" | "friend" | "invite", Key][] = [["dm", "nt_dm"], ["group", "nt_group"], ["mention", "nt_mention"], ["call", "nt_call"], ["friend", "nt_friend"], ["invite", "nt_invite"]];
+  const [sp, setSp] = useState<ShellPrefs | null>(null), [ph, setPh] = useState(phoneState); useEffect(() => { void desktop?.prefs?.().then(setSp); const f = () => setPh(phoneState()); addEventListener("focus", f); document.addEventListener("visibilitychange", f); return () => { removeEventListener("focus", f); document.removeEventListener("visibilitychange", f); }; }, []);
+  const shell = async (x: Partial<ShellPrefs>) => setSp((await desktop?.setPrefs?.(x)) || null);
   return (
     <>
-      <Card><Row title={t("nt_push")} sub={t(st === "blocked" ? "nt_blocked" : !key || st === "none" ? "nt_unsupported" : "nt_push_d")}><Switch on={st === "on"} disabled={busy || st === "blocked" || st === "none" || !key} label={t("nt_push")} onChange={async (v) => { setBusy(true); try { if (v) await pushOn(key); else await pushOff(); } catch (e) { fail(e); } setSt(await pushState()); setBusy(false); }} /></Row></Card>
+      {desktop ? sp && <Card><Row title={t("nt_desktop")}><Switch on={sp.notify} label={t("nt_desktop")} onChange={(notify) => shell({ notify })} /></Row><Row title={t("nt_startup")}><Switch on={sp.startup} label={t("nt_startup")} onChange={(startup) => shell({ startup })} /></Row><Row title={t("nt_tray")}><Switch on={sp.tray} label={t("nt_tray")} onChange={(tray) => shell({ tray })} /></Row><Row title={t("nt_test")}><button type="button" className="btn small" disabled={!sp.notify} onClick={() => desktop?.test?.()}><Play size={14} /> {t("play")}</button></Row></Card>
+        : android ? <Card><Row title={t("nt_push")} sub={t(ph.on ? "nt_push_d" : "nt_app_off")}>{ph.on ? <span className="pill" data-s="done">{t("twofa_on")}</span> : <button type="button" className="btn primary small" onClick={() => android?.openNotifSettings?.("app")}>{t("allow")}</button>}</Row>{!ph.full && <Row title={t("nt_full")} sub={t("nt_full_d")}><button type="button" className="btn primary small" onClick={() => android?.openNotifSettings?.("full")}>{t("allow")}</button></Row>}</Card>
+        : <Card><Row title={t("nt_push")} sub={t(st === "blocked" ? "nt_blocked" : !key || st === "none" ? "nt_unsupported" : "nt_push_d")}><Switch on={st === "on"} disabled={busy || st === "blocked" || st === "none" || !key} label={t("nt_push")} onChange={async (v) => { setBusy(true); try { if (v) await pushOn(key); else await pushOff(); } catch (e) { fail(e); } setSt(await pushState()); setBusy(false); }} /></Row></Card>}
       <Card>{kinds.map(([k, l]) => <Row key={k} title={t(l)}><Switch on={p[k] !== false} label={t(l)} onChange={(v) => put({ [k]: v })} /></Row>)}<Row title={t("nt_preview")}><Switch on={p.preview !== false} label={t("nt_preview")} onChange={(preview) => put({ preview })} /></Row></Card>
       <Card><Row title={t("nt_quiet")}><Switch on={q.on} label={t("nt_quiet")} onChange={(on) => quiet({ on })} /></Row>{q.on && <div className="row times"><label>{t("from")} <input type="time" className="plain" value={q.from} onChange={(e) => e.target.value && quiet({ from: e.target.value })} /></label><label>{t("to")} <input type="time" className="plain" value={q.to} onChange={(e) => e.target.value && quiet({ to: e.target.value })} /></label></div>}</Card>
     </>
@@ -146,7 +214,7 @@ function Devices() {
   const t = useT(), [l, setL] = useState<Session[] | null>(null), get = () => api<{ sessions: Session[] }>("/api/sessions").then((r) => setL(r.sessions.sort((a, b) => Number(b.current) - Number(a.current) || b.lastSeen - a.lastSeen)), fail);
   useEffect(() => { void get(); }, []);
   return (
-    <Card>{(l || []).map((s) => <div key={s.id} className="person">{/Android|iPhone|iPad/.test(s.ua) ? <Smartphone size={22} /> : <MonitorSmartphone size={22} />}<span><b>{device(s.ua)}</b><small>{s.current ? t("devices_this") : t("devices_last", { t: s.lastSeen ? when(s.lastSeen) : fullDate(s.createdAt) })}{s.ip ? " · " + s.ip : ""}</small></span>{!s.current && <button type="button" className="btn small" onClick={async () => { await act(api("/api/sessions/revoke", { id: s.id })); void get(); }}>{t("revoke")}</button>}</div>)}
+    <Card>{!l && <SkRows n={3} />}{(l || []).map((s) => <div key={s.id} className="person">{/Android|iPhone|iPad/.test(s.ua) ? <Smartphone size={22} /> : <MonitorSmartphone size={22} />}<span><b>{device(s.ua)}</b><small>{s.current ? t("devices_this") : t("devices_last", { t: s.lastSeen ? when(s.lastSeen) : fullDate(s.createdAt) })}{s.ip ? " · " + s.ip : ""}</small></span>{!s.current && <button type="button" className="btn small" onClick={async () => { await act(api("/api/sessions/revoke", { id: s.id })); void get(); }}>{t("revoke")}</button>}</div>)}
       {(l?.length || 0) > 1 && <button type="button" className={cx("set-btn", "bad")} onClick={async () => { if (await confirm(t("devices_others") + "?", t("sign_out"))) { await act(api("/api/sessions/revoke", { others: true })); void get(); } }}><LogOut size={18} /> {t("devices_others")}</button>}</Card>
   );
 }

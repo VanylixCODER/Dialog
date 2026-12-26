@@ -7,10 +7,11 @@ import { go } from "../lib/router";
 import { plural, useT, type Key } from "../lib/i18n";
 import { joinCall } from "../call/engine";
 import type { Person } from "../lib/types";
-import { Avatar, Empty, IconBtn, Spinner } from "../ui/ui";
+import { Avatar, Empty, IconBtn } from "../ui/ui";
+import { SkCards, SkRows } from "../ui/Skeleton";
 import { openDialog } from "./Dialogs";
 
-const friend = (target: string, action: string, ok?: string) => act(api("/api/friend", { target, action }), ok);
+export const friend = (target: string, action: string, ok?: string) => act(api("/api/friend", { target, action }), ok);
 export function People({ tab }: { tab: string }) {
   const t = useT(), p = useStore((s) => s.people), [q, setQ] = useState(""), n = p.incoming.length + p.invites.length, tabs: [string, Key, number][] = [["", "friends", 0], ["requests", "requests", n], ["discover", "discover", 0], ["blocked", "blocked", 0]], cur = tabs.some((x) => x[0] === tab) ? tab : "";
   return (
@@ -25,7 +26,7 @@ export function People({ tab }: { tab: string }) {
 function Line({ p, sub, children }: { p: Person; sub?: string; children?: React.ReactNode }) {
   return <div className="person"><button type="button" className="person-go" onClick={() => openDialog({ kind: "profile", login: p.login })}><Avatar login={p.login} name={p.name} size={44} status={p.bot ? undefined : p.status} /><span><b>{p.name}</b><small>{sub || "@" + p.login}</small></span></button>{children}</div>;
 }
-const callTo = (p: Person) => { const me = useStore.getState().me!.login; go("/beta/dm/" + p.login); void joinCall("@dm:" + [me, p.login].sort().join("~"), p.name, "dm"); };
+export const callTo = (p: Person) => { const me = useStore.getState().me!.login; go("/beta/dm/" + p.login); void joinCall("@dm:" + [me, p.login].sort().join("~"), p.name, "dm"); };
 function Friends() {
   const t = useT(), l = useStore((s) => s.people.friends), order = { online: 0, dnd: 1, invisible: 2, offline: 3 }, list = [...l].sort((a, b) => order[a.status || "offline"] - order[b.status || "offline"] || a.name.localeCompare(b.name));
   if (!list.length) return <Empty icon={<Users size={28} />} title={t("no_friends")} sub={t("no_chats_sub")} />;
@@ -50,7 +51,7 @@ type Dir = { groups: { id: number; name: string; about: string; channel: number;
 function Discover() {
   const t = useT(), [d, setD] = useState<Dir | null>(null), mine = useStore((s) => s.chats);
   useEffect(() => { let on = true; api<Dir>("/api/directory").then((x) => on && setD(x), () => on && setD({ groups: [], bots: [] })); return () => { on = false; }; }, []);
-  if (!d) return <div className="chat-load"><Spinner /></div>;
+  if (!d) return <SkCards n={6} h={190} />;
   if (!d.groups.length && !d.bots.length) return <Empty icon={<Compass size={28} />} title={t("discover_empty")} />;
   return (
     <div className="cards">
@@ -62,7 +63,7 @@ function Discover() {
 function Found({ q }: { q: string }) {
   const t = useT(), [l, setL] = useState<Person[] | null>(null), rel = useStore((s) => s.people);
   useEffect(() => { let on = true; const i = setTimeout(() => api<{ users: Person[] }>("/api/users/search?q=" + encodeURIComponent(q.replace(/^@/, ""))).then((r) => on && setL(r.users), () => on && setL([])), 200); return () => { on = false; clearTimeout(i); }; }, [q]);
-  if (!l) return <div className="chat-load"><Spinner /></div>;
+  if (!l) return <SkRows n={6} size={44} />;
   if (!l.length) return <Empty icon={<Search size={28} />} title={t("nothing_found")} />;
   const is = (k: "friends" | "sent" | "incoming" | "blocked", x: string) => rel[k].some((p) => p.login === x);
   return <div className="page-body">{l.map((p) => <Line key={p.login} p={p}><IconBtn label={t("message")} onClick={() => go("/beta/dm/" + p.login)}><MessageCircle size={19} /></IconBtn>{is("incoming", p.login) ? <IconBtn label={t("accept")} onClick={() => friend(p.login, "accept")}><Check size={19} /></IconBtn> : !is("friends", p.login) && !is("blocked", p.login) && (is("sent", p.login) ? <span className="dim small">{t("request_sent")}</span> : <IconBtn label={t("add_friend")} onClick={() => friend(p.login, "request", t("request_sent"))}><UserPlus size={19} /></IconBtn>)}</Line>)}</div>;

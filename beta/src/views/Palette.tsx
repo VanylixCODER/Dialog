@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Command } from "cmdk";
 import { Bell, Megaphone, Moon, Palette as Pal, Search, Settings as Cog, UserRound, Users, UsersRound } from "lucide-react";
-import { emit, useStore } from "../lib/store";
+import { setStatus, useStore } from "../lib/store";
 import { api } from "../lib/api";
 import { go } from "../lib/router";
 import { useT, type Key } from "../lib/i18n";
@@ -17,7 +17,7 @@ function Body() {
   const t = useT(), chats = useSorted(), friends = useStore((s) => s.people.friends), [q, setQ] = useState(""), [found, setFound] = useState<Person[]>([]);
   useEffect(() => { if (q.trim().length < 2) return setFound([]); let on = true; const i = setTimeout(() => api<{ users: Person[] }>("/api/users/search?q=" + encodeURIComponent(q.trim().replace(/^@/, ""))).then((r) => on && setFound(r.users), () => {}), 180); return () => { on = false; clearTimeout(i); }; }, [q]);
   const have = new Set(chats.map((c) => c.login)), extra = friends.filter((f) => !have.has(f.login)), known = new Set([...have, ...friends.map((f) => f.login)]), run = (f: () => void) => () => { shut(); f(); };
-  const pages: [string, Key, typeof Cog][] = [["people", "people", Users], ["alerts", "alerts", Bell], ["settings/profile", "tab_profile", UserRound], ["settings/account", "tab_account", Cog], ["settings/look", "tab_look", Pal], ["settings/sound", "tab_sound", Cog], ["settings/notifications", "tab_notifications", Cog], ["settings/privacy", "tab_privacy", Cog], ["settings/devices", "tab_devices", Cog]];
+  const pages: [string, Key, typeof Cog][] = [["people", "people", Users], ["alerts", "alerts", Bell], ["settings/general", "tab_general", Cog], ["settings/profile", "tab_profile", UserRound], ["settings/account", "tab_account", Cog], ["settings/look", "tab_look", Pal], ["settings/look-studio", "studio", Pal], ["settings/sound", "tab_sound", Cog], ["settings/notifications", "tab_notifications", Cog], ["settings/privacy", "tab_privacy", Cog], ["settings/devices", "tab_devices", Cog], ["settings/feedback", "tab_feedback", Cog], ...(useStore.getState().me?.admin ? [["admin", "admin", Cog] as [string, Key, typeof Cog]] : [])];
   return (
     <Command label={t("search")} loop>
       <div className="find-in"><Search size={17} /><Command.Input autoFocus value={q} onValueChange={setQ} placeholder={t("search_ph")} /></div>
@@ -28,7 +28,7 @@ function Body() {
         <Command.Group heading={t("settings")}>
           {pages.map(([to, k, Icon]) => <Command.Item key={to} value={`${t(k)} ${to}`} onSelect={run(() => go("/beta/" + to))}><Icon size={17} /><span>{t(k)}</span></Command.Item>)}
           <Command.Item value={t("new_group")} onSelect={run(() => openDialog({ kind: "create", channel: false }))}><UsersRound size={17} /><span>{t("new_group")}</span></Command.Item><Command.Item value={t("new_channel")} onSelect={run(() => openDialog({ kind: "create", channel: true }))}><Megaphone size={17} /><span>{t("new_channel")}</span></Command.Item>
-          <Command.Item value={t("dnd")} onSelect={run(() => { const s = useStore.getState().me!.status === "dnd" ? "online" : "dnd"; useStore.setState((x) => ({ me: { ...x.me!, status: s } })); emit("set-status", s); })}><Moon size={17} /><span>{t("dnd")}</span></Command.Item>
+          <Command.Item value={t("dnd")} onSelect={run(() => { setStatus(useStore.getState().me!.status === "dnd" ? "online" : "dnd"); })}><Moon size={17} /><span>{t("dnd")}</span></Command.Item>
           {THEMES.map((x) => <Command.Item key={x.key} value={`${t("theme")} ${t(x.name)}`} onSelect={run(() => applyTheme(x.key, null, true))}><i className="sw3" style={{ background: `linear-gradient(135deg, ${x.swatch[0]} 50%, ${x.swatch[1]} 50%)` }} /><span>{t("theme")}: {t(x.name)}</span></Command.Item>)}
         </Command.Group>
       </Command.List>

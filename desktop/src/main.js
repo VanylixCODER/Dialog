@@ -1,64 +1,57 @@
 "use strict";
 
-const {
-  app,
-  BrowserWindow,
-  Menu,
-  session,
-  desktopCapturer,
-  ipcMain,
-  net,
-  nativeImage,
-  shell
-} = require("electron");
+// Dialog for Windows, Linux and macOS: a window around the hosted web app. The window has two parts:
+// our title bar (src/titlebar, themed by the page) and, under it, a view with the site itself.
+// Notifications: src/notify.js. Which links stay inside: src/links.js.
+
+const { app, BrowserWindow, WebContentsView, Menu, clipboard, session, desktopCapturer, ipcMain, net, nativeImage } = require("electron");
 const path = require("path");
 const fs = require("fs");
 const config = require("./config");
+const store = require("./store");
+const notify = require("./notify");
+const links = require("./links");
+const text = require("./text");
 const { createTray, updateTrayState } = require("./tray");
-const { setupAutoUpdate } = require("./updater");
+const updater = require("./updater");
 
-const isDev = process.argv.includes("--dev");
+const isDev = !app.isPackaged && process.argv.includes("--dev");
+const startHidden = process.argv.includes("--hidden");
 
 let loaderWin = null;
-let mainWin = null;
-let appReady = false; // page finished loading + reported ready
+let mainWin = null;                       // the window; its own page is the title bar
+let site = null;                          // the view with the web app
+let appReady = false;                     // page finished loading + reported ready
+let shown = !startHidden;                 // may the window appear by itself when the page is ready
 let connectivityTimer = null;
 let lastStatus = null;
 
-// ---------------------------------------------------------------------------
-// Chromium switches: enable PipeWire screen capture on Wayland (Linux) so that
-// getDisplayMedia works on modern desktops, and keep WebRTC happy.
-// ---------------------------------------------------------------------------
-app.commandLine.appendSwitch(
-  "enable-features",
-  "WebRTCPipeWireCapturer,WebRTCPipeWireCamera"
-);
-// Autoplay audio (call ringtones / beeps) without a user gesture.
-app.commandLine.appendSwitch("autoplay-policy", "no-user-gesture-required");
-
-// Deep links: register the dialog:// scheme so group-invite links can open the app.
-// A "dialog://join/<code>" (or dialog://invite/<code>) URL routes the window to the
-// hosted /login?invite=<code> page, where the web app auto-joins the group.
-try { app.setAsDefaultProtocolClient("dialog"); } catch (_) {}
-function inviteCodeFromDeepLink(url) {
-  try {
-    const u = new URL(url);
-    if (u.protocol !== "dialog:") return null;
-    // dialog://join/<code>  → host="join", pathname="/<code>"
-    const code = decodeURIComponent((u.pathname || "").replace(/^\/+/, "")) || decodeURIComponent(u.hostname || "");
-    return code || null;
-  } catch (_) { return null; }
-}
-function openInvite(code) {
-  if (!code) return;
-  showMainWindow();
-  if (mainWin && !mainWin.isDestroyed()) {
-    mainWin.webContents.loadURL(config.APP_ORIGIN + "/login?invite=" + encodeURIComponent(code));
+// An AppImage starts with its own library and data folders in the environment. Programs opened from
+// here (the person's browser) must not inherit them, or they fail to start or lose their settings.
+if (process.env.APPIMAGE && process.env.APPDIR) {
+  for (const k of ["LD_LIBRARY_PATH", "PATH", "XDG_DATA_DIRS", "GSETTINGS_SCHEMA_DIR"]) {
+    if (!process.env[k]) continue;
+    const rest = process.env[k].split(":").filter((p) => p && !p.startsWith(process.env.APPDIR)).join(":");
+    if (rest) process.env[k] = rest; else delete process.env[k];
   }
 }
-function handleDeepLinkArgs(argv) {
-  const arg = (argv || []).find((a) => typeof a === "string" && a.startsWith("dialog://"));
-  if (arg) openInvite(inviteCodeFromDeepLink(arg));
+
+// PipeWire screen capture on Wayland, so getDisplayMedia works on modern desktops.
+app.commandLine.appendSwitch("enable-features", "WebRTCPipeWireCapturer,WebRTCPipeWireCamera");
+// Ringtones play without a click first.
+app.commandLine.appendSwitch("autoplay-policy", "no-user-gesture-required");
+if (isDev) app.commandLine.appendSwitch("ignore-certificate-errors");      // the local test server
+
+// Deep links: dialog://join/<code> from the invite page, dialog://go/<…> for anything else.
+// Only an installed copy registers itself: a development run would leave its own path behind.
+if (app.isPackaged) try { app.setAsDefaultProtocolClient("dialog"); } catch (_) {}
+function openDeepLink(argv) {
+  const url = links.fromDeepLink((argv || []).find((a) => typeof a === "string" && a.startsWith("dialog://")) || "");
+  if (url) openInApp(url);
+}
+function openInApp(url) {
+  showMainWindow();
+  if (site && !site.webContents.isDestroyed()) site.webContents.loadURL(url);
 }
 
 // Single-instance lock — focus the existing window on a second launch.
@@ -68,11 +61,11 @@ if (!gotLock) {
 } else {
   app.on("second-instance", (_e, argv) => {
     showMainWindow();
-    handleDeepLinkArgs(argv); // Windows/Linux deliver the deep link as an argv here
+    openDeepLink(argv); // Windows/Linux deliver the deep link as an argv here
   });
 }
 // macOS delivers deep links via open-url.
-app.on("open-url", (e, url) => { e.preventDefault(); openInvite(inviteCodeFromDeepLink(url)); });
+app.on("open-url", (e, url) => { e.preventDefault(); openDeepLink([url]); });
 
 if (process.platform === "win32") {
   app.setAppUserModelId(config.APP_USER_MODEL_ID);
@@ -138,145 +131,145 @@ function createLoader() {
 // ---------------------------------------------------------------------------
 // Main app window — created hidden, revealed once the page is ready.
 // ---------------------------------------------------------------------------
+const look = () => store.all().look || { bg: "rgb(0, 0, 0)", fg: "rgb(207, 233, 220)", accent: "rgb(0, 255, 136)", xp: false };
+let updateReady = false;
+
+function layout() {
+  if (!mainWin || mainWin.isDestroyed() || !site) return;
+  const [w, h] = mainWin.getContentSize(), bar = mainWin.isFullScreen() ? 0 : config.BAR;
+  site.setBounds({ x: 0, y: bar, width: w, height: Math.max(0, h - bar) });
+}
+function sendBar() {
+  if (!config.BAR || !mainWin || mainWin.isDestroyed()) return;
+  mainWin.webContents.send("bar-state", {
+    look: look(), max: mainWin.isMaximized(), focus: mainWin.isFocused(), update: updateReady,
+    title: site && !site.webContents.isDestroyed() ? site.webContents.getTitle() : "",
+    text: Object.fromEntries(["minimize", "maximize", "restore", "close", "restart"].map((k) => [k, text.t(k)]))
+  });
+}
+const lookingAtIt = () => !!(mainWin && !mainWin.isDestroyed() && mainWin.isVisible() && !mainWin.isMinimized() && mainWin.isFocused());
+
 function createMainWindow() {
   mainWin = new BrowserWindow({
-    width: config.WINDOW.width,
-    height: config.WINDOW.height,
+    ...store.windowBounds(config.WINDOW),
     minWidth: config.WINDOW.minWidth,
     minHeight: config.WINDOW.minHeight,
     show: false,
-    backgroundColor: "#000700",
+    frame: !config.BAR,
+    backgroundColor: look().bg,
     title: "Dialog",
     icon: path.join(__dirname, "..", "assets", "icon.png"),
     autoHideMenuBar: true,
-    webPreferences: {
-      preload: path.join(__dirname, "preload.js"),
-      contextIsolation: true,
-      nodeIntegration: false,
-      // Ship a locked-down shell: no DevTools in the packaged app (dev flag keeps
-      // them for local debugging). Nothing but the messenger should be reachable.
-      devTools: isDev,
-      // Permissions are granted at the session level (below). This still
-      // needs to be allowed for media to be usable.
-      spellcheck: true
-    }
+    webPreferences: { preload: path.join(__dirname, "titlebar", "bar-preload.js"), contextIsolation: true, nodeIntegration: false, sandbox: true, devTools: isDev }
   });
-
-  const wc = mainWin.webContents;
-
-  // Kill the application menu entirely — no File/Edit/View menus, and Alt no longer
-  // surfaces a menu bar. Everything the user needs lives in the web UI + tray.
+  // No File/Edit/View menu: everything lives in the page and the tray.
   mainWin.setMenuBarVisibility(false);
   mainWin.setMenu(null);
-  // Belt-and-suspenders: if anything tries to open DevTools in the packaged app, slam
-  // it shut, and swallow the usual DevTools/menu keyboard shortcuts.
-  if (!isDev) {
-    wc.on("devtools-opened", () => wc.closeDevTools());
-    wc.on("before-input-event", (event, input) => {
-      const k = (input.key || "").toLowerCase();
-      const devtools = (input.control || input.meta) && input.shift && (k === "i" || k === "j" || k === "c");
-      if (k === "f12" || devtools) event.preventDefault(); // block DevTools shortcuts
-    });
-  }
+  if (config.BAR) mainWin.loadFile(path.join(__dirname, "titlebar", "bar.html"));
 
-  // Mark the User-Agent so the server can recognise the desktop app and keep
-  // it out of the marketing landing/downloads pages.
-  try {
-    wc.setUserAgent(wc.getUserAgent() + " DialogApp/1.0.0");
-  } catch (_) {}
+  site = new WebContentsView({
+    webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, nodeIntegration: false, devTools: isDev, spellcheck: true }
+  });
+  site.setBackgroundColor(look().bg);
+  mainWin.contentView.addChildView(site);
+  layout();
 
-  wc.on("did-start-loading", () => {
+  for (const ev of ["resize", "maximize", "unmaximize", "enter-full-screen", "leave-full-screen", "show", "restore"]) mainWin.on(ev, () => { layout(); sendBar(); });
+  // Some systems report the new size only after these events, so follow the window's content too.
+  mainWin.contentView.on("bounds-changed", layout);
+  // Tell the page when nobody can see it: a chat open in a hidden window must not count as being read.
+  const seen = (on) => { if (site) { site.setVisible(on); if (!on) mainWin.webContents.focus(); } };
+  for (const ev of ["hide", "minimize"]) mainWin.on(ev, () => seen(false));
+  for (const ev of ["show", "restore"]) mainWin.on(ev, () => seen(true));
+  for (const ev of ["resized", "moved", "maximize", "unmaximize", "resize", "move"]) mainWin.on(ev, () => {
+    if (mainWin.isFullScreen() || mainWin.isMinimized()) return;
+    store.set({ window: { ...mainWin.getNormalBounds(), max: mainWin.isMaximized() } });
+  });
+  mainWin.on("focus", () => { if (process.platform !== "darwin") mainWin.flashFrame(false); site.webContents.focus(); sendBar(); });
+  mainWin.on("blur", sendBar);
+
+  const wc = site.webContents;
+  wc.on("page-title-updated", sendBar);
+  wc.on("enter-html-full-screen", () => { mainWin.setFullScreen(true); layout(); });
+  wc.on("leave-html-full-screen", () => { mainWin.setFullScreen(false); layout(); });
+  wc.on("before-input-event", (event, input) => {
+    if (input.type !== "keyDown") return;
+    const k = (input.key || "").toLowerCase(), mod = input.control || input.meta;
+    if (!isDev && (k === "f12" || (mod && input.shift && (k === "i" || k === "j" || k === "c")))) return event.preventDefault();
+    if (k === "f11") { event.preventDefault(); mainWin.setFullScreen(!mainWin.isFullScreen()); }
+    else if (k === "f5" || (mod && k === "r")) { event.preventDefault(); reloadApp(); }
+  });
+  if (!isDev) wc.on("devtools-opened", () => wc.closeDevTools());
+
+  // Right-click: where the page has no menu of its own.
+  wc.on("context-menu", (_e, p) => {
+    const m = [];
+    if (p.isEditable) {
+      for (const s of (p.dictionarySuggestions || []).slice(0, 4)) m.push({ label: s, click: () => wc.replaceMisspelling(s) });
+      if (m.length) m.push({ type: "separator" });
+      m.push({ label: text.t("cut"), role: "cut", enabled: p.editFlags.canCut }, { label: text.t("copy"), role: "copy", enabled: p.editFlags.canCopy }, { label: text.t("paste"), role: "paste", enabled: p.editFlags.canPaste });
+    } else if (p.selectionText) m.push({ label: text.t("copy"), role: "copy" });
+    if (/^https?:/.test(p.linkURL)) m.push({ label: text.t("copyLink"), click: () => clipboard.writeText(p.linkURL) });
+    if (m.length) Menu.buildFromTemplate(m).popup({ window: mainWin });
+  });
+
+  // Mark the User-Agent so the server recognises the desktop app and keeps it out of the landing page.
+  try { wc.setUserAgent(wc.getUserAgent() + " DialogApp/1.0.0"); } catch (_) {}
+
+  wc.on("did-start-navigation", (_e, url, inPage, isMainFrame) => {
+    if (inPage || !isMainFrame) return;
     appReady = false;
     if (lastStatus !== "offline") setStatus("connecting");
   });
-
   wc.on("did-finish-load", () => {
-    // Page HTML is loaded; wait for the in-page "ready" ping (socket up) before
-    // hiding the loader. If the page never pings, reveal after a short grace.
-    setStatus("authenticating");
-    setTimeout(() => {
-      if (!appReady) revealApp();
-    }, 6000);
+    // Loaded; the page's own "ready" reveals it. If that never comes, show it after a short grace.
+    if (!appReady) { setStatus("authenticating"); setTimeout(() => { if (!appReady) revealApp(); }, 6000); }
   });
-
-  wc.on("did-fail-load", (_e, errorCode, errorDesc, validatedURL, isMainFrame) => {
-    if (!isMainFrame) return;
-    // -3 == ERR_ABORTED (e.g. redirect); ignore.
-    if (errorCode === -3) return;
+  wc.on("did-fail-load", (_e, errorCode, errorDesc, _url, isMainFrame) => {
+    if (!isMainFrame || errorCode === -3) return;             // -3: aborted, e.g. by a redirect
     setStatus("offline", errorDesc);
     scheduleReload();
   });
-
-  // Window-open policy:
-  //  • Blank popups (the in-app "big screen" / picture-in-picture call window,
-  //    opened via window.open("", ...)) open as a real child window so the page
-  //    can render into them.
-  //  • Same-origin URLs open as child windows too.
-  //  • Only real external http(s) origins are pushed to the system browser.
-  wc.setWindowOpenHandler(({ url }) => {
-    if (!url || url === "about:blank") {
-      return {
-        action: "allow",
-        overrideBrowserWindowOptions: {
-          autoHideMenuBar: true,
-          backgroundColor: "#000700",
-          webPreferences: { contextIsolation: true, nodeIntegration: false }
-        }
-      };
-    }
-    try {
-      const u = new URL(url);
-      if (
-        (u.protocol === "http:" || u.protocol === "https:") &&
-        u.origin !== config.APP_ORIGIN
-      ) {
-        shell.openExternal(url);
-        return { action: "deny" };
-      }
-    } catch (_) {}
-    return { action: "allow" };
-  });
-
-  wc.on("will-navigate", (e, url) => {
-    try {
-      const u = new URL(url);
-      if (u.origin !== config.APP_ORIGIN) {
-        // External origin → open in the system browser.
-        e.preventDefault();
-        shell.openExternal(url);
-      } else if (config.MARKETING_PATHS.includes(u.pathname)) {
-        // Same-origin marketing page → keep the app in the chat.
-        e.preventDefault();
-        wc.loadURL(config.APP_ORIGIN + config.LOGIN_PATH);
-      }
-    } catch (_) {}
-  });
-
-  // Belt-and-suspenders: if anything (redirect, in-page nav) lands the window
-  // on a marketing page, bounce back to /login.
-  wc.on("did-navigate", (_e, url) => {
-    try {
-      const u = new URL(url);
-      if (u.origin === config.APP_ORIGIN && config.MARKETING_PATHS.includes(u.pathname)) {
-        wc.loadURL(config.APP_ORIGIN + config.LOGIN_PATH);
-      }
-    } catch (_) {}
-  });
+  wc.on("render-process-gone", (_e, d) => { if (d.reason !== "clean-exit") setTimeout(reloadApp, 800); });
 
   mainWin.on("close", (e) => {
-    // Hide to tray instead of quitting, unless a real quit was requested.
-    if (!app.isQuitting) {
-      e.preventDefault();
-      mainWin.hide();
-    }
+    if (app.isQuitting) return;
+    e.preventDefault();
+    if (store.all().tray) mainWin.hide(); else { app.isQuitting = true; app.quit(); }
   });
-
-  mainWin.on("closed", () => {
-    mainWin = null;
-  });
+  mainWin.on("closed", () => { mainWin = null; site = null; });
 
   loadAppWhenOnline();
 }
+
+// Every page in the app, popups and embedded players included, follows the same rule for links.
+app.on("web-contents-created", (_e, wc) => {
+  wc.setWindowOpenHandler(({ url }) => {
+    const to = links.decide(url);
+    // Blank popups are the page's own (a call in its own window).
+    if (to.popup) return { action: "allow", overrideBrowserWindowOptions: { autoHideMenuBar: true, backgroundColor: look().bg, webPreferences: { contextIsolation: true, nodeIntegration: false, preload: undefined, devTools: isDev } } };
+    if (to.out) links.openOut(to.out);
+    else if (to.app && site) site.webContents.loadURL(to.app);
+    return { action: "deny" };
+  });
+  const guard = (e, url, inPage, isMainFrame) => {
+    if (isMainFrame === false || url.startsWith("file:")) return;      // our own pages; frames obey the site's policy
+    const to = links.decide(url);
+    if (to.app === url || to.popup) return;
+    e.preventDefault();
+    if (to.app && site) site.webContents.loadURL(to.app); else if (to.out) links.openOut(to.out);
+  };
+  wc.on("will-navigate", guard);
+  wc.on("will-redirect", guard);
+});
+
+function reloadApp() {
+  if (site && !site.webContents.isDestroyed()) site.webContents.loadURL(config.APP_URL);   // fresh: recovers from an error page too
+}
+
+// Started from a dialog:// link (Windows and Linux pass it as an argument) → open that first.
+let coldLink = links.fromDeepLink(process.argv.find((a) => a.startsWith("dialog://")) || "");
+const firstUrl = () => { const u = coldLink || config.APP_URL; coldLink = null; return u; };
 
 let reloadTimer = null;
 function scheduleReload() {
@@ -296,9 +289,7 @@ async function loadAppWhenOnline() {
     return;
   }
   setStatus("connecting");
-  if (mainWin && !mainWin.isDestroyed()) {
-    mainWin.loadURL(config.APP_URL);
-  }
+  if (site && !site.webContents.isDestroyed()) site.webContents.loadURL(firstUrl());
 }
 
 function probeConnectivity() {
@@ -336,54 +327,40 @@ function revealApp() {
   appReady = true;
   setStatus("online");
   if (loaderWin && !loaderWin.isDestroyed()) {
-    loaderWin.webContents.send("status", { state: "online" });
     // Give the loader a beat to play its "online" flourish, then close it.
-    setTimeout(() => {
-      if (loaderWin && !loaderWin.isDestroyed()) loaderWin.close();
-    }, 900);
+    setTimeout(() => { if (loaderWin && !loaderWin.isDestroyed()) loaderWin.close(); }, 900);
   }
-  if (mainWin && !mainWin.isDestroyed()) {
-    mainWin.show();
-    mainWin.focus();
-  }
+  if (shown && mainWin && !mainWin.isDestroyed() && !mainWin.isVisible()) showMainWindow();
+  shown = false;                            // later reloads must not pull a hidden window up
 }
 
+let placed = false;
 function showMainWindow() {
-  if (mainWin && !mainWin.isDestroyed()) {
-    if (mainWin.isMinimized()) mainWin.restore();
-    mainWin.show();
-    mainWin.focus();
-  } else if (appReady) {
-    createMainWindow();
-  }
+  if (!mainWin || mainWin.isDestroyed()) return createMainWindow();
+  if (!placed) { placed = true; const w = store.all().window; if (w && w.max) mainWin.maximize(); }
+  if (mainWin.isMinimized()) mainWin.restore();
+  mainWin.show();
+  mainWin.focus();
+  layout();
 }
 
 // ---------------------------------------------------------------------------
-// Permission auto-grant — eliminates the in-app web permission prompts for
-// mic, camera, screenshare, notifications, etc.
+// Permissions — microphone, camera, screen and the rest are granted to Dialog itself, and only to
+// it: an embedded player gets nothing but full screen.
 // ---------------------------------------------------------------------------
+const ours = (url) => { try { return new URL(url).origin === config.APP_ORIGIN; } catch { return false; } };
 function setupPermissions() {
   const ses = session.defaultSession;
+  ses.setPermissionRequestHandler((wc, permission, callback, d) => callback(ours((d && d.requestingUrl) || wc.getURL()) || permission === "fullscreen"));
+  ses.setPermissionCheckHandler((_wc, permission, origin) => ours(origin) || permission === "fullscreen");
 
-  ses.setPermissionRequestHandler((_wc, _permission, callback) => {
-    callback(true);
-  });
-
-  ses.setPermissionCheckHandler(() => true);
-
-  // getDisplayMedia (screen share). Electron does not fulfill this
-  // automatically — we must supply a source. Auto-select the primary screen.
+  // getDisplayMedia (screen share): Electron needs a source from us. The system's picker where there
+  // is one, otherwise the primary screen.
   ses.setDisplayMediaRequestHandler(
     async (_request, callback) => {
       try {
-        const sources = await desktopCapturer.getSources({
-          types: ["screen"]
-        });
-        if (sources && sources.length) {
-          callback({ video: sources[0], audio: "loopback" });
-        } else {
-          callback({});
-        }
+        const sources = await desktopCapturer.getSources({ types: ["screen"] });
+        callback(sources.length ? { video: sources[0], audio: "loopback" } : {});
       } catch (_) {
         callback({});
       }
@@ -393,98 +370,105 @@ function setupPermissions() {
 }
 
 // ---------------------------------------------------------------------------
-// IPC from the page (via preload) — status pings, unread count, user status.
+// What the page tells us (preload.js) and what the title bar's buttons do.
 // ---------------------------------------------------------------------------
+function setPrefs(p) {
+  if (p && typeof p.notify === "boolean") { store.set({ notify: p.notify }); if (!p.notify) notify.clearAll(); }
+  if (p && typeof p.tray === "boolean") store.set({ tray: p.tray });
+  if (p && typeof p.startup === "boolean") store.setStartup(p.startup);
+  updateTrayState({ muted: !store.all().notify });
+  return store.prefs();
+}
 function setupIpc() {
-  // Page reports it is interactive (socket connected / UI ready).
-  ipcMain.on("app-ready", () => revealApp());
-  ipcMain.on("boot-speed", (_e, v) => writeBootSpeed(v));
+  const on = (ch, f) => ipcMain.on(ch, (e, ...a) => { if (site && e.sender === site.webContents) f(...a); });
+  on("app-ready", revealApp);
+  on("boot-speed", writeBootSpeed);
+  on("notify", (p) => void notify.show(p));
+  on("notify-test", () => void notify.show({ kind: "test", title: "Dialog", body: text.t("test") }, true));
+  on("clear", (room) => notify.clear(String(room)));
+  on("clear-ring", (room) => notify.clearRing(String(room)));
+  on("unread", setUnread);
+  on("presence", (status) => updateTrayState({ presence: status }));
+  on("check-update", () => updater.checkNow());
+  on("look", (l) => {
+    if (!l || ![l.bg, l.fg, l.accent].every((c) => /^rgb\(\d{1,3}, \d{1,3}, \d{1,3}\)$/.test(c))) return;
+    store.set({ look: { bg: l.bg, fg: l.fg, accent: l.accent, xp: l.xp === true }, lang: String(l.lang || "").slice(0, 8) });
+    mainWin.setBackgroundColor(l.bg); site.setBackgroundColor(l.bg);
+    if (text.setLang(l.lang)) updateTrayState({});
+    sendBar();
+  });
+  ipcMain.on("version", (e) => { e.returnValue = app.getVersion(); });
+  ipcMain.handle("prefs", (e, p) => (site && e.sender === site.webContents ? (p ? setPrefs(p) : store.prefs()) : null));
 
-  // Page reports unread message count → tray badge.
-  ipcMain.on("unread", (_e, count) => {
-    updateTrayState({ unread: Number(count) || 0 });
-    if (process.platform === "darwin") {
-      app.dock.setBadge(count > 0 ? String(count) : "");
-    }
-    if (mainWin && !mainWin.isDestroyed()) {
-      mainWin.setOverlayIcon(
-        count > 0 ? badgeOverlay(count) : null,
-        count > 0 ? `${count} unread` : ""
-      );
-    }
+  ipcMain.on("bar", (e, what) => {
+    if (!mainWin || e.sender !== mainWin.webContents) return;
+    if (what === "min") mainWin.minimize();
+    else if (what === "max") { if (mainWin.isMaximized()) mainWin.unmaximize(); else mainWin.maximize(); }
+    else if (what === "close") return mainWin.close();
+    else if (what === "update") return updater.install();
+    sendBar();
+    site.webContents.focus();
   });
 
-  // Page reports presence status → tray.
-  ipcMain.on("presence", (_e, status) => {
-    updateTrayState({ presence: status });
-  });
-
-  // Notification clicked in renderer → focus + navigate.
-  ipcMain.on("notification-click", (_e, chatId) => {
-    showMainWindow();
-    if (mainWin && chatId) {
-      mainWin.webContents.send("navigate-chat", chatId);
+  notify.setup({
+    looking: lookingAtIt,
+    enabled: () => store.all().notify,
+    attention: (on) => { if (mainWin && !mainWin.isDestroyed() && process.platform !== "darwin") mainWin.flashFrame(on && !lookingAtIt()); },
+    open: (link, room) => {
+      const ready = appReady;
+      showMainWindow();
+      if (ready) site.webContents.send("open-link", link, room); else if (link.startsWith("/go/")) openInApp(config.APP_ORIGIN + link);
     }
   });
 }
 
+function setUnread(count) {
+  const n = Math.max(0, Number(count) || 0);
+  updateTrayState({ unread: n });
+  if (process.platform === "win32") { if (mainWin && !mainWin.isDestroyed()) mainWin.setOverlayIcon(n ? badgeOverlay(n) : null, n ? `${n} ${text.t("unread")}` : ""); }
+  else app.setBadgeCount(n);
+}
+
+// A red dot with the number, for the Windows taskbar. Drawn pixel by pixel: nativeImage has no SVG.
+const FONT = { 0: "111101101101111", 1: "010110010010111", 2: "111001111100111", 3: "111001111001111", 4: "101101111001001", 5: "111100111001111", 6: "111100111101111", 7: "111001010010010", 8: "111101111101111", 9: "111101111001111", "+": "000010111010000" };
 function badgeOverlay(count) {
-  // Minimal red badge for the Windows taskbar overlay.
-  const size = 32;
-  const label = count > 9 ? "9+" : String(count);
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}">
-    <circle cx="16" cy="16" r="15" fill="#ff2d4b"/>
-    <text x="16" y="22" font-size="18" font-family="Arial" font-weight="bold"
-      fill="#fff" text-anchor="middle">${label}</text></svg>`;
-  return nativeImage.createFromDataURL(
-    "data:image/svg+xml;base64," + Buffer.from(svg).toString("base64")
-  );
+  const S = 32, buf = Buffer.alloc(S * S * 4), label = count > 9 ? "9+" : String(count), k = label.length > 1 ? 3 : 4;
+  const w = label.length * 3 * k + (label.length - 1) * 2, x0 = Math.round((S - w) / 2), y0 = Math.round((S - 5 * k) / 2);
+  const put = (x, y, b, g, r, a) => { const i = (y * S + x) * 4, m = a / 255; buf[i] = b * m; buf[i + 1] = g * m; buf[i + 2] = r * m; buf[i + 3] = a; };
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const d = 16 - Math.hypot(x - 15.5, y - 15.5); if (d > 0) put(x, y, 0x3c, 0x37, 0xda, Math.round(Math.min(1, d) * 255)); }
+  [...label].forEach((c, n) => { for (let i = 0; i < 15; i++) if (FONT[c][i] === "1") for (let a = 0; a < k; a++) for (let b = 0; b < k; b++) put(x0 + n * (3 * k + 2) + (i % 3) * k + a, y0 + Math.floor(i / 3) * k + b, 255, 255, 255, 255); });
+  return nativeImage.createFromBitmap(buf, { width: S, height: S });
 }
 
 // ---------------------------------------------------------------------------
 // App lifecycle
 // ---------------------------------------------------------------------------
-app.whenReady().then(() => {
+if (gotLock) app.whenReady().then(() => {
+  text.setLang(store.all().lang || app.getLocale());
   setupPermissions();
   setupIpc();
-  createLoader();
+  if (!startHidden) createLoader();
   createMainWindow();
   startConnectivityWatch();
 
   createTray({
     onOpen: showMainWindow,
-    onReload: () => {
-      if (!mainWin) return;
-      showMainWindow();
-      // Load the app fresh (recovers even from an error/blank state, unlike reload()).
-      mainWin.webContents.loadURL(config.APP_URL);
-    },
-    onQuit: () => {
-      app.isQuitting = true;
-      app.quit();
-    },
+    onReload: () => { showMainWindow(); reloadApp(); },
+    onQuit: () => { app.isQuitting = true; app.quit(); },
+    onMute: (muted) => setPrefs({ notify: !muted }),
+    onStartup: (on) => setPrefs({ startup: on }),
+    onPresence: (v) => { if (site) site.webContents.send("set-presence", v); },
+    onUpdate: () => updater.checkNow(),
+    onInstall: () => updater.install(),
+    startup: () => store.prefs().startup,
     getMainWindow: () => mainWin
   });
+  updateTrayState({ muted: !store.all().notify });
 
-  if (!isDev) {
-    setupAutoUpdate({ getMainWindow: () => mainWin });
-  }
+  updater.setup({ getMainWindow: () => mainWin, auto: !isDev, onReady: () => { updateReady = true; updateTrayState({ update: true }); sendBar(); } });
 
-  // Cold start from a dialog:// deep link (Windows/Linux pass it in argv).
-  const wc0 = mainWin && mainWin.webContents;
-  if (wc0) wc0.once("did-finish-load", () => handleDeepLinkArgs(process.argv));
-
-  app.on("activate", () => {
-    if (BrowserWindow.getAllWindows().length === 0) createMainWindow();
-    else showMainWindow();
-  });
+  app.on("activate", showMainWindow);
 });
 
-app.on("before-quit", () => {
-  app.isQuitting = true;
-});
-
-app.on("window-all-closed", () => {
-  // Stay alive in the tray; only quit explicitly.
-  if (app.isQuitting) app.quit();
-});
+app.on("before-quit", () => { app.isQuitting = true; store.flush(); });
+app.on("window-all-closed", () => { if (app.isQuitting) app.quit(); });     // otherwise stay in the tray
