@@ -8,7 +8,8 @@
   <meta name="referrer" content="no-referrer" />
   <meta name="theme-color" content="#060a08" />
   <link rel="icon" href="/src/lil_dialog.webp" />
-  <script>try{document.documentElement.dataset.theme=localStorage.dialog_site_theme||"matrix"}catch{}</script>
+  <script src="/js/site-i18n.js"></script>
+<script>try{document.documentElement.dataset.theme=localStorage.dialog_site_theme||"matrix"}catch{}</script>
   <link rel="stylesheet" href="/css/site.css" />
   <style>
     body { min-height: 100dvh; display: grid; grid-template-rows: auto 1fr; } .top { display: flex; align-items: center; justify-content: space-between; padding: 14px clamp(20px, 3vw, 40px); } .top img { height: 52px; width: auto; }
@@ -31,7 +32,7 @@
       <div class="done hidden" id="done"><h1 id="dH"></h1><p id="dP"></p><a class="btn btn-accent" href="/login" data-t="open">Open Dialog</a></div>
     </div>
   </main>
-  <script src="/js/icons.js"></script><script src="/js/site-i18n.js"></script><script src="/js/site-play.js"></script>
+  <script src="/js/icons.js"></script><script src="/js/site-play.js"></script>
   <script>
     (() => {
       const { $, $$ } = Play, buddy = Play.buddy($("#buddy")), token = new URLSearchParams(location.search).get("token") || ""; let T = {}, end = "", err = "";
@@ -43,10 +44,7 @@
         try { const r = await fetch("/api/reset", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, password: pw }) }), d = await r.json().catch(() => ({})); if (r.ok) { end = "ok"; buddy.classList.add("hop"); } else if (d.error === "reset_link_invalid") end = "bad"; else err = "fail"; } catch { err = "net"; }
         $("#btn").disabled = false; draw();
       };
-      DialogI18n.init({
-        en: { h: "Choose a new password", l1: "New password", help: "At least 6 characters.", l2: "The same again", btn: "Save password", open: "Open Dialog", okH: "Password saved", okP: "You can sign in with it now.", badH: "This link has run out", badP: "Reset links work once and only for a while. Ask for a new one on the sign-in page.", short: "Use at least 6 characters.", differ: "The two passwords are different.", fail: "That didn't work. Try again in a moment.", net: "No connection. Try again." },
-        ru: { h: "Придумайте новый пароль", l1: "Новый пароль", help: "Не меньше 6 символов.", l2: "Ещё раз", btn: "Сохранить пароль", open: "Открыть Dialog", okH: "Пароль сохранён", okP: "Теперь можно войти с ним.", badH: "Ссылка больше не работает", badP: "Она действует один раз и недолго. Запросите новую на странице входа.", short: "Нужно не меньше 6 символов.", differ: "Пароли не совпадают.", fail: "Не получилось. Попробуйте чуть позже.", net: "Нет соединения. Попробуйте ещё раз." }
-      }, (_l, t) => { T = t; draw(); });
+      DialogI18n.init("reset", (_l, t) => { T = t; draw(); });
     })();
   </script>
 </body>

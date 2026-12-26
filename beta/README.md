@@ -46,12 +46,15 @@ beta/test/run-ui.sh /path/to/folder     # also saves screenshots
 Add text to `locales/en.json` first, then to every other file. The build fails if a language lacks a
 string or a `{placeholder}`.
 
+The public website works the same way: its texts are in `public/locales/`, and `npm run i18n:check`
+checks both sets.
+
 [General Translation](https://generaltranslation.com) can fill the other files. It needs an account:
 
 ```bash
 cd beta
 npx gt@12 login                 # saves the project's keys in .env.local, which git ignores
-npm run i18n:translate          # sends locales/en.json, writes the other files
+npm run i18n:translate          # sends both en.json files, writes the others
 npm run build
 ```
 

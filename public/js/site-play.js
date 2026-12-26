@@ -31,69 +31,88 @@ window.Play = (function () {
   }
   function tick(f = 900, vol = 0.05, len = 0.035) { if (mute || !navigator.userActivation?.hasBeenActive) return; const c = audio(), o = c.createOscillator(), g = c.createGain(); o.type = "triangle"; o.frequency.setValueAtTime(f, c.currentTime); o.frequency.exponentialRampToValueAtTime(f * 0.5, c.currentTime + len); g.gain.setValueAtTime(vol, c.currentTime); g.gain.exponentialRampToValueAtTime(1e-4, c.currentTime + len); o.connect(g).connect(c.destination); o.start(); o.stop(c.currentTime + len); }
 
-  // ── Slingshot: pull the logo out of its socket and let go. `words` swing when it passes, `targets` are hit.
-  function sling(arena, { home, src, size = 148, words = [], targets = [], hit, label }) {
+  // ── Slingshot: pull the logo back and let go. It flies over all of `world`, bounces off its edges, lands on the
+  // `solid` elements and stays where it stops, ready for the next throw. While it's held, a thin outline is drawn from
+  // where it was picked up. `words` swing when it passes, `targets` are hit. Scroll back to its place and it's there again.
+  function sling(world, { home, src, size = 148, words = [], targets = [], solid = null, hit, label }) {
     const root = document.createElement("div"); root.className = "sling";
-    root.innerHTML = '<svg aria-hidden="true"><path class="band"/><g class="dust"></g></svg><button class="sling-ball" type="button"><img alt="" draggable="false"></button>';
-    const ball = $("button", root), band = $(".band", root), dust = $(".dust", root); $("img", root).src = src; ball.setAttribute("aria-label", label || ""); arena.append(root);
+    root.innerHTML = '<svg aria-hidden="true"><path class="band"/><path class="aim"/><g class="dust"></g></svg><button class="sling-ball" type="button"><img alt="" draggable="false"></button>';
+    const ball = $("button", root), band = $(".band", root), aim = $(".aim", root), dust = $(".dust", root); $("img", root).src = src; ball.setAttribute("aria-label", label || ""); world.append(root);
     for (let i = 0; i < 40; i++) dust.append(document.createElementNS("http://www.w3.org/2000/svg", "line"));
-    let W = 0, H = 0, R = size / 2, SOCK = R * 1.22, X = 0, Y = 0, raf = 0, last = 0, geo = [], tgt = [];
-    const s = { x: 0, y: 0, vx: 0, vy: 0, a: 0, bx: 0, by: 0, bvx: 0, bvy: 0, mode: "rest", appear: 1, quiet: 0, notch: 0, grab: null, specks: [] };
+    let W = 0, H = 0, R = size / 2, HX = 0, HY = 0, X = 0, Y = 0, raf = 0, last = 0, geo = [], tgt = [], tops = [], bandOn = false;
+    // rest: in its place. held: in the hand. fly. lie: stopped somewhere on the page.
+    const s = { x: 0, y: 0, vx: 0, vy: 0, a: 0, bx: 0, by: 0, bvx: 0, bvy: 0, mode: "rest", appear: 1, quiet: 0, lay: 0, away: false, notch: 0, grab: null, specks: [] };
     const swing = words.map(() => ({ y: 0, v: 0, r: 0, w: 0, hot: 0 }));
-    const box = (el) => { const a = arena.getBoundingClientRect(), b = el.getBoundingClientRect(); return { l: b.left - a.left, t: b.top - a.top, r: b.right - a.left, b: b.bottom - a.top }; };
+    const box = (el, a = world.getBoundingClientRect()) => { const b = el.getBoundingClientRect(); return { l: b.left - a.left, t: b.top - a.top, r: b.right - a.left, b: b.bottom - a.top }; };
     const measure = () => {
-      const a = arena.getBoundingClientRect(), h = box(home); W = a.width; H = a.height; R = Math.min(size, (h.r - h.l) * 0.62) / 2; SOCK = R * 1.22; X = (h.l + h.r) / 2; Y = (h.t + h.b) / 2;
-      ball.style.width = ball.style.height = R * 2 + "px"; if (s.mode === "rest") { s.x = s.bx = X; s.y = s.by = Y; } paint();
+      const a = world.getBoundingClientRect(), h = box(home, a), w0 = W; W = a.width; H = a.height; R = Math.min(size, (h.r - h.l) * 0.86, (h.b - h.t) * 1.08) / 2; HX = (h.l + h.r) / 2; HY = (h.t + h.b) / 2;
+      geo = words.map((w, i) => ({ ...box(w, a), i })); tgt = targets.map((el, i) => ({ ...box(el, a), el, done: tgt[i]?.done })); tops = solid ? solid().map((el) => box(el, a)) : [];
+      ball.style.width = ball.style.height = R * 2 + "px"; if (s.mode === "rest" || (s.mode === "lie" && Math.abs(w0 - W) > 1)) place(); paint();
     };
-    const hull = (bx, by) => { // the socket stretched round the ball: two circles and their outer tangents
-      const rb = R + 7, d = Math.hypot(bx - X, by - Y); if (d <= Math.abs(SOCK - rb) + 0.5) return `M${X - SOCK},${Y}a${SOCK},${SOCK} 0 1,0 ${SOCK * 2},0a${SOCK},${SOCK} 0 1,0 ${-SOCK * 2},0Z`;
-      const th = Math.atan2(by - Y, bx - X), ph = Math.acos(clamp((SOCK - rb) / d, -1, 1)), P = (cx, cy, r, t) => `${(cx + r * Math.cos(t)).toFixed(1)},${(cy + r * Math.sin(t)).toFixed(1)}`;
-      return `M${P(X, Y, SOCK, th + ph)}L${P(bx, by, rb, th + ph)}A${rb},${rb} 0 0,0 ${P(bx, by, rb, th - ph)}L${P(X, Y, SOCK, th - ph)}A${SOCK},${SOCK} 0 1,0 ${P(X, Y, SOCK, th + ph)}Z`;
+    const place = () => { s.mode = "rest"; s.x = s.bx = X = HX; s.y = s.by = Y = HY; s.vx = s.vy = s.a = 0; };
+    const hull = (bx, by) => { // two circles and their outer tangents: the ball where it was, stretched to where it is
+      const ra = R * 0.62, rb = R * 1.02, d = Math.hypot(bx - X, by - Y); if (d <= rb - ra + 0.5) return `M${bx - rb},${by}a${rb},${rb} 0 1,0 ${rb * 2},0a${rb},${rb} 0 1,0 ${-rb * 2},0Z`;
+      const th = Math.atan2(by - Y, bx - X), ph = Math.acos(clamp((ra - rb) / d, -1, 1)), P = (cx, cy, r, t) => `${(cx + r * Math.cos(t)).toFixed(1)},${(cy + r * Math.sin(t)).toFixed(1)}`;
+      return `M${P(X, Y, ra, th + ph)}L${P(bx, by, rb, th + ph)}A${rb},${rb} 0 1,0 ${P(bx, by, rb, th - ph)}L${P(X, Y, ra, th - ph)}A${ra},${ra} 0 0,0 ${P(X, Y, ra, th + ph)}Z`;
     };
+    const PULL = () => Math.max(170, R * 1.9), launch = (px, py) => { const d = Math.hypot(px, py) || 1, u = clamp(d / PULL(), 0, 1.7), v = 500 + 1650 * u; return { u, vx: px / d * v, vy: py / d * v }; }, G = 1500;
     function paint() {
       const sp = Math.hypot(s.vx, s.vy), st = s.mode === "fly" ? clamp(sp / 5200, 0, 0.18) : 0, an = Math.atan2(s.vy, s.vx);
       ball.style.transform = `translate(${s.x - R}px, ${s.y - R}px) rotate(${an}rad) scale(${(1 + st) * s.appear}, ${(1 - st * 0.7) * s.appear}) rotate(${s.a - an}rad)`;
-      band.setAttribute("d", hull(s.bx, s.by));
+      if (bandOn) band.setAttribute("d", hull(s.bx, s.by));
       [...dust.children].forEach((c, i) => { const p = s.specks[i]; if (!p) return c.setAttribute("opacity", 0); const v = Math.hypot(p.vx, p.vy) || 1, l = clamp(v * 0.03, 2, 18), k = p.t / p.life; c.setAttribute("x1", p.x); c.setAttribute("y1", p.y); c.setAttribute("x2", p.x - p.vx / v * l); c.setAttribute("y2", p.y - p.vy / v * l); c.setAttribute("stroke-width", 2.2); c.setAttribute("opacity", 0.8 * (1 - k)); });
       words.forEach((w, i) => { const q = swing[i]; w.style.transform = q.y || q.r ? `translateY(${q.y.toFixed(2)}px) rotate(${q.r.toFixed(3)}deg)` : ""; });
     }
-    const puff = (dx, dy, n, v) => { if (still) return; const aim = Math.atan2(dy, dx); for (let i = 0; i < n; i++) { const a = aim + (Math.random() - 0.5) * 1.8, q = v * (0.4 + Math.random()); s.specks.push({ x: s.x, y: s.y, vx: Math.cos(a) * q, vy: Math.sin(a) * q, t: 0, life: 0.3 + Math.random() * 0.4 }); } s.specks.splice(0, Math.max(0, s.specks.length - 40)); };
+    // The start of the flight it would take, only while held
+    const preview = () => { const px = X - s.x, py = Y - s.y; if (Math.hypot(px, py) < 14) return aim.setAttribute("d", ""); const l = launch(px, py); let d = ""; for (let i = 1; i <= 16; i++) { const t = i * 0.03; d += `${i > 1 ? "L" : "M"}${(s.x + l.vx * t).toFixed(1)},${(s.y + l.vy * t + G * t * t / 2).toFixed(1)}`; } aim.setAttribute("d", d); };
+    const puff = (dx, dy, n, v) => { if (still) return; const at = Math.atan2(dy, dx); for (let i = 0; i < n; i++) { const a = at + (Math.random() - 0.5) * 1.8, q = v * (0.4 + Math.random()); s.specks.push({ x: s.x, y: s.y, vx: Math.cos(a) * q, vy: Math.sin(a) * q, t: 0, life: 0.3 + Math.random() * 0.4 }); } s.specks.splice(0, Math.max(0, s.specks.length - 40)); };
     const wall = (v) => { if (v > 130) tick(150 + Math.min(v, 1500) * 0.18, clamp(v / 9000, 0.02, 0.12), 0.07); };
+    const F = (r) => r * 0.86;   // where the picture ends inside its box
     function step(dt) {
-      let busy = s.mode !== "rest";
+      let busy = s.mode === "held" || s.mode === "fly";
       if (s.appear < 1) { s.appear = Math.min(1, s.appear + dt * 4); busy = true; }
       if (s.mode === "held") { s.bx = s.x; s.by = s.y; s.bvx = s.bvy = 0; }
-      else { const k = 800, c = 18; s.bvx += (-k * (s.bx - X) - c * s.bvx) * dt; s.bvy += (-k * (s.by - Y) - c * s.bvy) * dt; s.bx += s.bvx * dt; s.by += s.bvy * dt; if (Math.abs(s.bx - X) + Math.abs(s.by - Y) + Math.abs(s.bvx) / 50 > 0.3) busy = true; else { s.bx = X; s.by = Y; } }
+      else if (bandOn) { const k = 800, c = 18; s.bvx += (-k * (s.bx - X) - c * s.bvx) * dt; s.bvy += (-k * (s.by - Y) - c * s.bvy) * dt; s.bx += s.bvx * dt; s.by += s.bvy * dt; if (Math.abs(s.bx - X) + Math.abs(s.by - Y) + Math.abs(s.bvx) / 50 > 0.6) busy = true; else bandOn = false; }
       if (s.mode === "fly") {
-        s.vy += 1500 * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.a += (s.vx / R) * dt * 0.55;
-        if (s.x < R && s.vx < 0) { wall(-s.vx); s.x = R; s.vx *= -0.72; } if (s.x > W - R && s.vx > 0) { wall(s.vx); s.x = W - R; s.vx *= -0.72; } if (s.y < R && s.vy < 0) { wall(-s.vy); s.y = R; s.vy *= -0.6; }
-        if (s.y > H - R && s.vy > 0) { wall(s.vy); s.y = H - R; s.vy *= -0.56; s.vx *= 0.86; if (Math.abs(s.vy) < 90) s.vy = 0; }
-        for (const g of geo) { const nx = clamp(s.x, g.l, g.r), ny = clamp(s.y, g.t, g.b), d = Math.hypot(s.x - nx, s.y - ny); const q = swing[g.i]; if (d < R * 0.8 && !q.hot) { q.hot = 0.35; q.v += clamp(s.vy * 0.6, -700, 700); q.w += clamp(s.vx * 0.12, -170, 170); s.vx *= 0.93; tick(420 + g.i * 90, 0.05, 0.09); } }
-        for (const g of tgt) { const nx = clamp(s.x, g.l, g.r), ny = clamp(s.y, g.t, g.b), dx = s.x - nx, dy = s.y - ny, d = Math.hypot(dx, dy); if (d < R * 0.82) { const l = d || 1, ux = d ? dx / l : 0, uy = d ? dy / l : -1, vn = s.vx * ux + s.vy * uy; s.x = nx + ux * R * 0.83; s.y = ny + uy * R * 0.83; if (vn < 0) { s.vx -= 1.6 * vn * ux; s.vy -= 1.6 * vn * uy; if (vn < -160 && !g.done) { g.done = true; hit && hit(g.el, Math.abs(vn)); puff(ux, uy, 16, 420); } } } }
-        const slow = Math.hypot(s.vx, s.vy) < 45 && s.y > H - R - 2; s.quiet = slow ? s.quiet + dt : 0; s.life += dt;
-        if (s.quiet > 0.5 || s.life > 9) { s.mode = "rest"; s.x = X; s.y = Y; s.vx = s.vy = s.a = 0; s.appear = 0; tick(700, 0.05, 0.06); }
+        const y0 = s.y, e = F(R); let ground = false;
+        s.vy += G * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.a += (s.vx / R) * dt * 0.55;
+        if (s.x < e && s.vx < 0) { wall(-s.vx); s.x = e; s.vx *= -0.72; } if (s.x > W - e && s.vx > 0) { wall(s.vx); s.x = W - e; s.vx *= -0.72; } if (s.y < e && s.vy < 0) { wall(-s.vy); s.y = e; s.vy *= -0.6; }
+        const land = (y) => { wall(s.vy); s.y = y; s.vy *= -0.56; s.vx *= 0.86; if (Math.abs(s.vy) < 90) s.vy = 0; ground = true; };
+        if (s.y > H - e && s.vy > 0) land(H - e);
+        // A thrown-down logo is too fast to stop: it goes through the page and lands on something further down.
+        else if (s.vy > 0 && s.vy < 1500) for (const p of tops) if (s.x > p.l && s.x < p.r && y0 + e <= p.t + 6 && s.y + e >= p.t) { land(p.t - e); break; }
+        for (const g of geo) { const nx = clamp(s.x, g.l, g.r), ny = clamp(s.y, g.t, g.b), d = Math.hypot(s.x - nx, s.y - ny); const q = swing[g.i]; if (d < R * 0.7 && !q.hot) { q.hot = 0.35; q.v += clamp(s.vy * 0.6, -700, 700); q.w += clamp(s.vx * 0.12, -170, 170); s.vx *= 0.93; tick(420 + g.i * 90, 0.05, 0.09); } }
+        for (const g of tgt) { const nx = clamp(s.x, g.l, g.r), ny = clamp(s.y, g.t, g.b), dx = s.x - nx, dy = s.y - ny, d = Math.hypot(dx, dy); if (d < e) { const l = d || 1, ux = d ? dx / l : 0, uy = d ? dy / l : -1, vn = s.vx * ux + s.vy * uy; s.x = nx + ux * (e + 0.5); s.y = ny + uy * (e + 0.5); if (uy < -0.7) ground = true; if (vn < 0) { s.vx -= 1.6 * vn * ux; s.vy -= 1.6 * vn * uy; if (vn < -160 && !g.done) { g.done = true; hit && hit(g.el, Math.abs(vn)); puff(ux, uy, 16, 420); } } } }
+        s.quiet = ground && Math.hypot(s.vx, s.vy) < 45 ? s.quiet + dt : ground ? s.quiet : Math.max(0, s.quiet - dt); s.life += dt;
+        if (s.quiet > 0.25 || s.life > 14) { s.mode = "lie"; s.vx = s.vy = 0; }
       }
       swing.forEach((q) => { q.hot = Math.max(0, q.hot - dt); if (!q.y && !q.v && !q.r && !q.w) return; q.v += (-260 * q.y - 13 * q.v) * dt; q.y += q.v * dt; q.w += (-240 * q.r - 9 * q.w) * dt; q.r += q.w * dt; if (Math.abs(q.y) + Math.abs(q.v) / 20 + Math.abs(q.r) + Math.abs(q.w) / 20 < 0.06) q.y = q.v = q.r = q.w = 0; else busy = true; });
       const drag = Math.exp(-4 * dt); s.specks = s.specks.filter((p) => { p.t += dt; p.vx *= drag; p.vy = p.vy * drag + 160 * dt; p.x += p.vx * dt; p.y += p.vy * dt; return p.t < p.life; }); if (s.specks.length) busy = true;
       return busy;
     }
-    const loop = (t) => { const d = Math.min(0.05, (t - last) / 1000 || 0.016); last = t; let busy = false; const n = Math.max(1, Math.ceil(d / 0.008)); for (let i = 0; i < n; i++) busy = step(d / n); paint(); raf = busy ? requestAnimationFrame(loop) : 0; };
+    // In the hand it follows the pointer, also while the page scrolls under it.
+    const carry = () => { const a = world.getBoundingClientRect(), g = s.grab; s.x = clamp(g.cx - a.left - g.ox, 0, W); s.y = clamp(g.cy - a.top - g.oy, 0, H); const n = Math.round(Math.min(1.7, Math.hypot(s.x - X, s.y - Y) / PULL()) * 8); if (n !== s.notch) { s.notch = n; tick(500 + n * 90, 0.03, 0.025); } preview(); };
+    const loop = (t) => { const d = Math.min(0.05, (t - last) / 1000 || 0.016); last = t; if (s.mode === "held") carry(); let busy = false; const n = Math.max(1, Math.ceil(d / 0.008)); for (let i = 0; i < n; i++) busy = step(d / n); paint(); raf = busy ? requestAnimationFrame(loop) : 0; };
     const wake = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(loop); } };
-    const PULL = () => Math.max(150, R * 2.6);
     function fire(px, py) {
-      const u = clamp(Math.hypot(px, py) / PULL(), 0, 1), k = 9 * (0.6 + 1.1 * u * u); s.vx = px * k; s.vy = py * k; s.mode = "fly"; s.quiet = s.life = 0;
-      geo = words.map((w, i) => ({ ...box(w), i })); tgt = targets.map((el) => ({ ...box(el), el })); tick(240 + u * 260, 0.12, 0.16); puff(px, py, 8 + u * 22, 300 + u * 500); root.classList.add("thrown"); wake();
+      const l = launch(px, py); s.vx = l.vx; s.vy = l.vy; s.mode = "fly"; s.quiet = s.life = 0; tgt.forEach((g) => (g.done = false));
+      tick(240 + l.u * 200, 0.12, 0.16); puff(px, py, 8 + l.u * 16, 300 + l.u * 400); wake();
     }
-    ball.addEventListener("pointerdown", (e) => { if (e.button || s.mode === "held") return; e.preventDefault(); ball.setPointerCapture(e.pointerId); s.mode = "held"; s.grab = { x: e.clientX, y: e.clientY, far: false }; s.x = X; s.y = Y; s.a = 0; s.appear = 1; wake(); });
-    ball.addEventListener("pointermove", (e) => {
-      if (s.mode !== "held") return; const dx = e.clientX - s.grab.x, dy = e.clientY - s.grab.y, d = Math.hypot(dx, dy) || 1, P = PULL(), u = d / P, g = u <= 0.6 ? u : 0.6 + 0.4 * Math.tanh((u - 0.6) / 0.4 * 0.7);
-      if (d > 6) s.grab.far = true; s.x = X + dx / d * g * P; s.y = Y + dy / d * g * P; const n = Math.round(g * 8); if (n !== s.notch) { s.notch = n; tick(500 + n * 90, 0.03, 0.025); }
+    ball.addEventListener("pointerdown", (e) => {
+      if (e.button || s.mode === "held") return; e.preventDefault(); ball.setPointerCapture(e.pointerId); measure(); const a = world.getBoundingClientRect();
+      X = s.x; Y = s.y; s.mode = "held"; s.vx = s.vy = 0; s.appear = 1; s.notch = 0; s.grab = { cx: e.clientX, cy: e.clientY, ox: e.clientX - a.left - s.x, oy: e.clientY - a.top - s.y, x0: e.clientX, y0: e.clientY, far: false }; bandOn = true; root.classList.add("held"); wake();
     });
-    const up = () => { if (s.mode !== "held") return; const px = X - s.x, py = Y - s.y; if (!s.grab.far || Math.hypot(px, py) < 14) { s.mode = "rest"; s.x = X; s.y = Y; if (!s.grab.far) toss(); return; } fire(px, py); };
-    const toss = () => { if (still) { if (targets.length && hit) hit(targets[Math.floor(Math.random() * targets.length)], 300); return; } fire((-0.35 - Math.random() * 0.35) * PULL() * (Math.random() < 0.75 ? 1 : -1), -PULL() * 0.62); };
-    ball.addEventListener("pointerup", up); ball.addEventListener("pointercancel", up); ball.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && s.mode === "rest") { e.preventDefault(); toss(); } });
-    new ResizeObserver(measure).observe(arena); document.fonts?.ready.then(measure); measure();
-    return { toss, el: ball };
+    ball.addEventListener("pointermove", (e) => { if (s.mode !== "held") return; s.grab.cx = e.clientX; s.grab.cy = e.clientY; if (Math.hypot(e.clientX - s.grab.x0, e.clientY - s.grab.y0) > 6) s.grab.far = true; });
+    const up = (e) => {
+      if (s.mode !== "held") return; if (e.type === "pointerup") { s.grab.cx = e.clientX; s.grab.cy = e.clientY; } carry(); root.classList.remove("held"); aim.setAttribute("d", "");
+      const px = X - s.x, py = Y - s.y; if (e.type === "pointercancel" || !s.grab.far || Math.hypot(px, py) < 14) { s.x = X; s.y = Y; bandOn = false; s.mode = Math.hypot(X - HX, Y - HY) < 2 ? "rest" : "lie"; if (!s.grab.far && e.type === "pointerup") toss(); return; } fire(px, py);
+    };
+    const toss = () => { if (still) { if (targets.length && hit) hit(targets[Math.floor(Math.random() * targets.length)], 300); return; } fire((-0.35 - Math.random() * 0.35) * PULL() * (s.x < W / 2 ? -1 : 1), -PULL() * 0.62); };
+    ball.addEventListener("pointerup", up); ball.addEventListener("pointercancel", up); ball.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && (s.mode === "rest" || s.mode === "lie")) { e.preventDefault(); X = s.x; Y = s.y; toss(); } });
+    // The visitor came back to its place (or stayed there for a while) and the logo isn't in sight: put it back. In a small arena it simply comes back after a moment.
+    const seen = (r) => r.bottom > 80 && r.top < innerHeight - 40, back = setInterval(() => { if (!root.isConnected) return clearInterval(back); if (s.mode !== "lie") { s.lay = 0; s.away = false; return; } s.lay++; const here = seen(home.getBoundingClientRect()); if (!here) s.away = true; if (here && (solid ? !seen(ball.getBoundingClientRect()) && (s.away || s.lay > 12) : s.lay > 2)) { place(); s.appear = still ? 1 : 0; tick(700, 0.05, 0.06); wake(); paint(); } }, 500);
+    const ro = new ResizeObserver(() => (root.isConnected ? measure() : ro.disconnect())); ro.observe(world); document.fonts?.ready.then(measure); measure();
+    return { toss, el: ball, state: s };
   }
 
   // ── Eyes: the three dots of the mark look at the pointer

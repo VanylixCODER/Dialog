@@ -7,7 +7,8 @@
   <meta name="robots" content="noindex" />
   <meta name="theme-color" content="#060a08" />
   <link rel="icon" href="/src/lil_dialog.webp" />
-  <script>try{document.documentElement.dataset.theme=localStorage.dialog_site_theme||"matrix"}catch{}</script>
+  <script src="/js/site-i18n.js"></script>
+<script>try{document.documentElement.dataset.theme=localStorage.dialog_site_theme||"matrix"}catch{}</script>
   <link rel="preload" href="/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="/css/site.css" />
   <style>
@@ -30,7 +31,7 @@
       <p class="hint" data-t-html="hint"></p><p class="hint" id="oops" role="alert"></p>
     </div>
   </main>
-  <script src="/js/icons.js"></script><script src="/js/site-i18n.js"></script><script src="/js/site-play.js"></script>
+  <script src="/js/icons.js"></script><script src="/js/site-play.js"></script>
   <script>
     (() => {   // /invite/<code> or /join/<code>
       const { $ } = Play, buddy = Play.buddy($("#buddy")); let code = "", d = null, bad = "", T = {};
@@ -55,10 +56,7 @@
       // The desktop app answers dialog:// links. If nothing takes over, join here.
       $("#app").onclick = () => { let gone = false; const f = () => { gone = true; }; addEventListener("blur", f); document.addEventListener("visibilitychange", f); location.href = "dialog://join/" + encodeURIComponent(code); setTimeout(() => { removeEventListener("blur", f); document.removeEventListener("visibilitychange", f); if (!gone) join.click(); }, 1500); };
 
-      DialogI18n.init({
-        en: { loading: "Loading the invite", badH: "This link doesn't work", open: "Open Dialog", invited: "You're invited to", join: "Join the group", app: "Join in the app", hint: 'New to Dialog? Join here in the browser, or <a href="/download">get the app</a>.', expired: "The invite has expired. Ask for a new one.", used: "The invite has been used as many times as it allows. Ask for a new one.", bad: "It may have a typo, or the group switched it off. Ask for a new one.", members: { one: "member", other: "members" }, left: "uses left: {n}", net: "No connection. Try again." },
-        ru: { loading: "Загружаем приглашение", badH: "Ссылка не работает", open: "Открыть Dialog", invited: "Вас приглашают в", join: "Вступить в группу", app: "Вступить в приложении", hint: 'Впервые в Dialog? Вступайте прямо в браузере или <a href="/download">скачайте приложение</a>.', expired: "Срок приглашения истёк. Попросите новое.", used: "Приглашение уже использовали максимальное число раз. Попросите новое.", bad: "Возможно, в ней опечатка или группа её отключила. Попросите новую.", members: { one: "участник", few: "участника", many: "участников", other: "участника" }, left: "осталось вступлений: {n}", net: "Нет соединения. Попробуйте ещё раз." }
-      }, (_l, t) => { T = t; draw(); });
+      DialogI18n.init("invite", (_l, t) => { T = t; draw(); });
     })();
   </script>
 </body>

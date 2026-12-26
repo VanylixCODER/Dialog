@@ -12,16 +12,18 @@
 <meta property="og:description" content="Chats, calls and shared screens that go straight between you and your friends. Free and open source." />
 <meta property="og:image" content="https://dialogmsg.xyz/src/site/og.jpg" />
 <meta name="twitter:card" content="summary_large_image" />
+<script src="/js/site-i18n.js"></script>
 <script>try{document.documentElement.dataset.theme=localStorage.dialog_site_theme||"matrix"}catch{}</script>
 <link rel="preload" href="/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="stylesheet" href="/css/site.css" />
+<link rel="stylesheet" href="/css/site-2003.css" />
 <style>
-  /* Hero: the ball flies over this whole block and lands on the window's top edge */
-  .arena { position: relative; }
+  /* The logo flies over all of <main> and lands on whatever is in its way */
+  main { position: relative; }
   .hero { display: grid; grid-template-columns: 1.15fr .85fr; align-items: center; gap: 24px; min-height: min(600px, calc(100dvh - 200px)); padding: 34px 0 40px; }
   .hero h1 { font: 700 clamp(46px, 6.7vw, 98px)/.95 var(--sans); letter-spacing: -.055em; } .hero h1 span { display: inline-block; will-change: transform; }
   .hero h1 .hot { color: var(--accent-text); } .hero .lede { margin-top: 26px; max-width: 41ch; font-size: clamp(17px, 1.5vw, 20px); line-height: 1.5; color: var(--muted); }
-  .sling-home { position: relative; align-self: stretch; min-height: 330px; }
+  .sling-home { position: relative; align-self: stretch; min-height: 380px; }
   .hero .btn { min-height: 54px; font-size: 17px; }
 
   /* The product */
@@ -74,7 +76,7 @@
   .footer { margin-top: 90px; }
 
   @media (max-width: 900px) {
-    .hero { grid-template-columns: 1fr; min-height: 0; padding: 26px 0 20px; gap: 0; } .hero h1 { font-size: clamp(46px, 14.2vw, 84px); } .sling-home { min-height: 290px; } .hero .btn-row .btn { flex: 1; }
+    .hero { grid-template-columns: 1fr; min-height: 0; padding: 26px 0 20px; gap: 0; } .hero h1 { font-size: clamp(46px, 14.2vw, 84px); } .sling-home { min-height: 340px; } .hero .btn-row .btn { flex: 1; }
     .win img { aspect-ratio: 4/3.4; object-position: 78% 100%; } .dress { gap: 12px; flex-direction: column-reverse; }
     .chip { font-size: 13px; padding: 6px 12px 6px 6px; } .chip img { width: 26px; height: 26px; } .seg { display: grid; grid-template-columns: 1fr 1fr; } .place-foot .seg { width: 100%; }
     .desk { grid-template-columns: 1fr; } .wires { display: none; } .hear { margin-top: 12px; } .src button { grid-template-columns: 22px 1fr minmax(60px, 1fr) 46px; padding: 0 16px; gap: 12px; min-height: 72px; }
@@ -92,9 +94,9 @@
 </div></nav>
 
 <main>
-<div class="wrap arena" id="arena">
+<div class="wrap">
   <section class="hero">
-    <div>
+    <div class="hero-tx">
       <h1 id="h1" data-t-html="h1"><span>Talk</span> <span>freely.</span><br><span>Nobody</span> <span class="hot">in&nbsp;between.</span></h1>
       <p class="lede" data-t="hSub">Chats, calls and shared screens that go straight to your friends. Free, open source, and no phone number.</p>
       <div class="btn-row"><a class="btn btn-accent" href="/download" id="dl" data-t="bDl">Download</a><a class="btn btn-line" href="/login" data-t="bBr">Open in browser</a></div>
@@ -108,12 +110,12 @@
   <div class="dress"><p data-t="dress">Pick a theme. The page puts it on too.</p><div class="dock" id="themes" role="group" aria-label="Themes"></div></div>
 </section>
 
-<section class="section wrap">
+<section class="section wrap pane">
   <h2 class="sec-h" data-aos="fade-up" data-t="cT">Put the call where you want it</h2>
   <p class="sec-p" data-aos="fade-up" data-aos-delay="80" data-t="cS">Beside the chat, above it, or in a window of its own that floats over your game. Drag the green pill and see.</p>
   <div class="place" data-aos="fade-up">
     <div class="screen" id="screen">
-      <img data-s="left" class="on" src="/src/site/call-left.webp" alt="The call to the left of the chat" /><img data-s="top" src="/src/site/call-top.webp" loading="lazy" alt="" /><img data-s="right" src="/src/site/call-right.webp" loading="lazy" alt="" /><img data-s="window" src="/src/site/call-window-main.webp" loading="lazy" alt="" /><img data-s="window" class="popw" src="/src/site/call-window.webp" loading="lazy" alt="" />
+      <img data-s="left" class="on" data-src="call-left" src="/src/site/call-left.webp" alt="The call to the left of the chat" /><img data-s="top" data-src="call-top" src="/src/site/call-top.webp" loading="lazy" alt="" /><img data-s="right" data-src="call-right" src="/src/site/call-right.webp" loading="lazy" alt="" /><img data-s="window" data-src="call-window-main" src="/src/site/call-window-main.webp" loading="lazy" alt="" /><img data-s="window" class="popw" data-src="call-window" src="/src/site/call-window.webp" loading="lazy" alt="" />
       <i class="zone" data-z="left"></i><i class="zone" data-z="top"></i><i class="zone" data-z="right"></i><i class="zone" data-z="window"></i>
       <div class="chip" id="chip" aria-hidden="true"><img src="/src/site/art-ridge.webp" alt="" /><span data-t="chip">Weekend hikers</span><span class="bars"><i></i><i></i><i></i></span></div>
     </div>
@@ -121,7 +123,7 @@
   </div>
 </section>
 
-<section class="section wrap">
+<section class="section wrap pane">
   <h2 class="sec-h" data-aos="fade-up" data-t="aT">Share the sound without the echo</h2>
   <p class="sec-p" data-aos="fade-up" data-aos-delay="80" data-t="aS">Share your screen with sound from the desktop app and your friends hear the game and the music. They never hear themselves back.</p>
   <div class="desk" data-aos="fade-up">
@@ -135,7 +137,7 @@
   </div>
 </section>
 
-<section class="section wrap" id="security">
+<section class="section wrap pane" id="security">
   <h2 class="sec-h" data-aos="fade-up" data-t="eT">See what the server sees</h2>
   <p class="sec-p" data-aos="fade-up" data-aos-delay="80" data-t="eS">Type something. This box runs real encryption in your browser and sends nothing anywhere.</p>
   <div class="safe" data-aos="fade-up">
@@ -148,10 +150,10 @@
   </div>
 </section>
 
-<section class="section wrap">
+<section class="section wrap pane">
   <h2 class="sec-h" data-aos="fade-up" data-t="mT">And the rest of it</h2>
   <div class="bento">
-    <div class="cell c-phone" data-aos="fade-up"><h3 data-t="pT">Same chats in your pocket</h3><p data-t="pS">On Android, calls ring when the app is closed and you can answer a message from its notification.</p><img class="ph" src="/src/site/phone-list.webp" loading="lazy" width="720" height="1477" alt="The chat list on a phone" /><img class="ph" src="/src/site/phone-chat.webp" loading="lazy" width="720" height="1477" alt="The same group chat on a phone" /></div>
+    <div class="cell c-phone" data-aos="fade-up"><h3 data-t="pT">Same chats in your pocket</h3><p data-t="pS">On Android, calls ring when the app is closed and you can answer a message from its notification.</p><img class="ph" data-src="phone-list" src="/src/site/phone-list.webp" loading="lazy" width="720" height="1477" alt="The chat list on a phone" /><img class="ph" data-src="phone-chat" src="/src/site/phone-chat.webp" loading="lazy" width="720" height="1477" alt="The same group chat on a phone" /></div>
     <div class="cell c-lang" data-aos="fade-up"><div class="word" aria-hidden="true"><span id="word"></span></div><div><h3 data-t="lT">Ten languages</h3><p id="langName"></p></div></div>
     <label class="cell c-file" id="file" data-aos="fade-up"><span class="ic" data-ic="attach"></span><div><h3 data-t="fT">Files up to 75 MB</h3><p><output id="fileOut" data-t="fS">Drop one here to see if it fits. It stays on your device.</output></p></div><input type="file" class="sr" id="fileIn" /></label>
     <div class="cell c-bot" data-aos="fade-up"><h3 data-t="bT">Bots in one request</h3><pre>POST /bot<em>&lt;token&gt;</em>/sendMessage
@@ -160,7 +162,7 @@
   </div>
 </section>
 
-<section class="section wrap" id="host"><div class="host">
+<section class="section wrap pane" id="host"><div class="host">
   <div data-aos="fade-up"><h2 class="sec-h" data-t="hT">Or run your own</h2><p class="sec-p" data-t="hS">The whole thing is on GitHub under AGPL-3.0. Your server, your database, the same apps.</p><div class="btn-row"><a class="btn btn-line" href="https://github.com/VanylixCODER/Dialog" target="_blank" rel="noopener" data-t="hB">Read the source</a></div></div>
   <div class="cmd" data-aos="fade-up" data-aos-delay="100"><pre id="cmd">git clone https://github.com/VanylixCODER/Dialog.git
 cd Dialog
@@ -168,7 +170,7 @@ cp .env.example .env
 docker compose -f docker-compose.prod.yml up -d</pre><button id="copy" data-t="copy">Copy</button></div>
 </div></section>
 
-<section class="section">
+<section class="section faq-sec pane">
   <div class="wrap" style="text-align:center"><h2 class="sec-h" data-aos="fade-up" data-t="qT">Fair questions</h2></div>
   <div class="faq" data-aos="fade-up">
     <details name="q"><summary data-t="q1">Is it end-to-end encrypted?</summary><p data-t="a1"></p></details>
@@ -185,7 +187,7 @@ docker compose -f docker-compose.prod.yml up -d</pre><button id="copy" data-t="c
 <footer class="footer"><div class="wrap"><span>© <span id="yr"></span> Dialog, AGPL-3.0</span><div class="links"><a href="/download" data-t="nDl">Download</a><a href="/bots" data-t="nBots">Bots</a><a href="/privacy" data-t="fP">Privacy</a><a href="/guidelines" data-t="fG">Guidelines</a><a href="https://github.com/VanylixCODER/Dialog" target="_blank" rel="noopener">GitHub</a></div>
   <a class="dial-egg" href="/dialos" aria-label="Dial OS" title="Dial 0"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="2.6"/><circle cx="12" cy="3.6" r="1.7"/><circle cx="17.9" cy="6.1" r="1.7"/><circle cx="20.4" cy="12" r="1.7"/><circle cx="17.9" cy="17.9" r="1.7"/><circle cx="12" cy="20.4" r="1.7"/><circle cx="6.1" cy="17.9" r="1.7"/><circle cx="3.6" cy="12" r="1.7"/><circle cx="6.1" cy="6.1" r="1.7"/></svg></a></div></footer>
 
-<script src="/js/aos.js"></script><script src="/js/icons.js"></script><script src="/js/downloads-data.js"></script><script src="/js/site-i18n.js"></script><script src="/js/site-play.js"></script>
+<script src="/js/aos.js"></script><script src="/js/icons.js"></script><script src="/js/downloads-data.js"></script><script src="/js/site-play.js"></script>
 <script>
 (() => {
   const { $, $$, still, clamp } = Play; let T = {};
@@ -195,7 +197,7 @@ docker compose -f docker-compose.prod.yml up -d</pre><button id="copy" data-t="c
   const swatch = { matrix: ["#000604", "#00ff5a", "#0c3a1f"], mono: ["#0a0a0c", "#fff", "#3f3f46"], flashbang: ["#fff", "#16a34a", "#dfe8e3"], aero: ["#ece9d8", "#245edb", "#3c9a3c"] }, tName = { matrix: "Matrix", mono: "Mono", flashbang: "Flashbang", aero: "Dialog 2003" };
   $("#themes").innerHTML = Play.THEMES.map((k) => `<button data-dock data-k="${k}" aria-label="${tName[k]}" title="${tName[k]}">${swatch[k].map((c) => `<i style="background:${c}"></i>`).join("")}</button>`).join("");
   $("#themes").onclick = (e) => { const b = e.target.closest("button"); if (b) { Play.setTheme(b.dataset.k); Play.sfx("camera_on", 0.2); } };
-  Play.onTheme((k) => { $("#shot").src = `/src/site/chat-${k}.webp`; $$("#themes button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.k === k))); });
+  Play.onTheme((k) => { $("#shot").src = `/src/site/chat-${k}.webp`; $$("[data-src]").forEach((i) => { const u = `/src/site/${i.dataset.src}${k === "aero" ? "-aero" : ""}.webp`; if (i.getAttribute("src") !== u) i.src = u; }); $$("#themes button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.k === k))); });
   Play.dock($("#themes")); Play.tilt($("#win"), 2.2);
 
   // Call placement
@@ -251,26 +253,11 @@ docker compose -f docker-compose.prod.yml up -d</pre><button id="copy" data-t="c
   $$("#crew button").forEach(Play.buddy);
 
   const os = DialogDownloads.detectOS(), P = DialogDownloads.PLATFORMS[os];
-  DialogI18n.init({
-    en: { nFeat: "Features", nSec: "Security", nDl: "Download", nBots: "Bots", nOpen: "Open Dialog", h1: '<span>Talk</span> <span>freely.</span><br><span>Nobody</span> <span class="hot">in&nbsp;between.</span>', hSub: "Chats, calls and shared screens that go straight to your friends. Free, open source, and no phone number.", bDl: "Download", bFor: "Download for {p}", bBr: "Open in browser", ball: "Throw the Dialog logo",
-      dress: "Pick a theme. The page puts it on too.", cT: "Put the call where you want it", cS: "Beside the chat, above it, or in a window of its own that floats over your game. Drag the green pill and see.", chip: "Weekend hikers", cN: "The separate window works on computers. On a phone the call fills the screen.", sL: "Left", sT: "Top", sR: "Right", sW: "Own window",
-      aT: "Share the sound without the echo", aS: "Share your screen with sound from the desktop app and your friends hear the game and the music. They never hear themselves back.", aG: "Your game", aM: "Your music", aC: "The call", aH: "What your friends hear", aPlay: "Listen as a friend", aStop: "Stop", aNote: "The call is left out of the shared sound, on or off.", aNone: "Nothing right now. Turn on the game or the music.", aFail: "The sound didn't load. Try again.",
-      eT: "See what the server sees", eS: "Type something. This box runs real encryption in your browser and sends nothing anywhere.", eL: "Your message", ePh: "Meet at the station at 6", eSec: "Secret chat", ePl: "Normal chat", eSrv: "On the server", eN2: "In a secret chat the keys stay on your devices. The server passes this along and cannot read it.", eN1: "A normal chat is protected on the way and stored on the server, so it can follow you to every device. Use a secret chat when that is too much trust.", eNo: "This browser can't encrypt here.",
-      mT: "And the rest of it", pT: "Same chats in your pocket", pS: "On Android, calls ring when the app is closed and you can answer a message from its notification.", lT: "Ten languages", fT: "Files up to 75 MB", fS: "Drop one here to see if it fits. It stays on your device.", fY: "It fits.", fN: "Too big for one message.", bT: "Bots in one request", bL: "Read the Bot API",
-      hT: "Or run your own", hS: "The whole thing is on GitHub under AGPL-3.0. Your server, your database, the same apps.", hB: "Read the source", copy: "Copy", copied: "Copied",
-      qT: "Fair questions", q1: "Is it end-to-end encrypted?", a1: "Secret chats between two people are: only your devices hold the keys. Calls are encrypted between the people in them. Normal and group chats are protected on the way and stored readable on the server, so choose a secret chat for anything it shouldn't see.", q2: "What does the server know about me?", a2: "Your username, a hashed password, your email if you add one, your normal messages, and what it needs to deliver them, such as who is online. No phone number, no address book, no ads and no analytics.", q3: "How many people fit in a call?", a3: "Everyone sends straight to everyone else, so it depends on your connection. A handful of friends is comfortable. It isn't built for a lecture hall.", q4: "What does it cost?", a4: "Nothing. There is no paid plan and no feature behind one. The code is open under AGPL-3.0.", q5: "Is there an iPhone app?", a5: "Not yet. Dialog works in Safari on an iPhone, and you can add it to the Home Screen from the share menu.",
-      zT: "Come say hi.", fP: "Privacy", fG: "Guidelines" },
-    ru: { nFeat: "Возможности", nSec: "Безопасность", nDl: "Скачать", nBots: "Боты", nOpen: "Открыть Dialog", h1: '<span>Говорите</span> <span>свободно.</span><br><span>Никого</span> <span class="hot">между&nbsp;вами.</span>', hSub: "Чаты, звонки и показ экрана идут прямо к вашим друзьям. Бесплатно, с открытым кодом и без номера телефона.", bDl: "Скачать", bFor: "Скачать для {p}", bBr: "Открыть в браузере", ball: "Бросить логотип Dialog",
-      dress: "Выберите тему. Страница тоже переоденется.", cT: "Звонок там, где вам удобно", cS: "Рядом с чатом, над ним или в отдельном окне поверх игры. Перетащите зелёную плашку и посмотрите.", chip: "Поход в выходные", cN: "Отдельное окно работает на компьютере. На телефоне звонок занимает весь экран.", sL: "Слева", sT: "Сверху", sR: "Справа", sW: "Своё окно",
-      aT: "Делитесь звуком без эха", aS: "Покажите экран со звуком из приложения для компьютера, и друзья услышат игру и музыку. Самих себя они не услышат.", aG: "Ваша игра", aM: "Ваша музыка", aC: "Звонок", aH: "Что слышат друзья", aPlay: "Послушать как друг", aStop: "Стоп", aNote: "Звонок не попадает в общий звук, включён он или нет.", aNone: "Сейчас ничего. Включите игру или музыку.", aFail: "Звук не загрузился. Попробуйте ещё раз.",
-      eT: "Посмотрите глазами сервера", eS: "Напишите что-нибудь. Здесь работает настоящее шифрование прямо в браузере, ничего никуда не отправляется.", eL: "Ваше сообщение", ePh: "Встречаемся на вокзале в 6", eSec: "Секретный чат", ePl: "Обычный чат", eSrv: "На сервере", eN2: "В секретном чате ключи хранятся только на ваших устройствах. Сервер передаёт это дальше и прочитать не может.", eN1: "Обычный чат защищён в пути и хранится на сервере, чтобы открываться на всех ваших устройствах. Если это слишком много доверия, выберите секретный чат.", eNo: "Этот браузер не может шифровать здесь.",
-      mT: "И всё остальное", pT: "Те же чаты в кармане", pS: "На Android звонок слышен и при закрытом приложении, а ответить на сообщение можно прямо из уведомления.", lT: "Десять языков", fT: "Файлы до 75 МБ", fS: "Перетащите файл сюда и узнайте, пройдёт ли он. Файл останется у вас.", fY: "Пройдёт.", fN: "Слишком большой для одного сообщения.", bT: "Бот за один запрос", bL: "Документация Bot API",
-      hT: "Или запустите свой", hS: "Весь код лежит на GitHub под AGPL-3.0. Ваш сервер, ваша база, те же приложения.", hB: "Посмотреть код", copy: "Копировать", copied: "Готово",
-      qT: "Честные вопросы", q1: "Есть ли сквозное шифрование?", a1: "В секретных чатах на двоих да: ключи есть только на ваших устройствах. Звонки зашифрованы между участниками. Обычные и групповые чаты защищены в пути и хранятся на сервере в читаемом виде, поэтому для важного выбирайте секретный чат.", q2: "Что сервер знает обо мне?", a2: "Логин, хеш пароля, почту, если вы её указали, ваши обычные сообщения и то, что нужно для доставки, например кто в сети. Без номера телефона, адресной книги, рекламы и аналитики.", q3: "Сколько человек помещается в звонок?", a3: "Каждый отправляет данные каждому, так что всё зависит от вашего интернета. Нескольким друзьям будет удобно. Для лекции на сто человек Dialog не рассчитан.", q4: "Сколько это стоит?", a4: "Нисколько. Платной подписки нет, и функций за деньги тоже. Код открыт под AGPL-3.0.", q5: "Есть ли приложение для iPhone?", a5: "Пока нет. Dialog работает в Safari на iPhone, и его можно добавить на экран «Домой» через меню «Поделиться».",
-      zT: "Заходите.", fP: "Приватность", fG: "Правила" }
-  }, (l, d) => {
+  DialogI18n.init("landing", (l, d) => {
     T = d; msg.placeholder = d.ePh; if (P) for (const id of ["#dl", "#dl2"]) $(id).textContent = d.bFor.replace("{p}", P.label); label(); show(); settle();
-    const old = $(".sling"); if (old) old.remove(); sl = Play.sling($("#arena"), { home: $("#home"), src: "/src/landing/boot.webp", size: 230, words: words(), label: d.ball });
+    const old = $(".sling"); if (old) old.remove(); sl = Play.sling($("main"), { home: $("#home"), src: "/src/landing/boot.webp", size: 470, words: words(), label: d.ball,
+      solid: () => $$(document.documentElement.dataset.theme === "aero" ? ".hero-tx, #win, .pane, .cell" : "#win, #screen, .hear, #srv, .cell, #cmd, .faq"),
+      targets: $$("#crew button"), hit: (b) => { b.classList.remove("hop"); void b.offsetWidth; b.classList.add("hop"); Play.sfx("message", 0.3, 0.9 + Math.random() * 0.35); } });
   });
 })();
 </script>

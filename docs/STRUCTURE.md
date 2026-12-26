@@ -40,7 +40,9 @@ Plain pages in `public/`, no framework, nothing loaded from other sites.
 | `dialos.html` | Dial OS, the Easter egg. Dial 0 |
 | `css/site.css` | Shared look and the four themes. Run `node errors.js --build` after a change |
 | `js/site-play.js` | Shared moving parts: the slingshot, Buddy, theme switch, sounds, copy buttons |
-| `js/site-i18n.js` | English and Russian switch. The texts are in each page |
+| `css/site-2003.css` | The landing page as a 2003 desktop, only in the `aero` theme |
+| `js/site-i18n.js` | Picks the language: the saved choice, else the browser's. Dial OS keeps its own English and Russian texts |
+| `locales/` | Texts of the landing, download, invite and reset pages in ten languages. Checked by `npm run i18n:check` in `beta/` |
 | `js/downloads-data.js` | Version and files for the download page |
 | `src/site/` | Screenshots and pictures |
 | `fonts/` | Geist |

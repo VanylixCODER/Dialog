@@ -7,7 +7,7 @@
     "check": "tsc --noEmit",
     "build": "node test/locales.mjs && tsc --noEmit && vite build",
     "i18n:check": "node test/locales.mjs",
-    "i18n:translate": "npx -y gt@12 translate && node test/locales.mjs"
+    "i18n:translate": "npx -y gt@12 translate && cd .. && npx -y gt@12 translate && node beta/test/locales.mjs"
   },
   "dependencies": {
     "@sapphi-red/web-noise-suppressor": "^0.4.2",

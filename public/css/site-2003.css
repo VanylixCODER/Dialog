@@ -1,0 +1,98 @@
+/* ============================================================================
+   The public site as a home computer in 2003 (theme "Dialog 2003" = aero).
+   The page is the desktop, sections are windows, the nav is the taskbar.
+   Same idea as beta/src/styles/xp.css; everything here sits under html[data-theme="aero"].
+   First part: every page that links it. Second part: the landing.
+   ========================================================================= */
+html[data-theme="aero"] {
+  --page: #3b78d8; --card: #fff; --card-2: #ece9d8; --line: #d0cdbb; --line-2: #7f9db9; --text: #111; --muted: #3a382f; --dim: #57534a; --accent-text: #0b46c4;
+  --title: linear-gradient(180deg, #0997ff 0, #0053ee 8%, #0050ee 40%, #06f 88%, #06f 93%, #005bff 95%, #003dd7 96%, #003dd7 100%);
+  --face: linear-gradient(180deg, #fff 0, #ecebe5 86%, #d8d0c4 100%); --frame: 3px solid #0053e1;
+  --bar: linear-gradient(180deg, #1f2f86 0, #3165c4 3%, #3682e5 6%, #4490e6 10%, #3883e5 12%, #2b71e0 15%, #2663da 18%, #235bd6 20%, #2258d5 23%, #245ddb 54%, #2562df 86%, #245edc 89%, #1941a5 98%);
+  --sans: Tahoma, "MS Sans Serif", Verdana, "DejaVu Sans", "Noto Sans Armenian", sans-serif; --r: 0px; --r-s: 0px; --pill: 3px;
+  /* the three buttons at the end of a title bar */
+  --boxes: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="75" height="23"><defs><linearGradient id="a" x2="1" y2="1"><stop stop-color="%2390b4ff"/><stop offset=".4" stop-color="%233a6cf0"/><stop offset="1" stop-color="%231c46c8"/></linearGradient><linearGradient id="b" x2="1" y2="1"><stop stop-color="%23f0a28c"/><stop offset=".4" stop-color="%23e35a35"/><stop offset="1" stop-color="%23c22c10"/></linearGradient></defs><g stroke="%23fff"><rect x=".5" y=".5" width="22" height="22" rx="3" fill="url(%23a)"/><rect x="26.500" y=".5" width="22" height="22" rx="3" fill="url(%23a)"/><rect x="52.500" y=".5" width="22" height="22" rx="3" fill="url(%23b)"/></g><path d="M5 17h8M31.500 7h12v10h-12zM31.500 8h12M58.500 6.500l10 10M68.500 6.500l-10 10" fill="none" stroke="%23fff" stroke-width="2.4"/></svg>');
+}
+html[data-theme="aero"] body { padding-bottom: 46px; background: none; -webkit-font-smoothing: auto; font-size: 15px; }
+/* Its own layer instead of background-attachment: fixed, which phones redraw on every scroll */
+html[data-theme="aero"] body::before { content: ""; position: fixed; inset: 0; z-index: -1; background: #5d9be8 url(/src/site/hill.svg) center bottom / cover no-repeat; }
+html[data-theme="aero"] :is(h1, h2, h3, b) { font-weight: 700; letter-spacing: 0; }
+html[data-theme="aero"] ::selection { background: #316ac5; color: #fff; }
+
+/* Taskbar */
+html[data-theme="aero"] .nav { position: fixed; inset: auto 0 0; background: var(--bar); backdrop-filter: none; box-shadow: 0 -1px 0 #0c2a80; } html[data-theme="aero"] .nav::after { display: none; }
+html[data-theme="aero"] .nav .wrap { width: 100%; height: 46px; gap: 10px; }
+html[data-theme="aero"] .brand-row { align-self: stretch; display: grid; place-items: center; padding: 0 30px 0 16px; border-radius: 0 14px 14px 0; background: linear-gradient(180deg, #6cb35c 0, #3f9b3a 9%, #338f30 40%, #3a9a35 80%, #2a7a28 100%); box-shadow: inset 0 2px 3px #a5d59a, inset -4px -3px 6px #1d5a1c, 2px 0 5px #0a2a7a; }
+html[data-theme="aero"] .brand-row:is(:hover, :focus-visible) { filter: brightness(1.1); } html[data-theme="aero"] .brand-row img { height: 34px; filter: drop-shadow(1px 1px 1px #0a3a0a) brightness(0) invert(1); } html[data-theme="aero"] .brand-row:hover img { transform: none; }
+html[data-theme="aero"] .nav-links { gap: 4px; font-size: 13.5px; color: #fff; }
+html[data-theme="aero"] .nav-links a { min-width: 116px; padding: 7px 12px; border-radius: 3px; background: linear-gradient(180deg, #5a9bf5, #3c81f3 12%, #3a7df0 80%, #2f6bd8); box-shadow: inset 1px 1px 1px #8fbcff, inset -1px -1px 2px #1f4fae; color: #fff; text-shadow: 1px 1px 1px #0d2e80; }
+html[data-theme="aero"] .nav-links a:hover { background: linear-gradient(180deg, #7db3ff, #5594fa 12%, #4c8df7); color: #fff; } html[data-theme="aero"] .nav-links a.on { background: #1e52b7; box-shadow: inset 1px 1px 3px #0b2a6d; }
+html[data-theme="aero"] .nav-right { align-self: stretch; gap: 10px; padding: 0 14px; background: linear-gradient(180deg, #0c59b9 0, #139ee9 6%, #18b5f2 12%, #139beb 15%, #1290e8 20%, #0d8dea 26%, #0d9ff1 54%, #0f9eed 86%, #095bc9 98%); border-left: 1px solid #092e51; box-shadow: inset 1px 0 1px #18bbff; }
+html[data-theme="aero"] .nav .btn { min-height: 30px; font-size: 13.5px; } html[data-theme="aero"] .lang-pick { color: #fff; background: none; text-shadow: 1px 1px 1px #0a3a70; } html[data-theme="aero"] .lang-pick:hover { background: #ffffff2e; color: #fff; } html[data-theme="aero"] .lang-pick option { color: #000; }
+
+/* Buttons, tabs, fields */
+html[data-theme="aero"] .btn { min-height: 38px; padding: 0 20px; border: 1px solid #003c74; border-radius: 3px; background: var(--face); color: #000; font: 400 15px/1 var(--sans); box-shadow: inset 0 -1px 0 #d6d0c5; }
+html[data-theme="aero"] .btn-accent { font-weight: 700; box-shadow: inset 0 0 0 2px #98b8ea; } html[data-theme="aero"] .btn:hover { background: var(--face); border-color: #003c74; box-shadow: inset 0 0 0 2px #fac761; } html[data-theme="aero"] .btn:active { transform: none; background: linear-gradient(180deg, #cdcac3, #e3e3db); box-shadow: none; }
+html[data-theme="aero"] .seg { gap: 0; padding: 0; background: none; border-radius: 0; border-bottom: 1px solid #919b9c; } html[data-theme="aero"] .seg button { min-height: 34px; margin-right: 2px; padding: 0 18px; border: 1px solid #919b9c; border-bottom: 0; border-radius: 3px 3px 0 0; background: linear-gradient(180deg, #fff, #ecebe6 85%, #dcd8cd); color: #000; font-weight: 400; } html[data-theme="aero"] .seg button:hover { color: #000; box-shadow: inset 0 3px 0 #ffc73c; } html[data-theme="aero"] .seg button[aria-pressed="true"] { background: #fff; box-shadow: inset 0 3px 0 #e68b2c; margin-bottom: -1px; color: #000; }
+html[data-theme="aero"] .footer { margin: 0; padding: 10px 0; border-top: 1px solid #fff; background: #ece9d8; color: #3a382f; font-size: 13.5px; } html[data-theme="aero"] .dial-egg { border-radius: 3px; background: var(--face); }
+html[data-theme="aero"].aos [data-aos] { opacity: 1; transform: none; transition: none; }
+
+/* ── Landing ─────────────────────────────────────────────────────────────── */
+html[data-theme="aero"] .hero { padding: 36px 0; min-height: min(560px, calc(100dvh - 60px)); }
+html[data-theme="aero"] .hero-tx, html[data-theme="aero"] .pane { border: var(--frame); border-top: 0; border-radius: 8px 8px 0 0; background: #ece9d8; box-shadow: 4px 4px 14px #0006; }
+/* a title bar: a heading, or an empty line with the program's name */
+html[data-theme="aero"] :is(.hero-tx, .win)::before { content: "Dialog"; display: block; margin: 0 -1px; padding: 0 86px 0 34px; border-radius: 7px 7px 0 0; background: var(--boxes) right 5px center no-repeat, url(/src/lil_dialog.webp) 8px center / 20px auto no-repeat, var(--title); color: #fff; font: 700 15px/33px var(--sans); text-shadow: 1px 1px 1px #0f1089; }
+html[data-theme="aero"] .pane .sec-h { margin: 0 -25px 22px; padding: 7px 88px 8px 12px; border-radius: 7px 7px 0 0; background: var(--boxes) right 5px top 5px no-repeat, var(--title); color: #fff; font-size: 16px; line-height: 1.2; text-align: left; text-wrap: wrap; text-shadow: 1px 1px 1px #0f1089; }
+html[data-theme="aero"] .hero-tx h1 { padding: 34px 30px 0; font-family: "Franklin Gothic Medium", "Trebuchet MS", Tahoma, "DejaVu Sans", "Noto Sans Armenian", sans-serif; font-size: clamp(36px, 4.7vw, 68px); line-height: 1.04; letter-spacing: -.02em; color: #00309c; } html[data-theme="aero"] .hero-tx h1 .hot { color: #e06a00; }
+html[data-theme="aero"] .hero-tx::before { margin-bottom: 0; } html[data-theme="aero"] .hero-tx { min-width: 0; background: #fff; }
+html[data-theme="aero"] .hero .lede { margin: 20px 30px 0; font-size: 17px; color: #222; } html[data-theme="aero"] .hero .btn-row { justify-content: flex-end; margin: 30px 0 0; padding: 14px 18px; border-top: 1px solid #d0cdbb; background: #ece9d8; } html[data-theme="aero"] .hero .btn { min-height: 38px; font-size: 15px; }
+html[data-theme="aero"] .sling .band, html[data-theme="aero"] .sling .aim { stroke: #fff; }
+
+html[data-theme="aero"] .win { border: var(--frame); border-top: 0; border-radius: 8px 8px 0 0; box-shadow: 4px 4px 14px #0006; background: #ece9d8; }
+html[data-theme="aero"] .dress { width: fit-content; max-width: 100%; margin: 22px auto 0; padding: 12px 22px; border: 1px solid #aca899; background: #ece9d8; box-shadow: 3px 3px 6px #0005; } html[data-theme="aero"] .dress p { font-size: 15px; color: #111; }
+
+html[data-theme="aero"] .section { padding-top: 0; margin-top: 46px; scroll-margin-top: 20px; } html[data-theme="aero"] .pane { padding: 0 24px 26px; }
+html[data-theme="aero"] .sec-p { margin: 0; max-width: 78ch; font-size: 15px; line-height: 1.5; color: #222; } html[data-theme="aero"] :is(.place, .desk, .safe, .bento) { margin-top: 20px; }
+html[data-theme="aero"] .screen { border: 2px solid; border-color: #808076 #fff #fff #808076; border-radius: 0; background: #3b78d8; } html[data-theme="aero"] .screen .popw { border-radius: 4px 4px 0 0; box-shadow: 0 0 0 3px #0053e1, 6px 6px 14px #0007; }
+html[data-theme="aero"] .screen.drag .zone { border-color: #316ac5; border-radius: 0; background: #316ac522; } html[data-theme="aero"] .screen .zone.over { background: #316ac566; border-color: #0a246a; }
+html[data-theme="aero"] .chip { border: 1px solid #1d5a1c; border-radius: 3px; background: linear-gradient(180deg, #7bc66b, #3c9a3c 30%, #2c7a2c); color: #fff; box-shadow: 3px 3px 6px #0006; } html[data-theme="aero"] .chip img { border-radius: 2px; } html[data-theme="aero"] .chip .bars i { background: #fff; }
+
+html[data-theme="aero"] .src button, html[data-theme="aero"] .hear { border-color: #7f9db9; } html[data-theme="aero"] .src button { min-height: 72px; font-size: 15px; } html[data-theme="aero"] .src button:hover { background: #fff8e3; border-color: #e68b2c; } html[data-theme="aero"] .hear b { font-size: 15px; } html[data-theme="aero"] .hear p { font-size: 14px; }
+/* switches are tick boxes */
+html[data-theme="aero"] .src button { grid-template-columns: 26px 1fr minmax(80px, 1.1fr) 22px; } html[data-theme="aero"] .sw { width: 21px; height: 21px; border: 1px solid #1c5180; border-radius: 0; background: linear-gradient(135deg, #dcdcd7, #fff); } html[data-theme="aero"] .sw::after { display: none; } html[data-theme="aero"] [aria-pressed="true"] > .sw { border-color: #1c5180; background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 13 13"><path d="M3 6.200l2.500 2.600L10 3.700" fill="none" stroke="%2321a121" stroke-width="2.200"/></svg>') center / 100%, linear-gradient(135deg, #dcdcd7, #fff); }
+html[data-theme="aero"] .wires path { stroke: #aca899; } html[data-theme="aero"] .wires .live { stroke: #316ac5; } html[data-theme="aero"] .wires .cut { stroke: #c22c10; }
+
+html[data-theme="aero"] .safe input[type="text"] { min-height: 36px; padding: 0 9px; border: 1px solid #7f9db9; font-size: 15px; } html[data-theme="aero"] .safe input::placeholder { color: #6b675c; } html[data-theme="aero"] .safe label { font-weight: 400; margin-bottom: 6px; } html[data-theme="aero"] .safe .say { font-size: 15px; color: #222; }
+html[data-theme="aero"] .srv { padding: 0; border: 1px solid #0a246a; background: #fff; } html[data-theme="aero"] .srv b { display: block; padding: 0 10px; background: linear-gradient(90deg, #0a246a, #a6caf0); color: #fff; font-size: 14px; line-height: 27px; } html[data-theme="aero"] .srv output { margin: 0; padding: 14px; font: 400 15.5px/1.6 "Lucida Console", "Courier New", "DejaVu Sans Mono", monospace; color: #000; } html[data-theme="aero"] .srv.plain output { font-size: 17px; }
+
+/* the blue panel of a folder window: each cell is one of its boxes */
+html[data-theme="aero"] .pane .bento { gap: 14px; margin: -22px -24px -26px; padding: 18px; background: linear-gradient(180deg, #7ba2e7, #6375d6); }
+html[data-theme="aero"] .cell { padding: 0 16px 18px; border: 1px solid #fff; border-radius: 5px 5px 0 0; background: #d6dff7; color: #1a2f66; } html[data-theme="aero"] .cell h3 { margin: 0 -16px 14px; padding: 6px 14px; border-radius: 4px 4px 0 0; background: linear-gradient(90deg, #fff, #c6d3f7); color: #215dc6; font: 700 15px/1.3 var(--sans); } html[data-theme="aero"] .cell p { margin-top: 0; font-size: 14.5px; line-height: 1.5; color: #1a2f66; }
+html[data-theme="aero"] .c-phone .ph { border-radius: 10px; border: 5px solid #3c3f4a; box-shadow: 5px 6px 14px #1a2f6688; } html[data-theme="aero"] .c-phone .ph:nth-of-type(1) { top: 25%; } html[data-theme="aero"] .c-phone .ph:nth-of-type(2) { top: 34%; }
+html[data-theme="aero"] .c-lang { background: #d6dff7; } html[data-theme="aero"] .c-lang > div:last-child { order: -1; } html[data-theme="aero"] .c-lang .word { color: #0046d5; font-weight: 700; letter-spacing: -.02em; } html[data-theme="aero"] .c-lang h3 { margin-bottom: 10px; }
+html[data-theme="aero"] .c-file { border: 1px dashed #215dc6; justify-content: flex-start; } html[data-theme="aero"] .c-file > .ic { order: 2; margin: auto; width: 64px; height: 64px; color: #215dc6; } html[data-theme="aero"] .c-file:is(:hover, .over, :focus-within) { background: #fff8e3; border-color: #e68b2c; }
+html[data-theme="aero"] .c-bot pre { margin: 0; padding: 12px; border: 1px solid #7f9db9; background: #fff; color: #222; font: 400 13px/1.6 "Lucida Console", "Courier New", "DejaVu Sans Mono", monospace; } html[data-theme="aero"] .c-bot a { color: #215dc6; font-size: 14.5px; }
+
+/* the heading sits in the left column of a grid, but its bar runs across the window */
+html[data-theme="aero"] .host { gap: 0 40px; align-items: start; } html[data-theme="aero"] .host > div:first-child { display: contents; } html[data-theme="aero"] .host .sec-h { grid-column: 1 / -1; } html[data-theme="aero"] .host .btn-row { grid-column: 1; margin-top: 20px; } html[data-theme="aero"] .host .cmd { grid-column: 2; grid-row: 2 / span 2; }
+html[data-theme="aero"] .cmd pre { padding: 16px 14px 34px; border: 2px solid; border-color: #808076 #fff #fff #808076; background: #000; color: #d4d4d4; font: 400 14px/1.7 "Lucida Console", "Courier New", "DejaVu Sans Mono", monospace; } html[data-theme="aero"] .cmd button { top: auto; right: 10px; bottom: 10px; min-height: 28px; border: 1px solid #003c74; border-radius: 3px; background: var(--face); color: #000; font: 400 13.5px var(--sans); }
+
+/* questions: a folder tree */
+html[data-theme="aero"] .faq-sec { width: min(820px, calc(100% - 64px)); margin-inline: auto; } html[data-theme="aero"] .faq-sec > .wrap { width: 100%; } html[data-theme="aero"] .faq { width: 100%; margin: 0; padding: 6px 14px; border: 1px solid #7f9db9; background: #fff; }
+html[data-theme="aero"] .faq details { border: 0; } html[data-theme="aero"] .faq summary { flex-direction: row-reverse; justify-content: flex-end; align-items: center; gap: 10px; padding: 9px 0; font: 400 15.5px/1.35 var(--sans); } html[data-theme="aero"] .faq summary:hover { color: #0b46c4; text-decoration: underline; } html[data-theme="aero"] .faq details[open] summary { font-weight: 700; }
+html[data-theme="aero"] .faq summary::after { width: 13px; height: 13px; margin: 0; border: 1px solid #7f9db9; border-radius: 2px; transform: none !important; transition: none; background: linear-gradient(#000, #000) center / 7px 1px no-repeat, linear-gradient(#000, #000) center / 1px 7px no-repeat, linear-gradient(135deg, #fff, #d9d6c8); } html[data-theme="aero"] .faq details[open] summary::after { background: linear-gradient(#000, #000) center / 7px 1px no-repeat, linear-gradient(135deg, #fff, #d9d6c8); }
+html[data-theme="aero"] .faq p { margin: 0 0 10px 6px; padding: 2px 10px 6px 17px; border-left: 1px dotted #808076; color: #222; }
+
+/* the crew stands on the hill */
+html[data-theme="aero"] .bye { margin-top: 0; padding: 90px 0 60px; } html[data-theme="aero"] .bye h2 { color: #fff; font-family: "Franklin Gothic Medium", "Trebuchet MS", Tahoma, "DejaVu Sans", "Noto Sans Armenian", sans-serif; letter-spacing: -.02em; text-shadow: 3px 3px 4px #0a2a66cc; }
+
+@media (max-width: 900px) {
+  html[data-theme="aero"] .nav .wrap { gap: 0; } html[data-theme="aero"] .brand-row { padding: 0 20px 0 12px; } html[data-theme="aero"] .brand-row img { height: 30px; } html[data-theme="aero"] .nav-burger { color: #fff; height: 40px; }
+  html[data-theme="aero"] .nav-right { padding: 0 6px 0 10px; }
+  /* the start menu */
+  html[data-theme="aero"] .nav-links { inset: auto 0 100% auto; width: min(300px, 86vw); gap: 0; padding: 6px; border: 2px solid #0a5be0; border-bottom: 0; border-radius: 8px 8px 0 0; background: #fff; box-shadow: 0 0 14px #0008; } html[data-theme="aero"] .nav-links a { padding: 13px 12px; border-radius: 0; background: none; box-shadow: none; color: #111; text-shadow: none; font-size: 16px; } html[data-theme="aero"] .nav-links a:is(:hover, .on) { background: #316ac5; color: #fff; }
+  html[data-theme="aero"] .hero { padding: 16px 0 10px; } html[data-theme="aero"] .hero-tx h1 { padding: 24px 18px 0; font-size: clamp(32px, 10vw, 60px); } html[data-theme="aero"] .hero .lede { margin: 14px 18px 0; font-size: 16px; } html[data-theme="aero"] .hero .btn-row { margin-top: 22px; padding: 12px; gap: 8px; } html[data-theme="aero"] .hero .btn { padding: 0 10px; font-size: 14px; }
+  html[data-theme="aero"] .section { margin-top: 28px; } html[data-theme="aero"] .pane { padding: 0 14px 18px; } html[data-theme="aero"] .pane .sec-h { margin: 0 -15px 16px; } html[data-theme="aero"] .pane .bento { margin: -16px -14px -18px; padding: 12px; }
+  html[data-theme="aero"] .host .cmd, html[data-theme="aero"] .host .sec-p { grid-column: 1; grid-row: auto; } html[data-theme="aero"] .host .cmd { margin-top: 18px; } html[data-theme="aero"] .faq-sec { width: calc(100% - 40px); } html[data-theme="aero"] .seg { grid-template-columns: repeat(2, 1fr); border: 0; gap: 2px; } html[data-theme="aero"] .seg button { margin: 0; padding: 4px 8px; border-bottom: 1px solid #919b9c; }
+  html[data-theme="aero"] .bye { padding: 56px 0 40px; } html[data-theme="aero"] .src button { grid-template-columns: 22px 1fr minmax(60px, 1fr) 22px; }
+}

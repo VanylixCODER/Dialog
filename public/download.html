@@ -9,6 +9,7 @@
 <link rel="icon" href="/src/lil_dialog.webp" />
 <link rel="canonical" href="https://dialogmsg.xyz/download" />
 <meta property="og:title" content="Download Dialog" /><meta property="og:image" content="https://dialogmsg.xyz/src/site/og.jpg" />
+<script src="/js/site-i18n.js"></script>
 <script>try{document.documentElement.dataset.theme=localStorage.dialog_site_theme||"matrix"}catch{}</script>
 <link rel="preload" href="/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="stylesheet" href="/css/site.css" />
@@ -73,7 +74,7 @@
 
 <footer class="footer"><div class="wrap"><span>© <span id="yr"></span> Dialog, AGPL-3.0</span><div class="links"><a href="/" data-t="fH">Home</a><a href="/bots" data-t="nBots">Bots</a><a href="/privacy" data-t="fP">Privacy</a><a href="/guidelines" data-t="fG">Guidelines</a><a href="https://github.com/VanylixCODER/Dialog" target="_blank" rel="noopener">GitHub</a></div></div></footer>
 
-<script src="/js/aos.js"></script><script src="/js/icons.js"></script><script src="/js/downloads-data.js"></script><script src="/js/site-i18n.js"></script><script src="/js/site-play.js"></script>
+<script src="/js/aos.js"></script><script src="/js/icons.js"></script><script src="/js/downloads-data.js"></script><script src="/js/site-play.js"></script>
 <script>
 (() => {
   const { $, $$ } = Play, D = DialogDownloads, V = D.VERSION, mine = D.detectOS(); let T = {}, os = ["windows", "mac", "linux", "android", "ios"].includes(mine) ? mine : "windows";
@@ -111,32 +112,7 @@
   });
   Play.dock($("#shelf"), { max: 1.28, reach: 190 }); new IntersectionObserver(([e], o) => { if (e.isIntersecting) { Play.roll($("#ver"), V); o.disconnect(); } }).observe($("#ver")); $("#ver").textContent = V;
 
-  DialogI18n.init({
-    en: { nFeat: "Features", nSec: "Security", nDl: "Download", nBots: "Bots", nOpen: "Open Dialog", fH: "Home", fP: "Privacy", fG: "Guidelines", h1: "<span>Get</span> <span>Dialog</span>", sub: 'Throw the logo at your system, or click it. Dialog also <a href="/login">works in the browser</a>.', ball: "Throw the logo at a system",
-      dFor: "Dialog for {p}", yours: "Looks like the one you're on.", get: "Download", got: "Your browser has it", then: "Then", copy: "Copy", copied: "Copied",
-      n_windows: "Windows 10 and 11, 64-bit.", n_mac: "macOS 13 or newer, Apple Silicon and Intel.", n_linux: "64-bit. The AppImage runs on almost any distribution.", n_android: "Android 7 or newer.",
-      k: { windows: ["installer", "portable version, no install"], mac: ["disk image", "zip archive"], linux: ["AppImage", "Debian and Ubuntu, .deb", "Arch, .pacman"], android: ["APK"] },
-      up: { windows: ["<b>Updates itself.</b> New versions download while Dialog starts and install without a question.", "<b>Tells you about updates.</b> A portable file can't replace itself, so it opens this page when there's a new one."], mac: ["<b>Tells you about updates.</b> Apple only lets paid developer accounts replace an app silently, so Dialog opens this page instead."], linux: ["<b>Updates itself.</b> The AppImage downloads the new version while Dialog starts and swaps the file.", "<b>Updates with one password.</b> Dialog downloads the new package and your system asks before installing it.", "<b>Updates with one password.</b> Dialog downloads the new package and your system asks before installing it."], android: ["<b>Updates itself on Android 12 and newer,</b> a few minutes after you leave the app. Older versions ask first."] },
-      wi1: "Open the file", wi1s: "It's the .exe in your Downloads folder.", w_warn: "If Windows stops you", w_warnS: "\"Windows protected your PC\" shows up because we don't have a paid certificate. Choose More info, then Run anyway.", wi3: "Pick a folder", wi3s: "Dialog starts when it's done.", wp1: "Open the file", wp1s: "There's nothing to install. Keep it on a USB stick if you like.",
-      m1: "Drag Dialog to Applications", m1s: "Open the disk image first.", m2: "Open it once", m2s: "macOS says it can't check the developer. Close that message.", m3: "Allow it", m3s: "Go to System Settings, Privacy & Security, and press Open Anyway. You only do this once.",
-      a1: "Open the APK", a1s: "Tap the finished download.", a2: "Allow your browser to install apps", a2s: "Android asks the first time and takes you to the switch.", a3: "Turn on notifications", a3s: "That's how calls ring when Dialog is closed.",
-      l1: "Install it from the download folder", l2: "Start Dialog from your app menu", l2s: "It sits in the tray when you close the window.", la1: "Make it runnable", la2: "Start it",
-      iosT: "Dialog on iPhone", iosS: "There is no App Store version yet. It runs in Safari.", iosN: "Put it on your Home Screen", iosU: "<b>Always up to date,</b> because it's the website.", i1: "Open Dialog in Safari", i1s: "Sign in as usual.", i2: "Tap the share button", i2s: "Then choose Add to Home Screen.", i3: "Open it from the icon", i3s: "It gets its own window, without the address bar.",
-      qT: "Want it on your phone?", qS: "Point the camera at the code. It opens this page there.",
-      wT: "New in", w1: "Calls in their own window", w1s: "Pull the call out of Dialog, keep it above your game, and put it back when you're done.", w2: "Shared sound without the call in it", w2s: "Your friends hear the game. They no longer hear themselves.", w3: "It starts, it updates, it opens", w3s: "The logo turns while Dialog starts. If there's a new version, you see it download and it installs itself.", all: "Every version on GitHub" },
-    ru: { nFeat: "Возможности", nSec: "Безопасность", nDl: "Скачать", nBots: "Боты", nOpen: "Открыть Dialog", fH: "Главная", fP: "Приватность", fG: "Правила", h1: "<span>Скачать</span> <span>Dialog</span>", sub: 'Бросьте логотип в свою систему или нажмите на неё. Dialog ещё <a href="/login">работает в браузере</a>.', ball: "Бросить логотип в систему",
-      dFor: "Dialog для {p}", yours: "Похоже, это ваша система.", get: "Скачать", got: "Браузер уже качает", then: "Что дальше", copy: "Копировать", copied: "Готово",
-      n_windows: "Windows 10 и 11, 64 бита.", n_mac: "macOS 13 и новее, Apple Silicon и Intel.", n_linux: "64 бита. AppImage работает почти в любом дистрибутиве.", n_android: "Android 7 и новее.",
-      k: { windows: ["установщик", "портативная версия, без установки"], mac: ["образ диска", "архив zip"], linux: ["AppImage", "Debian и Ubuntu, .deb", "Arch, .pacman"], android: ["APK"] },
-      up: { windows: ["<b>Обновляется сам.</b> Новая версия скачивается при запуске и ставится без вопросов.", "<b>Сообщает об обновлениях.</b> Портативный файл не может заменить сам себя, поэтому Dialog откроет эту страницу."], mac: ["<b>Сообщает об обновлениях.</b> Apple разрешает тихую замену только платным аккаунтам разработчиков, поэтому Dialog откроет эту страницу."], linux: ["<b>Обновляется сам.</b> AppImage скачивает новую версию при запуске и заменяет файл.", "<b>Обновляется после пароля.</b> Dialog скачает новый пакет, а система спросит разрешение на установку.", "<b>Обновляется после пароля.</b> Dialog скачает новый пакет, а система спросит разрешение на установку."], android: ["<b>На Android 12 и новее обновляется сам,</b> через несколько минут после выхода из приложения. Более старые версии сначала спросят."] },
-      wi1: "Откройте файл", wi1s: "Это .exe в папке загрузок.", w_warn: "Если Windows не пускает", w_warnS: "Сообщение «Система Windows защитила ваш компьютер» появляется, потому что у нас нет платного сертификата. Нажмите «Подробнее», затем «Выполнить в любом случае».", wi3: "Выберите папку", wi3s: "После установки Dialog запустится.", wp1: "Откройте файл", wp1s: "Устанавливать ничего не нужно. Можно носить на флешке.",
-      m1: "Перетащите Dialog в «Программы»", m1s: "Сначала откройте образ диска.", m2: "Откройте его один раз", m2s: "macOS скажет, что не может проверить разработчика. Закройте сообщение.", m3: "Разрешите запуск", m3s: "Системные настройки, «Конфиденциальность и безопасность», кнопка «Всё равно открыть». Это нужно один раз.",
-      a1: "Откройте APK", a1s: "Нажмите на готовую загрузку.", a2: "Разрешите браузеру установку", a2s: "Android спросит в первый раз и сам откроет нужный переключатель.", a3: "Включите уведомления", a3s: "Так звонок слышен, даже когда Dialog закрыт.",
-      l1: "Установите из папки загрузок", l2: "Запустите Dialog из меню приложений", l2s: "После закрытия окна он остаётся в трее.", la1: "Разрешите запуск файла", la2: "Запустите",
-      iosT: "Dialog на iPhone", iosS: "В App Store его пока нет. Он работает в Safari.", iosN: "Добавьте на экран «Домой»", iosU: "<b>Всегда свежая версия,</b> потому что это сайт.", i1: "Откройте Dialog в Safari", i1s: "Войдите как обычно.", i2: "Нажмите «Поделиться»", i2s: "Затем «На экран „Домой“».", i3: "Открывайте по значку", i3s: "У него будет своё окно, без адресной строки.",
-      qT: "Нужен на телефоне?", qS: "Наведите камеру на код. Там откроется эта же страница.",
-      wT: "Новое в", w1: "Звонок в своём окне", w1s: "Вытащите звонок из Dialog, держите его поверх игры и верните на место, когда закончите.", w2: "Общий звук без самого звонка", w2s: "Друзья слышат игру, а себя больше не слышат.", w3: "Запускается, обновляется, открывается", w3s: "Пока Dialog запускается, крутится логотип. Если есть новая версия, вы увидите загрузку, и она поставится сама.", all: "Все версии на GitHub" }
-  }, (l, d) => { T = d; draw(); $(".sling")?.remove(); Play.sling($("#arena"), { home: $("#home"), src: "/src/landing/boot.webp", size: 200, words: $$("#h1 span"), targets: $$("#shelf button"), label: d.ball, hit: (b) => { b.classList.remove("hit"); void b.offsetWidth; b.classList.add("hit"); pick(b.dataset.os); Play.sfx("user_join", 0.3); } }); });
+  DialogI18n.init("download", (l, d) => { T = d; draw(); $(".sling")?.remove(); Play.sling($("#arena"), { home: $("#home"), src: "/src/landing/boot.webp", size: 200, words: $$("#h1 span"), targets: $$("#shelf button"), label: d.ball, hit: (b) => { b.classList.remove("hit"); void b.offsetWidth; b.classList.add("hit"); pick(b.dataset.os); Play.sfx("user_join", 0.3); } }); });
 })();
 </script>
 </body>
