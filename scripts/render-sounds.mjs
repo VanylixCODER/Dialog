@@ -1,5 +1,5 @@
 // Renders the short sounds in public/src/sounds from Bencho's recipes (beta/src/bencho/sounds.ts, MIT).
-// The ringtone and the ringback tone are ours and are not touched. Needs ffmpeg and Playwright's Chromium:
+// The ringtone, ringback, call start and end, message, mention, join and leave are ours and are not touched. Needs ffmpeg and Playwright's Chromium:
 //   node scripts/render-sounds.mjs        CHROME=/usr/bin/chromium to use another browser
 import { chromium } from "playwright";
 import { execFileSync } from "node:child_process";
@@ -10,9 +10,6 @@ import { join } from "node:path";
 
 // slot: [layers of [sound, pitch, start in ms], loudest sample in dB]
 const SLOTS = {
-  message: [[["plop", 1, 0], ["wisp", 1.5, 34]], -7], mention: [[["beacon", 1, 0]], -6],
-  call_start: [[["landed", 1, 0]], -6], call_end: [[["glide", 1.9, 0], ["hush", 1.3, 130]], -7],
-  user_join: [[["paid", 0.9, 0]], -8], user_leave: [[["paid", 0.75, 0, true]], -9],
   mic_on: [[["wisp", 1.25, 0], ["glint", 0.8, 24]], -10], mic_off: [[["wisp", 0.72, 0], ["bump", 1.7, 12]], -10],
   deafen_on: [[["wander", 1.3, 0], ["bump", 1.9, 90]], -9], deafen_off: [[["bump", 1.9, 0], ["wander", 1.9, 70]], -9],
   camera_on: [[["clack", 1.5, 0], ["wisp", 1.7, 120]], -9], camera_off: [[["clack", 1.1, 0]], -9],
