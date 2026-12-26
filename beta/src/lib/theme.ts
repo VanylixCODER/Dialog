@@ -101,6 +101,15 @@ export const motionOff = () => reduce.matches || localStorage.getItem("dialog_be
 // Nobody chose a size: big windows (1440p, 4K) get a bigger interface instead of more empty space.
 export const autoScale = () => Math.round(Math.max(1, Math.min(2, innerWidth / 1920, innerHeight / 1000)) * 20) / 20;
 addEventListener("resize", () => { if (!localStorage.getItem("dialog_ui_scale") && autoScale() !== zoom()) { applyDisplay(); dispatchEvent(new Event("resize")); } });
+// Engines before Chrome 128 (older installed Dialog apps) give element positions without the interface
+// size in them, newer ones with it. Bring the old ones in line, or everything placed by hand drifts away.
+export function alignRects(w: Window & typeof globalThis = window) {
+  const d = w.document, el = d.body.appendChild(d.createElement("div")); el.style.cssText = "position:absolute;width:10px;zoom:2";
+  const old = el.getBoundingClientRect().width < 15; el.remove(); if (!old) return;
+  const raw = w.Element.prototype.getBoundingClientRect;
+  w.Element.prototype.getBoundingClientRect = function () { const r = raw.call(this), z = zoom(); return z === 1 ? r : new DOMRect(r.x * z, r.y * z, r.width * z, r.height * z); };
+}
+alignRects();
 export const zoom = () => parseFloat(document.documentElement.style.getPropertyValue("--zf")) || 1;
 
 export function wallpaperFor(room: string): string {

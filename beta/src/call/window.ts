@@ -7,6 +7,7 @@ import { toast } from "../lib/store";
 import { t } from "../lib/i18n";
 import { bindTalkKey, stopScreenOf } from "./engine";
 import { useCall } from "./state";
+import { alignRects } from "../lib/theme";
 
 type Bounds = { x: number; y: number; w: number; h: number };
 const KEY = "dialog_beta_call_win";
@@ -20,7 +21,7 @@ export function popOut() {
   const w = Math.max(360, b.w || 720), h = Math.max(300, b.h || 500), x = b.x ?? Math.round(screenX + (outerWidth - w) / 2), y = b.y ?? Math.round(screenY + (outerHeight - h) / 2);
   const win = window.open("about:blank", "dialog-call", `popup=yes,width=${w},height=${h},left=${x},top=${y}`);
   if (!win) return toast({ kind: "error", title: t("popup_blocked") });
-  const doc = win.document, root = doc.createElement("div"); doc.body.replaceChildren(root); root.id = "call-root";
+  const doc = win.document, root = doc.createElement("div"); doc.body.replaceChildren(root); root.id = "call-root"; alignRects(win as Window & typeof globalThis);
   const looks = dress(doc), unkey = bindTalkKey(win);
   // Its place is remembered; "closed" is asked for as well, a crashed window sends no event.
   const save = () => { if (win.closed || !win.innerWidth) return; localStorage.setItem(KEY, JSON.stringify({ x: win.screenX, y: win.screenY, w: win.innerWidth, h: win.innerHeight })); };

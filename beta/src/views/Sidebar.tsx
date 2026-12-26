@@ -67,10 +67,9 @@ function Hits({ q, at, setCount, done }: { q: string; at: number; setCount: (n: 
 // Status, profile and accounts, all behind your own name.
 async function meMenu(el: HTMLElement) {
   const phone = matchMedia("(max-width: 760px)").matches;   // there the accounts are at the top of Settings
-  const r = el.getBoundingClientRect(), at = { clientX: r.left, clientY: r.bottom + 6 };
   const show = (list: Acc[]) => {
     const { me: m, todo } = useStore.getState(), me = m!, full = list.length >= MAX_ACCOUNTS;
-    openMenu(at, [
+    openMenu(el, [
       { icon: <UserRound size={17} />, label: t("tab_profile"), run: () => go("/beta/settings/profile") }, "-", { head: t("status") },
       ...(["online", "dnd", "invisible"] as const).map((s): Item => ({ icon: <i className="st in" data-st={s === "invisible" ? "offline" : s} />, label: t(s), radio: true, checked: me.status === s, run: () => setStatus(s) })), ...(phone ? [] : ["-", { head: `${t("accounts")} ${list.length}/${MAX_ACCOUNTS}` },
       ...list.map((a): Item => ({ icon: <Avatar login={a.login} name={a.name} size={28} />, label: a.name, note: "@" + a.login, radio: true, checked: a.login === me.login, run: async () => { if (a.login !== me.login && !(await switchAccount(a.login))) fail(new ApiError("unauth", 401, null)); } })),

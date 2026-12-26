@@ -579,6 +579,14 @@ function renderThemes() {
 // coordinates go through zpos().
 const UI_SCALE_MIN = 0.8, UI_SCALE_MAX = 1.5;
 let uiZoom = 1;
+// Engines before Chrome 128 (older installed apps) give element positions without the zoom, newer
+// ones with it. Bring the old ones in line, or menus drift away from their buttons.
+(() => {
+  const el = document.body.appendChild(document.createElement("div")); el.style.cssText = "position:absolute;width:10px;zoom:2";
+  const old = el.getBoundingClientRect().width < 15; el.remove(); if (!old) return;
+  const raw = Element.prototype.getBoundingClientRect;
+  Element.prototype.getBoundingClientRect = function () { const r = raw.call(this); return uiZoom === 1 ? r : new DOMRect(r.x * uiZoom, r.y * uiZoom, r.width * uiZoom, r.height * uiZoom); };
+})();
 function zpos(v) { return v / uiZoom; }
 // An element's size as it appears ON SCREEN (offsetWidth is in zoomed-page px) — for clamping
 // a popover against innerWidth/innerHeight, which are screen px.

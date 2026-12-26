@@ -43,7 +43,7 @@ export function Bubble({ k, m, room, first, last, group, mine, fav, seen, setMod
       ...(group ? [{ icon: <Link2 size={17} />, label: t("copy_link"), run: () => copy(`${location.origin}/go/g/${room.slice(5)}?m=${m.id}`) }] : []),
       ...(!mine ? ["-", { icon: <Flag size={17} />, label: t("report"), danger: true, run: () => openDialog({ kind: "report", login: m.fromLogin, name: m.name, room, m }) }] as Item[] : ["-", { icon: <Trash2 size={17} />, label: t("del"), danger: true, run: async () => { if (await confirm(t("del_confirm"), t("del"))) { ui("del"); emit("msg-delete", { id: m.id }); } } }] as Item[]),
     ];
-    openMenu(e, items, <ReactionBar mine={Object.entries(m.reactions || {}).filter(([, l]) => l.includes(me.login)).map(([x]) => x)} onPick={react} onMore={() => { closeMenu(); openEmoji(row.current!, react); }} />);
+    openMenu(e, items, <ReactionBar mine={Object.entries(m.reactions || {}).filter(([, l]) => l.includes(me.login)).map(([x]) => x)} onPick={react} onMore={() => { closeMenu(); openEmoji(row.current!.querySelector<HTMLElement>(".bub") || row.current!, react); }} />);
   }
   const hold = useHold(menu);
   // Swipe right to reply (touch).

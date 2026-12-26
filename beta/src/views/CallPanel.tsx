@@ -15,7 +15,7 @@ import { PLACES, setPlace, setSide, SIDES, useCall, usePlace, useSide, type Ring
 import { focusWin, pin, popIn, popOut, shell, useCallWin } from "../call/window";
 import { zoom } from "../lib/theme";
 import { Wave } from "../bencho/Wave";
-import { Avatar, cx, openMenu, useMedia, usePhone, useTick, useWin, type Item } from "../ui/ui";
+import { Avatar, closeMenu, cx, openMenu, useMedia, usePhone, useTick, useWin, type Item } from "../ui/ui";
 
 const canPop = matchMedia("(any-pointer: fine)").matches && !window.Android;
 const SPRING = { type: "spring", stiffness: 330, damping: 34, mass: 0.9 } as const;
@@ -92,19 +92,20 @@ export function CallWindow() { const win = useCallWin((s) => s.win), on = useCal
 const SIDE_IC = { left: PanelLeft, top: PanelTop, right: PanelRight };
 const placeMenu = (el: HTMLElement) => { const view = useCall.getState().view, at = useSide.getState().at; openMenu(el, [{ head: tr("call_place") }, ...SIDES.map((k): Item => { const I = SIDE_IC[k]; return { icon: <I size={17} />, label: tr(("side_" + k) as Key), radio: true, checked: view !== "window" && at === k, run: () => { setSide(k); popIn(); useCall.setState({ view: "dock" }); } }; }), { icon: <PictureInPicture2 size={17} />, label: tr("side_window"), radio: true, checked: view === "window", run: popOut }]); };
 
-// Drag the panel by its header: to an edge of the chat, or out of the window.
+// Drag the panel by its header or by the move button: to an edge of the chat, or out of the window.
+let dragged = 0;   // when a drag ended on the button, so that its click doesn't open the menu as well
 function dragCall(e: React.PointerEvent<HTMLElement>) {
-  if (e.button || e.pointerType === "touch" || (e.target as Element).closest("button")) return;
-  const el = e.currentTarget, x0 = e.clientX, y0 = e.clientY; let live = false; el.setPointerCapture(e.pointerId);
+  const btn = (e.target as Element).closest("button"), grab = !!btn?.hasAttribute("data-grab"); if (e.button || (btn ? !grab : e.pointerType === "touch")) return;
+  const el = e.currentTarget, x0 = e.clientX, y0 = e.clientY; let live = false; if (!grab) el.setPointerCapture(e.pointerId);
   const over = (x: number, y: number): Side | "window" | "" => {
     if (x < -8 || y < -8 || x > innerWidth + 8 || y > innerHeight + 8) return "window";
     const l = document.querySelector(".app > .side")?.getBoundingClientRect().right || 0, rx = (x - l) / (innerWidth - l), ry = y / innerHeight, m = Math.min(rx, 1 - rx, ry);
     return m > 0.36 ? "" : m === ry ? "top" : m === rx ? "left" : "right";
   };
-  const move = (m: PointerEvent) => { if (!live && Math.hypot(m.clientX - x0, m.clientY - y0) < 7) return; live = true; document.body.classList.add("moving"); useSide.setState({ drag: { x: m.clientX / zoom(), y: m.clientY / zoom() }, over: over(m.clientX, m.clientY) }); };
-  const end = (drop: boolean) => { el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up); el.removeEventListener("lostpointercapture", lost); removeEventListener("keydown", esc, true); document.body.classList.remove("moving"); const to = useSide.getState().over; useSide.setState({ drag: null, over: "" }); if (live && drop && to) to === "window" ? popOut() : setSide(to); };
+  const move = (m: PointerEvent) => { if (!live && Math.hypot(m.clientX - x0, m.clientY - y0) < 7) return; if (!live) { closeMenu(); el.setPointerCapture(m.pointerId); } live = true; document.body.classList.add("moving"); useSide.setState({ drag: { x: m.clientX / zoom(), y: m.clientY / zoom() }, over: over(m.clientX, m.clientY) }); };
+  const end = (drop: boolean) => { removeEventListener("pointermove", move); removeEventListener("pointerup", up); el.removeEventListener("lostpointercapture", lost); removeEventListener("keydown", esc, true); document.body.classList.remove("moving"); const to = useSide.getState().over; useSide.setState({ drag: null, over: "" }); if (live) dragged = Date.now(); if (live && drop && to) to === "window" ? popOut() : setSide(to); };
   const up = () => end(true), lost = () => end(false), esc = (k: KeyboardEvent) => { if (k.key === "Escape") { k.stopPropagation(); end(false); } };
-  el.addEventListener("pointermove", move); el.addEventListener("pointerup", up); el.addEventListener("lostpointercapture", lost); addEventListener("keydown", esc, true);
+  addEventListener("pointermove", move); addEventListener("pointerup", up); el.addEventListener("lostpointercapture", lost); addEventListener("keydown", esc, true);
 }
 export function DropZones() {
   const t = useT(), drag = useSide((s) => s.drag), over = useSide((s) => s.over), title = useCall((s) => s.title); if (!drag) return null;
@@ -114,7 +115,7 @@ export function DropZones() {
 export function CallPanel({ mode, doc = document }: { mode: "dock" | "full" | "window"; doc?: Document }) {
   const t = useT(), here = useRoute(), s = useCall(), link = useStore((x) => x.chats.find((c) => c.room === s.room)?.link), full = useFull(doc), dock = mode === "dock", own = mode === "window", small = usePhone(), phone = small && !own, win = useWin(), canDock = !small && win.w >= 980, side = useSide((x) => x.at), pinned = useCallWin((x) => x.pinned), sh = own ? shell() : null, pick = !small && canPop, under = dock && side === "top" && !!link && here.view === "chat" && here.key === link, mac = /Mac/.test(navigator.platform), me = useStore((x) => x.me!), touch = useMedia("(pointer: coarse)"), area = useRef<HTMLDivElement>(null), [box, setBox] = useState({ w: 0, h: 0 }), [focus, setFocus] = useState(""), root = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => { const el = area.current!, f = () => setBox({ w: el.clientWidth, h: el.clientHeight }); f(); const o = new (doc.defaultView as typeof window || window).ResizeObserver(f); o.observe(el); return () => o.disconnect(); }, [doc]);
-  useEffect(() => { if (!dock) root.current?.focus({ preventScroll: true }); }, [dock]);
+  useEffect(() => { closeMenu(); if (!dock) root.current?.focus({ preventScroll: true }); }, [dock]);
   useEffect(() => () => { if (doc.fullscreenElement) void doc.exitFullscreen(); }, [doc]);
   const callee = s.kind === "dm" && !s.answeredAt && !s.peers.length && !s.declinedBy ? peerOf(s.room) : undefined;
   const tiles = useMemo((): Tile[] => [{ key: me.login, login: me.login, name: t("you"), screen: false }, ...s.peers.map((p) => ({ key: p.login, login: p.login, name: p.name, screen: false })), ...(callee?.login ? [{ key: callee.login, login: callee.login, name: callee.name, screen: false, wait: true }] : []), ...(s.sharing ? [{ key: "s:" + me.login, login: me.login, name: t("your_screen"), screen: true }] : []), ...s.peers.filter((p) => p.screen).map((p) => ({ key: "s:" + p.login, login: p.login, name: t("screen_of", { name: p.name }), screen: true }))], [s.peers, s.sharing, me.login, callee, t]);
@@ -126,7 +127,7 @@ export function CallPanel({ mode, doc = document }: { mode: "dock" | "full" | "w
   return (
     <section className="call-panel" data-mode={mode} data-side={dock ? side : undefined} aria-label={t("call")}><div className="stage" ref={root} tabIndex={-1} onKeyDown={(e) => { if (e.key === "Escape" && mode === "full") shrink(); }}>
       <header className="stage-head" data-mac={(own && mac && !!sh) || undefined} data-drag={dock || undefined} onPointerDown={dock ? dragCall : undefined}><span>{(!under || s.locked) && <b>{s.locked && <Lock size={14} />}{!under && s.title}</b>}<small><Clock />{s.declinedBy ? " · " + t("call_declined", { name: s.declinedBy }) : ""}</small></span>
-        {link && mode === "full" && <CB label={t("message")} onClick={() => { shrink(); go(link); }}><MessageSquare size={18} /></CB>}{!small && canPop && <CB label={t("call_place")} onClick={(e) => placeMenu(e.currentTarget)}><Move size={17} /></CB>}{dock && <CB label={t("enlarge")} onClick={() => useCall.setState({ view: "full" })}><Maximize2 size={17} /></CB>}{!dock && !phone && doc.fullscreenEnabled && <CB label={t("fullscreen")} onClick={() => (full ? doc.exitFullscreen() : doc.documentElement.requestFullscreen().catch(() => {}))}>{full ? <Scan size={18} /> : <Maximize2 size={18} />}</CB>}{sh && <CB label={t(pinned ? "win_unpin" : "win_pin")} on={pinned} onClick={() => void pin()}>{pinned ? <PinOff size={17} /> : <Pin size={17} />}</CB>}
+        {link && mode === "full" && <CB label={t("message")} onClick={() => { shrink(); go(link); }}><MessageSquare size={18} /></CB>}{!small && canPop && <CB label={t("call_place")} grab={dock} onClick={(e) => { if (Date.now() - dragged > 250) placeMenu(e.currentTarget); }}><Move size={17} /></CB>}{dock && <CB label={t("enlarge")} onClick={() => useCall.setState({ view: "full" })}><Maximize2 size={17} /></CB>}{!dock && !phone && doc.fullscreenEnabled && <CB label={t("fullscreen")} onClick={() => (full ? doc.exitFullscreen() : doc.documentElement.requestFullscreen().catch(() => {}))}>{full ? <Scan size={18} /> : <Maximize2 size={18} />}</CB>}{sh && <CB label={t(pinned ? "win_unpin" : "win_pin")} on={pinned} onClick={() => void pin()}>{pinned ? <PinOff size={17} /> : <Pin size={17} />}</CB>}
         {!own ? <CB label={t("shrink")} onClick={shrink}>{dock ? <Minus size={18} /> : <Minimize2 size={18} />}</CB> : sh && !mac ? <span className="win-bs"><CB label={t("shrink")} onClick={() => void sh("min")}><Minus size={17} /></CB><CB label={t("enlarge")} onClick={() => void sh("max")}><Square size={14} /></CB><CB label={t("win_back")} onClick={shrink}><X size={18} /></CB></span> : null}</header>
       <div className="tiles" ref={area} data-pip={pip || undefined}>{tiles.map((x, i) => at[x.key] && <TileView key={x.key} x={x} r={at[x.key]} pip={pip && i === 0} focused={on === x.key} onFocus={() => setFocus(on === x.key ? "" : x.key)} />)}</div>
       <footer className="stage-bar">
@@ -141,7 +142,7 @@ export function CallPanel({ mode, doc = document }: { mode: "dock" | "full" | "w
     </div></section>
   );
 }
-function CB({ label, on, off, className, children, onClick }: { label: string; on?: boolean; off?: boolean; className?: string; children: ReactNode; onClick: (e: React.MouseEvent<HTMLButtonElement>) => void }) { return <button type="button" className={cx("call-b", className)} data-on={on || undefined} data-off={off || undefined} aria-label={label} data-tip={label} onClick={onClick}>{children}</button>; }
+function CB({ label, on, off, grab, className, children, onClick }: { label: string; grab?: boolean; on?: boolean; off?: boolean; className?: string; children: ReactNode; onClick: (e: React.MouseEvent<HTMLButtonElement>) => void }) { return <button type="button" className={cx("call-b", className)} data-on={on || undefined} data-off={off || undefined} data-grab={grab || undefined} aria-label={label} data-tip={label} onClick={onClick}>{children}</button>; }
 
 // The arrow beside the microphone and sound buttons: pick the device without leaving the call. Computers only.
 function Split({ label, off, open, children }: { label: string; off?: boolean; open: (el: HTMLElement) => void; children: ReactNode }) { return label ? <span className="call-split" data-off={off || undefined}>{children}<button type="button" className="call-more" aria-label={label} data-tip={label} aria-haspopup="menu" onClick={(e) => open(e.currentTarget)}><ChevronDown size={15} /></button></span> : <>{children}</>; }

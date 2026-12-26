@@ -72,12 +72,12 @@ export function Confirm() {
 
 // ---------- menus ----------
 export type Item = { icon?: ReactNode; label: string; run?: () => void; note?: string; off?: boolean; danger?: boolean; checked?: boolean; radio?: boolean; sub?: Item[] } | { head: string } | "-";
-type MenuAt = { doc: Document; x: number; y: number; items: Item[]; top?: ReactNode; from?: HTMLElement | null };
+type MenuAt = { doc: Document; x: number; y: number; at?: HTMLElement; items: Item[]; top?: ReactNode; from?: HTMLElement | null };
 const useMenu = create<{ m: MenuAt | null }>(() => ({ m: null }));
 export function openMenu(e: { clientX: number; clientY: number; currentTarget?: EventTarget | null } | HTMLElement, items: Item[], top?: ReactNode) {
   // Not instanceof: an element of the call's own window has that window's HTMLElement.
   const el = "getBoundingClientRect" in e ? e : null, doc = (el || ((e as { currentTarget?: EventTarget | null }).currentTarget as Node | null))?.ownerDocument || document;
-  if (el) { const r = el.getBoundingClientRect(); useMenu.setState({ m: { doc, x: r.right, y: r.bottom + 6, items, top, from: el } }); }
+  if (el) { const r = el.getBoundingClientRect(); useMenu.setState({ m: { doc, x: r.right, y: r.bottom, at: el, items, top, from: el } }); }
   else { const p = e as { clientX: number; clientY: number }; useMenu.setState({ m: { doc, x: p.clientX, y: p.clientY, items, top, from: doc.activeElement as HTMLElement } }); }
 }
 export const closeMenu = () => useMenu.setState({ m: null });
@@ -89,14 +89,29 @@ function MenuBox({ m, still }: { m: MenuAt; still?: boolean }) {
   const box = useRef<HTMLDivElement>(null), [pos, setPos] = useState<{ left: number; top: number; o: string } | null>(null), [sub, setSub] = useState<Item[] | null>(null), items = sub || m.items;
   useLayoutEffect(() => {
     // Screen pixels → page pixels: "interface size" is CSS zoom on <html>.
-    const z = zoom(), el = box.current!, w = el.offsetWidth, h = el.offsetHeight, win = m.doc.defaultView || window, W = win.innerWidth / z, H = win.innerHeight / z, x = m.x / z, y = m.y / z;
-    const left = x + w > W - 8 ? Math.max(8, x - w) : x, top = y + h > H - 8 ? Math.max(8, Math.min(y, H - 8) - h) : y;
-    setPos({ left, top, o: `${x > left + w / 2 ? "right" : "left"} ${top < y ? "bottom" : "top"}` });
+    const win = m.doc.defaultView || window; let raf = 0, last = "";
+    const put = () => {
+      const el = box.current; if (!el) return;
+      const z = zoom(), w = el.offsetWidth, h = el.offsetHeight, W = win.innerWidth / z, H = win.innerHeight / z, fit = (v: number, size: number, a: number, b: number) => Math.max(a + 8, Math.min(v, b - 8 - size));
+      let left, top, o;
+      if (m.at) {
+        if (!m.at.isConnected) return closeMenu();
+        // Hangs from its button, inside the button's own pane, and opens upwards when there's no room below.
+        const r = m.at.getBoundingClientRect(), p = m.at.closest(".call-panel, .side, .info, .sheet, .main")?.getBoundingClientRect(), roomy = !!p && p.width / z >= w + 16, a = roomy ? p!.left / z : 0, b = roomy ? p!.right / z : W;
+        const l = r.left / z, rt = r.right / z, right = rt - l < w && (l + rt) / 2 > (a + b) / 2, up = r.bottom / z + 6 + h > H - 8 && r.top > win.innerHeight - r.bottom;
+        left = fit(fit(right ? rt - w : l, w, a, b), w, 0, W); top = fit(up ? r.top / z - 6 - h : r.bottom / z + 6, h, 0, H); o = `${right ? "right" : "left"} ${up ? "bottom" : "top"}`;
+      } else {
+        const x = m.x / z, y = m.y / z; left = x + w > W - 8 ? Math.max(8, x - w) : x; top = y + h > H - 8 ? Math.max(8, Math.min(y, H - 8) - h) : y; o = `${x > left + w / 2 ? "right" : "left"} ${top < y ? "bottom" : "top"}`;
+      }
+      const k = [left, top].map(Math.round) + o; if (k !== last) { last = k; setPos({ left, top, o }); }
+      if (m.at) raf = win.requestAnimationFrame(put);   // the pane may be resized or moved while the menu is open
+    };
+    put(); return () => win.cancelAnimationFrame(raf);
   }, [m, sub]);
   useEffect(() => {
     box.current?.querySelector<HTMLElement>("[role^=menuitem]:not(:disabled)")?.focus({ preventScroll: true });
   }, [pos === null, sub]);
-  useEffect(() => { const f = m.from, d = m.doc, w = d.defaultView || window; const off = () => closeMenu(); w.addEventListener("resize", off); addEventListener("popstate", off); return () => { w.removeEventListener("resize", off); removeEventListener("popstate", off); if (d.activeElement === d.body || box.current?.contains(d.activeElement)) f?.focus?.({ preventScroll: true }); }; }, [m]);
+  useEffect(() => { const f = m.from, d = m.doc, w = d.defaultView || window; const off = () => closeMenu(); if (!m.at) w.addEventListener("resize", off); addEventListener("popstate", off); return () => { w.removeEventListener("resize", off); removeEventListener("popstate", off); if (d.activeElement === d.body || box.current?.contains(d.activeElement)) f?.focus?.({ preventScroll: true }); }; }, [m]);
   const key = (e: React.KeyboardEvent) => {
     const all = [...box.current!.querySelectorAll<HTMLElement>("[role^=menuitem]:not(:disabled)")], i = all.indexOf(m.doc.activeElement as HTMLElement);
     if (e.key === "Escape") { e.stopPropagation(); sub ? setSub(null) : closeMenu(); } else if (e.key === "ArrowDown") { e.preventDefault(); all[(i + 1) % all.length]?.focus(); } else if (e.key === "ArrowUp") { e.preventDefault(); all[(i - 1 + all.length) % all.length]?.focus(); } else if (e.key === "Tab") { e.preventDefault(); closeMenu(); }

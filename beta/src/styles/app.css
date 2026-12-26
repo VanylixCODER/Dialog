@@ -193,7 +193,7 @@ body[data-theme="aero"] .main > .empty, body[data-theme="user"] .main > .empty {
 /* where the call sits: left, top, right, or a window of its own */
 .call-panel[data-side="right"] { grid-area: 1 / 4 / 3 / 5; border: 0 !important; border-left: 1px solid var(--border-1) !important; }
 .call-panel[data-side="top"] { grid-area: 1 / 2 / 2 / 5; border: 0 !important; border-bottom: 1px solid var(--border-1) !important; } .call-panel[data-side="top"] .stage { min-height: 229px; } .call-panel[data-side="top"] .stage-bar { padding: 6px 8px 12px; } .call-panel[data-side="top"] .stage-head { min-height: 52px; padding-block: 4px; }
-.stage-head[data-drag] { cursor: grab; touch-action: none; user-select: none; } .moving, .moving * { cursor: grabbing !important; user-select: none; }
+.stage-head [data-grab] { cursor: grab; touch-action: none; } .stage-head[data-drag] { cursor: grab; touch-action: none; user-select: none; } .moving, .moving * { cursor: grabbing !important; user-select: none; }
 .zones { position: fixed; z-index: 68; inset: 0 0 0 var(--side); pointer-events: none; animation: sit .15s; }
 .zone { position: absolute; display: grid; place-content: center; justify-items: center; gap: 8px; border-radius: var(--r-l); border: 2px dashed var(--border-2); background: color-mix(in srgb, var(--bg-1) 55%, transparent); color: var(--text-dim); font-weight: 600; transition: background .15s, color .15s, border-color .15s, scale .15s; }
 .zone[data-k="left"] { inset: 12px auto 12px 12px; width: 26%; } .zone[data-k="right"] { inset: 12px 12px 12px auto; width: 26%; } .zone[data-k="top"] { inset: 12px calc(26% + 24px) auto; height: 38%; }
