@@ -41,7 +41,7 @@
       "src/**/*",
       "assets/**/*"
     ],
-    "afterPack": "scripts/linux-launcher.js",
+    "afterPack": "scripts/after-pack.js",
     "publish": [
       {
         "provider": "github",

@@ -35,10 +35,14 @@ jobs:
       - name: "Build .dmg + .zip (universal arm64 + x64)"
         working-directory: desktop
         env:
-          # Unsigned build — skip signing so it runs without Apple certs.
-          # (Users see a one-time Gatekeeper prompt; add certs later for notarization.)
+          # No Apple certificate: scripts/after-pack.js adds a free ad-hoc signature instead.
+          # (People see one Gatekeeper prompt. docs/signing.md says what a certificate would change.)
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
         run: npx electron-builder --mac --universal --publish never
+
+      - name: Check the signature covers the finished app
+        working-directory: desktop
+        run: codesign --verify --deep --strict --verbose=2 dist/mac-universal/Dialog.app && test -f dist/mac-universal/Dialog.app/Contents/Resources/app-update.yml
 
       - name: Upload as workflow artifacts
         uses: actions/upload-artifact@v4
