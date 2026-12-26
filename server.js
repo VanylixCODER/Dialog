@@ -2079,20 +2079,22 @@ app.post("/webhook", (req, res) => {
   // `git stash && git pull` failures (merge conflicts / leftover stashes) that
   // would skip the build step and leave the container stale. Untracked files
   // (certs/, .env) are preserved by reset --hard.
-  exec(`git config --global --add safe.directory ${repo} && cd ${repo} && git fetch origin main 2>&1 && git reset --hard origin/main 2>&1`,
+  // Pushes that come close together take turns (flock), here and in the rebuild below.
+  exec(`git config --global --add safe.directory ${repo}; cd ${repo} && flock .git/deploy-sync.lock sh -c "git fetch origin main 2>&1 && git reset --hard origin/main 2>&1"`,
     { timeout: 60000, env: { ...process.env, HOME: "/root", GIT_SSH_COMMAND: gitSSH } },
     (err, stdout) => {
       if (err) { console.error("deploy sync:", stdout.slice(-400), err.message); return; }
       console.log("deploy sync ok");
       const hostRepoPath = "/home/ubuntu/dialog";
-      // Remove any orphaned deployer from a previous run, then rebuild + prune.
-      exec(`docker rm -f dialog-deployer 2>/dev/null; docker run -d --rm \
+      // A second push must never stop a rebuild that is already running: cut off between "remove
+      // the old container" and "start the new one", the site stays down, and this webhook with it.
+      // So each push gets its own deployer, and they wait for each other on a lock in the repo.
+      exec(`docker run -d --rm \
         -v /var/run/docker.sock:/var/run/docker.sock \
         -v ${hostRepoPath}:${hostRepoPath} \
         -w ${hostRepoPath} \
-        --name dialog-deployer \
         node:22-alpine \
-        sh -c "apk add --no-cache docker-cli docker-cli-compose >/dev/null 2>&1 && docker compose -f docker-compose.prod.yml up -d --no-deps --build app && docker image prune -f"`,
+        flock .git/deploy-build.lock sh -c "apk add --no-cache docker-cli docker-cli-compose >/dev/null 2>&1 && timeout 900 docker compose -f docker-compose.prod.yml up -d --no-deps --build app && docker image prune -f"`,
         { timeout: 180000 },
         (err2, stdout2) => {
           if (err2) console.error("deploy build:", stdout2.slice(-400), err2.message);
