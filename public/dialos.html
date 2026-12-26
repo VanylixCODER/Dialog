@@ -2,736 +2,193 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>DialOS</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Dial OS</title>
 <meta name="robots" content="noindex" />
-<meta name="description" content="DialOS — a small easter egg inside Dialog." />
-<meta name="theme-color" content="#050806" />
+<meta name="theme-color" content="#060a08" />
 <link rel="icon" href="/src/lil_dialog.webp" />
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<script>try{document.documentElement.dataset.theme=localStorage.dialog_site_theme||"matrix"}catch{}</script>
 <link rel="stylesheet" href="/css/site.css" />
-<script>
-  document.documentElement.classList.add("js");
-  try { if (localStorage.getItem("dialog_calm") === "1") document.documentElement.classList.add("calm"); } catch (e) {}
-</script>
 <style>
-  :root { --dim: #8d9a93; --dim-2: #a9b5ae; --muted: #b3beb7; --bar: 34px; --dock: 44px; }
-  html, body { height: 100%; overflow: hidden; background: #050806; }
-  body { margin: 0; color: var(--text); font-family: Inter, sans-serif; overscroll-behavior: none; }
-  .sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
-  .skip { position: absolute; left: 12px; top: -60px; z-index: 900; padding: 10px 16px; border-radius: 8px; background: var(--green); color: #04180c; font-weight: 600; }
-  .skip:focus { top: 10px; }
-  a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visible, [tabindex]:focus-visible { outline: 3px solid #7dffaf; outline-offset: 2px; }
-  body::after { content: ""; position: fixed; inset: 0; z-index: 800; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0) 0 2px, rgba(0, 0, 0, .08) 2px 3px); }
-  html.calm body::after, html.calm .rain { display: none; }
-  html.calm *, html.calm *::before, html.calm *::after { animation: none !important; transition: none !important; }
+  html, body { height: 100%; } body { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 100dvh; overflow-x: hidden; }
+  .bar { display: flex; align-items: center; gap: 18px; padding: 14px clamp(18px, 3vw, 40px); } .bar img { height: 44px; width: auto; } .bar b { font: 600 19px var(--sans); letter-spacing: -.02em; margin-right: auto; } .bar .b { display: grid; place-items: center; width: 42px; height: 42px; border-radius: var(--pill); color: var(--muted); } .bar .b:hover { background: var(--card-2); color: var(--text); } .bar .b .ic { width: 20px; height: 20px; }
+  .sws { display: flex; gap: 7px; } .sws button { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--line-2); } .sws button[aria-pressed="true"] { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+  .os { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); gap: clamp(24px, 4vw, 70px); align-items: center; width: min(1380px, 100% - 64px); margin: 0 auto; padding-bottom: 28px; min-height: 0; }
 
-  /* ===== Boot ===== */
-  .boot-screen { position: fixed; inset: 0; z-index: 700; display: grid; align-content: center; justify-items: start; padding: 0 max(24px, 8vw); background: #020403; transition: opacity .5s ease; }
-  .boot-screen.done { opacity: 0; pointer-events: none; }
-  .boot-screen[hidden] { display: none; }   /* display:grid above would otherwise beat the hidden attribute */
-  .boot-screen pre { margin: 0; font: 400 clamp(12px, 1.6vw, 15px)/1.9 var(--mono); color: #6dd08f; white-space: pre-wrap; }
-  .boot-screen .k { color: #c9ffdc; } .boot-screen .wr { color: #f0c453; }
-  .boot-screen .skipnote { margin-top: 26px; font: 400 12px var(--mono); color: var(--dim); }
-  .boot-logo { width: 74px; margin-bottom: 22px; filter: drop-shadow(0 0 22px rgba(0, 255, 90, .5)); }
+  /* The dial */
+  .phone { display: grid; justify-items: center; gap: clamp(14px, 3vh, 30px); } .num { height: 1.1em; font: 600 clamp(38px, 5.4vw, 72px)/1.1 var(--sans); letter-spacing: .04em; font-variant-numeric: tabular-nums; white-space: nowrap; } .num span { display: inline-block; animation: dig .45s var(--spring); } @keyframes dig { from { opacity: 0; transform: translateY(.45em) scale(.7); } } .num.idle { font-size: clamp(17px, 1.6vw, 21px); line-height: 3.2; height: auto; letter-spacing: 0; font-weight: 500; color: var(--muted); }
+  .dial { position: relative; width: min(500px, 40vw, 64dvh); aspect-ratio: 1; border-radius: 50%; touch-action: none; user-select: none; -webkit-user-select: none; background: radial-gradient(circle at 50% 38%, var(--card-2), var(--card) 72%); box-shadow: 0 0 0 1px var(--line-2), 0 40px 90px -30px #000a, inset 0 2px 0 #ffffff14; }
+  .dial > * { position: absolute; } .digits { inset: 0; } .digits b { position: absolute; left: 50%; top: 50%; width: 17.4%; height: 17.4%; margin: -8.7%; display: grid; place-items: center; border-radius: 50%; background: var(--page); font: 600 clamp(17px, 2.1vw, 29px)/1 var(--sans); } .digits b.lit { color: var(--on-accent); background: var(--accent); }
+  .wheel { inset: 3.4%; border-radius: 50%; will-change: transform; } .wheel svg { width: 100%; height: 100%; display: block; overflow: visible; } .wheel .disc { fill: var(--accent); fill-opacity: .16; stroke: var(--accent-text); stroke-opacity: .5; stroke-width: 1; } .wheel .rim { fill: none; stroke: var(--accent-text); stroke-opacity: .75; stroke-width: 1.6; } .wheel .hole { fill: transparent; cursor: grab; } .wheel .hole:hover + .rim, .wheel .hole:focus-visible + .rim { stroke-opacity: 1; stroke-width: 3; } .wheel .hole:focus { outline: 0; } .dial.held .hole { cursor: grabbing; }
+  .shine { inset: 3.4%; border-radius: 50%; pointer-events: none; background: conic-gradient(from 20deg, #fff0, #ffffff1c 8%, #fff0 18% 48%, #ffffff14 58%, #fff0 68%); -webkit-mask: radial-gradient(circle, #0000 33%, #000 33.4%); mask: radial-gradient(circle, #0000 33%, #000 33.4%); }
+  .hub { inset: 32%; border-radius: 50%; display: grid; place-items: center; background: var(--card); box-shadow: 0 0 0 1px var(--line-2), 0 10px 30px -8px #000a; overflow: hidden; } .hub img { width: 92%; height: auto; } .hub:active img { transform: scale(.94); }
+  .stop { left: 50%; top: 50%; width: 21%; height: 3.4%; margin-top: -1.7%; transform-origin: 0 50%; transform: rotate(30deg) translateX(142%); border-radius: 99px 4px 4px 99px; background: linear-gradient(#f4f7f5, #93a39a); box-shadow: 0 5px 12px #0008; pointer-events: none; z-index: 2; }
+  .phone .btn { min-width: 150px; } .call-on .phone .btn { background: #e5484d; color: #fff; }
 
-  /* ===== Shell ===== */
-  .menubar { position: fixed; z-index: 60; top: 0; left: 0; right: 0; height: var(--bar); display: flex; align-items: center; gap: 12px; padding: 0 10px; background: rgba(6, 9, 7, .94); border-bottom: 1px solid var(--line); font: 400 12.5px var(--mono); }
-  .mb-btn { display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 10px; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--green); font: 600 13px Inter, sans-serif; cursor: pointer; }
-  .mb-btn:hover, .mb-btn[aria-expanded="true"] { background: rgba(0, 255, 90, .09); border-color: #1d5a2c; }
-  .mb-btn img { width: 18px; height: 18px; }
-  .mb-title { color: var(--dim-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .mb-right { margin-left: auto; display: flex; align-items: center; gap: 12px; color: var(--dim-2); }
-  .mb-right button.mini { height: 26px; padding: 0 10px; border: 1px solid var(--line-3); border-radius: 6px; background: none; color: var(--text-2); font: 400 12px var(--mono); cursor: pointer; }
-  .mb-right button.mini:hover { border-color: var(--green-2); color: var(--green-2); }
+  /* The line: phone book, then whoever answers */
+  .line { position: relative; height: min(690px, 100%); min-height: 540px; border-radius: 30px; background: var(--card); overflow: hidden; display: grid; } html[data-theme="aero"] .line { border-radius: 6px; } .pane { display: flex; flex-direction: column; min-height: 0; min-width: 0; padding: clamp(22px, 2.6vw, 38px); animation: pane .5s var(--out); } @keyframes pane { from { opacity: 0; transform: translateY(18px); } }
+  .pane h1, .pane h2 { font: 600 clamp(28px, 3vw, 42px)/1.05 var(--sans); letter-spacing: -.04em; } .pane .p { margin-top: 10px; color: var(--muted); max-width: 46ch; }
+  .book { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 4px; overflow-y: auto; } .book button { width: 100%; display: grid; grid-template-columns: 62px 1fr; align-items: center; gap: 6px; padding: 6px 16px; border-radius: 16px; text-align: left; transition: background-color .15s; } .book button:hover { background: var(--card-2); } .book .n { font: 600 28px/1 var(--sans); letter-spacing: -.02em; color: var(--accent-text); font-variant-numeric: tabular-nums; } .book b { font-weight: 600; font-size: 17.5px; } .book small { display: block; font-size: 14.5px; color: var(--muted); } .found { margin-top: auto; padding: 16px 16px 0; font-size: 14.5px; color: var(--muted); }
+  .head { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; flex: none; margin-bottom: 18px; } .head h2 { font-size: 25px; } .head time { color: var(--accent-text); font-variant-numeric: tabular-nums; font-weight: 500; } .app { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; } .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 16px; } .tools .btn { min-height: 42px; padding: 0 18px; font-size: 15px; min-width: 0; } .tools .sp { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .ringing { margin: auto; text-align: center; } .ringing .who { position: relative; width: 150px; height: 150px; margin: 0 auto 30px; display: grid; place-items: center; border-radius: 50%; background: var(--accent); color: var(--on-accent); font: 700 52px var(--sans); letter-spacing: -.04em; } .ringing .who::before, .ringing .who::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--accent-text); animation: wave 1.6s ease-out infinite; } .ringing .who::after { animation-delay: .8s; } @keyframes wave { to { transform: scale(1.75); opacity: 0; } }
 
-  .desktop { position: fixed; z-index: 1; top: var(--bar); bottom: var(--dock); left: 0; right: 0; overflow: hidden; background: #070a08; }
-  .desktop .rain { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .6; pointer-events: none; }
-  .desktop::before { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 1; background: radial-gradient(130% 110% at 50% 50%, transparent 50%, rgba(0, 0, 0, .65)); }
-  .icons { position: absolute; z-index: 3; top: 12px; left: 10px; bottom: 10px; display: grid; grid-auto-flow: column; grid-template-rows: repeat(auto-fill, 92px); grid-auto-columns: 96px; gap: 2px; align-content: start; justify-content: start; }
-  .di { display: flex; flex-direction: column; align-items: center; gap: 6px; height: 90px; padding: 7px 4px 5px; border: 1px solid transparent; border-radius: 8px; background: none; color: var(--text-2); font: 400 12px/1.25 var(--mono); text-align: center; cursor: pointer; user-select: none; -webkit-user-select: none; }
-  .di:hover { background: rgba(0, 255, 90, .06); border-color: #16401f; }
-  .di.sel { background: rgba(0, 255, 90, .1); border-color: #1d5a2c; }
-  .di .g { width: 44px; height: 44px; display: grid; place-items: center; border: 1px solid #1d5a2c; border-radius: 11px; background: rgba(0, 255, 90, .06); color: var(--green); font: 500 15px var(--mono); }
-  .di .g svg { width: 22px; height: 22px; } .di .g img { width: 30px; height: 30px; }
-  .di.hero-icon .g { border-color: var(--green); box-shadow: 0 0 22px rgba(0, 255, 90, .35); animation: pulse 2.4s ease-in-out infinite; }
-  @keyframes pulse { 50% { box-shadow: 0 0 34px rgba(0, 255, 90, .6); } }
+  .chat { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 4px; } .chat > :first-child { margin-top: auto; } .msg { max-width: 82%; padding: 10px 15px; border-radius: 19px 19px 19px 6px; background: var(--card-2); animation: dig .35s var(--spring); overflow-wrap: anywhere; } .msg.me { align-self: flex-end; border-radius: 19px 19px 6px; background: var(--accent); color: var(--on-accent); } .msg.dots { display: flex; gap: 5px; padding: 16px; width: 58px; } .msg.dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); animation: dot 1s infinite; } .msg.dots i:nth-child(2) { animation-delay: .15s; } .msg.dots i:nth-child(3) { animation-delay: .3s; } @keyframes dot { 30% { transform: translateY(-5px); } 60% { transform: none; } }
+  .chips { display: flex; flex-wrap: wrap; gap: 7px; margin: 14px 0 12px; } .chips button { padding: 8px 14px; border: 1px solid var(--line-2); border-radius: 99px; font-size: 14.5px; } .chips button:hover { border-color: var(--text); } .ask { display: flex; gap: 8px; } .ask input { flex: 1; min-width: 0; min-height: 50px; padding: 0 20px; border-radius: 99px; border: 1px solid var(--line-2); background: var(--page); color: var(--text); font: 400 16px var(--sans); } .ask input::placeholder { color: var(--dim); } .ask button { width: 50px; height: 50px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--on-accent); } .ask .ic { width: 20px; height: 20px; }
+  .seq { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(16, 1fr); gap: clamp(3px, .5vw, 7px); touch-action: none; } .seq button { border-radius: 8px; background: var(--card-2); min-height: 0; } .seq button:nth-child(8n+1), .seq button:nth-child(8n+2), .seq button:nth-child(8n+3), .seq button:nth-child(8n+4) { background: color-mix(in srgb, var(--card-2) 76%, var(--line-2)); } .seq button[aria-pressed="true"] { background: var(--accent); } .seq button.hit { animation: hitn .3s var(--out); } @keyframes hitn { from { transform: scale(1.28); filter: brightness(1.5); } }
+  .cv { flex: 1; min-height: 0; position: relative; border-radius: 20px; overflow: hidden; background: var(--page); touch-action: none; } .cv canvas { position: absolute; inset: 0; width: 100%; height: 100%; } .over { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; text-align: center; background: color-mix(in srgb, var(--page) 76%, transparent); font-weight: 600; font-size: 21px; padding: 20px; } .over small { font-weight: 400; font-size: 15px; color: var(--muted); max-width: 30ch; }
+  .inks { display: flex; gap: 8px; } .inks button { width: 32px; height: 32px; border-radius: 50%; border: 3px solid var(--card); outline: 2px solid transparent; } .inks button[aria-pressed="true"] { outline-color: var(--text); }
+  .cmp { position: relative; flex: 1; min-height: 0; border-radius: 20px; overflow: hidden; cursor: ew-resize; touch-action: pan-y; } .cmp img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 0 0; pointer-events: none; } .cmp-top { position: absolute; inset: 0; } .cmp svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; } .cmp-line { fill: none; stroke: #fff; stroke-width: 3; } .cmp-knob { position: absolute; left: -24px; top: -24px; width: 48px; height: 48px; border-radius: 50%; background: #fff; box-shadow: 0 6px 24px #0009; } .cmp-knob::before, .cmp-knob::after { content: ""; position: absolute; top: 18px; width: 9px; height: 9px; border: solid #0a120d; border-width: 0 0 2.5px 2.5px; transform: rotate(45deg); left: 13px; } .cmp-knob::after { left: auto; right: 13px; transform: rotate(225deg); } .cmp-cap { display: flex; justify-content: space-between; margin-top: 14px; color: var(--muted); font-size: 15px; }
+  .clock { margin: auto; text-align: center; } .clock .t { font: 700 clamp(52px, 7.4vw, 112px)/1 var(--sans); letter-spacing: -.05em; } .clock .t .roll { height: 1em; line-height: 1; } .clock .t .roll b { height: 1em; } .clock p { margin: 20px 0 26px; color: var(--muted); font-size: 18px; }
+  .room { flex: 1; position: relative; border-radius: 20px; overflow: hidden; background: linear-gradient(var(--page) 74%, var(--card-2) 74%); touch-action: none; } .room .buddy { position: absolute; left: 0; top: 0; width: min(210px, 42%); cursor: grab; touch-action: none; animation: none !important; } .room .say { position: absolute; padding: 9px 16px; border-radius: 18px 18px 18px 5px; background: var(--accent); color: var(--on-accent); font-weight: 600; white-space: nowrap; pointer-events: none; }
+  .egg { margin: auto; text-align: center; max-width: 34ch; } .egg .big { font: 700 clamp(70px, 11vw, 160px)/.9 var(--sans); letter-spacing: -.07em; } .egg p { margin-top: 20px; color: var(--muted); font-size: 18px; } .egg .btn { margin-top: 24px; } .egg .spin { width: 220px; margin: 0 auto; }
 
-  .dock { position: fixed; z-index: 60; left: 0; right: 0; bottom: 0; height: var(--dock); display: flex; align-items: center; gap: 6px; padding: 0 12px; background: rgba(6, 9, 7, .96); border-top: 1px solid var(--line); font: 400 12px var(--mono); }
-  .tb-item { max-width: 170px; min-height: 30px; padding: 4px 12px; border: 1px solid var(--line-3); border-radius: 6px; background: none; color: var(--dim-2); font: inherit; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .tb-item.on { color: var(--green-2); border-color: #2a8a47; background: rgba(0, 255, 90, .07); }
-  .dock .hintd { margin-left: auto; color: var(--dim); }
-
-  .startmenu { position: fixed; z-index: 70; left: 8px; top: calc(var(--bar) + 4px); width: 260px; padding: 8px; border: 1px solid var(--line-3); border-radius: 10px; background: rgba(8, 12, 10, .98); box-shadow: 0 20px 60px rgba(0, 0, 0, .7); }
-  .startmenu[hidden] { display: none; }
-  .startmenu button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 6px 10px; border: 0; border-radius: 6px; background: none; color: var(--text-2); font: 400 13px Inter, sans-serif; text-align: left; cursor: pointer; }
-  .startmenu button:hover, .startmenu button:focus-visible { background: rgba(0, 255, 90, .09); color: #fff; }
-  .startmenu .ic { width: 22px; height: 22px; display: grid; place-items: center; color: var(--green); font: 500 12px var(--mono); }
-  .startmenu .ic svg { width: 18px; height: 18px; } .startmenu .ic img { width: 18px; height: 18px; }
-  .startmenu hr { border: 0; border-top: 1px solid var(--line); margin: 6px 0; }
-
-  /* ===== Windows ===== */
-  .w { position: absolute; z-index: 5; display: flex; flex-direction: column; min-width: 300px; min-height: 180px; border: 1px solid var(--line-3); border-radius: 10px; overflow: hidden; background: rgba(14, 18, 16, .97); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); box-shadow: 0 24px 70px rgba(0, 0, 0, .65); animation: wIn .22s cubic-bezier(.16, 1, .3, 1); }
-  .w:focus { outline: none; } .w:focus-visible { outline: 3px solid #7dffaf; outline-offset: -3px; }
-  .w[hidden] { display: none; }
-  .w.top { border-color: #2a8a47; box-shadow: 0 24px 70px rgba(0, 0, 0, .7), 0 0 0 1px rgba(0, 255, 90, .1), 0 0 40px rgba(0, 255, 90, .08); }
-  .w.max { inset: 0 !important; width: auto !important; height: auto !important; border-radius: 0; }
-  @keyframes wIn { from { opacity: 0; transform: scale(.96) translateY(6px); } }
-  .w.closing { animation: wOut .16s ease forwards; } @keyframes wOut { to { opacity: 0; transform: scale(.96); } }
-  .w-bar { display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 8px 0 14px; border-bottom: 1px solid var(--line); background: #0b100d; cursor: grab; touch-action: none; flex: none; user-select: none; -webkit-user-select: none; }
-  .w.drag .w-bar { cursor: grabbing; }
-  .w-bar .t { flex: 1; font: 500 12.5px var(--mono); color: var(--dim-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .w.top .w-bar .t { color: var(--green-2); }
-  .w-btn { width: 30px; height: 26px; display: grid; place-items: center; border: 0; border-radius: 5px; background: none; color: var(--dim-2); font: 400 14px/1 var(--mono); cursor: pointer; }
-  .w-btn:hover { background: rgba(255, 255, 255, .09); color: #fff; } .w-btn.x:hover { background: #8a2323; color: #fff; }
-  .w-body { flex: 1; overflow: auto; padding: 22px; }
-  .w-grip { position: absolute; right: 0; bottom: 0; width: 20px; height: 20px; cursor: nwse-resize; touch-action: none; background: linear-gradient(135deg, transparent 50%, var(--line-3) 50% 58%, transparent 58% 70%, var(--line-3) 70% 78%, transparent 78%); }
-  .w.max .w-grip { display: none; }
-
-  .w-body h3 { margin: 0 0 6px; font: 600 16px/1.3 Inter, sans-serif; }
-  .w-body p { margin: 0 0 12px; font-size: 14px; line-height: 1.65; color: var(--muted); }
-  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; }
-  .card { padding: 18px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); }
-  .card .ic { width: 36px; height: 36px; display: grid; place-items: center; border: 1px solid #1d5a2c; border-radius: 9px; color: var(--green); background: rgba(0, 255, 90, .05); margin-bottom: 12px; }
-  .card .ic svg { width: 18px; height: 18px; } .card h3 { font-size: 15px; } .card p { margin: 0; font-size: 13.5px; }
-  .steps { position: relative; margin: 0; padding: 0; list-style: none; counter-reset: s; }
-  .steps::before { content: ""; position: absolute; left: 17px; top: 6px; bottom: 6px; width: 1px; background: linear-gradient(180deg, var(--green), var(--line) 70%, transparent); }
-  .steps li { position: relative; padding: 0 0 20px 54px; counter-increment: s; }
-  .steps li::before { content: counter(s, decimal-leading-zero); position: absolute; left: 0; top: 0; width: 36px; height: 36px; display: grid; place-items: center; border: 1px solid var(--green); border-radius: 50%; background: var(--page); color: var(--green); font: 500 12px var(--mono); }
-  .steps b { display: block; font: 600 15px/1.3 Inter, sans-serif; margin-bottom: 4px; } .steps span { font-size: 13.5px; line-height: 1.6; color: var(--muted); }
-  .term { font: 400 12.5px/1.75 var(--mono); } .term .c { color: var(--dim); } .term .p { color: var(--green); } .term .s { color: var(--green-2); }
-  .w-body pre { margin: 0 0 14px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--ground); font: 400 12.5px/1.75 var(--mono); overflow-x: auto; }
-  .rows { margin: 0; padding: 0; list-style: none; }
-  .rows li { display: grid; grid-template-columns: 24px 1fr; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--line-2); } .rows li:first-child { border-top: 1px solid var(--line-2); }
-  .rows b { display: block; font: 600 14.5px/1.35 Inter, sans-serif; } .rows span { font-size: 13.5px; line-height: 1.6; color: var(--muted); }
-  .mk { width: 20px; height: 20px; display: grid; place-items: center; margin-top: 2px; border-radius: 50%; border: 1px solid #1d5a2c; color: var(--green); background: rgba(0, 255, 90, .06); }
-  .mk svg { width: 11px; height: 11px; } .mk.warn { border-color: #7a6420; color: #f0c453; background: rgba(230, 184, 74, .06); }
-  .faq details { border-bottom: 1px solid var(--line-2); } .faq details:first-child { border-top: 1px solid var(--line-2); }
-  .faq summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 14px; min-height: 44px; padding: 10px 0; font: 500 15px Inter, sans-serif; }
-  .faq summary::-webkit-details-marker { display: none; } .faq summary::after { content: "+"; font: 300 22px/1 var(--mono); color: var(--green); }
-  .faq details[open] summary::after { content: "\2212"; } .faq p { margin: -2px 0 15px; }
-  .shots { display: grid; gap: 12px; } .shots figure { margin: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
-  .shots img { width: 100%; display: block; } .shots figcaption { padding: 8px 12px; border-top: 1px solid var(--line); font: 400 11.5px var(--mono); letter-spacing: .06em; color: var(--dim-2); text-transform: uppercase; }
-  .sh { display: flex; flex-direction: column; height: 100%; font: 400 13px/1.7 var(--mono); }
-  .sh-out { flex: 1; overflow: auto; white-space: pre-wrap; word-break: break-word; color: var(--muted); } .sh-out .u { color: var(--green); } .sh-out .e { color: #f0c453; }
-  .sh-line { display: flex; gap: 8px; align-items: center; padding-top: 6px; } .sh-line b { color: var(--green); font-weight: 400; white-space: nowrap; }
-  .sh-line input { flex: 1; min-width: 0; min-height: 32px; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; caret-color: var(--green); }
-  .sh-line:focus-within { outline: 2px solid #2a8a47; outline-offset: 2px; border-radius: 4px; }
-  .w.sh-w .w-body { padding: 14px 16px; background: #070a08; }
-  .about { text-align: center; } .about img { width: 64px; margin: 4px auto 12px; filter: drop-shadow(0 0 18px rgba(0, 255, 90, .4)); } .about h3 { font-size: 20px; } .about .btn { margin-top: 6px; }
-
-  /* ===== Games ===== */
-  .gwrap { display: flex; flex-direction: column; align-items: center; gap: 12px; height: 100%; }
-  .ghud { display: flex; gap: 18px; align-items: center; justify-content: center; flex-wrap: wrap; font: 400 12.5px var(--mono); color: var(--dim-2); }
-  .ghud b { color: var(--green); font-weight: 500; }
-  .gbtn { min-height: 32px; padding: 0 12px; border: 1px solid var(--line-3); border-radius: 6px; background: none; color: var(--text-2); font: 400 12px var(--mono); cursor: pointer; }
-  .gbtn:hover { border-color: var(--green-2); color: var(--green-2); }
-  .gplay { display: flex; gap: 14px; align-items: flex-start; justify-content: center; max-width: 100%; }
-  .gcv { display: block; background: #050806; border: 1px solid #1d5a2c; border-radius: 6px; box-shadow: 0 0 40px rgba(0, 255, 90, .08); max-width: 100%; touch-action: none; }
-  .gside { display: flex; flex-direction: column; gap: 10px; font: 400 12px var(--mono); color: var(--dim-2); }
-  .gside canvas { background: #050806; border: 1px solid var(--line); border-radius: 6px; }
-  .gnote { margin: 0; text-align: center; font: 400 12px/1.6 var(--mono); color: var(--dim-2); }
-  .pad { display: none; gap: 8px; justify-content: center; flex-wrap: wrap; }
-  .pad button { width: 56px; height: 52px; border: 1px solid var(--line-3); border-radius: 10px; background: rgba(0, 255, 90, .05); color: var(--green); font: 500 20px var(--mono); cursor: pointer; touch-action: manipulation; }
-  .pad button:active { background: rgba(0, 255, 90, .2); }
-  @media (pointer: coarse), (max-width: 860px) { .pad { display: flex; } }
-  .gover { position: absolute; inset: 0; display: none; place-items: center; text-align: center; background: rgba(2, 4, 3, .78); color: #fff; font: 600 20px Inter, sans-serif; }
-  .gover.on { display: grid; } .gover small { display: block; margin-top: 6px; font: 400 12px var(--mono); color: var(--dim-2); }
-  .cvbox { position: relative; display: inline-block; max-width: 100%; }
-
-  /* ===== Explosion ===== */
-  .fx { position: fixed; inset: 0; z-index: 650; width: 100%; height: 100%; pointer-events: none; }
-  .flash { position: fixed; inset: 0; z-index: 660; pointer-events: none; opacity: 0; background: #eafff2; }
-  .ring { position: fixed; z-index: 640; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%; border: 3px solid #7dffaf; pointer-events: none; opacity: 0; }
-  body.boom .flash { animation: flash 1.1s ease-in .3s forwards; } @keyframes flash { 0% { opacity: 0; } 25% { opacity: 1; } 100% { opacity: 1; background: #000; } }
-  body.boom .desktop { animation: shake .5s linear .1s; } @keyframes shake { 10% { transform: translate(-6px, 4px); } 20% { transform: translate(7px, -5px); } 30% { transform: translate(-8px, -4px); } 40% { transform: translate(6px, 6px); } 50% { transform: translate(-5px, 3px); } 60% { transform: translate(5px, -4px); } 80% { transform: translate(-3px, 2px); } }
-  body.boom .w, body.boom .di:not(.hero-icon), body.boom .menubar, body.boom .dock { animation: fly .95s cubic-bezier(.15, .75, .25, 1) .25s forwards; }
-  body.boom .di.hero-icon .g { animation: core .5s ease-in .1s forwards; }
-  @keyframes fly { to { transform: translate(var(--dx, 0), var(--dy, 0)) rotate(var(--rot, 0deg)) scale(.3); opacity: 0; } }
-  @keyframes core { to { transform: scale(2.2); box-shadow: 0 0 120px 40px rgba(0, 255, 90, .9); } }
-
-  /* ===== Small screens: home screen + full-screen apps ===== */
-  @media (max-width: 1100px) {
-    .icons { position: absolute; grid-auto-flow: row; grid-template-rows: none; grid-template-columns: repeat(3, 1fr); grid-auto-columns: auto; gap: 10px; inset: 0; padding: 14px 14px 90px; overflow: auto; align-content: start; }
-    .di { height: auto; min-height: 96px; padding: 12px 6px; border-color: var(--line); background: rgba(14, 18, 16, .85); font-size: 13px; gap: 8px; }
-    .di .g { width: 50px; height: 50px; } .di .g svg { width: 24px; height: 24px; } .di .g img { width: 34px; height: 34px; }
-    .dock .hintd, .w-grip, .w-btn.mn, .w-btn.mx, .mb-title { display: none; }
-    .tb-item { display: none; }
-    .w { position: fixed; inset: 0 !important; width: auto !important; height: auto !important; min-width: 0; min-height: 0; border: 0; border-radius: 0; z-index: 400; }
-    .w-bar { height: 60px; padding: 0 6px 0 18px; cursor: default; } .w-bar .t { font-size: 15px; }
-    .w-btn.x { width: 48px; height: 48px; font-size: 20px; }
-    .w-body { padding: 20px 18px calc(28px + env(safe-area-inset-bottom)); }
-    .startmenu { width: calc(100% - 16px); }
+  @media (max-width: 900px) {
+    body { grid-template-rows: auto auto; } .bar { gap: 8px; padding: 10px 14px; } .bar img { height: 38px; } .bar b { font-size: 17px; } .bar .sws { display: none; }
+    .os { grid-template-columns: 1fr; width: calc(100% - 24px); gap: 18px; align-items: start; padding-bottom: 30px; } .dial { width: min(88vw, 400px); } .digits b { font-size: 23px; } .line { min-height: 0; height: auto; } .call-on .line { height: calc(100dvh - 90px); order: -1; } .call-on .dial, .call-on .num { display: none; } .phone { gap: 10px; } .book small { font-size: 14px; } .cmp, .cv, .room, .seq { min-height: 300px; }
   }
-  @media (max-width: 520px) { .icons { grid-template-columns: repeat(2, 1fr); } .mb-right .mini.hide-s { display: none; } }
-  @media (pointer: coarse) { .w-btn { width: 44px; height: 40px; } .faq summary { min-height: 48px; } .gbtn { min-height: 40px; } }
-  html:not(.js) .boot-screen { display: none; }
-  @media (prefers-reduced-motion: reduce) { .w, .di.hero-icon .g { animation: none; } body::after { display: none; } }
-  @media (prefers-contrast: more) { :root { --line: #6f7d75; --line-2: #55625a; --line-3: #9aa8a0; } .w, .di, .card { border-width: 2px; } }
-  @media (forced-colors: active) { .w, .di, .card { border: 1px solid CanvasText; } .rain { display: none; } }
 </style>
 </head>
 <body>
-<a class="skip" href="#deskArea" data-t="skip">Skip to the desktop</a>
-<div class="sr" id="sr" role="status" aria-live="polite"></div>
-
-<!-- Boot -->
-<div class="boot-screen" id="boot" aria-label="DialOS is starting">
-  <img class="boot-logo" src="/src/lil_dialog.webp" alt="" />
-  <pre id="bootLog" aria-hidden="true"></pre>
-  <div class="skipnote" id="bootSkip" data-t="bootSkip">press any key to skip</div>
-</div>
-
-<header class="menubar" id="menubar">
-  <button class="mb-btn" id="startBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="start"><img src="/src/lil_dialog.webp" alt="" />DialOS</button>
-  <span class="mb-title" id="mbTitle"></span>
-  <div class="mb-right">
-    <button class="mini hide-s" id="calm" type="button" aria-pressed="false" data-t="calmOff">Pause effects</button>
-    <span class="lang-pick" id="langPick"></span>
-    <span id="clock" aria-hidden="true"></span>
-  </div>
-</header>
-
-<div class="startmenu" id="start" role="menu" aria-label="DialOS" hidden>
-  <button role="menuitem" data-open="terminal" type="button"><span class="ic">&gt;_</span><span data-t="iTerm">terminal</span></button>
-  <button role="menuitem" data-open="tetris" type="button"><span class="ic" data-ico="grid"></span>tetris.exe</button>
-  <button role="menuitem" data-open="snake" type="button"><span class="ic" data-ico="snake"></span>snake.exe</button>
-  <hr />
-  <button role="menuitem" data-open="about" type="button"><span class="ic" data-ico="info"></span><span data-t="iAbout">about</span></button>
-  <button role="menuitem" data-href="/" type="button"><span class="ic" data-ico="back"></span><span data-t="exit">Back to the website</span></button>
-  <button role="menuitem" id="startDialog" type="button"><span class="ic"><img src="/src/lil_dialog.webp" alt="" /></span><span data-t="launch">Launch Dialog</span></button>
-</div>
-
-<main class="desktop" id="deskArea" aria-label="DialOS desktop">
-  <canvas class="rain" id="rain" aria-hidden="true"></canvas>
-
-  <div class="icons" id="icons" role="group" aria-label="Apps">
-    <button class="di hero-icon" id="dialogIcon" type="button"><span class="g"><img src="/src/lil_dialog.webp" alt="" /></span><span>Dialog</span></button>
-    <button class="di" data-open="terminal" type="button"><span class="g" aria-hidden="true">&gt;_</span><span data-t="iTerm">terminal</span></button>
-    <button class="di" data-open="tetris" type="button"><span class="g" data-ico="grid" aria-hidden="true"></span><span>tetris</span></button>
-    <button class="di" data-open="snake" type="button"><span class="g" data-ico="snake" aria-hidden="true"></span><span>snake</span></button>
-    <button class="di" data-open="features" type="button"><span class="g" data-ico="messageSquare" aria-hidden="true"></span><span data-t="iFeat">features</span></button>
-    <button class="di" data-open="calls" type="button"><span class="g" data-ico="phone" aria-hidden="true"></span><span data-t="iCalls">calls</span></button>
-    <button class="di" data-open="privacy" type="button"><span class="g" data-ico="lock" aria-hidden="true"></span><span data-t="iPriv">privacy</span></button>
-    <button class="di" data-open="selfhost" type="button"><span class="g" data-ico="shield" aria-hidden="true"></span><span data-t="iHost">self-host</span></button>
-    <button class="di" data-open="shots" type="button"><span class="g" data-ico="monitor" aria-hidden="true"></span><span data-t="iShots">screens</span></button>
-    <button class="di" data-open="faq" type="button"><span class="g" data-ico="info" aria-hidden="true"></span><span data-t="iFaq">faq</span></button>
-    <button class="di" data-href="/download" type="button"><span class="g" data-ico="download" aria-hidden="true"></span><span data-t="iDl">download</span></button>
-    <button class="di" data-href="/bots" type="button"><span class="g" data-ico="code" aria-hidden="true"></span><span data-t="iBots">bot api</span></button>
-    <button class="di" data-open="about" type="button"><span class="g" data-ico="info" aria-hidden="true"></span><span data-t="iAbout">about</span></button>
-  </div>
-
-  <!-- terminal -->
-  <section class="w sh-w" id="w-terminal" role="dialog" aria-modal="false" aria-labelledby="t-terminal" tabindex="-1" data-title="terminal.sh" data-fx=".4" data-fy=".08" data-w="620" data-h="380" hidden>
-    <div class="w-bar" tabindex="0" data-kb><span class="t" id="t-terminal">terminal.sh</span><button class="w-btn mn" data-act="min" type="button" aria-label="Minimise">—</button><button class="w-btn mx" data-act="max" type="button" aria-label="Maximise">❐</button><button class="w-btn x" data-act="close" type="button" aria-label="Close">✕</button></div>
-    <div class="w-body"><div class="sh"><div class="sh-out" id="shOut" role="log" aria-live="polite" aria-label="Terminal output"></div><label class="sh-line"><b>guest@dialos:~$</b><input id="shIn" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Command" /></label></div></div>
-    <div class="w-grip" aria-hidden="true"></div>
+<header class="bar"><a href="/" aria-label="Dialog"><img src="/src/lil_dialog.webp" alt="" width="48" height="44" /></a><b>Dial OS</b><div class="sws" id="sws" role="group" aria-label="Theme"></div><span class="lang-pick" id="langPick"></span><button class="b" id="mute"></button><a class="b" href="/" id="leave" aria-label="Exit"><span data-ic="close"></span></a></header>
+<main class="os" id="os">
+  <section class="phone">
+    <div class="num idle" id="num" aria-live="polite"></div>
+    <div class="dial" id="dial"><div class="digits" id="digits" aria-hidden="true"></div><div class="wheel" id="wheel"></div><div class="shine"></div><button class="hub" id="hub"><img src="/src/landing/boot.webp" alt="" width="300" height="300" draggable="false" /></button><div class="stop"></div></div>
+    <button class="btn btn-line" id="act"></button>
   </section>
-
-  <!-- snake -->
-  <section class="w game-w" id="w-snake" role="dialog" aria-modal="false" aria-labelledby="t-snake" tabindex="-1" data-title="snake.exe" data-fx=".3" data-fy=".06" data-w="460" data-h="640" hidden>
-    <div class="w-bar" tabindex="0" data-kb><span class="t" id="t-snake">snake.exe</span><button class="w-btn mn" data-act="min" type="button" aria-label="Minimise">—</button><button class="w-btn mx" data-act="max" type="button" aria-label="Maximise">❐</button><button class="w-btn x" data-act="close" type="button" aria-label="Close">✕</button></div>
-    <div class="w-body"><div class="gwrap">
-      <div class="ghud"><span><span data-t="score">Score</span> <b id="snScore">0</b></span><span><span data-t="best">Best</span> <b id="snBest">0</b></span><button class="gbtn" id="snPause" type="button" data-t="pause">Pause</button><button class="gbtn" id="snNew" type="button" data-t="restart">Restart</button></div>
-      <div class="cvbox"><canvas class="gcv" id="snCv" width="360" height="360" role="img" aria-label="Snake game board"></canvas><div class="gover" id="snOver"><div><span id="snOverT"></span><small data-t="pressEnter">Press Enter or Restart</small></div></div></div>
-      <p class="gnote" data-t="snHelp">Arrow keys or WASD to steer. Eat the green blocks. Don't hit the walls or yourself. P pauses.</p>
-      <div class="pad" aria-label="Controls"><button data-k="ArrowUp" type="button" aria-label="Up">▲</button><button data-k="ArrowLeft" type="button" aria-label="Left">◀</button><button data-k="ArrowDown" type="button" aria-label="Down">▼</button><button data-k="ArrowRight" type="button" aria-label="Right">▶</button></div>
-    </div></div>
-    <div class="w-grip" aria-hidden="true"></div>
-  </section>
-
-  <!-- tetris -->
-  <section class="w game-w" id="w-tetris" role="dialog" aria-modal="false" aria-labelledby="t-tetris" tabindex="-1" data-title="tetris.exe" data-fx=".42" data-fy=".04" data-w="520" data-h="700" hidden>
-    <div class="w-bar" tabindex="0" data-kb><span class="t" id="t-tetris">tetris.exe</span><button class="w-btn mn" data-act="min" type="button" aria-label="Minimise">—</button><button class="w-btn mx" data-act="max" type="button" aria-label="Maximise">❐</button><button class="w-btn x" data-act="close" type="button" aria-label="Close">✕</button></div>
-    <div class="w-body"><div class="gwrap">
-      <div class="gplay">
-        <div class="cvbox"><canvas class="gcv" id="teCv" width="240" height="480" role="img" aria-label="Tetris board"></canvas><div class="gover" id="teOver"><div><span id="teOverT"></span><small data-t="pressEnter">Press Enter or Restart</small></div></div></div>
-        <div class="gside"><div data-t="next">Next</div><canvas id="teNext" width="96" height="96" aria-hidden="true"></canvas><div><span data-t="score">Score</span> <b id="teScore" style="color:var(--green);font-weight:500">0</b></div><div><span data-t="lines">Lines</span> <b id="teLines" style="color:var(--green);font-weight:500">0</b></div><div><span data-t="level">Level</span> <b id="teLevel" style="color:var(--green);font-weight:500">1</b></div><div><span data-t="best">Best</span> <b id="teBest" style="color:var(--green);font-weight:500">0</b></div><button class="gbtn" id="tePause" type="button" data-t="pause">Pause</button><button class="gbtn" id="teNew" type="button" data-t="restart">Restart</button></div>
-      </div>
-      <p class="gnote" data-t="teHelp">← → move · ↑ or X rotate · Z rotate back · ↓ soft drop · Space hard drop · P pause</p>
-      <div class="pad" aria-label="Controls"><button data-k="ArrowLeft" type="button" aria-label="Left">◀</button><button data-k="ArrowUp" type="button" aria-label="Rotate">⟳</button><button data-k="ArrowRight" type="button" aria-label="Right">▶</button><button data-k="ArrowDown" type="button" aria-label="Soft drop">▼</button><button data-k=" " type="button" aria-label="Hard drop">⤓</button></div>
-    </div></div>
-    <div class="w-grip" aria-hidden="true"></div>
-  </section>
-
-  <!-- about -->
-  <section class="w" id="w-about" role="dialog" aria-modal="false" aria-labelledby="t-about" tabindex="-1" data-title="about.txt" data-fx=".36" data-fy=".12" data-w="460" data-h="420" hidden>
-    <div class="w-bar" tabindex="0" data-kb><span class="t" id="t-about">about.txt</span><button class="w-btn mn" data-act="min" type="button" aria-label="Minimise">—</button><button class="w-btn mx" data-act="max" type="button" aria-label="Maximise">❐</button><button class="w-btn x" data-act="close" type="button" aria-label="Close">✕</button></div>
-    <div class="w-body about">
-      <img src="/src/lil_dialog.webp" alt="" />
-      <h3>DialOS 1.0</h3>
-      <p data-t="aboutB">A tiny pretend operating system hidden inside Dialog. It does nothing useful — it has a terminal, two games and a very dramatic exit.</p>
-      <p data-t="aboutC">Everything about Dialog itself is real, though: peer-to-peer calls, secret chats, bots, open source under AGPL.</p>
-      <p><button class="btn btn-accent" id="aboutLaunch" type="button" data-t="launch">Launch Dialog</button></p>
-    </div>
-    <div class="w-grip" aria-hidden="true"></div>
-  </section>
-
-  <!-- features -->
-  <section class="w" id="w-features" role="dialog" aria-modal="false" aria-labelledby="t-features" tabindex="-1" data-title="features.md" data-fx=".22" data-fy=".08" data-w="760" data-h="500" hidden>
-    <div class="w-bar" tabindex="0" data-kb><span class="t" id="t-features">features.md</span><button class="w-btn mn" data-act="min" type="button" aria-label="Minimise">—</button><button class="w-btn mx" data-act="max" type="button" aria-label="Maximise">❐</button><button class="w-btn x" data-act="close" type="button" aria-label="Close">✕</button></div>
-    <div class="w-body"><div class="cards">
-      <article class="card"><div class="ic" data-ico="messageSquare" aria-hidden="true"></div><h3 data-t="f1t">Messaging that keeps up</h3><p data-t="f1b">Replies, reactions, edits, GIFs and files in DMs and groups. Voice notes up to 15 minutes, with a resume point and speed control.</p></article>
-      <article class="card"><div class="ic" data-ico="phone" aria-hidden="true"></div><h3 data-t="f2t">Group calls, peer to peer</h3><p data-t="f2b">Jump into the room in one tap. No lobby, no seat count. Audio and video flow between participants over WebRTC.</p></article>
-      <article class="card"><div class="ic" data-ico="monitor" aria-hidden="true"></div><h3 data-t="f3t">Screen share</h3><p data-t="f3b">Share a whole screen to present, pair up or play together, right inside the call.</p></article>
-      <article class="card"><div class="ic" data-ico="lock" aria-hidden="true"></div><h3 data-t="f4t">Secret chats</h3><p data-t="f4b">Turn on end-to-end encryption in any DM. The keys live on your devices, so the server only ever stores ciphertext.</p></article>
-      <article class="card"><div class="ic" data-ico="code" aria-hidden="true"></div><h3 data-t="f5t">Bot API</h3><p data-t="f5b">One token and plain HTTP. Commands, webhooks and mini apps, with no review queue.</p></article>
-      <article class="card"><div class="ic" data-ico="users" aria-hidden="true"></div><h3 data-t="f6t">Discover and communities</h3><p data-t="f6b">Open channels, groups and bots can be listed in Discover, with banners, so people can find and join them.</p></article>
-    </div></div>
-    <div class="w-grip" aria-hidden="true"></div>
-  </section>
-
-  <!-- calls -->
-  <section class="w" id="w-calls" role="dialog" aria-modal="false" aria-labelledby="t-calls" tabindex="-1" data-title="calls.sys" data-fx=".3" data-fy=".05" data-w="700" data-h="600" hidden>
-    <div class="w-bar" tabindex="0" data-kb><span class="t" id="t-calls">calls.sys</span><button class="w-btn mn" data-act="min" type="button" aria-label="Minimise">—</button><button class="w-btn mx" data-act="max" type="button" aria-label="Maximise">❐</button><button class="w-btn x" data-act="close" type="button" aria-label="Close">✕</button></div>
-    <div class="w-body">
-      <h3 data-t="hwTitle">How a call actually connects.</h3>
-      <ol class="steps" style="margin-top:18px">
-        <li><b data-t="s1t">You start the call</b><span data-t="s1b">Your device and theirs swap a few small connection messages through the server. That is all the server sees.</span></li>
-        <li><b data-t="s2t">The devices connect directly</b><span data-t="s2b">Audio, video and screen share go straight between participants over WebRTC, encrypted by the connection itself.</span></li>
-        <li><b data-t="s3t">Blocked network? A relay steps in</b><span data-t="s3b">If a firewall stops a direct link, a relay on our own server forwards the already-encrypted media. It can't listen to it.</span></li>
-        <li><b data-t="s4t">Hang up and it's gone</b><span data-t="s4b">Nothing about the call media is stored. The chat only keeps a line saying a call happened and how long it lasted.</span></li>
-      </ol>
-    </div>
-    <div class="w-grip" aria-hidden="true"></div>
-  </section>
-
-  <!-- privacy -->
-  <section class="w" id="w-privacy" role="dialog" aria-modal="false" aria-labelledby="t-privacy" tabindex="-1" data-title="privacy.txt" data-fx=".2" data-fy=".1" data-w="660" data-h="520" hidden>
-    <div class="w-bar" tabindex="0" data-kb><span class="t" id="t-privacy">privacy.txt</span><button class="w-btn mn" data-act="min" type="button" aria-label="Minimise">—</button><button class="w-btn mx" data-act="max" type="button" aria-label="Maximise">❐</button><button class="w-btn x" data-act="close" type="button" aria-label="Close">✕</button></div>
-    <div class="w-body">
-      <h3 data-t="sTitle">Straight answers about your data.</h3>
-      <p data-t="sSub">We would rather tell you exactly what is protected than promise everything. The code is public, so you can check every line.</p>
-      <ul class="rows">
-        <li><span class="mk" data-ico="check" aria-hidden="true"></span><div><b data-t="p1">Calls never touch our server</b><span data-t="p1b">Media flows between participants. The relay only forwards encrypted packets when a network blocks a direct link.</span></div></li>
-        <li><span class="mk" data-ico="check" aria-hidden="true"></span><div><b data-t="p2">Secret chats are end-to-end encrypted</b><span data-t="p2b">Turn one on in any DM. Only your devices hold the keys.</span></div></li>
-        <li><span class="mk" data-ico="check" aria-hidden="true"></span><div><b data-t="p3">No phone number, no tracking</b><span data-t="p3b">A username is all you need. No contact upload, no ads, no analytics.</span></div></li>
-        <li><span class="mk warn" data-ico="info" aria-hidden="true"></span><div><b data-t="p4">Regular chats live on the server</b><span data-t="p4b">They are encrypted in transit and stored so they sync across your devices. Use a Secret chat when that is not enough.</span></div></li>
-      </ul>
-      <p style="margin-top:14px"><a class="btn btn-line" href="/privacy" data-t="sCta">Read the privacy policy</a></p>
-    </div>
-    <div class="w-grip" aria-hidden="true"></div>
-  </section>
-
-  <!-- self-host -->
-  <section class="w" id="w-selfhost" role="dialog" aria-modal="false" aria-labelledby="t-selfhost" tabindex="-1" data-title="self-host.sh" data-fx=".26" data-fy=".07" data-w="680" data-h="520" hidden>
-    <div class="w-bar" tabindex="0" data-kb><span class="t" id="t-selfhost">self-host.sh</span><button class="w-btn mn" data-act="min" type="button" aria-label="Minimise">—</button><button class="w-btn mx" data-act="max" type="button" aria-label="Maximise">❐</button><button class="w-btn x" data-act="close" type="button" aria-label="Close">✕</button></div>
-    <div class="w-body">
-      <h3 data-t="d2t">Self-host</h3>
-      <p data-t="d2b">App, database and cache in one compose file. Your server, your rules, under AGPL-3.0.</p>
-<pre class="term"><span class="p">git</span> clone https://github.com/VanylixCODER/Dialog
-<span class="p">docker</span> compose -f docker-compose.prod.yml up -d</pre>
-      <h3 style="margin-top:20px" data-t="d1t">Bot API</h3>
-      <p data-t="d1b">One token and plain HTTP. Webhooks, commands and mini apps.</p>
-<pre class="term"><span class="p">curl</span> -X POST "https://dialogmsg.xyz/bot$TOKEN/sendMessage" \
-  -H 'Content-Type: application/json' \
-  -d '{"chat_id":"@grp:42","text":"hello"}'</pre>
-      <p class="btn-row" style="margin:0"><a class="btn btn-line" href="/bots" data-t="d1c">Read the docs</a><a class="btn btn-line" href="https://github.com/VanylixCODER/Dialog" target="_blank" rel="noopener" data-t="d2c">View the source</a></p>
-    </div>
-    <div class="w-grip" aria-hidden="true"></div>
-  </section>
-
-  <!-- screens -->
-  <section class="w" id="w-shots" role="dialog" aria-modal="false" aria-labelledby="t-shots" tabindex="-1" data-title="screens" data-fx=".34" data-fy=".04" data-w="640" data-h="600" hidden>
-    <div class="w-bar" tabindex="0" data-kb><span class="t" id="t-shots">screens</span><button class="w-btn mn" data-act="min" type="button" aria-label="Minimise">—</button><button class="w-btn mx" data-act="max" type="button" aria-label="Maximise">❐</button><button class="w-btn x" data-act="close" type="button" aria-label="Close">✕</button></div>
-    <div class="w-body"><div class="shots">
-      <figure><img src="/src/landing/shot-call.webp" alt="A Dialog call docked beside the conversation: two participants on the left, the chat on the right." loading="lazy" /><figcaption data-t="g3">Call beside the conversation</figcaption></figure>
-      <figure><img src="/src/landing/shot-screenshare.webp" alt="A shared screen filling a Dialog call, with the participants in a row below it." loading="lazy" /><figcaption data-t="g1">Screen share in a call</figcaption></figure>
-      <figure><img src="/src/landing/shot-group.webp" alt="A Dialog group chat with its member list." loading="lazy" /><figcaption data-t="g2">Group chat and members</figcaption></figure>
-    </div></div>
-    <div class="w-grip" aria-hidden="true"></div>
-  </section>
-
-  <!-- faq -->
-  <section class="w" id="w-faq" role="dialog" aria-modal="false" aria-labelledby="t-faq" tabindex="-1" data-title="faq.md" data-fx=".24" data-fy=".1" data-w="640" data-h="460" hidden>
-    <div class="w-bar" tabindex="0" data-kb><span class="t" id="t-faq">faq.md</span><button class="w-btn mn" data-act="min" type="button" aria-label="Minimise">—</button><button class="w-btn mx" data-act="max" type="button" aria-label="Maximise">❐</button><button class="w-btn x" data-act="close" type="button" aria-label="Close">✕</button></div>
-    <div class="w-body"><div class="faq">
-      <details><summary data-t="q1">Is it end-to-end encrypted?</summary><p data-t="a1">Calls go directly between participants, and Secret chats are end-to-end encrypted. Regular messages are encrypted in transit and stored on the server so they sync between your devices.</p></details>
-      <details><summary data-t="q2">What does the server know about me?</summary><p data-t="a2">Your username, a hashed password, your regular messages and the routing details needed to deliver them. No phone number, no address book, no analytics.</p></details>
-      <details><summary data-t="q3">How big can a call get?</summary><p data-t="a3">Calls are a peer-to-peer mesh, so everyone sends to everyone. Small groups are comfortable; very large rooms are not what it is built for.</p></details>
-      <details><summary data-t="q4">Is it free?</summary><p data-t="a4">Yes, and open source under AGPL. No paid tier gates calls or screen share. If you would rather not use the hosted instance, run your own with the same code and clients.</p></details>
-    </div></div>
-    <div class="w-grip" aria-hidden="true"></div>
-  </section>
+  <section class="line" id="line" aria-live="off"></section>
 </main>
-
-<footer class="dock" id="dock"><span id="tbItems" style="display:contents"></span><span class="hintd" data-t="dockHint">double-click the Dialog icon to leave</span></footer>
-
-<canvas class="fx" id="fx" aria-hidden="true"></canvas>
-<div class="flash" id="flash" aria-hidden="true"></div>
-
-<script src="/js/icons.js"></script>
-<script src="/js/site-i18n.js"></script>
+<script src="/js/icons.js"></script><script src="/js/site-i18n.js"></script><script src="/js/site-play.js"></script>
 <script>
-(function () {
-  const $ = (id) => document.getElementById(id);
-  const root = document.documentElement;
-  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const calm = () => root.classList.contains("calm") || reduced;
-  const small = () => matchMedia("(max-width: 1100px)").matches;
-  const lang = () => (root.lang === "ru" ? "ru" : "en");
-  const say = (m) => { const s = $("sr"); s.textContent = ""; setTimeout(() => { s.textContent = m; }, 30); };
-  const rand = (a, b) => a + Math.random() * (b - a);
+(() => {
+  const { $, $$, still, clamp, store, tick, sfx } = Play; let T = {}, lang = "en", off = () => {};
+  const fresh = () => { const c = Play.audio(); return c; };
+  const beep = (f, len = 0.14, v = 0.08, type = "sine", at = 0) => { if (Play.mute || !navigator.userActivation?.hasBeenActive) return; const c = fresh(), t = c.currentTime + at, a = c.createGain(); for (const q of [].concat(f)) { const o = c.createOscillator(); o.type = type; o.frequency.value = q; o.connect(a); o.start(t); o.stop(t + len + 0.03); } a.gain.setValueAtTime(1e-4, t); a.gain.linearRampToValueAtTime(v, t + 0.008); a.gain.setValueAtTime(v, t + len * 0.6); a.gain.exponentialRampToValueAtTime(1e-4, t + len); a.connect(c.destination); };
+  const h = (html) => { const d = document.createElement("div"); d.innerHTML = html; return d.firstElementChild; }, css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 
-  // Icons: the app's own Lucide set, plus two small ones for the games.
-  const EXTRA = {
-    grid: '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>',
-    snake: '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18h9a4 4 0 0 0 0-8H9a3 3 0 0 1 0-6h9"/><circle cx="19" cy="4" r="1"/></svg>'
-  };
-  document.querySelectorAll("[data-ico]").forEach((el) => { el.innerHTML = EXTRA[el.dataset.ico] || (window.ICON && ICON[el.dataset.ico]) || ""; });
+  // ── The dial. Holes run counter-clockwise from 1 (2 o'clock) to 0; the metal stop sits at 4 o'clock.
+  const order = [1, 2, 3, 4, 5, 6, 7, 8, 9, 0], GAP = 30, FIRST = 60, STOP = 120, turnOf = (i) => STOP - FIRST + i * GAP, at = (i) => (FIRST - i * GAP) * Math.PI / 180;
+  $("#digits").innerHTML = order.map((d, i) => `<b data-d="${d}" style="transform:translate(${(Math.sin(at(i)) * 212).toFixed(1)}%, ${(-Math.cos(at(i)) * 212).toFixed(1)}%)">${d}</b>`).join("");
+  $("#wheel").innerHTML = `<svg viewBox="-100 -100 200 200"><path class="disc" fill-rule="evenodd" d="M-99 0a99 99 0 1 0 198 0a99 99 0 1 0 -198 0Z${order.map((_, i) => { const x = Math.sin(at(i)) * 79.2, y = -Math.cos(at(i)) * 79.2; return `M${x - 17} ${y}a17 17 0 1 0 34 0a17 17 0 1 0 -34 0Z`; }).join("")}"/>${order.map((d, i) => { const x = (Math.sin(at(i)) * 79.2).toFixed(2), y = (-Math.cos(at(i)) * 79.2).toFixed(2); return `<circle class="hole" role="button" tabindex="0" aria-label="${d}" data-i="${i}" cx="${x}" cy="${y}" r="17"/><circle class="rim" cx="${x}" cy="${y}" r="17"/>`; }).join("")}</svg>`;
+  const dial = $("#dial"), wheel = $("#wheel"); let turn = 0, hold = null, back = 0, queue = [], busy = false;
+  const setTurn = (v) => { turn = v; wheel.style.transform = `rotate(${v}deg)`; };
+  const angle = (e) => { const r = dial.getBoundingClientRect(); return Math.atan2(e.clientY - r.top - r.height / 2, e.clientX - r.left - r.width / 2) * 180 / Math.PI; };
+  function run(to, speed, each, done) { cancelAnimationFrame(back); if (still) { setTurn(to); return done(); } let last = performance.now(), mark = Math.ceil(turn / GAP); const f = (n) => { const d = Math.min(40, n - last) / 1000 * speed; last = n; const nx = to > turn ? Math.min(to, turn + d) : Math.max(to, turn - d); setTurn(nx); const m = Math.ceil(nx / GAP); if (m !== mark) { mark = m; each && each(); } if (nx === to) return done(); back = requestAnimationFrame(f); }; back = requestAnimationFrame(f); }
+  const click = () => tick(1500, 0.05, 0.018), lit = (i, on) => $$("#digits b")[i].classList.toggle("lit", on);
+  const home = (i, counted) => { run(0, counted ? 330 : 620, counted ? click : null, () => { busy = false; tick(240, 0.1, 0.05); lit(i, false); if (counted) digit(order[i]); next(); }); };
+  function auto(i) { busy = true; lit(i, true); run(turnOf(i), 620, null, () => { tick(420, 0.09, 0.04); setTimeout(() => home(i, true), still ? 0 : 60); }); }
+  const next = () => { if (!busy && !hold && queue.length) auto(order.indexOf(queue.shift())); };
+  const press = (d) => { if (state === "ring") return; queue.push(d); next(); };
+  wheel.addEventListener("pointerdown", (e) => { const c = e.target.closest(".hole"); if (!c || busy || state === "ring") return; e.preventDefault(); const i = +c.dataset.i; wheel.setPointerCapture(e.pointerId); hold = { i, a: angle(e), sum: 0, far: false, armed: false }; dial.classList.add("held"); lit(i, true); cancelAnimationFrame(back); });
+  wheel.addEventListener("pointermove", (e) => { if (!hold) return; const a = angle(e); let d = a - hold.a; d = ((d + 540) % 360) - 180; hold.a = a; hold.sum = clamp(hold.sum + d, -20, turnOf(hold.i) + 20); if (Math.abs(hold.sum) > 5) hold.far = true; const v = clamp(hold.sum, 0, turnOf(hold.i)); if (Math.floor(v / 10) !== Math.floor(turn / 10)) tick(700, 0.012, 0.012); setTurn(v); if (!hold.armed && v > turnOf(hold.i) - 5) { hold.armed = true; tick(420, 0.12, 0.05); navigator.vibrate?.(12); } });
+  const drop = () => { if (!hold) return; const g = hold; hold = null; dial.classList.remove("held"); if (!g.far) return auto(g.i); busy = true; home(g.i, g.armed); };
+  wheel.addEventListener("pointerup", drop); wheel.addEventListener("pointercancel", drop);
+  wheel.addEventListener("keydown", (e) => { const c = e.target.closest(".hole"); if (c && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); press(order[+c.dataset.i]); } });
+  addEventListener("keydown", (e) => { if (e.target.closest("input") || e.ctrlKey || e.metaKey || e.altKey) return; if (/^\d$/.test(e.key) && state === "idle") press(+e.key); else if (e.key === "Backspace" && state === "idle") { number = number.slice(0, -1); shown(); arm(); } else if (e.key === "Escape") state === "idle" ? clear() : hang(); });
+  $("#hub").onclick = () => { if (state !== "idle" || busy || hold) return; busy = true; run(330, 1500, click, () => run(0, 900, click, () => { busy = false; next(); })); };
 
-  /* ---------- calm toggle + clock ---------- */
-  const CALM = { en: ["Pause effects", "Resume effects"], ru: ["Остановить эффекты", "Включить эффекты"] };
-  const paintCalm = () => { const on = root.classList.contains("calm"); $("calm").setAttribute("aria-pressed", on ? "true" : "false"); $("calm").textContent = CALM[lang()][on ? 1 : 0]; };
-  $("calm").onclick = () => { root.classList.toggle("calm"); try { localStorage.setItem("dialog_calm", root.classList.contains("calm") ? "1" : "0"); } catch (e) {} paintCalm(); };
-  if (reduced) $("calm").hidden = true;
-  const tick = () => { $("clock").textContent = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); }; tick(); setInterval(tick, 1000);
-
-  /* ---------- code rain ---------- */
-  (function () {
-    const cv = $("rain"); if (reduced) return;
-    const host = cv.parentElement, ctx = cv.getContext("2d"), g = "アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲン0123456789ABCDEF<>/{}#$%+=*".split(""), size = 16;
-    let cols = 0, drops = [], spd = [], vis = true, last = 0, mx = -999, my = -999;
-    const fit = () => { const d = Math.min(2, devicePixelRatio || 1), w = host.clientWidth, h = host.clientHeight; cv.width = w * d; cv.height = h * d; ctx.setTransform(d, 0, 0, d, 0, 0); cols = Math.floor(w / size); drops = Array.from({ length: cols }, () => Math.random() * -50); spd = Array.from({ length: cols }, () => 0.45 + Math.random() * 0.7); };
-    fit(); addEventListener("resize", fit);
-    host.addEventListener("pointermove", (e) => { const r = host.getBoundingClientRect(); mx = e.clientX - r.left; my = e.clientY - r.top; });
-    host.addEventListener("pointerleave", () => { mx = my = -999; });
-    (function frame(t) {
-      requestAnimationFrame(frame);
-      if (!vis || document.hidden || calm() || t - last < 48) return; last = t;
-      const w = host.clientWidth, h = host.clientHeight;
-      ctx.fillStyle = "rgba(7, 10, 8, .1)"; ctx.fillRect(0, 0, w, h); ctx.font = size + "px IBM Plex Mono, monospace";
-      for (let i = 0; i < cols; i++) {
-        const x = i * size, y = drops[i] * size, near = Math.hypot(x - mx, y - my) < 130;
-        ctx.fillStyle = near ? "#b9ffd0" : "#00ff5a"; ctx.globalAlpha = near ? 1 : 0.5; ctx.fillText(g[(Math.random() * g.length) | 0], x, y);
-        if (Math.random() < 0.03) { ctx.fillStyle = "#e8fff0"; ctx.fillText(g[(Math.random() * g.length) | 0], x, y); }
-        if (y > h && Math.random() > 0.975) drops[i] = 0; drops[i] += spd[i] * (near ? 2.2 : 1);
-      }
-      ctx.globalAlpha = 1;
-    })(0);
-  })();
-
-  /* ---------- window manager ---------- */
-  const desk = $("deskArea"), items = $("tbItems"), wins = {}; let z = 10, cascade = 0, sheets = [];
-  document.querySelectorAll(".w").forEach((el) => { wins[el.id.slice(2)] = { el, open: false, min: false, btn: null, opener: null }; });
-  const title = (id) => wins[id].el.dataset.title;
-  const topId = () => Object.keys(wins).find((k) => wins[k].el.classList.contains("top") && wins[k].open && !wins[k].min);
-  const raise = (id) => { const w = wins[id]; if (!w) return; Object.values(wins).forEach((x) => x.el.classList.remove("top")); w.el.classList.add("top"); w.el.style.zIndex = small() ? 400 + (++z) : ++z; Object.values(wins).forEach((x) => x.btn && x.btn.classList.toggle("on", x === w && !w.min)); $("mbTitle").textContent = title(id); };
-  function place(w) {
-    if (small()) return;
-    const el = w.el, d = el.dataset, dw = desk.clientWidth, dh = desk.clientHeight, ir = Math.round($("icons").getBoundingClientRect().right + 8);
-    const k = Math.min(1.4, Math.max(1, dw / 1200));
-    const W = Math.min(Math.round((+d.w || 560) * k), dw - ir - 10), H = Math.min(Math.round((+d.h || 400) * k), dh - 16), off = (cascade++ % 5) * 28;
-    el.style.width = W + "px"; el.style.height = H + "px";
-    el.style.left = Math.max(ir, Math.min(dw - W - 10, Math.round((+d.fx || .3) * dw) + off)) + "px"; el.style.top = Math.max(8, Math.min(dh - H - 8, Math.round((+d.fy || .06) * dh) + off)) + "px";
+  // ── The number
+  let number = "", state = "idle", timer = 0, t0 = 0, clockI = 0;
+  const NUMS = { 0: "operator", 11: "tones", 12: "cord", 13: "sketch", 14: "then", 15: "clock", 16: "buddy" }, SECRET = { 2003: "y2003", 404: "nobody", 88: "rain", 1234: "lazy", 42: "answer" };
+  const found = () => new Set((store.get("dialos_found") || "").split(",").filter((k) => k in SECRET));
+  const shown = () => { const n = $("#num"); n.classList.toggle("idle", !number); if (!number) n.textContent = T.hint; else { const old = n.classList.contains("live") ? n.children.length : 0; if (old >= number.length || !old) n.innerHTML = [...number].map((c) => `<span>${c}</span>`).join(""); else n.append(h(`<span>${number.at(-1)}</span>`)); } n.classList.toggle("live", !!number); $("#act").textContent = state === "idle" ? (number ? T.call : T.random) : T.hang; };
+  const arm = () => { clearTimeout(timer); if (number && !queue.length) timer = setTimeout(place, number.length === 4 ? 250 : 1500); };
+  const digit = (d) => { if (state === "app") hang(); number = (number + d).slice(0, 4); beep([[941, 1336], [697, 1209], [697, 1336], [697, 1477], [770, 1209], [770, 1336], [770, 1477], [852, 1209], [852, 1336], [852, 1477]][d], 0.12, 0.05); shown(); arm(); };
+  const clear = () => { number = ""; queue = []; clearTimeout(timer); shown(); };
+  $("#act").onclick = () => { if (state !== "idle") return hang(); if (number) return place(); const l = Object.keys(NUMS); dialTo(l[Math.random() * l.length | 0]); };
+  const dialTo = (n) => { if (state !== "idle") hang(); clear(); if (innerWidth < 900) scrollTo({ top: 0, behavior: "smooth" }); [...n].forEach((d) => press(+d)); };
+  const pane = (el) => { off(); off = () => {}; const l = $("#line"); l.replaceChildren(el); return el; };
+  function place() {
+    clearTimeout(timer); const n = String(number), key = NUMS[n] || SECRET[n]; state = "ring"; $("#os").classList.add("call-on"); shown();
+    pane(h(`<div class="pane"><div class="ringing"><div class="who">${n}</div><h2>${key && NUMS[n] ? T.apps[key][0] : n}</h2><p class="p" style="margin-inline:auto">${T.calling}</p></div></div>`));
+    for (const t of [0.05, 1.05]) beep([440, 480], 0.62, 0.06, "sine", t); timer = setTimeout(() => key ? answer(key, n) : nope(n), 1900);
   }
-  function open(id, opts) {
-    const w = wins[id]; if (!w) return; opts = opts || {};
-    if (!w.open) {
-      w.open = true; w.min = false; w.el.hidden = false; w.el.classList.remove("closing"); w.opener = opts.opener || document.activeElement;
-      if (!w.el.style.width && !small()) place(w);
-      const b = document.createElement("button"); b.type = "button"; b.className = "tb-item"; b.textContent = title(id);
-      b.onclick = () => { if (w.min) { w.min = false; w.el.hidden = false; raise(id); w.el.focus({ preventScroll: true }); } else if (topId() === id) minimize(id); else { raise(id); w.el.focus({ preventScroll: true }); } };
-      items.appendChild(b); w.btn = b;
-      if (small()) { w.el.setAttribute("aria-modal", "true"); history.pushState({ sheet: id }, ""); sheets.push(id); }
-      say((lang() === "ru" ? "Окно открыто: " : "Window opened: ") + title(id));
-    } else if (w.min) { w.min = false; w.el.hidden = false; }
-    raise(id); if (!opts.quiet) w.el.focus({ preventScroll: true });
-    if (id === "terminal" && !opts.quiet) setTimeout(() => $("shIn").focus({ preventScroll: true }), 60);
-    if (games[id]) games[id].onOpen();
+  function nope(n) { state = "app"; [950, 1400, 1800].forEach((f, i) => beep(f, 0.3, 0.06, "sine", i * 0.33)); pane(h(`<div class="pane"><div class="egg"><div class="big">${n}</div><p>${T.wrong}</p></div></div>`)); shown(); }
+  function answer(key, n) {
+    state = "app"; sfx("user_join", 0.3); shown(); const secret = n in SECRET; if (secret) { const f = found(); f.add(n); store.set("dialos_found", [...f].join()); }
+    const p = h(`<div class="pane"><header class="head"><h2>${secret ? n : T.apps[key][0]}</h2><time>0:00</time></header><div class="app"></div></div>`); pane(p); t0 = Date.now(); const tm = $("time", p); clockI = setInterval(() => { const s = (Date.now() - t0) / 1000 | 0; tm.textContent = `${s / 60 | 0}:${String(s % 60).padStart(2, "0")}`; }, 500);
+    const stop = APPS[key]($(".app", p)); off = () => { clearInterval(clockI); stop && stop(); }; if (innerWidth < 900) scrollTo({ top: 0 });
   }
-  function minimize(id) { const w = wins[id]; w.min = true; w.el.hidden = true; w.btn && w.btn.classList.remove("on"); const n = Object.keys(wins).find((k) => wins[k].open && !wins[k].min); n ? raise(n) : ($("mbTitle").textContent = ""); }
-  function close(id, fromPop) {
-    const w = wins[id]; if (!w || !w.open || w.closing) return; w.closing = true; w.el.classList.add("closing");
-    const finish = () => { w.closing = false; w.el.hidden = true; w.el.classList.remove("closing", "max"); w.open = false; w.min = false; w.btn && w.btn.remove(); w.btn = null; w.el.removeAttribute("style"); w.el.setAttribute("aria-modal", "false");
-      sheets = sheets.filter((s) => s !== id); if (w.opener && document.contains(w.opener)) w.opener.focus({ preventScroll: true });
-      const n = Object.keys(wins).find((k) => wins[k].open && !wins[k].min); n ? raise(n) : ($("mbTitle").textContent = ""); };
-    say((lang() === "ru" ? "Окно закрыто: " : "Window closed: ") + title(id));
-    if (small() && !fromPop && history.state && history.state.sheet === id) history.back();
-    calm() ? finish() : setTimeout(finish, 150);
-  }
-  addEventListener("popstate", () => { const id = sheets[sheets.length - 1]; if (id) close(id, true); });
+  function hang() { clearTimeout(timer); if (state === "app") sfx("user_leave", 0.3); state = "idle"; $("#os").classList.remove("call-on"); clear(); book(); }
+  function book() { const f = found().size, p = pane(h(`<div class="pane"><h1>${T.book}</h1><p class="p">${T.bookS}</p><ul class="book">${Object.entries(NUMS).map(([n, k]) => `<li><button data-n="${n}"><span class="n">${n}</span><span><b>${T.apps[k][0]}</b><small>${T.apps[k][1]}</small></span></button></li>`).join("")}</ul><p class="found">${T.found.replace("{n}", f).replace("{m}", Object.keys(SECRET).length)}</p></div>`)); p.onclick = (e) => { const b = e.target.closest("[data-n]"); if (b) dialTo(b.dataset.n); }; }
 
-  desk.addEventListener("click", (e) => { const b = e.target.closest("[data-act]"); if (!b) return; const id = b.closest(".w").id.slice(2), a = b.dataset.act; if (a === "close") close(id); else if (a === "min") minimize(id); else if (a === "max") { wins[id].el.classList.toggle("max"); raise(id); } });
-  desk.addEventListener("pointerdown", (e) => {
-    const el = e.target.closest(".w");
-    if (el) raise(el.id.slice(2)); else if (!e.target.closest(".di")) document.querySelectorAll(".di.sel").forEach((x) => x.classList.remove("sel"));
-    if (!el || small()) return;
-    const bar = e.target.closest(".w-bar"), grip = e.target.closest(".w-grip");
-    if ((!bar && !grip) || e.target.closest(".w-btn")) return; if (el.classList.contains("max") && bar) return;
-    const sx = e.clientX, sy = e.clientY, ox = el.offsetLeft, oy = el.offsetTop, ow = el.offsetWidth, oh = el.offsetHeight;
-    e.preventDefault(); el.classList.add("drag"); (bar || grip).setPointerCapture(e.pointerId);
-    const move = (ev) => {
-      if (grip) { el.style.width = Math.max(300, Math.min(desk.clientWidth - ox, ow + ev.clientX - sx)) + "px"; el.style.height = Math.max(180, Math.min(desk.clientHeight - oy, oh + ev.clientY - sy)) + "px"; }
-      else { el.style.left = Math.max(0, Math.min(desk.clientWidth - 80, ox + ev.clientX - sx)) + "px"; el.style.top = Math.max(0, Math.min(desk.clientHeight - 60, oy + ev.clientY - sy)) + "px"; }
-    };
-    const up = () => { el.classList.remove("drag"); removeEventListener("pointermove", move); removeEventListener("pointerup", up); };
-    addEventListener("pointermove", move); addEventListener("pointerup", up);
-  });
-  desk.addEventListener("keydown", (e) => {
-    const el = e.target.closest(".w"); if (!el) return; const id = el.id.slice(2);
-    if (e.key === "Escape") { e.preventDefault(); close(id); return; }
-    if (e.target.matches("[data-kb]") && !small() && e.key.startsWith("Arrow")) {
-      e.preventDefault(); const s = e.ctrlKey ? 80 : 24, dx = e.key === "ArrowRight" ? s : e.key === "ArrowLeft" ? -s : 0, dy = e.key === "ArrowDown" ? s : e.key === "ArrowUp" ? -s : 0;
-      if (e.shiftKey) { el.style.width = Math.max(300, Math.min(desk.clientWidth - el.offsetLeft, el.offsetWidth + dx)) + "px"; el.style.height = Math.max(180, Math.min(desk.clientHeight - el.offsetTop, el.offsetHeight + dy)) + "px"; }
-      else { el.style.left = Math.max(0, Math.min(desk.clientWidth - 80, el.offsetLeft + dx)) + "px"; el.style.top = Math.max(0, Math.min(desk.clientHeight - 60, el.offsetTop + dy)) + "px"; }
-    }
-    if (e.key === "Tab" && el.getAttribute("aria-modal") === "true") {
-      const f = [...el.querySelectorAll('a[href], button:not([disabled]), input, summary, [tabindex="0"]')].filter((n) => n.offsetParent !== null); if (!f.length) return;
-      const first = f[0], last = f[f.length - 1];
-      if (e.shiftKey && (document.activeElement === first || document.activeElement === el)) { e.preventDefault(); last.focus(); } else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
-    }
-  });
-
-  /* ---------- icons, start menu ---------- */
-  const icons = [...document.querySelectorAll(".di")];
-  icons.forEach((d, i) => {
-    const go = () => { if (d.id === "dialogIcon") explode(); else if (d.dataset.href) location.href = d.dataset.href; else open(d.dataset.open, { opener: d }); };
-    d.addEventListener("click", (e) => { icons.forEach((x) => x.classList.remove("sel")); d.classList.add("sel"); if (e.detail === 0 || small() || matchMedia("(pointer: coarse)").matches) go(); });
-    d.addEventListener("dblclick", go);
-    d.addEventListener("keydown", (e) => {
-      const cols = small() ? (matchMedia("(max-width: 520px)").matches ? 2 : 3) : 1; let n = -1;
-      if (e.key === "ArrowDown") n = i + cols; else if (e.key === "ArrowUp") n = i - cols; else if (e.key === "ArrowRight" && cols > 1) n = i + 1; else if (e.key === "ArrowLeft" && cols > 1) n = i - 1;
-      if (n >= 0 && n < icons.length) { e.preventDefault(); icons[n].focus(); }
-    });
-  });
-  const startBtn = $("startBtn"), start = $("start");
-  const toggleStart = (on) => { const o = on == null ? start.hidden : on; start.hidden = !o; startBtn.setAttribute("aria-expanded", o ? "true" : "false"); if (o) start.querySelector("button").focus(); };
-  startBtn.onclick = () => toggleStart();
-  start.addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; toggleStart(false); if (b.id === "startDialog") explode(); else if (b.dataset.href) location.href = b.dataset.href; else open(b.dataset.open, { opener: startBtn }); });
-  start.addEventListener("keydown", (e) => { const bs = [...start.querySelectorAll("button")], i = bs.indexOf(document.activeElement); if (e.key === "ArrowDown") { e.preventDefault(); bs[(i + 1) % bs.length].focus(); } else if (e.key === "ArrowUp") { e.preventDefault(); bs[(i - 1 + bs.length) % bs.length].focus(); } else if (e.key === "Escape") { toggleStart(false); startBtn.focus(); } });
-  document.addEventListener("pointerdown", (e) => { if (!start.hidden && !e.target.closest("#start, #startBtn")) toggleStart(false); });
-  $("aboutLaunch").onclick = () => explode();
-
-  /* ---------- the exit: the screen explodes, then Dialog opens ---------- */
-  let exploding = false;
-  function explode() {
-    if (exploding) return; exploding = true; say(lang() === "ru" ? "Запускаю Dialog" : "Launching Dialog");
-    const go = () => { location.href = "/login"; };
-    if (calm()) { setTimeout(go, 250); return; }
-    const ic = $("dialogIcon").getBoundingClientRect(), cx = ic.left + ic.width / 2, cy = ic.top + ic.height / 2;
-    document.querySelectorAll(".w:not([hidden]), .di:not(.hero-icon), .menubar, .dock").forEach((el) => {
-      const r = el.getBoundingClientRect(), ex = r.left + r.width / 2 - cx, ey = r.top + r.height / 2 - cy, d = Math.hypot(ex, ey) || 1;
-      el.style.setProperty("--dx", (ex / d) * rand(500, 1100) + "px"); el.style.setProperty("--dy", (ey / d) * rand(400, 900) + "px"); el.style.setProperty("--rot", rand(-220, 220) + "deg");
-    });
-    document.body.classList.add("boom");
-    // shrapnel: glyphs and sparks flying out of the icon
-    const cv = $("fx"), ctx = cv.getContext("2d"), dpr = Math.min(2, devicePixelRatio || 1); cv.width = innerWidth * dpr; cv.height = innerHeight * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const chars = "ｱｲｳｴｵｶｷｸｹｺ01{}<>#$%".split(""), P = Array.from({ length: 260 }, () => { const a = rand(0, Math.PI * 2), s = rand(3, 22); return { x: cx, y: cy, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: rand(30, 70), c: chars[(Math.random() * chars.length) | 0], sz: rand(10, 24), hue: Math.random() < .2 ? "#ffffff" : "#00ff5a" }; });
-    let t0 = performance.now(); setTimeout(() => {
-      (function frame() { const f = (performance.now() - t0) / 16; ctx.clearRect(0, 0, innerWidth, innerHeight);
-        const rr = f * 34, ra = Math.max(0, 1 - f / 38); if (ra > 0) { ctx.globalAlpha = ra; ctx.strokeStyle = "#7dffaf"; ctx.lineWidth = 2 + 10 * ra; ctx.beginPath(); ctx.arc(cx, cy, rr, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = ra * .35; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(cx, cy, rr * .72, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1; }
-        P.forEach((p) => { p.x += p.vx; p.y += p.vy; p.vx *= .985; p.vy = p.vy * .985 + .12; p.life--; if (p.life > 0) { ctx.globalAlpha = Math.min(1, p.life / 25); ctx.fillStyle = p.hue; ctx.font = p.sz + "px IBM Plex Mono, monospace"; ctx.fillText(p.c, p.x, p.y); } });
-        ctx.globalAlpha = 1; if (f < 90) requestAnimationFrame(frame); else ctx.clearRect(0, 0, innerWidth, innerHeight); })();
-    }, 80);
-    setTimeout(go, 1650);
-  }
-
-  /* ---------- the terminal ---------- */
-  const T = {
-    en: { help: "commands:\n  help        this list\n  ls          what's on the desktop\n  open <app>  open an app (terminal, tetris, snake, features, calls, privacy, selfhost, shots, faq, about)\n  tetris | snake   play\n  neofetch    about this machine\n  dialog      launch Dialog (boom)\n  download · whoami · date · clear · exit", welcome: "Welcome to DialOS. Type help — or try tetris, snake, dialog.", ls: "dialog  terminal  tetris  snake  features  calls  privacy  selfhost  shots  faq  about", unk: "command not found: ", who: "guest — no phone number, no tracking", opening: "opening ", nofile: "no such app: ", sudo: "nice try. there is nothing to hack here — the code is public.", dl: "taking you to the downloads…", lg: "launching Dialog…", bye: "leaving DialOS…", nf: "DialOS 1.0 (a pretend OS)\nkernel   : one <canvas> and some good intentions\nshell    : terminal.sh\nuptime   : since you opened this page\nmemory   : plenty, nothing is stored\ngames    : tetris, snake\nreal     : Dialog — p2p calls, secret chats, bots, AGPL" },
-    ru: { help: "команды:\n  help        этот список\n  ls          что на рабочем столе\n  open <app>  открыть приложение (terminal, tetris, snake, features, calls, privacy, selfhost, shots, faq, about)\n  tetris | snake   играть\n  neofetch    об этой машине\n  dialog      запустить Dialog (бабах)\n  download · whoami · date · clear · exit", welcome: "Добро пожаловать в DialOS. Введите help — или попробуйте tetris, snake, dialog.", ls: "dialog  terminal  tetris  snake  features  calls  privacy  selfhost  shots  faq  about", unk: "команда не найдена: ", who: "guest — без номера телефона и слежки", opening: "открываю ", nofile: "нет такого приложения: ", sudo: "хорошая попытка. взламывать тут нечего — код открыт.", dl: "перехожу к загрузкам…", lg: "запускаю Dialog…", bye: "выходим из DialOS…", nf: "DialOS 1.0 (понарошку ОС)\nядро     : один <canvas> и добрые намерения\nоболочка : terminal.sh\nаптайм   : с момента открытия страницы\nпамять   : много, ничего не хранится\nигры     : tetris, snake\nнастоящее: Dialog — p2p-звонки, секретные чаты, боты, AGPL" }
-  };
-  const out = $("shOut"), inp = $("shIn"), hist = []; let hi = 0;
-  const L = () => T[lang()];
-  const print = (s, cls) => { const d = document.createElement("div"); if (cls) d.className = cls; d.textContent = s; out.appendChild(d); out.scrollTop = out.scrollHeight; };
-  print(L().welcome);
-  const alias = { shots: "shots", screens: "shots", "self-host": "selfhost", selfhost: "selfhost", host: "selfhost", calls: "calls", call: "calls", features: "features", privacy: "privacy", faq: "faq", terminal: "terminal", tetris: "tetris", snake: "snake", about: "about" };
-  function run(line) {
-    const [cmd, ...rest] = line.trim().split(/\s+/), arg = (rest[0] || "").toLowerCase(), t = L(); if (!cmd) return; print("guest@dialos:~$ " + line, "u");
-    const c = cmd.toLowerCase();
-    switch (c) {
-      case "help": case "?": print(t.help); break;
-      case "ls": print(t.ls); break;
-      case "whoami": print(t.who); break;
-      case "date": print(new Date().toString()); break;
-      case "clear": out.textContent = ""; break;
-      case "neofetch": print(t.nf); break;
-      case "open": if (alias[arg]) { print(t.opening + alias[arg]); open(alias[arg], { quiet: true, opener: inp }); } else print(t.nofile + (arg || "—"), "e"); break;
-      case "dialog": case "launch": print(t.lg); setTimeout(explode, 250); break;
-      case "download": print(t.dl); setTimeout(() => (location.href = "/download"), 500); break;
-      case "exit": case "quit": print(t.bye); setTimeout(() => (location.href = "/"), 500); break;
-      case "sudo": print(t.sudo, "e"); break;
-      default: if (alias[c]) { print(t.opening + alias[c]); open(alias[c], { quiet: true, opener: inp }); } else print(t.unk + cmd, "e");
-    }
-  }
-  inp.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") { const v = inp.value; if (v.trim()) { hist.push(v); hi = hist.length; } run(v); inp.value = ""; }
-    else if (e.key === "ArrowUp") { if (hi > 0) inp.value = hist[--hi] || ""; e.preventDefault(); }
-    else if (e.key === "ArrowDown") { inp.value = hi < hist.length - 1 ? hist[++hi] : (hi = hist.length, ""); e.preventDefault(); }
-  });
-  $("w-terminal").addEventListener("click", (e) => { if (!e.target.closest(".w-btn, .w-bar") && !window.getSelection().toString()) inp.focus({ preventScroll: true }); });
-
-  /* ---------- games ---------- */
-  const games = {};
-  const best = (k) => { try { return +localStorage.getItem("dialos_" + k) || 0; } catch (e) { return 0; } };
-  const saveBest = (k, v) => { try { localStorage.setItem("dialos_" + k, String(v)); } catch (e) {} };
-  const active = (id) => wins[id].open && !wins[id].min && wins[id].el.classList.contains("top");
-  const GT = { en: { over: "Game over", paused: "Paused", score: "score" }, ru: { over: "Игра окончена", paused: "Пауза", score: "счёт" } };
-  const gt = () => GT[lang()];
-  const hiDPI = (cv, w, h) => { const d = Math.min(2, devicePixelRatio || 1); cv.width = w * d; cv.height = h * d; cv.style.aspectRatio = w + " / " + h; const c = cv.getContext("2d"); c.setTransform(d, 0, 0, d, 0, 0); return c; };
-  const bindKeys = (id, handler, pad) => {
-    wins[id].el.addEventListener("keydown", (e) => { if (e.target.closest("input, summary") || e.target.matches(".w-bar") && e.key.startsWith("Arrow")) return; if (handler(e.key, e)) e.preventDefault(); });
-    pad.forEach((b) => { const fire = (ev) => { ev.preventDefault(); handler(b.dataset.k, ev); wins[id].el.focus({ preventScroll: true }); }; b.addEventListener("pointerdown", fire); });
-  };
-
-  // ---- Snake ----
-  (function () {
-    const cv = $("snCv"), N = 18, C = 20, ctx = hiDPI(cv, N * C, N * C), over = $("snOver");
-    let s, dir, q, food, score, running, dead, timer, bestScore = best("snake"); $("snBest").textContent = bestScore;
-    const place = () => { do { food = { x: (Math.random() * N) | 0, y: (Math.random() * N) | 0 }; } while (s.some((p) => p.x === food.x && p.y === food.y)); };
-    function reset() { s = [{ x: 8, y: 9 }, { x: 7, y: 9 }, { x: 6, y: 9 }]; dir = { x: 1, y: 0 }; q = []; score = 0; dead = false; running = true; $("snScore").textContent = 0; over.classList.remove("on"); place(); draw(); schedule(); }
-    const speed = () => Math.max(60, 150 - score * 2.5);
-    function schedule() { clearTimeout(timer); if (running && !dead) timer = setTimeout(step, speed()); }
-    function step() {
-      if (!active("snake")) { running = false; draw(); return; }
-      if (q.length) { const n = q.shift(); if (n.x !== -dir.x || n.y !== -dir.y) dir = n; }
-      const h = { x: s[0].x + dir.x, y: s[0].y + dir.y };
-      if (h.x < 0 || h.y < 0 || h.x >= N || h.y >= N || s.some((p) => p.x === h.x && p.y === h.y)) { dead = true; running = false; if (score > bestScore) { bestScore = score; saveBest("snake", score); $("snBest").textContent = score; } $("snOverT").textContent = gt().over + " — " + score; over.classList.add("on"); say(gt().over + ", " + gt().score + " " + score); draw(); return; }
-      s.unshift(h); if (h.x === food.x && h.y === food.y) { score++; $("snScore").textContent = score; place(); } else s.pop();
-      draw(); schedule();
-    }
-    function draw() {
-      ctx.fillStyle = "#050806"; ctx.fillRect(0, 0, N * C, N * C); ctx.strokeStyle = "rgba(0,255,90,.05)"; for (let i = 1; i < N; i++) { ctx.beginPath(); ctx.moveTo(i * C, 0); ctx.lineTo(i * C, N * C); ctx.moveTo(0, i * C); ctx.lineTo(N * C, i * C); ctx.stroke(); }
-      ctx.fillStyle = "#ff3b6b"; ctx.shadowColor = "#ff3b6b"; ctx.shadowBlur = 10; ctx.fillRect(food.x * C + 3, food.y * C + 3, C - 6, C - 6); ctx.shadowBlur = 0;
-      s.forEach((p, i) => { ctx.fillStyle = i ? "#00c94a" : "#7dffaf"; ctx.shadowColor = "#00ff5a"; ctx.shadowBlur = i ? 0 : 10; ctx.fillRect(p.x * C + 1, p.y * C + 1, C - 2, C - 2); }); ctx.shadowBlur = 0;
-      if (!running && !dead) { ctx.fillStyle = "rgba(0,0,0,.55)"; ctx.fillRect(0, 0, N * C, N * C); ctx.fillStyle = "#fff"; ctx.font = "600 22px Inter, sans-serif"; ctx.textAlign = "center"; ctx.fillText(gt().paused, N * C / 2, N * C / 2); ctx.textAlign = "left"; }
-    }
-    const turn = { ArrowUp: { x: 0, y: -1 }, w: { x: 0, y: -1 }, W: { x: 0, y: -1 }, ArrowDown: { x: 0, y: 1 }, s: { x: 0, y: 1 }, S: { x: 0, y: 1 }, ArrowLeft: { x: -1, y: 0 }, a: { x: -1, y: 0 }, A: { x: -1, y: 0 }, ArrowRight: { x: 1, y: 0 }, d: { x: 1, y: 0 }, D: { x: 1, y: 0 } };
-    const toggle = () => { if (dead) return reset(); running = !running; draw(); schedule(); say(running ? "" : gt().paused); };
-    bindKeys("snake", (k) => { if (turn[k]) { if (!running && !dead) { running = true; schedule(); } if (q.length < 3) q.push(turn[k]); return true; } if (k === "p" || k === "P" || k === " ") { toggle(); return true; } if (k === "Enter") { if (dead) reset(); return true; } return false; }, wins.snake.el.querySelectorAll(".pad button"));
-    let sx = 0, sy = 0; cv.addEventListener("pointerdown", (e) => { sx = e.clientX; sy = e.clientY; }); cv.addEventListener("pointerup", (e) => { const dx = e.clientX - sx, dy = e.clientY - sy; if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return; const k = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "ArrowRight" : "ArrowLeft") : (dy > 0 ? "ArrowDown" : "ArrowUp"); if (q.length < 3) q.push(turn[k]); });
-    $("snPause").onclick = () => { toggle(); wins.snake.el.focus({ preventScroll: true }); }; $("snNew").onclick = () => { reset(); wins.snake.el.focus({ preventScroll: true }); };
-    games.snake = { onOpen() { if (!s) reset(); else if (!dead) { running = true; schedule(); } } };
-    new MutationObserver(() => { if (!active("snake") && running) { running = false; } }).observe(wins.snake.el, { attributes: true, attributeFilter: ["class", "hidden"] });
-  })();
-
-  // ---- Tetris ----
-  (function () {
-    const W = 10, H = 20, C = 24, cv = $("teCv"), ctx = hiDPI(cv, W * C, H * C), nx = $("teNext"), nctx = hiDPI(nx, 96, 96), over = $("teOver");
-    const SH = { I: [[0,0,0,0],[1,1,1,1],[0,0,0,0],[0,0,0,0]], O: [[1,1],[1,1]], T: [[0,1,0],[1,1,1],[0,0,0]], S: [[0,1,1],[1,1,0],[0,0,0]], Z: [[1,1,0],[0,1,1],[0,0,0]], J: [[1,0,0],[1,1,1],[0,0,0]], L: [[0,0,1],[1,1,1],[0,0,0]] };
-    const COL = { I: "#00e5ff", O: "#ffd400", T: "#b34bff", S: "#00ff5a", Z: "#ff3b3b", J: "#3b6bff", L: "#ff9a1f" };
-    let board, cur, nextP, bag = [], score, lines, level, running, dead, timer, bestScore = best("tetris"); $("teBest").textContent = bestScore;
-    const rot = (m, cw) => cw ? m[0].map((_, i) => m.map((r) => r[i]).reverse()) : m[0].map((_, i) => m.map((r) => r[r.length - 1 - i]));
-    const draw1 = () => { if (!bag.length) bag = Object.keys(SH).sort(() => Math.random() - .5); const k = bag.pop(); return { k, m: SH[k].map((r) => r.slice()), x: 0, y: 0 }; };
-    const hit = (m, x, y) => m.some((r, j) => r.some((v, i) => v && (x + i < 0 || x + i >= W || y + j >= H || (y + j >= 0 && board[y + j][x + i]))));
-    function spawn() { cur = nextP || draw1(); nextP = draw1(); cur.x = ((W - cur.m[0].length) / 2) | 0; cur.y = cur.k === "I" ? -1 : 0; if (hit(cur.m, cur.x, cur.y)) end(); drawNext(); }
-    function reset() { board = Array.from({ length: H }, () => Array(W).fill(0)); bag = []; nextP = null; score = 0; lines = 0; level = 1; dead = false; running = true; over.classList.remove("on"); ui(); spawn(); draw(); sched(); }
-    const ui = () => { $("teScore").textContent = score; $("teLines").textContent = lines; $("teLevel").textContent = level; };
-    const delay = () => Math.max(70, 800 - (level - 1) * 70);
-    function sched() { clearInterval(timer); if (running && !dead) timer = setInterval(tick, delay()); }
-    function tick() { if (!active("tetris")) { running = false; draw(); clearInterval(timer); return; } if (!hit(cur.m, cur.x, cur.y + 1)) { cur.y++; draw(); } else lock(); }
-    function lock() {
-      cur.m.forEach((r, j) => r.forEach((v, i) => { if (v && cur.y + j >= 0) board[cur.y + j][cur.x + i] = cur.k; }));
-      let n = 0; for (let y = H - 1; y >= 0; y--) if (board[y].every(Boolean)) { board.splice(y, 1); board.unshift(Array(W).fill(0)); n++; y++; }
-      if (n) { score += [0, 100, 300, 500, 800][n] * level; lines += n; const nl = 1 + ((lines / 10) | 0); if (nl !== level) { level = nl; sched(); } }
-      ui(); spawn(); draw();
-    }
-    function end() { dead = true; running = false; clearInterval(timer); if (score > bestScore) { bestScore = score; saveBest("tetris", score); $("teBest").textContent = score; } $("teOverT").textContent = gt().over + " — " + score; over.classList.add("on"); say(gt().over + ", " + gt().score + " " + score); }
-    const cell = (c, x, y, k, a) => { c.globalAlpha = a || 1; c.fillStyle = COL[k]; c.fillRect(x * C + 1, y * C + 1, C - 2, C - 2); c.fillStyle = "rgba(255,255,255,.22)"; c.fillRect(x * C + 1, y * C + 1, C - 2, 3); c.globalAlpha = 1; };
-    function draw() {
-      ctx.fillStyle = "#050806"; ctx.fillRect(0, 0, W * C, H * C); ctx.strokeStyle = "rgba(0,255,90,.05)"; for (let i = 1; i < W; i++) { ctx.beginPath(); ctx.moveTo(i * C, 0); ctx.lineTo(i * C, H * C); ctx.stroke(); } for (let j = 1; j < H; j++) { ctx.beginPath(); ctx.moveTo(0, j * C); ctx.lineTo(W * C, j * C); ctx.stroke(); }
-      board.forEach((r, y) => r.forEach((k, x) => k && cell(ctx, x, y, k)));
-      if (!dead) { let gy = cur.y; while (!hit(cur.m, cur.x, gy + 1)) gy++; cur.m.forEach((r, j) => r.forEach((v, i) => v && cell(ctx, cur.x + i, gy + j, cur.k, .22))); cur.m.forEach((r, j) => r.forEach((v, i) => v && cur.y + j >= 0 && cell(ctx, cur.x + i, cur.y + j, cur.k))); }
-      if (!running && !dead) { ctx.fillStyle = "rgba(0,0,0,.6)"; ctx.fillRect(0, 0, W * C, H * C); ctx.fillStyle = "#fff"; ctx.font = "600 22px Inter, sans-serif"; ctx.textAlign = "center"; ctx.fillText(gt().paused, W * C / 2, H * C / 2); ctx.textAlign = "left"; }
-    }
-    function drawNext() { nctx.fillStyle = "#050806"; nctx.fillRect(0, 0, 96, 96); const m = nextP.m, s = 20, ox = (96 - m[0].length * s) / 2, oy = (96 - m.length * s) / 2; m.forEach((r, j) => r.forEach((v, i) => { if (v) { nctx.fillStyle = COL[nextP.k]; nctx.fillRect(ox + i * s + 1, oy + j * s + 1, s - 2, s - 2); } })); }
-    function move(dx) { if (!hit(cur.m, cur.x + dx, cur.y)) { cur.x += dx; draw(); } }
-    function rotate(cw) { const m = rot(cur.m, cw); for (const k of [0, -1, 1, -2, 2]) if (!hit(m, cur.x + k, cur.y)) { cur.m = m; cur.x += k; draw(); return; } }
-    function drop() { if (!hit(cur.m, cur.x, cur.y + 1)) { cur.y++; score += 1; ui(); draw(); sched(); } else lock(); }
-    function hard() { let d = 0; while (!hit(cur.m, cur.x, cur.y + 1)) { cur.y++; d++; } score += d * 2; lock(); }
-    const toggle = () => { if (dead) return reset(); running = !running; draw(); sched(); say(running ? "" : gt().paused); };
-    bindKeys("tetris", (k) => {
-      if (k === "p" || k === "P") { toggle(); return true; } if (k === "Enter") { if (dead) reset(); return true; }
-      if (!running || dead) return ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", " ", "x", "X", "z", "Z"].includes(k);
-      if (k === "ArrowLeft") move(-1); else if (k === "ArrowRight") move(1); else if (k === "ArrowDown") drop(); else if (k === "ArrowUp" || k === "x" || k === "X") rotate(true); else if (k === "z" || k === "Z") rotate(false); else if (k === " ") hard(); else return false; return true;
-    }, wins.tetris.el.querySelectorAll(".pad button"));
-    $("tePause").onclick = () => { toggle(); wins.tetris.el.focus({ preventScroll: true }); }; $("teNew").onclick = () => { reset(); wins.tetris.el.focus({ preventScroll: true }); };
-    games.tetris = { onOpen() { if (!board) reset(); else if (!dead) { running = true; sched(); } } };
-    new MutationObserver(() => { if (!active("tetris") && running) { running = false; clearInterval(timer); } }).observe(wins.tetris.el, { attributes: true, attributeFilter: ["class", "hidden"] });
-  })();
-
-  /* ---------- boot ---------- */
-  (function () {
-    const boot = $("boot"), log = $("bootLog"); let done = false, i = 0, timer;
-    const lines = { en: ["<span class=k>DialOS 1.0</span>  (an easter egg, not a real OS)", "", "checking memory ............ <span class=k>plenty</span>", "checking network ........... <span class=k>peer-to-peer</span>", "looking for a phone number . <span class=wr>none, good</span>", "mounting /dev/friends ...... <span class=k>ok</span>", "loading desktop ............ "], ru: ["<span class=k>DialOS 1.0</span>  (пасхалка, а не настоящая ОС)", "", "проверка памяти ............ <span class=k>достаточно</span>", "проверка сети .............. <span class=k>p2p</span>", "ищу номер телефона ......... <span class=wr>нет, отлично</span>", "монтирую /dev/friends ...... <span class=k>ok</span>", "загружаю рабочий стол ...... "] };
-    function finish() { if (done) return; done = true; clearTimeout(timer); boot.classList.add("done"); setTimeout(() => { boot.hidden = true; }, 550); removeEventListener("keydown", finish); boot.removeEventListener("pointerdown", finish); if (!small()) { open("terminal", { quiet: true }); } $("icons").querySelector(".di").focus({ preventScroll: true }); }
-    if (reduced || /[?&]noboot/.test(location.search)) { boot.hidden = true; done = true; if (!small()) open("terminal", { quiet: true }); return; }
-    addEventListener("keydown", finish); boot.addEventListener("pointerdown", finish);
-    const L2 = () => lines[lang()];
-    (function next() { const l = L2(); if (done) return; if (i < l.length) { log.innerHTML += (i ? "\n" : "") + l[i++]; timer = setTimeout(next, 260); } else { log.innerHTML += "<span class=k>ok</span>"; timer = setTimeout(finish, 650); } })();
-  })();
-
-  /* ---------- i18n ---------- */
-  const BAR = { en: "Window title bar. Arrow keys move the window, Shift plus arrows resize it.", ru: "Заголовок окна. Стрелки двигают окно, Shift со стрелками меняет размер." };
-  DialogI18n.init({
-    en: {
-      skip: "Skip to the desktop", bootSkip: "press any key to skip", calmOff: "Pause effects", dockHint: "double-click the Dialog icon to leave", exit: "Back to the website", launch: "Launch Dialog",
-      iTerm: "terminal", iFeat: "features", iCalls: "calls", iPriv: "privacy", iHost: "self-host", iShots: "screens", iFaq: "faq", iDl: "download", iBots: "bot api", iAbout: "about",
-      score: "Score", best: "Best", pause: "Pause", restart: "Restart", pressEnter: "Press Enter or Restart", next: "Next", lines: "Lines", level: "Level",
-      snHelp: "Arrow keys or WASD to steer. Eat the red blocks. Don't hit the walls or yourself. P pauses. On a phone, swipe or use the buttons.",
-      teHelp: "← → move · ↑ or X rotate · Z rotate back · ↓ soft drop · Space hard drop · P pause",
-      aboutB: "A tiny pretend operating system hidden inside Dialog. It does nothing useful — it has a terminal, two games and a very dramatic exit.",
-      aboutC: "Everything about Dialog itself is real, though: peer-to-peer calls, secret chats, bots, open source under AGPL.",
-      f1t: "Messaging that keeps up", f1b: "Replies, reactions, edits, GIFs and files in DMs and groups. Voice notes up to 15 minutes, with a resume point and speed control.",
-      f2t: "Group calls, peer to peer", f2b: "Jump into the room in one tap. No lobby, no seat count. Audio and video flow between participants over WebRTC.",
-      f3t: "Screen share", f3b: "Share a whole screen to present, pair up or play together, right inside the call.",
-      f4t: "Secret chats", f4b: "Turn on end-to-end encryption in any DM. The keys live on your devices, so the server only ever stores ciphertext.",
-      f5t: "Bot API", f5b: "One token and plain HTTP. Commands, webhooks and mini apps, with no review queue.",
-      f6t: "Discover and communities", f6b: "Open channels, groups and bots can be listed in Discover, with banners, so people can find and join them.",
-      g1: "Screen share in a call", g2: "Group chat and members", g3: "Call beside the conversation",
-      hwTitle: "How a call actually connects.",
-      s1t: "You start the call", s1b: "Your device and theirs swap a few small connection messages through the server. That is all the server sees.",
-      s2t: "The devices connect directly", s2b: "Audio, video and screen share go straight between participants over WebRTC, encrypted by the connection itself.",
-      s3t: "Blocked network? A relay steps in", s3b: "If a firewall stops a direct link, a relay on our own server forwards the already-encrypted media. It can't listen to it.",
-      s4t: "Hang up and it's gone", s4b: "Nothing about the call media is stored. The chat only keeps a line saying a call happened and how long it lasted.",
-      sTitle: "Straight answers about your data.", sSub: "We would rather tell you exactly what is protected than promise everything. The code is public, so you can check every line.", sCta: "Read the privacy policy",
-      p1: "Calls never touch our server", p1b: "Media flows between participants. The relay only forwards encrypted packets when a network blocks a direct link.",
-      p2: "Secret chats are end-to-end encrypted", p2b: "Turn one on in any DM. Only your devices hold the keys.",
-      p3: "No phone number, no tracking", p3b: "A username is all you need. No contact upload, no ads, no analytics.",
-      p4: "Regular chats live on the server", p4b: "They are encrypted in transit and stored so they sync across your devices. Use a Secret chat when that is not enough.",
-      d1t: "Bot API", d1b: "One token and plain HTTP. Webhooks, commands and mini apps.", d1c: "Read the docs",
-      d2t: "Self-host", d2b: "App, database and cache in one compose file. Your server, your rules, under AGPL-3.0.", d2c: "View the source",
-      q1: "Is it end-to-end encrypted?", a1: "Calls go directly between participants, and Secret chats are end-to-end encrypted. Regular messages are encrypted in transit and stored on the server so they sync between your devices.",
-      q2: "What does the server know about me?", a2: "Your username, a hashed password, your regular messages and the routing details needed to deliver them. No phone number, no address book, no analytics.",
-      q3: "How big can a call get?", a3: "Calls are a peer-to-peer mesh, so everyone sends to everyone. Small groups are comfortable; very large rooms are not what it is built for.",
-      q4: "Is it free?", a4: "Yes, and open source under AGPL. No paid tier gates calls or screen share. If you would rather not use the hosted instance, run your own with the same code and clients."
+  const fit = (cv, draw) => { const o = new ResizeObserver(() => { const d = Math.min(2, devicePixelRatio), w = cv.clientWidth, H = cv.clientHeight; cv.width = w * d; cv.height = H * d; cv.getContext("2d").setTransform(d, 0, 0, d, 0, 0); draw(w, H); }); o.observe(cv); return () => o.disconnect(); };
+  const APPS = {
+    operator(el) {
+      el.innerHTML = `<div class="chat" role="log" aria-live="polite"></div><div class="chips">${T.asks.map((q) => `<button>${q}</button>`).join("")}</div><form class="ask"><input maxlength="140" autocomplete="off" aria-label="${T.say}" placeholder="${T.say}"><button aria-label="${T.send}"><span class="ic">${Play.icon("send")}</span></button></form>`;
+      const log = $(".chat", el), box = $("input", el), add = (t, me) => { const m = h(`<div class="msg${me ? " me" : ""}"></div>`); m.textContent = t; log.append(m); log.scrollTop = 1e6; sfx("message", me ? 0.12 : 0.22, me ? 1.3 : 1); }; let jobs = [], miss = 0;
+      const say = (t, then) => { const d = h('<div class="msg dots"><i></i><i></i><i></i></div>'); log.append(d); log.scrollTop = 1e6; jobs.push(setTimeout(() => { d.remove(); add(t); if (then) jobs.push(setTimeout(then, 1300)); }, 500 + Math.min(1200, t.length * 14))); };
+      const ask = (q) => { q = q.trim(); if (!q) return; add(q, 1); const hit = T.know.find(([re]) => re.test(q)); if (!hit) return say(T.miss[miss++ % T.miss.length]); const a = Array.isArray(hit[1]) ? hit[1][Math.random() * hit[1].length | 0] : hit[1]; say(a, hit[2] && (() => dialTo(hit[2]))); };
+      $("form", el).onsubmit = (e) => { e.preventDefault(); ask(box.value); box.value = ""; }; $(".chips", el).onclick = (e) => { if (e.target.matches("button")) ask(e.target.textContent); }; say(T.hello); return () => jobs.forEach(clearTimeout);
     },
-    ru: {
-      skip: "К рабочему столу", bootSkip: "нажмите любую клавишу, чтобы пропустить", calmOff: "Остановить эффекты", dockHint: "дважды щёлкните по значку Dialog, чтобы выйти", exit: "Назад на сайт", launch: "Запустить Dialog",
-      iTerm: "терминал", iFeat: "возможности", iCalls: "звонки", iPriv: "приватность", iHost: "свой сервер", iShots: "скриншоты", iFaq: "вопросы", iDl: "скачать", iBots: "bot api", iAbout: "о системе",
-      score: "Счёт", best: "Рекорд", pause: "Пауза", restart: "Заново", pressEnter: "Нажмите Enter или «Заново»", next: "Далее", lines: "Линии", level: "Уровень",
-      snHelp: "Стрелки или WASD — поворот. Ешьте красные блоки. Не врезайтесь в стены и в себя. P — пауза. На телефоне — свайп или кнопки.",
-      teHelp: "← → движение · ↑ или X поворот · Z назад · ↓ ускорить · Пробел — сбросить · P пауза",
-      aboutB: "Крошечная ненастоящая операционная система, спрятанная в Dialog. Пользы от неё никакой — в ней есть терминал, две игры и очень драматичный выход.",
-      aboutC: "Зато всё про сам Dialog — правда: звонки напрямую, секретные чаты, боты, открытый код под AGPL.",
-      f1t: "Быстрые сообщения", f1b: "Ответы, реакции, правки, GIF и файлы в личке и группах. Голосовые до 15 минут с точкой возобновления и выбором скорости.",
-      f2t: "Групповые звонки напрямую", f2b: "Заходите в комнату одним касанием. Без лобби и лимита мест. Аудио и видео идут между участниками по WebRTC.",
-      f3t: "Демонстрация экрана", f3b: "Показывайте весь экран, работайте вместе или играйте — прямо в звонке.",
-      f4t: "Секретные чаты", f4b: "Включите сквозное шифрование в любой личке. Ключи хранятся на ваших устройствах, а сервер видит только шифртекст.",
-      f5t: "Bot API", f5b: "Один токен и обычный HTTP. Команды, вебхуки и мини-приложения без очереди на проверку.",
-      f6t: "Обзор и сообщества", f6b: "Открытые каналы, группы и боты можно показать в Обзоре с баннерами, чтобы их находили и вступали.",
-      g1: "Демонстрация экрана в звонке", g2: "Групповой чат и участники", g3: "Звонок рядом с перепиской",
-      hwTitle: "Как на самом деле соединяется звонок.",
-      s1t: "Вы начинаете звонок", s1b: "Ваше устройство и устройство собеседника обмениваются через сервер несколькими короткими служебными сообщениями. Это всё, что видит сервер.",
-      s2t: "Устройства соединяются напрямую", s2b: "Аудио, видео и экран идут прямо между участниками по WebRTC и шифруются самим соединением.",
-      s3t: "Сеть блокирует? Включается ретранслятор", s3b: "Если файрвол мешает прямому соединению, ретранслятор на нашем сервере пересылает уже зашифрованный поток. Прослушать его он не может.",
-      s4t: "Положили трубку — и всё", s4b: "Ничего из звонка не сохраняется. В чате остаётся лишь строка о том, что звонок был, и сколько он длился.",
-      sTitle: "Честно о ваших данных.", sSub: "Мы лучше точно скажем, что защищено, чем пообещаем всё. Код открыт — каждую строчку можно проверить.", sCta: "Политика конфиденциальности",
-      p1: "Звонки не проходят через наш сервер", p1b: "Поток идёт между участниками. Ретранслятор лишь пересылает зашифрованные пакеты, когда сеть блокирует прямое соединение.",
-      p2: "Секретные чаты — со сквозным шифрованием", p2b: "Включите в любой личке: ключи есть только у ваших устройств.",
-      p3: "Без номера и без слежки", p3b: "Достаточно имени пользователя. Без загрузки контактов, рекламы и аналитики.",
-      p4: "Обычные чаты хранятся на сервере", p4b: "Они шифруются при передаче и хранятся, чтобы синхронизироваться между устройствами. Если этого мало — используйте секретный чат.",
-      d1t: "Bot API", d1b: "Один токен и обычный HTTP. Вебхуки, команды и мини-приложения.", d1c: "Документация",
-      d2t: "Свой сервер", d2b: "Приложение, база и кэш в одном compose-файле. Ваш сервер — ваши правила, лицензия AGPL-3.0.", d2c: "Исходный код",
-      q1: "Есть ли сквозное шифрование?", a1: "Звонки идут напрямую между участниками, а секретные чаты зашифрованы сквозным шифрованием. Обычные сообщения шифруются при передаче и хранятся на сервере, чтобы синхронизироваться между устройствами.",
-      q2: "Что сервер знает обо мне?", a2: "Имя пользователя, хэш пароля, ваши обычные сообщения и данные, нужные для их доставки. Без номера телефона, контактов и аналитики.",
-      q3: "Сколько людей может быть в звонке?", a3: "Звонки идут напрямую, поэтому каждый отправляет всем. Небольшим группам комфортно; огромные комнаты — не наш профиль.",
-      q4: "Это бесплатно?", a4: "Да, и с открытым кодом под AGPL. Платных тарифов для звонков и демонстрации экрана нет. Если не хочется использовать наш сервер — запустите свой с тем же кодом и клиентами."
-    }
-  }, (l) => { paintCalm(); document.querySelectorAll("[data-kb]").forEach((b) => b.setAttribute("aria-label", BAR[l] || BAR.en)); });
+    tones(el) {
+      const N = [987.8, 880, 784, 659.3, 587.3, 493.9, 440, 392], rows = N.length, cols = 16; el.innerHTML = `<div class="seq" role="group"></div><div class="tools"><button class="btn btn-accent" data-a="play"></button><button class="btn btn-line" data-a="mix">${T.mix}</button><button class="btn btn-line" data-a="clear">${T.clear}</button><span class="sp"><input type="range" min="70" max="190" value="118" aria-label="${T.tempo}"></span></div>`;
+      const g = $(".seq", el); g.style.gridTemplateRows = `repeat(${rows}, 1fr)`; g.innerHTML = Array.from({ length: rows * cols }, (_, i) => `<button aria-pressed="false" aria-label="${T.note} ${(i % cols) + 1}, ${rows - (i / cols | 0)}"></button>`).join(""); const c = [...g.children], set = (i, v) => c[i].setAttribute("aria-pressed", String(v)), on = (i) => c[i].getAttribute("aria-pressed") === "true";
+      [[7, 0], [4, 2], [3, 4], [1, 6], [3, 8], [4, 10], [3, 12], [5, 14], [7, 8], [5, 4], [1, 12]].forEach(([r, k]) => set(r * cols + k, true)); let step = 0, tm = 0, paint = null; const tempo = $("input", el), pb = $('[data-a="play"]', el);
+      const go = () => { for (let r = 0; r < rows; r++) { const i = r * cols + step; if (on(i)) { beep([N[r], N[r] * 2.001], 0.32, 0.045, "triangle"); c[i].classList.remove("hit"); void c[i].offsetWidth; c[i].classList.add("hit"); } } step = (step + 1) % cols; tm = setTimeout(go, 60000 / tempo.value / 2); }, play = (v) => { clearTimeout(tm); tm = 0; if (v) go(); pb.textContent = v ? T.stop : T.play; };
+      g.onpointerdown = (e) => { const i = c.indexOf(e.target); if (i < 0) return; e.preventDefault(); paint = !on(i); set(i, paint); if (paint) beep(N[i / cols | 0], 0.2, 0.06, "triangle"); g.setPointerCapture(e.pointerId); }; g.onpointermove = (e) => { if (paint === null) return; const i = c.indexOf(document.elementFromPoint(e.clientX, e.clientY)); if (i >= 0 && on(i) !== paint) set(i, paint); }; g.onpointerup = g.onpointercancel = () => (paint = null); g.onkeydown = (e) => { const i = c.indexOf(e.target), m = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -cols, ArrowDown: cols }[e.key]; if (m && c[i + m]) { e.preventDefault(); c[i + m].focus(); } if (e.key === "Enter" || e.key === " ") { e.preventDefault(); set(i, !on(i)); } };
+      $(".tools", el).onclick = (e) => { const a = e.target.dataset.a; if (a === "play") play(!tm); if (a === "clear") c.forEach((_, i) => set(i, false)); if (a === "mix") { c.forEach((_, i) => set(i, false)); for (let k = 0; k < cols; k++) if (Math.random() < (k % 4 ? 0.42 : 0.9)) set((Math.random() * rows | 0) * cols + k, true); if (!tm) play(true); } }; play(true); return () => clearTimeout(tm);
+    },
+    cord(el) {   // a phone cord that grows with every message it reaches
+      el.innerHTML = `<div class="cv"><canvas></canvas></div><div class="tools"><span>${T.keys}</span><span class="sp"></span></div>`; const wrap = $(".cv", el), cv = $("canvas", el), x = cv.getContext("2d"), info = $(".sp", el), C = 17; let R = 15, W = 0, H = 0, s, dir, nd, food, dead = true, last = 0, raf = 0, acc = 0, best = +store.get("dialos_cord") || 0, pops = [];
+      const put = () => { do food = [Math.random() * C | 0, Math.random() * R | 0]; while (s.some(([a, b]) => a === food[0] && b === food[1])); }, score = () => (info.textContent = `${T.score} ${s.length - 4} · ${T.best} ${best}`);
+      const start = () => { const m = R >> 1; s = [[5, m], [4, m], [3, m], [2, m]]; dir = [1, 0]; nd = []; dead = false; put(); score(); $(".over", wrap)?.remove(); last = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(loop); };
+      const cover = (a, b, c) => { const o = h(`<div class="over"><span>${a}</span><small>${b}</small><button class="btn btn-accent">${c}</button></div>`); $("button", o).onclick = start; wrap.append(o); $("button", o).focus({ preventScroll: true }); };
+      const move = () => { if (nd.length) dir = nd.shift(); const n = [s[0][0] + dir[0], s[0][1] + dir[1]], eat = n[0] === food[0] && n[1] === food[1]; if (n[0] < 0 || n[1] < 0 || n[0] >= C || n[1] >= R || s.slice(0, eat ? undefined : -1).some(([a, b]) => a === n[0] && b === n[1])) { dead = true; [300, 220, 150].forEach((f, i) => beep(f, 0.16, 0.08, "square", i * 0.12)); return cover(T.cut, T.cutS.replace("{n}", s.length - 4), T.again); } s.unshift(n); if (eat) { pops.push({ p: n, t: 0 }); beep([660, 990], 0.1, 0.06); if (s.length - 4 > best) store.set("dialos_cord", best = s.length - 4); put(); score(); } else s.pop(); };
+      function draw(k) { const u = Math.min(W / C, H / R), ox = (W - u * C) / 2, oy = (H - u * R) / 2, P = ([a, b]) => [ox + (a + 0.5) * u, oy + (b + 0.5) * u], ac = css("--accent"), tx = css("--on-accent"); x.clearRect(0, 0, W, H); x.fillStyle = css("--card"); x.beginPath(); x.roundRect(ox, oy, u * C, u * R, 14); x.fill(); x.fillStyle = css("--card-2"); for (let a = 0; a < C; a++) for (let b = 0; b < R; b++) if ((a + b) % 2) x.fillRect(ox + a * u + u * 0.46, oy + b * u + u * 0.46, u * 0.08, u * 0.08);
+        const pts = s.map(P); if (!dead) { const hd = P([s[0][0] + dir[0] * (k - 1), s[0][1] + dir[1] * (k - 1)]), tl = pts.at(-1), t2 = pts.at(-2); pts[0] = hd; pts[pts.length - 1] = [tl[0] + (t2[0] - tl[0]) * k, tl[1] + (t2[1] - tl[1]) * k]; } x.lineJoin = x.lineCap = "round"; x.strokeStyle = ac; x.lineWidth = u * 0.62; x.beginPath(); pts.forEach((p, i) => i ? x.lineTo(...p) : x.moveTo(...p)); x.stroke(); x.strokeStyle = tx; x.globalAlpha = 0.3; x.lineWidth = u * 0.62; x.setLineDash([u * 0.09, u * 0.26]); x.lineCap = "butt"; x.stroke(); x.setLineDash([]); x.globalAlpha = 1;
+        const [hx, hy] = pts[0]; x.fillStyle = ac; x.beginPath(); x.arc(hx, hy, u * 0.43, 0, 7); x.fill(); x.fillStyle = tx; for (const q of [-1, 0, 1]) { x.beginPath(); x.arc(hx + q * u * 0.2 * (dir[1] ? 1 : 0.9), hy, u * 0.065, 0, 7); x.fill(); }
+        const [fx, fy] = P(food), b = 1 + Math.sin(performance.now() / 220) * 0.06; x.save(); x.translate(fx, fy); x.scale(b, b); x.fillStyle = css("--text"); x.beginPath(); x.roundRect(-u * 0.36, -u * 0.32, u * 0.72, u * 0.52, u * 0.16); x.fill(); x.beginPath(); x.moveTo(-u * 0.2, u * 0.12); x.lineTo(-u * 0.24, u * 0.42); x.lineTo(u * 0.06, u * 0.18); x.fill(); x.fillStyle = css("--page"); for (const q of [-1, 0, 1]) { x.beginPath(); x.arc(q * u * 0.17, -u * 0.06, u * 0.055, 0, 7); x.fill(); } x.restore(); pops = pops.filter((q) => (q.t += 0.05) < 1); for (const q of pops) { x.strokeStyle = ac; x.globalAlpha = 1 - q.t; x.lineWidth = 2; x.beginPath(); x.arc(...P(q.p), u * (0.4 + q.t * 1.3), 0, 7); x.stroke(); x.globalAlpha = 1; } }
+      const loop = (n) => { const ms = Math.max(72, 138 - (s.length - 4) * 2.2); acc += Math.min(200, n - last); last = n; while (acc >= ms && !dead) { acc -= ms; move(); } draw(still ? 1 : Math.min(1, acc / ms)); if (!dead) raf = requestAnimationFrame(loop); };
+      const steer = (d) => { const l = nd.at(-1) || dir; if (dead || nd.length > 2 || (d[0] === -l[0] && d[1] === -l[1]) || (d[0] === l[0] && d[1] === l[1])) return; nd.push(d); }, key = (e) => { const d = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], KeyW: [0, -1], KeyS: [0, 1], KeyA: [-1, 0], KeyD: [1, 0] }[e.code]; if (d) { e.preventDefault(); steer(d); } }; addEventListener("keydown", key); let sw = null; wrap.addEventListener("pointerdown", (e) => (sw = [e.clientX, e.clientY])); wrap.addEventListener("pointermove", (e) => { if (!sw) return; const a = e.clientX - sw[0], b = e.clientY - sw[1]; if (Math.hypot(a, b) < 22) return; steer(Math.abs(a) > Math.abs(b) ? [Math.sign(a), 0] : [0, Math.sign(b)]); sw = [e.clientX, e.clientY]; }); wrap.addEventListener("pointerup", () => (sw = null));
+      const un = fit(cv, (w, q) => { W = w; H = q; if (!s) { R = clamp(Math.round(C * q / w), 11, 26); s = [[5, 6], [4, 6], [3, 6], [2, 6]]; dir = [1, 0]; food = [11, 6]; score(); cover(T.apps.cord[0], T.cordS, T.play); } draw(1); }); return () => { un(); cancelAnimationFrame(raf); removeEventListener("keydown", key); };
+    },
+    sketch(el) {   // the pen hangs on a spring, so fast strokes swing wide and thin
+      const ink = ["#00ff5a", "#ffc857", "#ff8fa3", "#79b8ff", "#b9a5ff"]; el.innerHTML = `<div class="cv"><canvas></canvas></div><div class="tools"><div class="inks">${ink.map((c, i) => `<button style="background:${c}" aria-pressed="${!i}" aria-label="${T.ink} ${i + 1}"></button>`).join("")}</div><button class="btn btn-line" data-a="undo">${T.undo}</button><button class="btn btn-line" data-a="save">${T.save}</button></div>`;
+      const cv = $("canvas", el), x = cv.getContext("2d"), list = []; let col = ink[0], cur = null, m = null, p = null, raf = 0, W = 0, H = 0; const seg = (a, b, c) => { x.strokeStyle = c; x.lineCap = "round"; x.lineWidth = b[2]; x.beginPath(); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); x.stroke(); }, all = () => { x.clearRect(0, 0, W, H); for (const l of list) for (let i = 1; i < l.p.length; i++) seg(l.p[i - 1], l.p[i], l.c); };
+      const f = () => { for (let i = 0; i < 3; i++) { p.vx = (p.vx + (m[0] - p.x) * 0.075) * 0.74; p.vy = (p.vy + (m[1] - p.y) * 0.075) * 0.74; p.x += p.vx; p.y += p.vy; const w = clamp(17 - Math.hypot(p.vx, p.vy) * 1.5, 2.5, 17), l = cur.p.at(-1); p.w += (w - p.w) * 0.16; const n = [p.x, p.y, p.w]; cur.p.push(n); seg(l, n, cur.c); } raf = m.up && Math.hypot(p.vx, p.vy) < 0.25 ? 0 : requestAnimationFrame(f); if (!raf) cur = null; };
+      cv.onpointerdown = (e) => { cv.setPointerCapture(e.pointerId); cancelAnimationFrame(raf); m = [e.offsetX, e.offsetY]; p = { x: m[0], y: m[1], vx: 0, vy: 0, w: 9 }; cur = { c: col, p: [[m[0], m[1], 9]] }; list.push(cur); raf = requestAnimationFrame(f); }; cv.onpointermove = (e) => { if (m && !m.up) m = [e.offsetX, e.offsetY]; }; cv.onpointerup = cv.onpointercancel = () => { if (m) m.up = true; };
+      $(".inks", el).onclick = (e) => { const b = e.target.closest("button"); if (b) { col = b.style.background; $$(".inks button", el).forEach((q) => q.setAttribute("aria-pressed", String(q === b))); } }; $(".tools", el).addEventListener("click", (e) => { const a = e.target.dataset.a; if (a === "undo") { cancelAnimationFrame(raf); cur = null; list.pop(); all(); } if (a === "save") { const o = document.createElement("canvas"); o.width = cv.width; o.height = cv.height; const q = o.getContext("2d"); q.fillStyle = css("--page"); q.fillRect(0, 0, o.width, o.height); q.drawImage(cv, 0, 0); const l = document.createElement("a"); l.download = "dial-os.png"; l.href = o.toDataURL(); l.click(); } });
+      const un = fit(cv, (w, q) => { W = w; H = q; all(); }); return () => { un(); cancelAnimationFrame(raf); };
+    },
+    then(el) { el.innerHTML = `<div class="cmp"><img src="/src/site/call-left.webp" alt="${T.now}"><div class="cmp-top"><img src="/src/landing/shot-call.webp" alt="${T.old}"></div><svg><path class="cmp-line"/></svg><div class="cmp-knob" aria-label="${T.apps.then[0]}"></div></div><div class="cmp-cap"><span>${T.old}</span><span>${T.now}</span></div>`; Play.compare($(".cmp", el), 0.5); },
+    clock(el) {
+      el.innerHTML = `<div class="clock"><div class="t"></div><p></p><button class="btn btn-line">${T.speak}</button></div>`; const t = $(".t", el), p2 = (n) => String(n).padStart(2, "0"), now = () => { const d = new Date(); Play.roll(t, `${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`); $("p", el).textContent = d.toLocaleDateString(lang, { weekday: "long", day: "numeric", month: "long" }); if (d.getSeconds() % 10 === 0) beep(1000, 0.35, 0.05); else tick(d.getSeconds() % 2 ? 1100 : 900, 0.02, 0.02); }; now(); const i = setInterval(now, 1000);
+      const speak = $("button", el); if (!window.speechSynthesis) speak.remove(); speak.onclick = () => { const d = new Date(), u = new SpeechSynthesisUtterance(T.atTone.replace("{t}", d.toLocaleTimeString(lang, { hour: "numeric", minute: "2-digit" }))); u.lang = lang; speechSynthesis.cancel(); speechSynthesis.speak(u); }; return () => { clearInterval(i); window.speechSynthesis?.cancel(); };
+    },
+    buddy(el) {   // pick them up, throw them, let them land
+      el.innerHTML = `<div class="room"><button type="button" aria-label="${T.apps.buddy[0]}"></button></div><div class="tools"><span>${T.throwS}</span></div>`; const room = $(".room", el), b = Play.buddy($("button", el)), s = { x: 60, y: -100, vx: 160, vy: 0, a: 0, w: 0, sq: 0 }; let g = null, raf = 0, last = 0, hits = 0, say = null, sayT = 0; const S = () => b.offsetWidth;
+      const talk = (t) => { say?.remove(); say = h(`<div class="say">${t}</div>`); room.append(say); clearTimeout(sayT); sayT = setTimeout(() => { say?.remove(); say = null; }, 1700); };
+      const f = (n) => { const dt = Math.min(0.03, (n - last) / 1000); last = n; const z = S(), W = room.clientWidth - z, F = room.clientHeight * 0.93 - z; if (!g) { s.vy += 2100 * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.a += s.w * dt; const bump = (v) => { if (Math.abs(v) > 260) { tick(130 + Math.abs(v) / 9, 0.12, 0.09); s.sq = Math.min(0.32, Math.abs(v) / 4200); if (Math.abs(v) > 900) { hits++; talk(T.ouch[hits % T.ouch.length]); } } }; if (s.x < 0) { bump(s.vx); s.x = 0; s.vx *= -0.7; } if (s.x > W) { bump(s.vx); s.x = W; s.vx *= -0.7; } if (s.y < 0 && s.vy < 0 && s.in) { bump(s.vy); s.y = 0; s.vy *= -0.6; } if (s.y > 0) s.in = true; if (s.y > F) { bump(s.vy); s.y = F; s.vy *= Math.abs(s.vy) < 130 ? 0 : -0.52; s.vx *= 0.9; s.w = s.vx * 0.3; } if (s.y >= F - 1) { s.a += (Math.round(s.a / 360) * 360 - s.a) * Math.min(1, dt * 9); s.w *= 0.86; } } s.sq *= Math.exp(-9 * dt); b.style.transform = `translate(${s.x}px, ${s.y}px) rotate(${s.a}deg) scale(${1 + s.sq}, ${1 - s.sq})`; if (say) say.style.transform = `translate(${clamp(s.x + z * 0.7, 6, room.clientWidth - say.offsetWidth - 6)}px, ${Math.max(6, s.y - 30)}px)`; raf = requestAnimationFrame(f); }; last = performance.now(); raf = requestAnimationFrame(f);
+      b.onpointerdown = (e) => { b.setPointerCapture(e.pointerId); g = { dx: e.clientX - s.x, dy: e.clientY - s.y, x: e.clientX, y: e.clientY, t: performance.now(), far: 0 }; s.vx = s.vy = 0; }; b.onpointermove = (e) => { if (!g) return; const n = performance.now(), d = Math.max(8, n - g.t) / 1000; s.vx = s.vx * 0.6 + (e.clientX - g.x) / d * 0.4; s.vy = s.vy * 0.6 + (e.clientY - g.y) / d * 0.4; g.far += Math.abs(e.clientX - g.x) + Math.abs(e.clientY - g.y); g.x = e.clientX; g.y = e.clientY; g.t = n; s.x = clamp(e.clientX - g.dx, 0, room.clientWidth - S()); s.y = clamp(e.clientY - g.dy, -S(), room.clientHeight - S()); s.a = clamp(s.vx / 45, -28, 28); }; b.onpointerup = b.onpointercancel = () => { if (!g) return; if (g.far < 8) { s.vy = -820; talk(T.poke[Math.random() * T.poke.length | 0]); } else { s.vx = clamp(s.vx, -2200, 2200); s.vy = clamp(s.vy, -2200, 2200); s.w = s.vx * 0.35; } g = null; };
+      b.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { s.vy = -820; talk(T.poke[Math.random() * T.poke.length | 0]); } }; setTimeout(() => talk(T.hey), 900); return () => { cancelAnimationFrame(raf); clearTimeout(sayT); };
+    },
+    y2003(el) { Play.setTheme("aero"); [659, 988, 784, 1318].forEach((f, i) => beep(f, 0.4, 0.05, "triangle", i * 0.16)); el.innerHTML = `<div class="egg"><div class="big">2003</div><p>${T.y2003}</p></div>`; },
+    nobody(el) { el.innerHTML = `<div class="egg"><div class="big">404</div><p>${T.nobody}</p></div>`; },
+    lazy(el) { el.innerHTML = `<div class="egg"><div class="big">1234</div><p>${T.lazy}</p></div>`; },
+    answer(el) { el.innerHTML = `<div class="egg"><img class="spin" src="/src/landing/boot.webp" alt="" width="300" height="300"><p>${T.answer}</p></div>`; },
+    rain(el) { el.innerHTML = '<div class="cv"><canvas></canvas></div>'; const cv = $("canvas", el), x = cv.getContext("2d"), ch = "0123456789DIALOG*#"; let W = 0, H = 0, d = [], t = 0; const un = fit(cv, (w, q) => { W = w; H = q; d = Array.from({ length: Math.ceil(w / 15) }, () => Math.random() * -40); x.fillStyle = "#000"; x.fillRect(0, 0, W, H); }); const i = setInterval(() => { x.fillStyle = "rgba(0,0,0,.09)"; x.fillRect(0, 0, W, H); x.font = "500 15px Geist Mono, monospace"; d.forEach((y, k) => { x.fillStyle = Math.random() < 0.05 ? "#eafff2" : "#00ff5a"; x.fillText(ch[Math.random() * ch.length | 0], k * 15, y * 17); d[k] = y * 17 > H && Math.random() > 0.96 ? 0 : y + 1; }); if (++t % 9 === 0) beep(300 + Math.random() * 900, 0.05, 0.015, "square"); }, still ? 400 : 55); return () => { un(); clearInterval(i); }; }
+  };
+
+  // ── Bar
+  const sw = { matrix: "#00ff5a", mono: "#f4f4f5", flashbang: "#16a34a", aero: "#245edb" }; $("#sws").innerHTML = Play.THEMES.map((k) => `<button data-k="${k}" style="background:${sw[k]}" aria-label="${k === "aero" ? "Dialog 2003" : k}"></button>`).join(""); $("#sws").onclick = (e) => { if (e.target.dataset.k) Play.setTheme(e.target.dataset.k); }; Play.onTheme((k) => $$("#sws button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.k === k))));
+  const mute = $("#mute"), mic = () => { mute.innerHTML = `<span class="ic">${Play.icon(Play.mute ? "volumeMute" : "volume")}</span>`; mute.setAttribute("aria-label", Play.mute ? T.soundOn : T.soundOff); }; mute.onclick = () => { Play.setMute(!Play.mute); mic(); };
+
+  DialogI18n.init({
+    en: { hint: "Pull a hole round to the metal stop and let go", call: "Call", random: "Surprise me", hang: "Hang up", calling: "Calling", wrong: "Nobody has this number. Hang up and try the phone book, or keep guessing. Some numbers aren't in it.", book: "Phone book", bookS: "Dial a number, type it, or pick a name and watch.", found: "Secret numbers found: {n} of {m}", soundOn: "Turn sound on", soundOff: "Turn sound off",
+      apps: { operator: ["Operator", "Answers questions, puts you through"], tones: ["Tones", "Make a ringtone, sixteen steps long"], cord: ["Cord", "It's snake, with a phone cord"], sketch: ["Sketch", "A pen on a spring"], then: ["Then and now", "Dialog before and after"], clock: ["Speaking clock", "At the tone, the time will be"], buddy: ["Buddy", "Lives here. Likes flying"] },
+      say: "Say something", send: "Send", hello: "Operator. Who are you looking for?", asks: ["Who are you?", "Is Dialog free?", "Tell me a joke", "Any secret numbers?"], miss: ["I only have seven lines and none of them knows that.", "Try asking about calls, secrets, prices or games.", "Hm. The person who knew that hung up."],
+      know: [[/snake|cord|game|play/i, "Putting you through to Cord.", "12"], [/draw|sketch|paint/i, "Sketch is on 13. One moment.", "13"], [/music|tone|song|ring/i, "Connecting you to Tones.", "11"], [/time|clock/i, "The clock will tell you itself.", "15"], [/buddy|friend|lonely/i, "Buddy is home. Buddy is always home.", "16"], [/old|before|history|then/i, "Sending you back a few months.", "14"], [/secret|hidden|egg|numbers/i, ["Think of the year with the blue taskbar.", "The page that's never there has a phone too.", "Two fat ladies. It's a bingo thing.", "Somebody asked for the answer to everything. It's two digits.", "What would the laziest password be?"]], [/who|your name|human|robot/i, "I'm a few lines of JavaScript with a headset."], [/free|cost|price|pay|money/i, "Dialog is free. So is this call."], [/joke|funny/i, ["A cable walks into a bar. The barman says: no loose ends in here.", "I'd tell you a joke about UDP, but you might not get it.", "Why did the phone wear glasses? It lost its contacts."]], [/encrypt|safe|private|privacy|spy/i, "Secret chats are end-to-end encrypted, and calls go straight between the people in them."], [/download|install|app\b/i, "dialogmsg.xyz/download. You can throw things there."], [/hi|hello|hey|hola/i, ["Hello. Nice dial you have there.", "Hello, hello."]], [/bye|hang/i, "Pleasure. The red button is yours."], [/thank/i, "Any time."], [/love/i, "The line is getting warm."]],
+      mix: "Shuffle", clear: "Clear", play: "Play", stop: "Stop", note: "Step", tempo: "Speed", keys: "Arrow keys, or swipe", score: "Messages", best: "best", cut: "Cut off", cutS: "{n} messages delivered.", cordS: "Reach the messages. Don't tangle yourself up.", again: "Call again", undo: "Undo", save: "Save picture", ink: "Colour", old: "Dialog this summer", now: "Dialog now", speak: "Say it out loud", atTone: "At the tone, the time will be {t}.", throwS: "Pick Buddy up and throw.", hey: "Hey!", ouch: ["Again!", "Wheee", "I'm fine", "Ow", "Higher!"], poke: ["Hi!", "That tickles", "Yes?", "Boing"],
+      y2003: "You've reached the year 2003. The whole site put its old clothes on. The app has them too, under Dialog 2003.", nobody: "You called the page that doesn't exist, and it picked up. It would like you to know it was fine on its own.", lazy: "Really? Please don't use that as your password. Dialog has two-step sign-in, by the way.", answer: "The answer. We're still working on the question." },
+    ru: { hint: "Потяните отверстие до упора и отпустите", call: "Позвонить", random: "Удивите меня", hang: "Повесить трубку", calling: "Звоним", wrong: "Такого номера ни у кого нет. Повесьте трубку и загляните в книгу или гадайте дальше. Не все номера в ней записаны.", book: "Телефонная книга", bookS: "Наберите номер, введите его с клавиатуры или выберите имя и смотрите.", found: "Найдено секретных номеров: {n} из {m}", soundOn: "Включить звук", soundOff: "Выключить звук",
+      apps: { operator: ["Оператор", "Отвечает и соединяет"], tones: ["Мелодии", "Соберите рингтон из шестнадцати шагов"], cord: ["Провод", "Змейка, только телефонный провод"], sketch: ["Рисунок", "Ручка на пружине"], then: ["Было и стало", "Dialog раньше и сейчас"], clock: ["Говорящие часы", "Точное время"], buddy: ["Бадди", "Живёт здесь. Любит летать"] },
+      say: "Скажите что-нибудь", send: "Отправить", hello: "Оператор. Кого вам?", asks: ["Кто вы?", "Dialog бесплатный?", "Расскажите шутку", "Есть секретные номера?"], miss: ["У меня семь линий, и ни одна этого не знает.", "Спросите про звонки, секреты, цену или игры.", "Хм. Тот, кто это знал, повесил трубку."],
+      know: [[/змей|провод|игр/i, "Соединяю с «Проводом».", "12"], [/рис/i, "«Рисунок» на номере 13. Минуту.", "13"], [/музык|мелод|песн/i, "Соединяю с «Мелодиями».", "11"], [/врем|час/i, "Часы сами вам скажут.", "15"], [/бадди|друг|скуч/i, "Бадди дома. Бадди всегда дома.", "16"], [/стар|раньше|истори/i, "Отправляю вас на несколько месяцев назад.", "14"], [/секрет|тайн|номер|пасхал/i, ["Вспомните год с синей панелью задач.", "У страницы, которой нет, тоже есть телефон.", "Две восьмёрки рядом. Просто красиво.", "Кто-то спрашивал ответ на всё. Там две цифры.", "Какой пароль самый ленивый?"]], [/кто|зовут|робот|человек/i, "Я несколько строчек JavaScript с гарнитурой."], [/беспл|цен|стоит|деньг/i, "Dialog бесплатный. Этот звонок тоже."], [/шут|анекдот|смеш/i, ["Рассказал бы шутку про UDP, но она может до вас не дойти.", "Почему телефон надел очки? Потерял контакты.", "Заходит кабель в бар. Бармен: только без обрывов."]], [/шифр|безопас|приват/i, "Секретные чаты зашифрованы от устройства до устройства, а звонки идут прямо между людьми."], [/скач|устан|прилож/i, "dialogmsg.xyz/download. Там можно бросаться логотипом."], [/прив|здрав|алло|добр/i, ["Здравствуйте. Хороший у вас диск.", "Алло, алло."]], [/пока|свид/i, "Приятно было. Красная кнопка ваша."], [/спасиб/i, "Всегда пожалуйста."], [/любл/i, "Линия нагревается."]],
+      mix: "Перемешать", clear: "Очистить", play: "Играть", stop: "Стоп", note: "Шаг", tempo: "Скорость", keys: "Стрелки или свайп", score: "Сообщений:", best: "рекорд", cut: "Обрыв", cutS: "Доставлено сообщений: {n}.", cordS: "Доберитесь до сообщений и не запутайтесь.", again: "Перезвонить", undo: "Отменить", save: "Сохранить", ink: "Цвет", old: "Dialog этим летом", now: "Dialog сейчас", speak: "Сказать вслух", atTone: "Точное время: {t}.", throwS: "Поднимите Бадди и бросьте.", hey: "Привет!", ouch: ["Ещё!", "Уииии", "Я в порядке", "Ай", "Выше!"], poke: ["Привет!", "Щекотно", "Да?", "Прыг"],
+      y2003: "Вы дозвонились в 2003 год. Весь сайт надел старую одежду. В приложении она тоже есть, тема называется Dialog 2003.", nobody: "Вы позвонили странице, которой нет, и она взяла трубку. Просит передать, что ей и одной было хорошо.", lazy: "Серьёзно? Не ставьте это паролем. Кстати, в Dialog есть вход в два шага.", answer: "Это ответ. Над вопросом мы ещё работаем." }
+  }, (l, d) => { lang = l; T = d; mic(); if (state !== "idle") hang(); else { shown(); book(); } $("#hub").setAttribute("aria-label", d.random); });
+  if (!still) { busy = true; setTurn(330); wheel.style.opacity = 0; wheel.animate([{ opacity: 0 }, { opacity: 1 }], 500); wheel.style.opacity = 1; setTimeout(() => run(0, 420, null, () => { busy = false; next(); }), 250); }
 })();
 </script>
 </body>

@@ -1,74 +1,53 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Reset password · Dialog</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>New password | Dialog</title>
+  <meta name="robots" content="noindex" />
+  <meta name="referrer" content="no-referrer" />
+  <meta name="theme-color" content="#060a08" />
+  <link rel="icon" href="/src/lil_dialog.webp" />
+  <script>try{document.documentElement.dataset.theme=localStorage.dialog_site_theme||"matrix"}catch{}</script>
+  <link rel="stylesheet" href="/css/site.css" />
   <style>
-    :root { color-scheme: dark; }
-    * { box-sizing: border-box; }
-    body { margin: 0; min-height: 100vh; display: grid; place-items: center;
-      background: #050b06; color: #d6e6dc;
-      font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
-    .card { width: min(92vw, 400px); background: #0b140d; border: 1px solid #1c3324;
-      border-radius: 16px; padding: 28px 26px; }
-    .brand { color: #2ec96b; font-weight: 800; font-size: 20px; letter-spacing: .5px; }
-    h1 { font-size: 19px; margin: 14px 0 4px; color: #fff; }
-    p { color: #a9c2b3; font-size: 13.5px; line-height: 1.5; margin: 0 0 18px; }
-    label { display: block; font-size: 12px; color: #8fb3a0; margin: 12px 0 6px; }
-    input { width: 100%; padding: 12px 14px; font-size: 15px; color: #eafff1;
-      background: #06110a; border: 1px solid #1c3324; border-radius: 10px; outline: none; }
-    input:focus { border-color: #2ec96b; }
-    button { width: 100%; margin-top: 18px; padding: 12px; font-size: 15px; font-weight: 700;
-      color: #04180c; background: #2ec96b; border: none; border-radius: 10px; cursor: pointer; }
-    button:disabled { opacity: .6; cursor: default; }
-    .msg { margin-top: 14px; font-size: 13px; min-height: 18px; }
-    .msg.err { color: #ff6b6b; } .msg.ok { color: #2ec96b; }
-    a.open { display: inline-block; margin-top: 16px; color: #2ec96b; font-weight: 700; text-decoration: none; }
+    body { min-height: 100dvh; display: grid; grid-template-rows: auto 1fr; } .top { display: flex; align-items: center; justify-content: space-between; padding: 14px clamp(20px, 3vw, 40px); } .top img { height: 52px; width: auto; }
+    main { display: grid; justify-items: center; align-content: center; padding: 10px 20px 9vh; } .buddy { width: 140px; } .buddy i { transition: transform .16s var(--out); } .buddy.shy i { transform: scaleY(.12) !important; width: 9%; margin-left: -4.5%; }
+    .box { width: min(420px, 100%); } h1 { font: 600 clamp(30px, 5vw, 42px)/1.08 var(--sans); letter-spacing: -.035em; text-align: center; margin-bottom: 26px; } label { display: block; margin: 16px 0 7px; font-weight: 500; }
+    input { width: 100%; min-height: 52px; padding: 0 18px; font: 400 17px var(--sans); color: var(--text); background: var(--card); border: 1px solid var(--line-2); border-radius: var(--r-s); } .help { margin-top: 7px; font-size: 14.5px; color: var(--muted); } form .btn { width: 100%; margin-top: 24px; } .btn:disabled { opacity: .55; }
+    .msg { margin-top: 16px; min-height: 26px; } .msg.err { color: #ff8589; } html[data-theme="flashbang"] .msg.err, html[data-theme="aero"] .msg.err { color: #b3261e; } .done { text-align: center; } .done p { color: var(--muted); margin-bottom: 26px; }
   </style>
 </head>
 <body>
-  <div class="card">
-    <div class="brand">Dialog</div>
-    <h1>Reset your password</h1>
-    <p>Choose a new password for your account.</p>
-    <form id="form">
-      <label for="pw">New password</label>
-      <input id="pw" type="password" autocomplete="new-password" minlength="6" required />
-      <label for="pw2">Confirm password</label>
-      <input id="pw2" type="password" autocomplete="new-password" minlength="6" required />
-      <button id="btn" type="submit">Reset password</button>
-    </form>
-    <div id="msg" class="msg"></div>
-  </div>
+  <header class="top"><a href="/"><img src="/src/landing/logo.webp" alt="Dialog" width="120" height="52" /></a><span class="lang-pick" id="langPick"></span></header>
+  <main>
+    <button type="button" id="buddy" aria-hidden="true" tabindex="-1"></button>
+    <div class="box">
+      <form id="form"><h1 data-t="h">Choose a new password</h1>
+        <label for="pw" data-t="l1">New password</label><input id="pw" type="password" autocomplete="new-password" minlength="6" required aria-describedby="help" /><p class="help" id="help" data-t="help">At least 6 characters.</p>
+        <label for="pw2" data-t="l2">The same again</label><input id="pw2" type="password" autocomplete="new-password" minlength="6" required />
+        <button class="btn btn-accent" id="btn" data-t="btn">Save password</button><div class="msg" id="msg" role="alert"></div>
+      </form>
+      <div class="done hidden" id="done"><h1 id="dH"></h1><p id="dP"></p><a class="btn btn-accent" href="/login" data-t="open">Open Dialog</a></div>
+    </div>
+  </main>
+  <script src="/js/icons.js"></script><script src="/js/site-i18n.js"></script><script src="/js/site-play.js"></script>
   <script>
-    var token = new URLSearchParams(location.search).get("token") || "";
-    var form = document.getElementById("form"), msg = document.getElementById("msg"), btn = document.getElementById("btn");
-    if (!token) { form.style.display = "none"; msg.className = "msg err"; msg.textContent = "Invalid or missing reset link."; }
-    form.addEventListener("submit", function (e) {
-      e.preventDefault();
-      msg.textContent = ""; msg.className = "msg";
-      var pw = document.getElementById("pw").value, pw2 = document.getElementById("pw2").value;
-      if (pw.length < 6) { msg.className = "msg err"; msg.textContent = "Password must be at least 6 characters."; return; }
-      if (pw !== pw2) { msg.className = "msg err"; msg.textContent = "Passwords don't match."; return; }
-      btn.disabled = true;
-      fetch("/api/reset", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: token, password: pw }) })
-        .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
-        .then(function (res) {
-          if (!res.ok) {
-            btn.disabled = false; msg.className = "msg err";
-            // The server answers with codes; this standalone page carries its own
-            // tiny map rather than pulling in the whole app dictionary.
-            var CODES = { reset_link_invalid: "This link is invalid or has expired." };
-            msg.textContent = CODES[res.d && res.d.error] || (res.d && res.d.error) || "Reset failed.";
-            return;
-          }
-          form.style.display = "none";
-          msg.className = "msg ok";
-          msg.innerHTML = "Password updated. You can sign in now.<br><a class='open' href='/login'>Open Dialog</a>";
-        })
-        .catch(function () { btn.disabled = false; msg.className = "msg err"; msg.textContent = "Network error — try again."; });
-    });
+    (() => {
+      const { $, $$ } = Play, buddy = Play.buddy($("#buddy")), token = new URLSearchParams(location.search).get("token") || ""; let T = {}, end = "", err = "";
+      $$("input").forEach((i) => { i.onfocus = () => buddy.classList.add("shy"); i.onblur = () => buddy.classList.remove("shy"); });   // Buddy doesn't look
+      const draw = () => { $("#msg").textContent = err ? T[err] : ""; $("#msg").classList.toggle("err", !!err); if (end) { $("#form").classList.add("hidden"); $("#done").classList.remove("hidden"); $("#dH").textContent = T[end + "H"]; $("#dP").textContent = T[end + "P"]; } };
+      if (!token) end = "bad";
+      $("#form").onsubmit = async (e) => {
+        e.preventDefault(); const pw = $("#pw").value; err = pw.length < 6 ? "short" : pw !== $("#pw2").value ? "differ" : ""; draw(); if (err) return; $("#btn").disabled = true;
+        try { const r = await fetch("/api/reset", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, password: pw }) }), d = await r.json().catch(() => ({})); if (r.ok) { end = "ok"; buddy.classList.add("hop"); } else if (d.error === "reset_link_invalid") end = "bad"; else err = "fail"; } catch { err = "net"; }
+        $("#btn").disabled = false; draw();
+      };
+      DialogI18n.init({
+        en: { h: "Choose a new password", l1: "New password", help: "At least 6 characters.", l2: "The same again", btn: "Save password", open: "Open Dialog", okH: "Password saved", okP: "You can sign in with it now.", badH: "This link has run out", badP: "Reset links work once and only for a while. Ask for a new one on the sign-in page.", short: "Use at least 6 characters.", differ: "The two passwords are different.", fail: "That didn't work. Try again in a moment.", net: "No connection. Try again." },
+        ru: { h: "Придумайте новый пароль", l1: "Новый пароль", help: "Не меньше 6 символов.", l2: "Ещё раз", btn: "Сохранить пароль", open: "Открыть Dialog", okH: "Пароль сохранён", okP: "Теперь можно войти с ним.", badH: "Ссылка больше не работает", badP: "Она действует один раз и недолго. Запросите новую на странице входа.", short: "Нужно не меньше 6 символов.", differ: "Пароли не совпадают.", fail: "Не получилось. Попробуйте чуть позже.", net: "Нет соединения. Попробуйте ещё раз." }
+      }, (_l, t) => { T = t; draw(); });
+    })();
   </script>
 </body>
 </html>

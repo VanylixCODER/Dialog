@@ -2,671 +2,277 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Dialog — talk freely, nobody in between</title>
-<meta name="description" content="Chat, peer-to-peer group calls and screen sharing for communities that would rather run the thing themselves. Browser, desktop and Android. Open source under AGPL." />
-<meta name="theme-color" content="#00ff5a" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Dialog: chat, calls and screen sharing with nobody in between</title>
+<meta name="description" content="Free, open source messenger. Chats, group calls and shared screens that go straight between you and your friends. No phone number. Browser, Windows, macOS, Linux and Android." />
+<meta name="theme-color" content="#060a08" />
 <link rel="icon" href="/src/lil_dialog.webp" />
+<link rel="canonical" href="https://dialogmsg.xyz/" />
 <meta property="og:title" content="Dialog" />
-<meta property="og:description" content="Chat, peer-to-peer group calls and screen sharing. Browser, desktop and Android. Self-hostable, AGPL." />
-<meta property="og:image" content="/src/landing/shot-call.webp" />
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<meta property="og:description" content="Chats, calls and shared screens that go straight between you and your friends. Free and open source." />
+<meta property="og:image" content="https://dialogmsg.xyz/src/site/og.jpg" />
+<meta name="twitter:card" content="summary_large_image" />
+<script>try{document.documentElement.dataset.theme=localStorage.dialog_site_theme||"matrix"}catch{}</script>
+<link rel="preload" href="/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="stylesheet" href="/css/site.css" />
 <style>
-  /* Grid children default to min-width:auto — without this a wide <pre> or the
-     comparison table pushes the whole page sideways instead of scrolling. */
-  .hero-grid > *, .gal > *, .feat > *, .two > *, .road > * { min-width: 0; }
+  /* Hero: the ball flies over this whole block and lands on the window's top edge */
+  .arena { position: relative; }
+  .hero { display: grid; grid-template-columns: 1.15fr .85fr; align-items: center; gap: 24px; min-height: min(600px, calc(100dvh - 200px)); padding: 34px 0 40px; }
+  .hero h1 { font: 700 clamp(46px, 6.7vw, 98px)/.95 var(--sans); letter-spacing: -.055em; } .hero h1 span { display: inline-block; will-change: transform; }
+  .hero h1 .hot { color: var(--accent-text); } .hero .lede { margin-top: 26px; max-width: 41ch; font-size: clamp(17px, 1.5vw, 20px); line-height: 1.5; color: var(--muted); }
+  .sling-home { position: relative; align-self: stretch; min-height: 330px; }
+  .hero .btn { min-height: 54px; font-size: 17px; }
 
-  /* ---- Hero ------------------------------------------------------------ */
-  .hero {
-    position: relative; padding: 90px 0 0; overflow: hidden;
-    background-image: linear-gradient(#151b17 1px, transparent 1px),
-                      linear-gradient(90deg, #151b17 1px, transparent 1px);
-    background-size: 56px 56px; background-position: center top;
-  }
-  .hero::before {
-    content: ""; position: absolute; inset: 0; pointer-events: none;
-    background: radial-gradient(120% 70% at 18% 0%, rgba(0, 255, 90, .10), transparent 60%);
-  }
-  .hero .wrap { position: relative; }
-  .hero-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 300px); gap: 32px; align-items: center; }
-  .hero h1 { margin: 22px 0 0; font: 600 clamp(38px, 5.4vw, 68px)/1.02 Inter, sans-serif; letter-spacing: -.035em; }
-  .hero h1 .lit {
-    color: var(--green); text-decoration: underline; text-underline-offset: 6px;
-    text-shadow: 0 0 32px rgba(0, 255, 90, .45);
-  }
-  .hero-sub { margin: 20px 0 0; max-width: 56ch; font-size: 17px; line-height: 1.6; color: var(--muted); }
-  .hero-cta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 30px; }
-  .hero-note { font: 400 11px/1.4 var(--mono); color: var(--dim); margin-left: 6px; }
-  .hero-boot { width: 300px; display: block; margin-left: auto; animation: dgDrift 7s ease-in-out infinite; }
+  /* The product */
+  .win-stage { perspective: 1600px; } .win { position: relative; overflow: hidden; border: 1px solid var(--line-2); border-radius: calc(var(--r) + 4px); background: var(--card); box-shadow: 0 -30px 120px -30px var(--glow), 0 50px 90px -50px #0008; }
+  .win img { width: 100%; aspect-ratio: 16/10; object-fit: cover; }
+  .dress { display: flex; align-items: center; justify-content: center; gap: 26px; margin-top: 34px; flex-wrap: wrap; }
+  .dress p { font-size: 17px; color: var(--muted); }
+  .dock { display: flex; align-items: flex-end; gap: 10px; height: 66px; } .dock button { --k: 1; width: calc(50px * var(--k)); height: calc(50px * var(--k)); border-radius: calc(var(--r-s) + 3px); overflow: hidden; border: 1px solid var(--line-2); display: grid; grid-template-columns: 1fr 1fr; transition: width .12s, height .12s, outline-color .2s; outline: 2px solid transparent; outline-offset: 3px; }
+  .dock button i:first-child { grid-row: span 2; } .dock button[aria-pressed="true"] { outline-color: var(--accent-text); }
 
-  .stats { display: flex; flex-wrap: wrap; gap: 34px; margin-top: 44px; padding-top: 20px; border-top: 1px solid var(--line-2); }
-  .stats b { display: block; font: 500 22px/1 Inter, sans-serif; }
-  .stats span { display: block; margin-top: 5px; font: 400 11px/1.4 var(--mono); letter-spacing: .06em; color: var(--dim); }
+  /* Calls */
+  .place { display: grid; grid-template-columns: minmax(0, 1fr); gap: 26px; margin-top: 44px; }
+  .screen { position: relative; border: 1px solid var(--line-2); border-radius: calc(var(--r) + 4px); overflow: hidden; background: #000604; aspect-ratio: 16/10; touch-action: pan-y; }
+  .screen > img { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .35s; } .screen > img.on { opacity: 1; }
+  .screen .popw { inset: auto auto 7% 45%; width: 47%; height: auto; border-radius: 12px; box-shadow: 0 30px 80px #000c, 0 0 0 1px #2f4437; transform: translateY(20px) scale(.94); transition: opacity .35s, transform .6s var(--spring); } .screen .popw.on { transform: none; }
+  .zone { position: absolute; border: 2px dashed transparent; border-radius: 14px; background: transparent; transition: background-color .15s, border-color .15s; pointer-events: none; }
+  .zone[data-z="left"] { inset: 2% auto 2% 27%; width: 25%; } .zone[data-z="right"] { inset: 2% 1.5% 2% auto; width: 23%; } .zone[data-z="top"] { inset: 2% 24.5% auto 53%; height: 40%; } .zone[data-z="window"] { inset: auto 24.5% 2% 53%; height: 52%; }
+  .screen.drag .zone { border-color: #3df58a66; } .screen .zone.over { background: #00ff5a2e; border-color: #00ff5a; }
+  .chip { position: absolute; left: 0; top: 0; z-index: 2; display: flex; align-items: center; gap: 11px; padding: 9px 17px 9px 9px; border-radius: 99px; background: #0a2415; color: #ecf4ef; border: 1px solid #2c7d4c; box-shadow: 0 12px 34px #000a; font-weight: 600; font-size: 15px; cursor: grab; touch-action: none; transition: transform .55s var(--spring); user-select: none; } .chip.held { cursor: grabbing; transition: none; }
+  .chip img { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; pointer-events: none; } .chip .bars { display: flex; gap: 2.5px; align-items: center; height: 18px; } .chip .bars i { width: 3px; height: 100%; border-radius: 3px; background: #00ff5a; animation: bar 1s ease-in-out infinite alternate; } .chip .bars i:nth-child(2) { animation-delay: -.4s; } .chip .bars i:nth-child(3) { animation-delay: -.75s; } @keyframes bar { from { transform: scaleY(.25); } to { transform: scaleY(1); } }
+  .seg { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 5px; border-radius: calc(var(--r) + 6px); background: var(--card-2); } .seg button { min-height: 42px; padding: 0 20px; border-radius: var(--pill); font-weight: 500; color: var(--muted); transition: background-color .2s, color .2s; } .seg button:hover { color: var(--text); } .seg button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+  .place-foot { display: flex; align-items: center; justify-content: space-between; gap: 18px 40px; flex-wrap: wrap; } .place-foot p { max-width: 50ch; color: var(--muted); }
 
-  .live { display: flex; align-items: center; gap: 6px; margin-top: 26px; height: 24px; }
-  .live b { font: 400 10px/1 var(--mono); letter-spacing: .14em; color: var(--dim); margin-right: 6px; }
-  .live i { width: 3px; height: 100%; background: var(--green); border-radius: 2px; animation: dgWave 1.1s ease-in-out infinite; }
-  .live i:nth-of-type(2) { animation-delay: .15s } .live i:nth-of-type(3) { animation-delay: .3s }
-  .live i:nth-of-type(4) { animation-delay: .45s } .live i:nth-of-type(5) { animation-delay: .6s }
+  /* Shared sound */
+  .desk { display: grid; grid-template-columns: 1fr auto 1fr; align-items: stretch; margin-top: 44px; }
+  .src { display: grid; gap: 12px; } .src button, .hear { border: 1px solid var(--line); border-radius: var(--r); background: var(--card); }
+  .src button { display: grid; grid-template-columns: 26px 1fr minmax(80px, 1.1fr) 46px; align-items: center; gap: 16px; min-height: 84px; padding: 0 22px; text-align: left; font-weight: 600; font-size: 17px; transition: border-color .2s; } .src button:hover { border-color: var(--line-2); } .src canvas { width: 100%; height: 44px; }
+  .sw { position: relative; width: 46px; height: 28px; border-radius: 99px; background: var(--card-2); border: 1px solid var(--line-2); transition: background-color .2s; } .sw::after { content: ""; position: absolute; left: 3px; top: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--muted); transition: transform .45s var(--spring), background-color .2s; } [aria-pressed="true"] > .sw { background: var(--accent); border-color: transparent; } [aria-pressed="true"] > .sw::after { transform: translateX(18px); background: var(--on-accent); }
+  .wires { width: clamp(60px, 13vw, 170px); height: 100%; } .wires path { fill: none; stroke: var(--line-2); stroke-width: 2; } .wires .live { stroke: var(--accent-text); stroke-dasharray: 5 9; animation: flow .7s linear infinite; } @keyframes flow { to { stroke-dashoffset: -14; } } .wires .cut { stroke: #ff6b6b; }
+  .hear { display: grid; grid-template-rows: auto 1fr auto; gap: 16px; padding: 24px; } .hear b { font-size: 20px; } .hear canvas { width: 100%; height: 100%; min-height: 110px; } .hear p { color: var(--muted); font-size: 15.5px; }
 
-  /* ---- The draggable window frame around the hero shot ----------------- */
-  .win {
-    position: relative; z-index: 1; margin: 26px 0 0; padding: 6px; overflow: hidden;
-    border-radius: 9px;
-    background: linear-gradient(180deg, rgba(70, 95, 120, 0), rgba(24, 36, 48, .30));
-    backdrop-filter: blur(16px) saturate(140%);
-    box-shadow: 0 22px 54px rgba(0, 0, 0, .62), inset 0 1px 0 rgba(255, 255, 255, .30);
-    transition: box-shadow .3s ease;
-  }
-  .win-bar {
-    position: relative; display: flex; align-items: center; justify-content: space-between; gap: 10px;
-    padding: 7px 7px 8px 12px; border-radius: 7px 7px 0 0;
-    background: linear-gradient(rgba(86, 110, 132, .55), rgba(38, 54, 70, .5) 47%, rgba(22, 34, 46, .62) 53%, rgba(52, 72, 92, .55));
-    backdrop-filter: blur(18px) saturate(140%);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .34), inset 0 -1px 0 rgba(0, 0, 0, .35);
-    cursor: grab; touch-action: none; user-select: none;
-  }
-  .win-title { font: 12px/1 "Segoe UI", Tahoma, sans-serif; color: #eaf3fb;
-    text-shadow: 0 0 8px rgba(0, 0, 0, .85), 0 1px 0 rgba(0, 0, 0, .6); }
-  .win-btns { display: flex; gap: 3px; }
-  .win-btns button {
-    width: 29px; height: 19px; display: grid; place-items: center; cursor: pointer;
-    font: 10px/1 "Segoe UI", Tahoma, sans-serif; border-radius: 3px; color: #cfe3f2;
-    background: linear-gradient(rgba(255, 255, 255, .3), rgba(255, 255, 255, .04) 47%, rgba(90, 130, 165, .22) 53%, rgba(180, 215, 240, .14));
-    border: 1px solid rgba(190, 225, 250, .45);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35);
-  }
-  .win-btns button.win-x {
-    width: 45px; color: #d9ffe8; border-color: var(--green);
-    background: linear-gradient(rgba(255, 255, 255, .55), rgba(255, 255, 255, .06) 47%, rgba(0, 120, 45, .42) 53%, rgba(110, 240, 160, .3));
-    box-shadow: inset 0 0 12px rgba(0, 255, 90, .55), inset 0 1px 0 rgba(255, 255, 255, .6), 0 0 14px rgba(0, 255, 90, .45);
-    text-shadow: 0 0 8px var(--green);
-  }
-  .win img { width: 100%; display: block; mix-blend-mode: lighten; }
-  .win-grip {
-    position: absolute; right: 0; bottom: 0; width: 18px; height: 18px; z-index: 3;
-    cursor: nwse-resize; touch-action: none;
-    background:
-      linear-gradient(135deg, transparent 46%, rgba(255,255,255,.42) 47% 52%, transparent 53%),
-      linear-gradient(135deg, transparent 62%, rgba(255,255,255,.32) 63% 68%, transparent 69%),
-      linear-gradient(135deg, transparent 78%, rgba(255,255,255,.22) 79% 84%, transparent 85%);
-  }
-  .lightbox {
-    position: fixed; inset: 0; z-index: 999; display: grid; place-items: center; padding: 40px;
-    background: rgba(4, 10, 7, .88); backdrop-filter: blur(10px); cursor: zoom-out;
-    animation: dgFade .18s ease;
-  }
-  .lightbox img { max-width: 100%; max-height: 100%; display: block; border-radius: var(--r); box-shadow: 0 40px 120px rgba(0, 0, 0, .7); }
-  .lightbox span { position: absolute; bottom: 22px; left: 0; right: 0; text-align: center;
-    font: 400 11px/1.4 var(--mono); letter-spacing: .14em; color: rgba(233, 237, 234, .6); }
+  /* What the server sees */
+  .safe { display: grid; grid-template-columns: 1fr 1fr; gap: 22px 56px; align-items: start; margin-top: 40px; }
+  .safe label { display: block; font-weight: 600; margin-bottom: 10px; } .safe input[type="text"] { width: 100%; min-height: 60px; padding: 0 22px; border-radius: var(--r); border: 1px solid var(--line-2); background: var(--card); color: var(--text); font: 400 18px var(--sans); } .safe input::placeholder { color: var(--dim); }
+  .safe .seg { margin: 16px 0 20px; } .safe .say { color: var(--muted); max-width: 48ch; }
+  .srv { min-height: 238px; padding: 24px 26px; border-radius: var(--r); background: var(--card); border: 1px solid var(--line); } .srv b { font-weight: 600; } .srv output { display: block; margin-top: 14px; font: 400 16px/1.65 var(--mono); overflow-wrap: anywhere; color: var(--accent-text); } .srv.plain output { color: var(--text); font-family: var(--sans); font-size: 20px; }
 
-  /* ---- 02 · The app ---------------------------------------------------- */
-  .gal-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 40px; flex-wrap: wrap; }
-  .gal-head p { margin: 0; max-width: 38ch; font-size: 14px; color: var(--muted); }
-  .gal { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 32px; align-items: start; }
-  figure { margin: 0; border: 1px solid var(--line-2); border-radius: var(--r); overflow: hidden; }
-  figure > .fr { background: #000; }
-  figure img { width: 100%; display: block; mix-blend-mode: lighten; }
-  figcaption { padding: 10px 14px; background: var(--page); border-top: 1px solid var(--line-2);
-    font: 400 11px/1.4 var(--mono); letter-spacing: .04em; color: var(--dim); }
+  /* Everything else */
+  .bento { display: grid; grid-template-columns: repeat(12, 1fr); gap: 16px; margin-top: 48px; } .cell { position: relative; overflow: hidden; border-radius: calc(var(--r) + 4px); background: var(--card); padding: 30px; min-width: 0; } .cell h3 { font: 600 25px/1.15 var(--sans); letter-spacing: -.025em; } .cell p { margin-top: 10px; color: var(--muted); max-width: 44ch; }
+  .c-phone { grid-column: span 5; grid-row: span 2; background: linear-gradient(200deg, #14643a, #06200f 75%); color: #ecf4ef; min-height: 620px; } .c-phone p { color: #b9d6c5; } .c-phone .ph { position: absolute; width: 53%; border-radius: 28px; border: 6px solid #0a0f0c; box-shadow: 0 30px 60px #0009; transition: transform .7s var(--out); } .c-phone .ph:nth-of-type(1) { left: 6%; top: 34%; transform: rotate(-5deg); } .c-phone .ph:nth-of-type(2) { right: 5%; top: 42%; transform: rotate(4deg); } .c-phone:hover .ph:nth-of-type(1) { transform: rotate(-7deg) translate(-2%, -4%); } .c-phone:hover .ph:nth-of-type(2) { transform: rotate(6deg) translate(2%, -5%); }
+  .c-lang { grid-column: span 7; min-height: 296px; display: flex; flex-direction: column; justify-content: space-between; background: var(--accent); color: var(--on-accent); } .c-lang p { color: inherit; } .c-lang .word { height: 1.15em; overflow: hidden; font: 700 clamp(48px, 7.4vw, 108px)/1.15 var(--sans); letter-spacing: -.05em; white-space: nowrap; } .c-lang .word span { display: block; transition: transform .7s var(--spring); }
+  .c-file { grid-column: span 3; display: flex; flex-direction: column; justify-content: space-between; gap: 20px; border: 2px dashed var(--line-2); cursor: pointer; transition: border-color .2s, background-color .2s; } .c-file:hover, .c-file.over, .c-file:focus-within { border-color: var(--accent-text); background: var(--card-2); } .c-file output { font-weight: 600; overflow-wrap: anywhere; } .c-file .ic { width: 38px; height: 38px; color: var(--accent-text); }
+  .c-bot { grid-column: span 4; } .c-bot pre { margin: 20px 0 0; padding: 0; border: 0; border-radius: 0; background: none; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--muted); } .c-bot pre em { font-style: normal; color: var(--accent-text); } .c-bot a { display: inline-block; margin-top: 18px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+  .host > *, .safe > *, .desk > * { min-width: 0; } .host { display: grid; grid-template-columns: 1fr 1.15fr; gap: 56px; align-items: center; } .cmd { position: relative; } .cmd pre { overflow-wrap: anywhere; margin: 0; padding: 30px 28px; font-size: 14.5px; line-height: 2; white-space: pre-wrap; } .cmd button { position: absolute; right: 14px; top: 14px; min-height: 38px; padding: 0 16px; border-radius: var(--pill); background: var(--card-2); font: 600 14px var(--sans); }
 
-  /* ---- 03 · Security band ---------------------------------------------- */
-  .band { margin-top: 88px; padding: 64px 0; background: var(--band);
-    border-top: 1px solid var(--band-line); border-bottom: 1px solid var(--band-line); }
-  .band .wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; align-items: start; }
-  .band .kicker { color: var(--green-2); }
-  .band h2 { color: var(--band-text); }
-  .band > .wrap > div > p { margin: 16px 0 0; max-width: 44ch; font-size: 15px; color: var(--band-muted); }
-  .band-rows { display: grid; gap: 1px; background: var(--band-line);
-    border: 1px solid var(--band-line); border-radius: var(--r); overflow: hidden; }
-  .band-rows > div { background: var(--band-card); padding: 18px 20px; }
-  .band-rows b { display: block; font: 500 15px/1.25 Inter, sans-serif; color: var(--band-text); }
-  .band-rows span { display: block; margin-top: 6px; font-size: 13px; color: var(--band-muted); }
+  .faq { width: min(780px, calc(100% - 64px)); margin-inline: auto; } .faq details { border-bottom: 1px solid var(--line); } .faq summary { display: flex; justify-content: space-between; gap: 20px; padding: 24px 0; font: 600 20px/1.35 var(--sans); cursor: pointer; list-style: none; } .faq summary::-webkit-details-marker { display: none; } .faq summary::after { content: ""; flex: none; width: 13px; height: 13px; margin-top: 4px; border: solid var(--accent-text); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .4s var(--spring); } .faq details[open] summary::after { transform: rotate(-135deg) translate(-4px, -4px); } .faq p { padding: 0 40px 26px 0; color: var(--muted); }
+  .faq details::details-content { block-size: 0; overflow: clip; transition: block-size .4s var(--out), content-visibility .4s allow-discrete; } .faq details[open]::details-content { block-size: auto; } .faq { interpolate-size: allow-keywords; margin-top: 30px; }
 
-  /* ---- What it does ---------------------------------------------------- */
-  .feat { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 8fr); gap: 64px; }
-  .feat > div:first-child h2 { margin: 0; font: 500 15px/1.3 Inter, sans-serif; letter-spacing: .02em; }
-  .feat > div:first-child p { margin: 8px 0 0; font-size: 13px; color: var(--dim); }
-  .feat-list { display: grid; grid-template-columns: 1fr 1fr; column-gap: 56px; }
-  .feat-list div { padding: 22px 0; border-top: 1px solid var(--line-2); }
-  .feat-list h3 { margin: 0 0 6px; font: 500 19px/1.2 Inter, sans-serif; }
-  .feat-list p { margin: 0; font-size: 14px; color: var(--muted); }
-
-  /* ---- 04 · Comparison ------------------------------------------------- */
-  .cmp-wrap { overflow-x: auto; }
-  .cmp { width: 100%; min-width: 620px; margin-top: 32px; border-collapse: collapse; font-size: 14px; }
-  .cmp th, .cmp td { text-align: left; padding: 13px 14px; border-bottom: 1px solid var(--line-2); }
-  .cmp thead th { padding: 12px 14px; border-bottom: 1px solid #2b332e;
-    font: 400 11px/1.5 var(--mono); letter-spacing: .12em; color: var(--dim); }
-  .cmp thead th.us { border-bottom-color: var(--green); font-weight: 500; font-size: 12px; color: var(--green); }
-  .cmp td { color: var(--text-2); }
-  .cmp td.us { color: var(--green); }
-  .cmp td.them { color: var(--dim-2); }
-  .cmp tbody tr:last-child td { border-bottom: 0; }
-
-  /* ---- Build / host ---------------------------------------------------- */
-  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; }
-  .two h2 { margin: 0 0 8px; font: 500 25px/1.15 Inter, sans-serif; letter-spacing: -.015em; }
-  .two p { margin: 0 0 16px; font-size: 14px; color: var(--muted); }
-  .two pre { margin: 0; }
-  .two pre b { color: var(--green-2); font-weight: 400; }
-  .two .btn { margin-top: 18px; }
-
-  /* ---- 07 · Roadmap ---------------------------------------------------- */
-  .road { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-top: 36px; }
-  .road > div { padding-top: 18px; border-top: 1px solid var(--line); }
-  .road > div:first-child { border-top-color: var(--green); }
-  .road > div:nth-child(2) { border-top-color: var(--line-3); }
-  .road h3 { margin: 0; font: 400 11px/1 var(--mono); letter-spacing: .14em; color: var(--dim); }
-  .road > div:first-child h3 { color: var(--green); }
-  .road > div:nth-child(2) h3 { color: var(--text-2); }
-  .road ul { margin: 14px 0 0; padding-left: 18px; font-size: 14px; line-height: 1.9; color: var(--muted); }
-  .road > div:last-child ul { color: var(--dim-2); }
-
-  /* ---- 08 · FAQ -------------------------------------------------------- */
-  .faq-sec { width: min(820px, calc(100% - 80px)); margin: 0 auto; padding-top: 88px; }
-  .faq-sec h2 { margin: 14px 0 28px; }
-  .faq { display: grid; gap: 1px; background: var(--line-2);
-    border-top: 1px solid var(--line-2); border-bottom: 1px solid var(--line-2); }
-  .faq > div { background: var(--page); padding: 20px 0; }
-  .faq b { display: block; font: 500 16px/1.3 Inter, sans-serif; }
-  .faq p { margin: 8px 0 0; font-size: 14px; color: var(--muted); }
-
-  /* ---- Closing --------------------------------------------------------- */
-  .close { margin-top: 96px; padding: 80px 0; border-top: 1px solid var(--line-2); }
-  .close .wrap { display: flex; align-items: flex-end; justify-content: space-between; gap: 48px; flex-wrap: wrap; }
-  .close h2 { margin: 0; font: 500 clamp(34px, 5vw, 56px)/1.02 Inter, sans-serif; letter-spacing: -.035em; }
-  .close h2 span { color: var(--green); }
-  .close div { display: flex; gap: 12px; flex-wrap: wrap; }
-  .footer { margin-top: 0; }
+  .bye { display: flex; flex-direction: column; align-items: center; text-align: center; } .bye h2 { font: 700 clamp(48px, 9vw, 128px)/.94 var(--sans); letter-spacing: -.06em; } .crew { display: flex; align-items: flex-end; margin-bottom: 8px; } .crew .buddy { width: clamp(100px, 15vw, 190px); } .crew .buddy:nth-child(2) { width: clamp(130px, 20vw, 260px); margin-inline: -3.5%; z-index: 1; }
+  .footer { margin-top: 90px; }
 
   @media (max-width: 900px) {
-    .hero { padding-top: 56px; }
-    .hero-grid, .gal, .feat, .band .wrap, .two, .road { grid-template-columns: 1fr; gap: 28px; }
-    .hero-boot { width: 190px; margin: 0 auto; }
-    .feat-list { grid-template-columns: 1fr; }
-    .band { margin-top: 64px; }
-    .faq-sec { width: calc(100% - 40px); padding-top: 64px; }
-    .win-grip { display: none; }        /* pointless without a mouse */
+    .hero { grid-template-columns: 1fr; min-height: 0; padding: 26px 0 20px; gap: 0; } .hero h1 { font-size: clamp(46px, 14.2vw, 84px); } .sling-home { min-height: 290px; } .hero .btn-row .btn { flex: 1; }
+    .win img { aspect-ratio: 4/3.4; object-position: 78% 100%; } .dress { gap: 12px; flex-direction: column-reverse; }
+    .chip { font-size: 13px; padding: 6px 12px 6px 6px; } .chip img { width: 26px; height: 26px; } .seg { display: grid; grid-template-columns: 1fr 1fr; } .place-foot .seg { width: 100%; }
+    .desk { grid-template-columns: 1fr; } .wires { display: none; } .hear { margin-top: 12px; } .src button { grid-template-columns: 22px 1fr minmax(60px, 1fr) 46px; padding: 0 16px; gap: 12px; min-height: 72px; }
+    .safe, .host { grid-template-columns: 1fr; gap: 26px; } .cell { grid-column: 1 / -1 !important; padding: 26px; } .c-phone { min-height: 560px; } .faq { width: calc(100% - 40px); } .cmd pre { padding: 64px 20px 22px; font-size: 13px; }
   }
-  .egg { position: fixed; right: 10px; bottom: 8px; z-index: 30; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 4px;
-    font: 400 13px/1 var(--mono); color: var(--green); opacity: .07; text-decoration: none; transition: opacity .25s ease, text-shadow .25s ease; }
-  .egg:hover, .egg:focus-visible { opacity: 1; text-shadow: 0 0 12px var(--green); }
 </style>
 </head>
 <body>
-
-<nav class="nav">
-  <div class="wrap">
-    <a class="brand-row" href="/"><img src="/src/landing/logo.webp" alt="Dialog" width="111" height="48" /></a>
-    <div class="nav-links" id="navLinks">
-      <a href="#app" data-t="nFeat">Features</a>
-      <a href="#security" data-t="nSec">Security</a>
-      <a href="/bots" data-t="nBots">Bots</a>
-      <a href="#host" data-t="nSelf">Self-host</a>
-      <a href="https://github.com/VanylixCODER/Dialog" target="_blank" rel="noopener">GitHub</a>
-    </div>
-    <div class="nav-right">
-      <span class="lang-pick" id="langPick"></span>
-      <a class="btn btn-accent" href="/login" data-t="nOpen">Open Dialog</a>
-      <button class="nav-burger" id="burger" aria-label="Menu">☰</button>
-    </div>
+<nav class="nav"><div class="wrap">
+  <a class="brand-row" href="/" aria-label="Dialog"><img src="/src/landing/logo.webp" alt="Dialog" width="120" height="52" /></a>
+  <div class="nav-links" id="navLinks">
+    <a href="#app" data-t="nFeat">Features</a><a href="#security" data-t="nSec">Security</a><a href="/download" data-t="nDl">Download</a><a href="/bots" data-t="nBots">Bots</a><a href="https://github.com/VanylixCODER/Dialog" target="_blank" rel="noopener">GitHub</a>
   </div>
-</nav>
+  <div class="nav-right"><span class="lang-pick" id="langPick"></span><a class="btn btn-accent" href="/login" data-t="nOpen">Open Dialog</a><button class="nav-burger" id="burger" aria-label="Menu"><i></i><i></i></button></div>
+</div></nav>
 
-<!-- ── Hero ─────────────────────────────────────────────────────────────── -->
-<header class="hero">
-  <div class="wrap">
-    <div class="hero-grid">
-      <div>
-        <h1><span data-aos="wipe-up" data-t="hL1">Talk freely.</span><br /><span data-aos="wipe-up" data-aos-delay="120" data-t="hL2">Nobody in</span><br /><span class="lit" data-aos="glow-in" data-aos-delay="280" data-aos-duration="1100" data-t="hL3">between.</span></h1>
-        <p class="hero-sub" data-aos="fade-up" data-aos-delay="420" data-t="hSub">Chat, peer-to-peer group calls and screen share, built for communities
-          that would rather run the thing themselves. Call media goes straight between participants — there is no
-          server in the middle of it.</p>
-        <div class="hero-cta" data-aos="fade-up" data-aos-delay="560">
-          <a class="btn btn-accent" href="/download" data-t="bDl">Download Dialog</a>
-          <a class="btn btn-line" href="/login" data-t="bBr">Use in browser</a>
-          <span class="hero-note" data-t="bNote">no install · no phone number</span>
-        </div>
-      </div>
-      <img class="hero-boot" data-aos="zoom-in" data-aos-delay="260" src="/src/landing/boot.webp" alt="" width="300" height="300" />
-    </div>
-
-    <div class="stats" data-aos="fade-up" data-aos-delay="680">
-      <div><b>P2P</b><span data-t="st1">CALL MEDIA — NO SERVER IN THE PATH</span></div>
-      <div><b>0</b><span data-t="st3">PHONE NUMBERS OR TRACKERS REQUIRED</span></div>
-      <div><b>AGPL</b><span data-t="st4">SOURCE PUBLISHED ON GITHUB</span></div>
-    </div>
-
-    <div class="live" aria-hidden="true">
-      <b data-t="lLive">LIVE CALLS</b><i></i><i></i><i></i><i></i><i></i>
-    </div>
-
-    <figure class="win" id="win" data-aos="rise">
-      <div class="win-grip" data-grip></div>
-      <div class="win-bar" data-drag>
-        <span class="win-title">DialogCalls.png</span>
-        <span class="win-btns">
-          <button type="button" data-win="min" aria-label="Minimise">—</button>
-          <button type="button" data-win="max" aria-label="Enlarge">❐</button>
-          <button type="button" class="win-x" data-win="close" aria-label="Close">✕</button>
-        </span>
-      </div>
-      <img src="/src/landing/shot-call.webp" alt="A Dialog call running beside the conversation" />
-    </figure>
-  </div>
-</header>
-
-<!-- ── 02 · The app ─────────────────────────────────────────────────────── -->
-<section class="section" id="app">
-  <div class="wrap">
-    <div class="gal-head">
-      <div>
-        <div class="kicker" data-aos="fade-right">02 — <span data-t="kApp">THE APP</span></div>
-        <h2 class="sec-h" data-aos="fade-up" data-aos-delay="80" data-t="tTitle">See it running</h2>
-      </div>
-      <p data-aos="fade-up" data-aos-delay="160" data-t="tSub">Real screens from the desktop build — dense sidebar, glow-lined bubbles, the call docked
-        beside the conversation instead of on top of it.</p>
-    </div>
-    <div class="gal">
-      <figure data-aos="zoom-in">
-        <div class="fr"><img src="/src/landing/shot-screenshare.webp" alt="Screen share inside a group call" /></div>
-        <figcaption>01 — <span data-t="tCapBig">SCREEN SHARE IN A CALL</span></figcaption>
-      </figure>
-      <figure data-aos="zoom-in" data-aos-delay="140">
-        <div class="fr"><img src="/src/landing/shot-group.webp" alt="Group chat with the member list open" /></div>
-        <figcaption>02 — <span data-t="tCap2">GROUP CHAT + MEMBERS</span></figcaption>
-      </figure>
-    </div>
-  </div>
-</section>
-
-<!-- ── 03 · Security ────────────────────────────────────────────────────── -->
-<section class="band" id="security">
-  <div class="wrap">
+<main>
+<div class="wrap arena" id="arena">
+  <section class="hero">
     <div>
-      <div class="kicker" data-aos="fade-right">03 — <span data-t="kSec">SECURITY</span></div>
-      <h2 class="sec-h" data-aos="fade-up" data-aos-delay="80" data-t="sTitle">Nobody in the middle of a call, and no fiction about the rest.</h2>
-      <p data-t="sSub">Call media never touches a server. Sessions can be told to expire and wipe the device.
-        What isn't encrypted yet is written down plainly rather than glossed over — the code is public, so
-        verify it instead of believing us.</p>
-      <a class="btn btn-accent" href="/privacy" style="margin-top:24px" data-t="sCta">Read the privacy notes</a>
+      <h1 id="h1" data-t-html="h1"><span>Talk</span> <span>freely.</span><br><span>Nobody</span> <span class="hot">in&nbsp;between.</span></h1>
+      <p class="lede" data-t="hSub">Chats, calls and shared screens that go straight to your friends. Free, open source, and no phone number.</p>
+      <div class="btn-row"><a class="btn btn-accent" href="/download" id="dl" data-t="bDl">Download</a><a class="btn btn-line" href="/login" data-t="bBr">Open in browser</a></div>
     </div>
-    <div class="band-rows">
-      <div data-aos="fade-left"><b data-t="sc1">Calls are peer-to-peer</b><span data-t="sc1b">Audio, video and screen share flow directly between participants over WebRTC. No media server sits in the middle, so no third party receives the stream.</span></div>
-      <div data-aos="fade-left" data-aos-delay="80"><b data-t="sc2">Messages are not E2E encrypted — yet</b><span data-t="sc2b">They travel over TLS and are stored on the server you or we run. End-to-end encrypted DMs are on the roadmap below, and this line changes when they ship.</span></div>
-      <div data-aos="fade-left" data-aos-delay="160"><b data-t="sc3">Self-destructing sessions</b><span data-t="sc3b">Set a device timer: when it runs out the account signs out and clears its local cache — storage, service worker and all.</span></div>
-      <div data-aos="fade-left" data-aos-delay="240"><b data-t="sc4">No phone number, no ad graph</b><span data-t="sc4b">A username is the whole identity. No contact upload, no tracking, no analytics SDKs.</span></div>
-      <div data-aos="fade-left" data-aos-delay="320"><b data-t="sc6">Auditable and self-hostable</b><span data-t="sc6b">Read the source, build it yourself, or run the whole stack on your own box under AGPL.</span></div>
+    <div class="sling-home" id="home"></div>
+  </section>
+</div>
+
+<section class="wrap" id="app" style="scroll-margin-top:100px">
+  <div class="win-stage" data-aos="rise"><div class="win" id="win"><img id="shot" src="/src/site/chat-matrix.webp" width="1800" height="1125" fetchpriority="high" alt="A group chat in Dialog: a photo, a voice message, a reply and reactions" /></div></div>
+  <div class="dress"><p data-t="dress">Pick a theme. The page puts it on too.</p><div class="dock" id="themes" role="group" aria-label="Themes"></div></div>
+</section>
+
+<section class="section wrap">
+  <h2 class="sec-h" data-aos="fade-up" data-t="cT">Put the call where you want it</h2>
+  <p class="sec-p" data-aos="fade-up" data-aos-delay="80" data-t="cS">Beside the chat, above it, or in a window of its own that floats over your game. Drag the green pill and see.</p>
+  <div class="place" data-aos="fade-up">
+    <div class="screen" id="screen">
+      <img data-s="left" class="on" src="/src/site/call-left.webp" alt="The call to the left of the chat" /><img data-s="top" src="/src/site/call-top.webp" loading="lazy" alt="" /><img data-s="right" src="/src/site/call-right.webp" loading="lazy" alt="" /><img data-s="window" src="/src/site/call-window-main.webp" loading="lazy" alt="" /><img data-s="window" class="popw" src="/src/site/call-window.webp" loading="lazy" alt="" />
+      <i class="zone" data-z="left"></i><i class="zone" data-z="top"></i><i class="zone" data-z="right"></i><i class="zone" data-z="window"></i>
+      <div class="chip" id="chip" aria-hidden="true"><img src="/src/site/art-ridge.webp" alt="" /><span data-t="chip">Weekend hikers</span><span class="bars"><i></i><i></i><i></i></span></div>
     </div>
+    <div class="place-foot"><p data-t="cN">The own window is for the desktop apps and browsers. On a phone the call fills the screen.</p><div class="seg" id="sides" role="group"><button data-side="left" aria-pressed="true" data-t="sL">Left</button><button data-side="top" aria-pressed="false" data-t="sT">Top</button><button data-side="right" aria-pressed="false" data-t="sR">Right</button><button data-side="window" aria-pressed="false" data-t="sW">Own window</button></div></div>
   </div>
 </section>
 
-<!-- ── What it does ─────────────────────────────────────────────────────── -->
-<section class="section">
-  <div class="wrap feat">
+<section class="section wrap">
+  <h2 class="sec-h" data-aos="fade-up" data-t="aT">Share the sound without the echo</h2>
+  <p class="sec-p" data-aos="fade-up" data-aos-delay="80" data-t="aS">Share your screen with sound from the desktop app and your friends hear the game and the music. They never hear themselves back.</p>
+  <div class="desk" data-aos="fade-up">
+    <div class="src" id="src">
+      <button data-src="game" aria-pressed="true"><i data-ic="monitor"></i><span data-t="aG">Your game</span><canvas></canvas><span class="sw"></span></button>
+      <button data-src="music" aria-pressed="true"><i data-ic="music"></i><span data-t="aM">Your music</span><canvas></canvas><span class="sw"></span></button>
+      <button data-src="call" aria-pressed="true"><i data-ic="phone"></i><span data-t="aC">The call</span><canvas></canvas><span class="sw"></span></button>
+    </div>
+    <svg class="wires" viewBox="0 0 100 276" preserveAspectRatio="none" aria-hidden="true"><path data-w="game" d="M0 42C60 42 40 138 100 138"/><path data-w="music" d="M0 138H100"/><path class="cut" d="M0 234C22 234 28 226 34 212M27 205l14 13M41 205l-14 13"/></svg>
+    <div class="hear"><b data-t="aH">What your friends hear</b><canvas id="mix"></canvas><div><button class="btn btn-line" id="listen" aria-pressed="false"></button><p id="hearNote" style="margin-top:14px"></p></div></div>
+  </div>
+</section>
+
+<section class="section wrap" id="security">
+  <h2 class="sec-h" data-aos="fade-up" data-t="eT">See what the server sees</h2>
+  <p class="sec-p" data-aos="fade-up" data-aos-delay="80" data-t="eS">Type something. This box runs real encryption in your browser and sends nothing anywhere.</p>
+  <div class="safe" data-aos="fade-up">
     <div>
-      <h2 data-aos="fade-right" data-t="fTitle">Built for rooms, not for feeds</h2>
-      <p data-aos="fade-right" data-aos-delay="80" data-t="fSub">Six things, done properly.</p>
+      <label for="msg" data-t="eL">Your message</label><input type="text" id="msg" maxlength="120" autocomplete="off" />
+      <div class="seg" id="mode" role="group"><button data-m="secret" aria-pressed="true" data-t="eSec">Secret chat</button><button data-m="plain" aria-pressed="false" data-t="ePl">Normal chat</button></div>
+      <p class="say" id="say"></p>
     </div>
-    <div class="feat-list">
-      <div data-aos="fade-up"><h3 data-t="f1t">Instant messaging</h3><p data-t="f1b">Reactions, edits, replies, voice notes, GIFs and files in DMs or groups.</p></div>
-      <div data-aos="fade-up" data-aos-delay="70"><h3 data-t="f2t">Group voice &amp; video</h3><p data-t="f2b">Jump into the room in one tap. No lobby, no seat count, no waiting.</p></div>
-      <div data-aos="fade-up" data-aos-delay="140"><h3 data-t="f3t">Screen share</h3><p data-t="f3b">Whole-screen sharing for presenting, pairing and playing together.</p></div>
-      <div data-aos="fade-up" data-aos-delay="210"><h3 data-t="f4t">Native apps</h3><p data-t="f4b">Windows, macOS, Linux and Android — tray, badges, auto-updates.</p></div>
-      <div data-aos="fade-up" data-aos-delay="280"><h3 data-t="f5t">Bot API</h3><p data-t="f5b">One token, plain HTTP, webhooks. Ship a bot this afternoon.</p></div>
-      <div data-aos="fade-up" data-aos-delay="350"><h3 data-t="f6t">Self-hostable</h3><p data-t="f6b">One compose file: app, database, cache. Your box, your rules.</p></div>
-    </div>
+    <div class="srv" id="srv"><b data-t="eSrv">On the server</b><output id="out" aria-live="off"></output></div>
   </div>
 </section>
 
-<!-- ── 04 · How it compares ─────────────────────────────────────────────── -->
-<section class="section">
-  <div class="wrap">
-    <div class="kicker" data-aos="fade-right">04 — <span data-t="kCmp">HOW IT COMPARES</span></div>
-    <h2 class="sec-h" data-aos="fade-up" data-aos-delay="80" data-t="cmpTitle">Pick your trade-offs deliberately</h2>
-    <p class="sec-p" data-aos="fade-up" data-aos-delay="160" data-t="cmpSub">Most messengers give you two of the three: privacy, group calls, or control
-      over the server. Dialog is built to give all three.</p>
-    <div class="cmp-wrap">
-      <table class="cmp">
-        <thead>
-          <tr>
-            <th data-t="thCap">CAPABILITY</th>
-            <th class="us">DIALOG</th>
-            <th data-t="thMain">MAINSTREAM MESSENGER</th>
-            <th data-t="thComm">COMMUNITY CHAT PLATFORM</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr data-aos="fade-up"><td data-t="r1">Group calls with no server in the middle</td><td class="us" data-t="vYes">Yes</td><td class="them" data-t="vNo">No</td><td class="them" data-t="vNo">No</td></tr>
-          <tr data-aos="fade-up" data-aos-delay="55"><td data-t="r2">Screen share in a call</td><td class="us" data-t="vYes">Yes</td><td class="them" data-t="vLtd">Limited</td><td class="them" data-t="vYes">Yes</td></tr>
-          <tr data-aos="fade-up" data-aos-delay="110"><td data-t="r3">Sign up without a phone number</td><td class="us" data-t="vYes">Yes</td><td class="them" data-t="vNo">No</td><td class="them" data-t="vSome">Sometimes</td></tr>
-          <tr data-aos="fade-up" data-aos-delay="165"><td data-t="r4">Run your own server</td><td class="us" data-t="vYes">Yes</td><td class="them" data-t="vNo">No</td><td class="them" data-t="vNo">No</td></tr>
-          <tr data-aos="fade-up" data-aos-delay="220"><td data-t="r5">Full source published</td><td class="us" data-t="vYes">Yes</td><td class="them" data-t="vClient">Client only</td><td class="them" data-t="vNo">No</td></tr>
-          <tr data-aos="fade-up" data-aos-delay="275"><td data-t="r6">Bot API without a review queue</td><td class="us" data-t="vYes">Yes</td><td class="them" data-t="vYes">Yes</td><td class="them" data-t="vAppr">With approval</td></tr>
-        </tbody>
-      </table>
-    </div>
+<section class="section wrap">
+  <h2 class="sec-h" data-aos="fade-up" data-t="mT">And the rest of it</h2>
+  <div class="bento">
+    <div class="cell c-phone" data-aos="fade-up"><h3 data-t="pT">Same chats in your pocket</h3><p data-t="pS">On Android, calls ring when the app is closed and you can answer a message from its notification.</p><img class="ph" src="/src/site/phone-list.webp" loading="lazy" width="720" height="1477" alt="The chat list on a phone" /><img class="ph" src="/src/site/phone-chat.webp" loading="lazy" width="720" height="1477" alt="The same group chat on a phone" /></div>
+    <div class="cell c-lang" data-aos="fade-up"><div class="word" aria-hidden="true"><span id="word"></span></div><div><h3 data-t="lT">Ten languages</h3><p id="langName"></p></div></div>
+    <label class="cell c-file" id="file" data-aos="fade-up"><span class="ic" data-ic="attach"></span><div><h3 data-t="fT">Files up to 75 MB</h3><p><output id="fileOut" data-t="fS">Drop one here to see if it fits. It stays on your device.</output></p></div><input type="file" class="sr" id="fileIn" /></label>
+    <div class="cell c-bot" data-aos="fade-up"><h3 data-t="bT">Bots in one request</h3><pre>POST /bot<em>&lt;token&gt;</em>/sendMessage
+{ "chat_id": "@grp:<em>7</em>",
+  "text": "<em id="botText">Deploy finished</em>" }</pre><a href="/bots" data-t="bL">Bot API</a></div>
   </div>
 </section>
 
-<!-- ── Build on it / Host it yourself ───────────────────────────────────── -->
-<section class="section" id="host">
-  <div class="wrap two">
-    <div data-aos="fade-up">
-      <h2 data-t="bldTitle">Build on it</h2>
-      <p data-t="bldSub">A token and an HTTP call is the whole onboarding.</p>
-<pre><b>POST</b> /bot&lt;token&gt;/sendMessage
-Content-Type: application/json
-
-{"chat_id":"@grp:12","text":"deploy ok"}</pre>
-      <a class="btn btn-line" href="/bots" data-t="bldCta">Read the Bot API</a>
-    </div>
-    <div data-aos="fade-up" data-aos-delay="140">
-      <h2 data-t="hstTitle">Host it yourself</h2>
-      <p data-t="hstSub">App, database and cache in one compose file.</p>
-<pre><b>git clone</b> github.com/VanylixCODER/Dialog
+<section class="section wrap" id="host"><div class="host">
+  <div data-aos="fade-up"><h2 class="sec-h" data-t="hT">Or run your own</h2><p class="sec-p" data-t="hS">The whole thing is on GitHub under AGPL-3.0. Your server, your database, the same apps.</p><div class="btn-row"><a class="btn btn-line" href="https://github.com/VanylixCODER/Dialog" target="_blank" rel="noopener" data-t="hB">Read the source</a></div></div>
+  <div class="cmd" data-aos="fade-up" data-aos-delay="100"><pre id="cmd">git clone https://github.com/VanylixCODER/Dialog.git
+cd Dialog
 cp .env.example .env
-<b>docker compose up -d</b></pre>
-      <a class="btn btn-line" href="https://github.com/VanylixCODER/Dialog" target="_blank" rel="noopener" data-t="hstCta">View the source</a>
-    </div>
-  </div>
-</section>
+docker compose -f docker-compose.prod.yml up -d</pre><button id="copy" data-t="copy">Copy</button></div>
+</div></section>
 
-<!-- ── 07 · Roadmap ─────────────────────────────────────────────────────── -->
 <section class="section">
-  <div class="wrap">
-    <div class="kicker" data-aos="fade-right">07 — <span data-t="kRoad">ROADMAP</span></div>
-    <h2 class="sec-h" data-aos="fade-up" data-aos-delay="80" data-t="roadTitle">What's landed, what's next</h2>
-    <div class="road">
-      <div data-aos="fade-up">
-        <h3 data-t="roadShipped">SHIPPED</h3>
-        <ul data-t-html="roadS"><li>Peer-to-peer voice, video and screen share</li><li>Desktop builds with auto-update</li><li>Android client</li><li>Bot API v1</li><li>Two-factor auth, session self-destruct</li></ul>
-      </div>
-      <div data-aos="fade-up" data-aos-delay="130">
-        <h3 data-t="roadNext">IN PROGRESS</h3>
-        <ul data-t-html="roadN"><li>Encryption at rest for stored messages</li><li>Metadata reduction</li><li>iOS build</li></ul>
-      </div>
-      <div data-aos="fade-up" data-aos-delay="260">
-        <h3 data-t="roadLater">LATER</h3>
-        <ul data-t-html="roadL"><li>End-to-end encrypted direct messages</li><li>Federation between self-hosted servers</li><li>Third-party security audit</li></ul>
-      </div>
-    </div>
+  <div class="wrap" style="text-align:center"><h2 class="sec-h" data-aos="fade-up" data-t="qT">Fair questions</h2></div>
+  <div class="faq" data-aos="fade-up">
+    <details name="q"><summary data-t="q1">Is it end-to-end encrypted?</summary><p data-t="a1"></p></details>
+    <details name="q"><summary data-t="q2">What does the server know about me?</summary><p data-t="a2"></p></details>
+    <details name="q"><summary data-t="q3">How many people fit in a call?</summary><p data-t="a3"></p></details>
+    <details name="q"><summary data-t="q4">What does it cost?</summary><p data-t="a4"></p></details>
+    <details name="q"><summary data-t="q5">Is there an iPhone app?</summary><p data-t="a5"></p></details>
   </div>
 </section>
 
-<!-- ── 08 · FAQ ─────────────────────────────────────────────────────────── -->
-<section class="faq-sec">
-  <div class="kicker" data-aos="fade-right">08 — <span data-t="kFaq">FAQ</span></div>
-  <h2 class="sec-h" data-aos="fade-up" data-aos-delay="80" data-t="fqTitle">Reasonable questions</h2>
-  <div class="faq">
-    <div data-aos="fade-up"><b data-t="q1">Is it end-to-end encrypted?</b><p data-t="a1">Call media is: audio, video and screen share go straight between participants and never reach a server. Messages are not — they travel over TLS and are stored on the instance you or we run. End-to-end encrypted DMs are on the roadmap, and we would rather say so than imply otherwise.</p></div>
-    <div data-aos="fade-up" data-aos-delay="80"><b data-t="q2">What does the server know about me?</b><p data-t="a2">A username, a hashed password, your messages, and the routing metadata needed to deliver them. No phone number, no address book, no analytics. Self-host and that server is yours.</p></div>
-    <div data-aos="fade-up" data-aos-delay="160"><b data-t="q3">How big can a call get?</b><p data-t="a3">Calls are a peer-to-peer mesh — every participant sends to every other one. Small groups are comfortable; very large rooms are not what it is built for.</p></div>
-    <div data-aos="fade-up" data-aos-delay="240"><b data-t="q4">Is it free?</b><p data-t="a4">Yes, and open source under AGPL. No paid tier gating calls or screen share. If you would rather not use the hosted instance, run your own — same code, same clients.</p></div>
-  </div>
-</section>
+<section class="section wrap bye"><div class="crew" id="crew"><button type="button" aria-label="Wave"></button><button type="button" aria-label="Wave"></button><button type="button" aria-label="Wave"></button></div><h2 data-aos="fade-up" data-t="zT">Come say hi.</h2><div class="btn-row"><a class="btn btn-accent" href="/download" id="dl2" data-t="bDl">Download</a></div></section>
+</main>
 
-<!-- ── Closing ──────────────────────────────────────────────────────────── -->
-<section class="close">
-  <div class="wrap">
-    <h2 data-aos="fade-up"><span data-t="cTitle">Get Dialog</span><span>.</span></h2>
-    <div data-aos="fade-up" data-aos-delay="140">
-      <a class="btn btn-accent" href="/download" data-t="cDl">Download the app</a>
-      <a class="btn btn-line" href="/login" data-t="cBr">Open in browser</a>
-    </div>
-  </div>
-</section>
+<footer class="footer"><div class="wrap"><span>© <span id="yr"></span> Dialog, AGPL-3.0</span><div class="links"><a href="/download" data-t="nDl">Download</a><a href="/bots" data-t="nBots">Bots</a><a href="/privacy" data-t="fP">Privacy</a><a href="/guidelines" data-t="fG">Guidelines</a><a href="https://github.com/VanylixCODER/Dialog" target="_blank" rel="noopener">GitHub</a></div>
+  <a class="dial-egg" href="/dialos" aria-label="Dial OS" title="Dial 0"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="2.6"/><circle cx="12" cy="3.6" r="1.7"/><circle cx="17.9" cy="6.1" r="1.7"/><circle cx="20.4" cy="12" r="1.7"/><circle cx="17.9" cy="17.9" r="1.7"/><circle cx="12" cy="20.4" r="1.7"/><circle cx="6.1" cy="17.9" r="1.7"/><circle cx="3.6" cy="12" r="1.7"/><circle cx="6.1" cy="6.1" r="1.7"/></svg></a></div></footer>
 
-<footer class="footer">
-  <div class="wrap">
-    <span>© <span id="yr"></span> Dialog · AGPL-3.0</span>
-    <div class="links">
-      <a href="/download" data-t="fl1">Downloads</a>
-      <a href="/bots" data-t="nBots">Bots</a>
-      <a href="https://github.com/VanylixCODER/Dialog" target="_blank" rel="noopener">GitHub</a>
-      <a href="/privacy" data-t="fl2">Privacy</a>
-      <a href="/guidelines" data-t="fl3">Guidelines</a>
-    </div>
-  </div>
-</footer>
-<!-- Easter egg: a barely-there glyph in the corner. Press it (or enter the Konami code) to boot DialOS. -->
-<a class="egg" href="/dialos" aria-label="Easter egg: boot DialOS" title="?">&#9618;</a>
-
-<script src="/js/aos.js"></script>
-<script src="/js/site-i18n.js"></script>
+<script src="/js/aos.js"></script><script src="/js/icons.js"></script><script src="/js/downloads-data.js"></script><script src="/js/site-i18n.js"></script><script src="/js/site-play.js"></script>
 <script>
-  document.getElementById("yr").textContent = new Date().getFullYear();
-  document.getElementById("burger").onclick = () =>
-    document.getElementById("navLinks").classList.toggle("open");
+(() => {
+  const { $, $$, still, clamp } = Play; let T = {};
 
-  /* ---- The hero window: drag it, resize it, blow it up, throw it away ----
-     Ported from the design handoff's own logic so the shot behaves the way it
-     did in the mock. Everything degrades to a plain figure without JS. */
-  (function () {
-    var win = document.getElementById("win");
-    if (!win) return;
-    var bar = win.querySelector("[data-drag]");
-    var grip = win.querySelector("[data-grip]");
-    var drag = null, resize = null;
+  // Hero
+  const words = () => $$("#h1 span"); let sl = null;
+  const swatch = { matrix: ["#000604", "#00ff5a", "#0c3a1f"], mono: ["#0a0a0c", "#fff", "#3f3f46"], flashbang: ["#fff", "#16a34a", "#dfe8e3"], aero: ["#ece9d8", "#245edb", "#3c9a3c"] }, tName = { matrix: "Matrix", mono: "Mono", flashbang: "Flashbang", aero: "Dialog 2003" };
+  $("#themes").innerHTML = Play.THEMES.map((k) => `<button data-dock data-k="${k}" aria-label="${tName[k]}" title="${tName[k]}">${swatch[k].map((c) => `<i style="background:${c}"></i>`).join("")}</button>`).join("");
+  $("#themes").onclick = (e) => { const b = e.target.closest("button"); if (b) { Play.setTheme(b.dataset.k); Play.sfx("camera_on", 0.2); } };
+  Play.onTheme((k) => { $("#shot").src = `/src/site/chat-${k}.webp`; $$("#themes button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.k === k))); });
+  Play.dock($("#themes")); Play.tilt($("#win"), 2.2);
 
-    win.addEventListener("pointerdown", function (e) {
-      if (e.target.closest("[data-win]")) return;
-      if (e.target.closest("[data-grip]")) {
-        var r = win.getBoundingClientRect();
-        resize = { x: e.clientX, w: r.width };
-        win.style.width = r.width + "px";
-        grip.setPointerCapture && grip.setPointerCapture(e.pointerId);
-        e.preventDefault();
-        return;
-      }
-      if (!e.target.closest("[data-drag]")) return;
-      var cur = (win.dataset.pos || "0,0").split(",").map(Number);
-      drag = { x: e.clientX, y: e.clientY, ox: cur[0], oy: cur[1] };
-      win.style.transition = "none";
-      win.style.boxShadow = "0 26px 70px rgba(0,0,0,.6)";
-      bar.style.cursor = "grabbing";
-      bar.setPointerCapture && bar.setPointerCapture(e.pointerId);
-      e.preventDefault();
-    });
+  // Call placement
+  const scr = $("#screen"), chip = $("#chip"); let side = "left", hold = null, chipAt = [0, 0];
+  const spot = { left: [0.285, 0.055], top: [0.6, 0.055], right: [0.77, 0.055], window: [0.58, 0.87] };
+  const putChip = (x, y) => { chipAt = [x, y]; chip.style.transform = `translate(${x}px, ${y}px)`; };
+  const settle = () => { const w = scr.clientWidth, h = scr.clientHeight, [x, y] = spot[side]; putChip(clamp(x * w, 6, w - chip.offsetWidth - 8), clamp(y * h, 6, h - chip.offsetHeight - 6)); };
+  function setSide(s) { side = s; $$("img[data-s]", scr).forEach((i) => i.classList.toggle("on", i.dataset.s === s)); $$("#sides button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.side === s))); settle(); }
+  const zoneAt = (e) => { const r = scr.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height; return x < 0.5 ? "left" : x > 0.77 ? "right" : y < 0.44 ? "top" : "window"; };
+  chip.onpointerdown = (e) => { e.preventDefault(); chip.setPointerCapture(e.pointerId); hold = [e.clientX - chipAt[0], e.clientY - chipAt[1]]; chip.classList.add("held"); scr.classList.add("drag"); };
+  chip.onpointermove = (e) => { if (!hold) return; putChip(clamp(e.clientX - hold[0], 0, scr.clientWidth - chip.offsetWidth), clamp(e.clientY - hold[1], 0, scr.clientHeight - chip.offsetHeight)); const z = zoneAt(e); $$(".zone", scr).forEach((q) => { const on = q.dataset.z === z; if (on && !q.classList.contains("over")) Play.tick(620, 0.04); q.classList.toggle("over", on); }); };
+  chip.onpointerup = chip.onpointercancel = (e) => { if (!hold) return; hold = null; chip.classList.remove("held"); scr.classList.remove("drag"); $$(".zone", scr).forEach((q) => q.classList.remove("over")); setSide(zoneAt(e)); Play.sfx("user_join", 0.2); };
+  $("#sides").onclick = (e) => { const b = e.target.closest("button"); if (b) setSide(b.dataset.side); }; new ResizeObserver(settle).observe(scr);
 
-    window.addEventListener("pointermove", function (e) {
-      if (resize) {
-        win.style.width = Math.max(280, resize.w + (e.clientX - resize.x)) + "px";
-        win.style.maxWidth = "none";
-        return;
-      }
-      if (!drag) return;
-      var nx = drag.ox + (e.clientX - drag.x), ny = drag.oy + (e.clientY - drag.y);
-      win.dataset.pos = nx + "," + ny;
-      win.style.transform = "translate(" + nx + "px," + ny + "px)";
-    });
+  // Shared sound: three little generators; "listen" plays exactly what friends would get
+  const on = { game: true, music: true, call: true }; let live = null;
+  function engine() {
+    const c = Play.audio(), out = c.createGain(); out.gain.value = 0; out.connect(c.destination); const g = {}; for (const k in on) { g[k] = c.createGain(); g[k].gain.value = on[k] ? 1 : 0; if (k !== "call") g[k].connect(out); }
+    const note = (to, f, at, len, type, v) => { const o = c.createOscillator(), a = c.createGain(); o.type = type; o.frequency.value = f; a.gain.setValueAtTime(1e-4, at); a.gain.linearRampToValueAtTime(v, at + 0.012); a.gain.exponentialRampToValueAtTime(1e-4, at + len); o.connect(a).connect(g[to]); o.start(at); o.stop(at + len + 0.02); };
+    let n = 0, next = c.currentTime + 0.05; const chords = [[220, 261.6, 329.6, 440], [174.6, 220, 261.6, 349.2], [261.6, 329.6, 392, 523.3], [196, 246.9, 293.7, 392]];
+    const timer = setInterval(() => { while (next < c.currentTime + 0.25) { const ch = chords[(n >> 4) % 4]; note("music", ch[[0, 2, 1, 3, 2, 1, 3, 2][n % 8]] * (n % 16 > 11 ? 2 : 1), next, 0.42, "triangle", 0.09); if (n % 16 === 0) note("music", ch[0] / 2, next, 2.2, "sine", 0.13); if (n % 7 === 3) { note("game", 740, next, 0.08, "square", 0.035); note("game", 990, next + 0.08, 0.16, "square", 0.035); } if (n % 23 === 9) for (let i = 0; i < 6; i++) note("game", 520 - i * 60, next + i * 0.04, 0.05, "sawtooth", 0.03); n++; next += 0.15; } }, 60);
+    out.gain.linearRampToValueAtTime(0.9, c.currentTime + 0.4); return { g, stop() { out.gain.linearRampToValueAtTime(0, c.currentTime + 0.2); setTimeout(() => { clearInterval(timer); out.disconnect(); }, 260); }, set(k) { g[k].gain.setTargetAtTime(on[k] ? 1 : 0, c.currentTime, 0.05); } };
+  }
+  const label = () => { $("#listen").textContent = live ? T.aStop : T.aPlay; $("#listen").setAttribute("aria-pressed", String(!!live)); $("#hearNote").textContent = !on.game && !on.music ? T.aNone : T.aNote; };
+  $("#listen").onclick = () => { if (live) { live.stop(); live = null; } else live = engine(); label(); };
+  $("#src").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; const k = b.dataset.src; on[k] = !on[k]; b.setAttribute("aria-pressed", String(on[k])); live?.set(k); Play.tick(on[k] ? 900 : 500); wires(); label(); };
+  const wires = () => $$(".wires [data-w]").forEach((p) => p.classList.toggle("live", on[p.dataset.w])); wires();
+  const amp = (k, x, t) => k === "game" ? Math.pow(Math.abs(Math.sin(x * 3.1 + t * 1.7) * Math.sin(x * 0.7 - t * 2.3)), 1.6) : k === "music" ? 0.35 + 0.35 * Math.sin(x * 1.3 + t * 3) * Math.sin(x * 0.31 + t) : Math.max(0, Math.sin(t * 0.9 + 1)) * Math.abs(Math.sin(x * 2.2 + t * 5) * Math.sin(x * 0.9 - t * 3)) + 0.04;
+  const lvl = { game: 1, music: 1, call: 1 }, cans = [...$$("#src button").map((b) => [$("canvas", b), [b.dataset.src]]), [$("#mix"), ["game", "music"]]]; let seen = false, colors = [];
+  const paint = (now) => { const t = now / 1000; for (const k in lvl) lvl[k] += ((on[k] ? 1 : 0.02) - lvl[k]) * 0.12; for (const [c, ks] of cans) { const d = Math.min(2, devicePixelRatio), w = c.clientWidth, h = c.clientHeight; if (!w) continue; if (c.width !== Math.round(w * d) || c.height !== Math.round(h * d)) { c.width = w * d; c.height = h * d; } const x = c.getContext("2d"); x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, w, h); x.fillStyle = ks[0] === "call" ? colors[1] : colors[0]; for (let i = 0, n = Math.floor(w / 6); i < n; i++) { let a = 0; for (const k of ks) a += amp(k, i * 0.33, t) * lvl[k]; const q = Math.max(3, Math.min(1, a) * h); x.beginPath(); x.roundRect(i * 6, (h - q) / 2, 3.2, q, 2); x.fill(); } } if (seen && !still) requestAnimationFrame(paint); };
+  Play.onTheme(() => { const s = getComputedStyle(document.documentElement); colors = [s.getPropertyValue("--accent-text"), s.getPropertyValue("--dim")]; if (still) requestAnimationFrame(paint); });
+  new IntersectionObserver(([e]) => { const was = seen; seen = e.isIntersecting; if (seen && !was) requestAnimationFrame(paint); if (!seen && live) { live.stop(); live = null; label(); } }).observe($(".desk")); if (still) for (const n of ["click"]) $("#src").addEventListener(n, () => { for (const k in lvl) lvl[k] = on[k] ? 1 : 0.02; requestAnimationFrame(paint); });
 
-    window.addEventListener("pointerup", function () {
-      resize = null;
-      if (!drag) return;
-      bar.style.cursor = "grab";
-      win.style.transition = "box-shadow .3s ease";
-      win.style.boxShadow = "";
-      drag = null;
-    });
+  // Secret or normal: AES-GCM with a throwaway key
+  let mode = "secret", key = null, seq = 0, spin = 0; const msg = $("#msg");
+  async function show() {
+    const s = ++seq, text = msg.value || msg.placeholder; $("#srv").classList.toggle("plain", mode === "plain"); $("#say").textContent = mode === "plain" ? T.eN1 : T.eN2; clearInterval(spin);
+    if (mode === "plain") { $("#out").textContent = text; return; }
+    let enc = ""; try { key = key || await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt"]); const iv = crypto.getRandomValues(new Uint8Array(12)), b = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(text))); enc = btoa(String.fromCharCode(...iv, ...b)); } catch { $("#out").textContent = T.eNo; return; }
+    if (s !== seq) return; if (still) { $("#out").textContent = enc; return; } let n = 0; const abc = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"; spin = setInterval(() => { n += enc.length / 14; $("#out").textContent = enc.slice(0, n) + [...enc.slice(n)].map(() => abc[Math.random() * 64 | 0]).join(""); if (n >= enc.length) clearInterval(spin); }, 30);
+  }
+  msg.oninput = show; $("#mode").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; mode = b.dataset.m; $$("#mode button").forEach((q) => q.setAttribute("aria-pressed", String(q === b))); show(); };
 
-    win.addEventListener("click", function (e) {
-      var btn = e.target.closest("[data-win]");
-      if (!btn) return;
-      e.preventDefault();
+  // Ten hellos
+  const hello = [["Hello", "English"], ["Привет", "Русский"], ["Բարև", "Հայերեն"], ["Hola", "Español"], ["Salut", "Français"], ["Hallo", "Deutsch"], ["Oi", "Português"], ["Ciao", "Italiano"], ["Cześć", "Polski"], ["Merhaba", "Türkçe"]]; let hi = 0; const w = $("#word"); w.innerHTML = [...hello, hello[0]].map(([h]) => `<div>${h}</div>`).join(""); $("#langName").textContent = hello[0][1];
+  if (!still) setInterval(() => { if (document.hidden) return; hi++; w.style.transition = ""; w.style.transform = `translateY(-${hi * 100 / 11}%)`; $("#langName").textContent = hello[hi % 10][1]; if (hi === 10) setTimeout(() => { hi = 0; w.style.transition = "none"; w.style.transform = ""; }, 900); }, 2200);
 
-      if (btn.dataset.win === "max") {
-        var img = win.querySelector("img");
-        var ov = document.createElement("div");
-        ov.className = "lightbox";
-        ov.innerHTML = '<img alt=""><span>click anywhere or press Esc to close</span>';
-        ov.querySelector("img").src = img.src;
-        ov.querySelector("img").alt = img.alt;
-        var close = function () { ov.remove(); document.removeEventListener("keydown", esc); };
-        var esc = function (ev) { if (ev.key === "Escape") close(); };
-        ov.addEventListener("click", close);
-        document.addEventListener("keydown", esc);
-        document.body.appendChild(ov);
-        return;
-      }
+  // A file, weighed on this device only
+  const f = $("#file"), size = (n) => n < 1e6 ? Math.max(1, Math.round(n / 1024)) + " KB" : (n / 1048576).toFixed(1) + " MB", weigh = (x) => { if (!x) return; const o = $("#fileOut"); o.removeAttribute("data-t"); o.textContent = `${x.name}, ${size(x.size)}. ${x.size <= 75 * 1048576 ? T.fY : T.fN}`; Play.sfx(x.size <= 75 * 1048576 ? "message" : "mic_off", 0.3); };
+  $("#fileIn").onchange = (e) => weigh(e.target.files[0]); f.ondragover = (e) => { e.preventDefault(); f.classList.add("over"); }; f.ondragleave = () => f.classList.remove("over"); f.ondrop = (e) => { e.preventDefault(); f.classList.remove("over"); weigh(e.dataTransfer.files[0]); };
 
-      win.style.transition = "opacity .18s ease, transform .18s ease";
-      win.style.transformOrigin = "center bottom";
-      win.style.opacity = "0";
-      win.style.transform = (win.style.transform || "") + " scale(.94)";
-      setTimeout(function () { win.remove(); }, 190);
-    });
-  })();
+  $("#copy").onclick = async (e) => { if (await Play.copy($("#cmd").textContent)) { e.target.textContent = T.copied; setTimeout(() => (e.target.textContent = T.copy), 1600); } };
+  $$("#crew button").forEach(Play.buddy);
 
-  /* ---- Copy — the design handoff's dictionary, corrected where it claimed
-     things Dialog does not actually do (E2E messages, a media relay). ---- */
+  const os = DialogDownloads.detectOS(), P = DialogDownloads.PLATFORMS[os];
   DialogI18n.init({
-    en: {
-      nFeat: "Features", nSec: "Security", nBots: "Bots", nSelf: "Self-host", nOpen: "Open Dialog",
-
-      hL1: "Talk freely.", hL2: "Nobody in", hL3: "between.",
-      hSub: "Chat, peer-to-peer group calls and screen share, built for communities that would rather run the thing themselves. Call media goes straight between participants — there is no server in the middle of it.",
-      bDl: "Download Dialog", bBr: "Use in browser", bNote: "no install · no phone number",
-      st1: "CALL MEDIA — NO SERVER IN THE PATH",
-      st3: "PHONE NUMBERS OR TRACKERS REQUIRED",
-      st4: "SOURCE PUBLISHED ON GITHUB",
-      lLive: "LIVE CALLS",
-
-      kApp: "THE APP", tTitle: "See it running",
-      tSub: "Real screens from the desktop build — dense sidebar, glow-lined bubbles, the call docked beside the conversation instead of on top of it.",
-      tCapBig: "SCREEN SHARE IN A CALL", tCap2: "GROUP CHAT + MEMBERS", tCap1: "CALL + CHAT",
-
-      kSec: "SECURITY",
-      sTitle: "Nobody in the middle of a call, and no fiction about the rest.",
-      sSub: "Call media never touches a server. Sessions can be told to expire and wipe the device. What isn't encrypted yet is written down plainly rather than glossed over — the code is public, so verify it instead of believing us.",
-      sCta: "Read the privacy notes",
-      sc1: "Calls are peer-to-peer",
-      sc1b: "Audio, video and screen share flow directly between participants over WebRTC. No media server sits in the middle, so no third party receives the stream.",
-      sc2: "Messages are not E2E encrypted — yet",
-      sc2b: "They travel over TLS and are stored on the server you or we run. End-to-end encrypted DMs are on the roadmap below, and this line changes when they ship.",
-      sc3: "Self-destructing sessions",
-      sc3b: "Set a device timer: when it runs out the account signs out and clears its local cache — storage, service worker and all.",
-      sc4: "No phone number, no ad graph",
-      sc4b: "A username is the whole identity. No contact upload, no tracking, no analytics SDKs.",
-      sc6: "Auditable and self-hostable",
-      sc6b: "Read the source, build it yourself, or run the whole stack on your own box under AGPL.",
-
-      fTitle: "Built for rooms, not for feeds", fSub: "Six things, done properly.",
-      f1t: "Instant messaging", f1b: "Reactions, edits, replies, voice notes, GIFs and files in DMs or groups.",
-      f2t: "Group voice & video", f2b: "Jump into the room in one tap. No lobby, no seat count, no waiting.",
-      f3t: "Screen share", f3b: "Whole-screen sharing for presenting, pairing and playing together.",
-      f4t: "Native apps", f4b: "Windows, macOS, Linux and Android — tray, badges, auto-updates.",
-      f5t: "Bot API", f5b: "One token, plain HTTP, webhooks. Ship a bot this afternoon.",
-      f6t: "Self-hostable", f6b: "One compose file: app, database, cache. Your box, your rules.",
-
-      kCmp: "HOW IT COMPARES", cmpTitle: "Pick your trade-offs deliberately",
-      cmpSub: "Most messengers give you two of the three: privacy, group calls, or control over the server. Dialog is built to give all three.",
-      thCap: "CAPABILITY", thMain: "MAINSTREAM MESSENGER", thComm: "COMMUNITY CHAT PLATFORM",
-      r1: "Group calls with no server in the middle", r2: "Screen share in a call",
-      r3: "Sign up without a phone number", r4: "Run your own server",
-      r5: "Full source published", r6: "Bot API without a review queue",
-      vYes: "Yes", vNo: "No", vLtd: "Limited", vSome: "Sometimes", vClient: "Client only", vAppr: "With approval",
-
-      bldTitle: "Build on it", bldSub: "A token and an HTTP call is the whole onboarding.", bldCta: "Read the Bot API",
-      hstTitle: "Host it yourself", hstSub: "App, database and cache in one compose file.", hstCta: "View the source",
-
-      kRoad: "ROADMAP", roadTitle: "What's landed, what's next",
-      roadShipped: "SHIPPED", roadNext: "IN PROGRESS", roadLater: "LATER",
-      roadS: "<li>Peer-to-peer voice, video and screen share</li><li>Desktop builds with auto-update</li><li>Android client</li><li>Bot API v1</li><li>Two-factor auth, session self-destruct</li>",
-      roadN: "<li>Encryption at rest for stored messages</li><li>Metadata reduction</li><li>iOS build</li>",
-      roadL: "<li>End-to-end encrypted direct messages</li><li>Federation between self-hosted servers</li><li>Third-party security audit</li>",
-
-      kFaq: "FAQ", fqTitle: "Reasonable questions",
-      q1: "Is it end-to-end encrypted?",
-      a1: "Call media is: audio, video and screen share go straight between participants and never reach a server. Messages are not — they travel over TLS and are stored on the instance you or we run. End-to-end encrypted DMs are on the roadmap, and we would rather say so than imply otherwise.",
-      q2: "What does the server know about me?",
-      a2: "A username, a hashed password, your messages, and the routing metadata needed to deliver them. No phone number, no address book, no analytics. Self-host and that server is yours.",
-      q3: "How big can a call get?",
-      a3: "Calls are a peer-to-peer mesh — every participant sends to every other one. Small groups are comfortable; very large rooms are not what it is built for.",
-      q4: "Is it free?",
-      a4: "Yes, and open source under AGPL. No paid tier gating calls or screen share. If you would rather not use the hosted instance, run your own — same code, same clients.",
-
-      cTitle: "Get Dialog", cDl: "Download the app", cBr: "Open in browser",
-      fl1: "Downloads", fl2: "Privacy", fl3: "Guidelines"
-    },
-    ru: {
-      nFeat: "Возможности", nSec: "Безопасность", nBots: "Боты", nSelf: "Свой сервер", nOpen: "Открыть Dialog",
-
-      hL1: "Говорите свободно.", hL2: "Никого", hL3: "посередине.",
-      hSub: "Чаты, групповые звонки напрямую и трансляция экрана — для сообществ, которые предпочитают держать всё у себя. Медиа звонка идёт прямо между участниками: сервера посередине нет.",
-      bDl: "Скачать Dialog", bBr: "Открыть в браузере", bNote: "без установки · без номера телефона",
-      st1: "МЕДИА ЗВОНКОВ — БЕЗ СЕРВЕРА В ЦЕПОЧКЕ",
-      st3: "НОМЕРОВ ТЕЛЕФОНА И ТРЕКЕРОВ НУЖНО",
-      st4: "КОДА ОПУБЛИКОВАНО ПОД AGPL",
-      lLive: "ИДЁТ ЗВОНОК",
-
-      kApp: "ПРИЛОЖЕНИЕ", tTitle: "Как это выглядит",
-      tSub: "Реальные экраны десктопной сборки — плотный сайдбар, светящиеся пузыри сообщений и звонок рядом с перепиской, а не поверх неё.",
-      tCapBig: "ТРАНСЛЯЦИЯ ЭКРАНА В ЗВОНКЕ", tCap2: "ГРУППОВОЙ ЧАТ + УЧАСТНИКИ", tCap1: "ЗВОНОК И ЧАТ",
-
-      kSec: "БЕЗОПАСНОСТЬ",
-      sTitle: "В звонке между вами никого — и никаких сказок про остальное.",
-      sSub: "Медиа звонков не проходит через сервер. Сессию можно заставить истечь и стереть устройство. То, что ещё не шифруется, написано прямо, а не спрятано — код открыт, так что проверьте сами.",
-      sCta: "Читать о приватности",
-      sc1: "Звонки идут напрямую",
-      sc1b: "Аудио, видео и трансляция экрана идут напрямую между участниками через WebRTC. Медиасервера посередине нет, поэтому поток не получает никакая третья сторона.",
-      sc2: "Сообщения пока без сквозного шифрования",
-      sc2b: "Они передаются по TLS и хранятся на сервере, который держите вы или мы. Сквозное шифрование личных сообщений есть в планах ниже — и эта строка изменится, когда оно выйдет.",
-      sc3: "Самоуничтожение сессии",
-      sc3b: "Задайте таймер устройства: когда он истечёт, аккаунт выйдет и очистит локальный кеш — хранилище, service worker и всё остальное.",
-      sc4: "Без номера и рекламного профиля",
-      sc4b: "Имя пользователя — вся ваша личность. Ни выгрузки контактов, ни трекеров, ни аналитических SDK.",
-      sc6: "Проверяемо и на своём сервере",
-      sc6b: "Читайте исходники, собирайте сами или поднимите весь стек на своей машине под AGPL.",
-
-      fTitle: "Сделан для комнат, а не для лент", fSub: "Шесть вещей, сделанных как следует.",
-      f1t: "Мгновенные сообщения", f1b: "Реакции, правки, ответы, голосовые, GIF и файлы — в личных и групповых чатах.",
-      f2t: "Групповые звонки и видео", f2b: "Заходите в комнату одним касанием. Без лобби, без лимита мест, без ожидания.",
-      f3t: "Трансляция экрана", f3b: "Показ всего экрана — для презентаций, парной работы и игр.",
-      f4t: "Нативные приложения", f4b: "Windows, macOS, Linux и Android — трей, счётчики, автообновления.",
-      f5t: "Bot API", f5b: "Один токен, обычный HTTP, вебхуки. Бот пишется за вечер.",
-      f6t: "Свой хостинг", f6b: "Один compose-файл: приложение, база, кеш. Ваша машина, ваши правила.",
-
-      kCmp: "СРАВНЕНИЕ", cmpTitle: "Выбирайте компромиссы осознанно",
-      cmpSub: "Большинство мессенджеров дают два пункта из трёх: приватность, групповые звонки или контроль над сервером. Dialog сделан так, чтобы дать все три.",
-      thCap: "ВОЗМОЖНОСТЬ", thMain: "МАССОВЫЙ МЕССЕНДЖЕР", thComm: "ПЛАТФОРМА ДЛЯ СООБЩЕСТВ",
-      r1: "Групповые звонки без сервера посередине", r2: "Трансляция экрана в звонке",
-      r3: "Регистрация без номера телефона", r4: "Свой собственный сервер",
-      r5: "Полностью открытый исходный код", r6: "Bot API без модерации",
-      vYes: "Да", vNo: "Нет", vLtd: "Ограниченно", vSome: "Иногда", vClient: "Только клиент", vAppr: "По одобрению",
-
-      bldTitle: "Стройте на нём", bldSub: "Токен и один HTTP-запрос — вот и всё знакомство.", bldCta: "Читать Bot API",
-      hstTitle: "Поднимите свой", hstSub: "Приложение, база и кеш — в одном compose-файле.", hstCta: "Смотреть исходники",
-
-      kRoad: "ПЛАНЫ", roadTitle: "Что готово, что дальше",
-      roadShipped: "ГОТОВО", roadNext: "В РАБОТЕ", roadLater: "ПОЗЖЕ",
-      roadS: "<li>Аудио, видео и трансляция экрана напрямую</li><li>Десктопные сборки с автообновлением</li><li>Клиент для Android</li><li>Bot API v1</li><li>Двухфакторка и самоуничтожение сессии</li>",
-      roadN: "<li>Шифрование сохранённых сообщений на диске</li><li>Сокращение метаданных</li><li>Сборка для iOS</li>",
-      roadL: "<li>Сквозное шифрование личных сообщений</li><li>Федерация между своими серверами</li><li>Независимый аудит безопасности</li>",
-
-      kFaq: "ВОПРОСЫ", fqTitle: "Разумные вопросы",
-      q1: "Есть ли сквозное шифрование?",
-      a1: "У звонков — да: аудио, видео и трансляция экрана идут прямо между участниками и до сервера не доходят. У сообщений — нет: они передаются по TLS и хранятся на сервере, который держите вы или мы. Сквозное шифрование личных сообщений есть в планах, и мы лучше скажем об этом прямо.",
-      q2: "Что сервер знает обо мне?",
-      a2: "Имя пользователя, хеш пароля, ваши сообщения и метаданные маршрутизации, нужные для доставки. Ни номера телефона, ни адресной книги, ни аналитики. А если поднимете свой сервер — он ваш.",
-      q3: "Насколько большим может быть звонок?",
-      a3: "Звонки — это mesh: каждый участник отправляет поток каждому. Небольшим компаниям комфортно; очень большие комнаты — не то, для чего он сделан.",
-      q4: "Это бесплатно?",
-      a4: "Да, и с открытым кодом под AGPL. Звонки и трансляция экрана не спрятаны за подписку. Не хотите пользоваться нашим сервером — поднимите свой: тот же код, те же клиенты.",
-
-      cTitle: "Выбери Dialog", cDl: "Скачать приложение", cBr: "Открыть в браузере",
-      fl1: "Загрузки", fl2: "Приватность", fl3: "Правила"
-    }
+    en: { nFeat: "Features", nSec: "Security", nDl: "Download", nBots: "Bots", nOpen: "Open Dialog", h1: '<span>Talk</span> <span>freely.</span><br><span>Nobody</span> <span class="hot">in&nbsp;between.</span>', hSub: "Chats, calls and shared screens that go straight to your friends. Free, open source, and no phone number.", bDl: "Download", bFor: "Download for {p}", bBr: "Open in browser", ball: "Throw the Dialog logo",
+      dress: "Pick a theme. The page puts it on too.", cT: "Put the call where you want it", cS: "Beside the chat, above it, or in a window of its own that floats over your game. Drag the green pill and see.", chip: "Weekend hikers", cN: "The separate window works on computers. On a phone the call fills the screen.", sL: "Left", sT: "Top", sR: "Right", sW: "Own window",
+      aT: "Share the sound without the echo", aS: "Share your screen with sound from the desktop app and your friends hear the game and the music. They never hear themselves back.", aG: "Your game", aM: "Your music", aC: "The call", aH: "What your friends hear", aPlay: "Listen as a friend", aStop: "Stop", aNote: "The call is left out of the shared sound, on or off.", aNone: "Nothing right now. Turn on the game or the music.",
+      eT: "See what the server sees", eS: "Type something. This box runs real encryption in your browser and sends nothing anywhere.", eL: "Your message", ePh: "Meet at the station at 6", eSec: "Secret chat", ePl: "Normal chat", eSrv: "On the server", eN2: "In a secret chat the keys stay on your devices. The server passes this along and cannot read it.", eN1: "A normal chat is protected on the way and stored on the server, so it can follow you to every device. Use a secret chat when that is too much trust.", eNo: "This browser can't encrypt here.",
+      mT: "And the rest of it", pT: "Same chats in your pocket", pS: "On Android, calls ring when the app is closed and you can answer a message from its notification.", lT: "Ten languages", fT: "Files up to 75 MB", fS: "Drop one here to see if it fits. It stays on your device.", fY: "It fits.", fN: "Too big for one message.", bT: "Bots in one request", bL: "Read the Bot API",
+      hT: "Or run your own", hS: "The whole thing is on GitHub under AGPL-3.0. Your server, your database, the same apps.", hB: "Read the source", copy: "Copy", copied: "Copied",
+      qT: "Fair questions", q1: "Is it end-to-end encrypted?", a1: "Secret chats between two people are: only your devices hold the keys. Calls are encrypted between the people in them. Normal and group chats are protected on the way and stored readable on the server, so choose a secret chat for anything it shouldn't see.", q2: "What does the server know about me?", a2: "Your username, a hashed password, your email if you add one, your normal messages, and what it needs to deliver them, such as who is online. No phone number, no address book, no ads and no analytics.", q3: "How many people fit in a call?", a3: "Everyone sends straight to everyone else, so it depends on your connection. A handful of friends is comfortable. It isn't built for a lecture hall.", q4: "What does it cost?", a4: "Nothing. There is no paid plan and no feature behind one. The code is open under AGPL-3.0.", q5: "Is there an iPhone app?", a5: "Not yet. Dialog works in Safari on an iPhone, and you can add it to the Home Screen from the share menu.",
+      zT: "Come say hi.", fP: "Privacy", fG: "Guidelines" },
+    ru: { nFeat: "Возможности", nSec: "Безопасность", nDl: "Скачать", nBots: "Боты", nOpen: "Открыть Dialog", h1: '<span>Говорите</span> <span>свободно.</span><br><span>Никого</span> <span class="hot">между&nbsp;вами.</span>', hSub: "Чаты, звонки и показ экрана идут прямо к вашим друзьям. Бесплатно, с открытым кодом и без номера телефона.", bDl: "Скачать", bFor: "Скачать для {p}", bBr: "Открыть в браузере", ball: "Бросить логотип Dialog",
+      dress: "Выберите тему. Страница тоже переоденется.", cT: "Звонок там, где вам удобно", cS: "Рядом с чатом, над ним или в отдельном окне поверх игры. Перетащите зелёную плашку и посмотрите.", chip: "Поход в выходные", cN: "Отдельное окно работает на компьютере. На телефоне звонок занимает весь экран.", sL: "Слева", sT: "Сверху", sR: "Справа", sW: "Своё окно",
+      aT: "Делитесь звуком без эха", aS: "Покажите экран со звуком из приложения для компьютера, и друзья услышат игру и музыку. Самих себя они не услышат.", aG: "Ваша игра", aM: "Ваша музыка", aC: "Звонок", aH: "Что слышат друзья", aPlay: "Послушать как друг", aStop: "Стоп", aNote: "Звонок не попадает в общий звук, включён он или нет.", aNone: "Сейчас ничего. Включите игру или музыку.",
+      eT: "Посмотрите глазами сервера", eS: "Напишите что-нибудь. Здесь работает настоящее шифрование прямо в браузере, ничего никуда не отправляется.", eL: "Ваше сообщение", ePh: "Встречаемся на вокзале в 6", eSec: "Секретный чат", ePl: "Обычный чат", eSrv: "На сервере", eN2: "В секретном чате ключи хранятся только на ваших устройствах. Сервер передаёт это дальше и прочитать не может.", eN1: "Обычный чат защищён в пути и хранится на сервере, чтобы открываться на всех ваших устройствах. Если это слишком много доверия, выберите секретный чат.", eNo: "Этот браузер не может шифровать здесь.",
+      mT: "И всё остальное", pT: "Те же чаты в кармане", pS: "На Android звонок слышен и при закрытом приложении, а ответить на сообщение можно прямо из уведомления.", lT: "Десять языков", fT: "Файлы до 75 МБ", fS: "Перетащите файл сюда и узнайте, пройдёт ли он. Файл останется у вас.", fY: "Пройдёт.", fN: "Слишком большой для одного сообщения.", bT: "Бот за один запрос", bL: "Документация Bot API",
+      hT: "Или запустите свой", hS: "Весь код лежит на GitHub под AGPL-3.0. Ваш сервер, ваша база, те же приложения.", hB: "Посмотреть код", copy: "Копировать", copied: "Готово",
+      qT: "Честные вопросы", q1: "Есть ли сквозное шифрование?", a1: "В секретных чатах на двоих да: ключи есть только на ваших устройствах. Звонки зашифрованы между участниками. Обычные и групповые чаты защищены в пути и хранятся на сервере в читаемом виде, поэтому для важного выбирайте секретный чат.", q2: "Что сервер знает обо мне?", a2: "Логин, хеш пароля, почту, если вы её указали, ваши обычные сообщения и то, что нужно для доставки, например кто в сети. Без номера телефона, адресной книги, рекламы и аналитики.", q3: "Сколько человек помещается в звонок?", a3: "Каждый отправляет данные каждому, так что всё зависит от вашего интернета. Нескольким друзьям будет удобно. Для лекции на сто человек Dialog не рассчитан.", q4: "Сколько это стоит?", a4: "Нисколько. Платной подписки нет, и функций за деньги тоже. Код открыт под AGPL-3.0.", q5: "Есть ли приложение для iPhone?", a5: "Пока нет. Dialog работает в Safari на iPhone, и его можно добавить на экран «Домой» через меню «Поделиться».",
+      zT: "Заходите.", fP: "Приватность", fG: "Правила" }
+  }, (l, d) => {
+    T = d; msg.placeholder = d.ePh; if (P) for (const id of ["#dl", "#dl2"]) $(id).textContent = d.bFor.replace("{p}", P.label); label(); show(); settle();
+    const old = $(".sling"); if (old) old.remove(); sl = Play.sling($("#arena"), { home: $("#home"), src: "/src/landing/boot.webp", size: 230, words: words(), label: d.ball });
   });
-</script>
-<script>
-  // Konami code → DialOS
-  (function () { var k = [38,38,40,40,37,39,37,39,66,65], i = 0;
-    addEventListener("keydown", function (e) { i = e.keyCode === k[i] ? i + 1 : (e.keyCode === k[0] ? 1 : 0); if (i === k.length) location.href = "/dialos"; }); })();
+})();
 </script>
 </body>
 </html>

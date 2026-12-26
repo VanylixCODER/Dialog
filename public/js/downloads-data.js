@@ -1,11 +1,10 @@
-// Central catalogue of Dialog app downloads, shared by the landing + download
-// pages. Bump VERSION here when you publish a new release. Installers are
+// Central catalogue of Dialog app downloads, shared by the landing, download
+// page and docs. Bump VERSION here when you publish a new release. Installers are
 // hosted as GitHub Releases on the public Dialog repo, so links hit GitHub's
 // CDN directly.
 (function () {
-  const VERSION = "1.1.8";
-  // Android and desktop ship together again from 1.1.6 (terminal boot screen on both), so the
-  // APK link points at the same release tag.
+  const VERSION = "1.3.0";
+  // Android and desktop ship under the same release tag.
   const ANDROID_VERSION = VERSION;
   const BASE =
     "https://github.com/VanylixCODER/Dialog/releases/download/v" +
@@ -25,14 +24,14 @@
       installers: [
         { kind: "Installer (.exe)", file: "Dialog-Setup-" + VERSION + ".exe", primary: true },
         // Portable: runs straight from the file, no install and no admin rights.
-        // It cannot auto-update — the updater is disabled in that build.
+        // It can't replace itself: it says when a new version is out and opens this page.
         { kind: "Portable (.exe)", file: "Dialog-Portable-" + VERSION + ".exe" }
       ]
     },
     mac: {
       label: "macOS",
       icon: "apple",
-      note: "macOS 11+ · Apple Silicon & Intel",
+      note: "macOS 13+ · Apple Silicon & Intel",
       installers: [
         { kind: "Disk image (.dmg)", file: "Dialog-" + VERSION + ".dmg", primary: true },
         { kind: "Zip (.zip)", file: "Dialog-" + VERSION + "-mac.zip" }
@@ -43,11 +42,9 @@
       icon: "linux",
       note: "Most distros · 64-bit",
       installers: [
-        { kind: "AppImage (universal)", file: "Dialog-" + VERSION + ".AppImage", primary: true },
+        { kind: "AppImage", file: "Dialog-" + VERSION + ".AppImage", primary: true },
         { kind: "Debian / Ubuntu (.deb)", file: "dialog-desktop_" + VERSION + "_amd64.deb" },
-        { kind: "Arch (.pacman)", file: "dialog-desktop-" + VERSION + ".pacman" },
-        // Sandboxed. Install with: flatpak install --user Dialog-<version>.flatpak
-        { kind: "Flatpak (.flatpak)", file: "Dialog-" + VERSION + ".flatpak" }
+        { kind: "Arch (.pacman)", file: "dialog-desktop-" + VERSION + ".pacman" }
       ]
     },
     android: {

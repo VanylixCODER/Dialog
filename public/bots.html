@@ -3,44 +3,42 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Bot API — Dialog</title>
-  <meta name="description" content="Build bots for Dialog with a Telegram-style HTTP API — send messages, receive updates via getUpdates or signed webhooks, register commands, and more." />
-  <meta name="theme-color" content="#00ff5a" />
+  <title>Bot API | Dialog</title>
+  <meta name="description" content="Build bots for Dialog with a Telegram-style HTTP API: send messages, receive updates via getUpdates or signed webhooks, register commands, and more." />
+  <meta name="theme-color" content="#060a08" />
   <link rel="icon" href="/src/lil_dialog.webp" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <script>try{document.documentElement.dataset.theme=localStorage.dialog_site_theme||"matrix"}catch{}</script>
+  <link rel="preload" href="/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="/css/site.css" />
   <style>
-    .card-preview {
-      margin: 20px 0 6px; padding: 18px 20px;
-      background: var(--band); border: 1px solid var(--band-line); border-radius: var(--r);
-      font: 400 13px/1.7 var(--mono); color: var(--band-text); white-space: pre-wrap;
-    }
+    .maker { margin: 40px 0 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 2px; border-radius: var(--r); overflow: hidden; background: var(--line); } .maker > div { padding: 24px; background: var(--card); min-width: 0; } .maker .out { grid-column: 1 / -1; padding: 0; } .maker .out .codebox { margin: 0; } .maker .out pre { margin: 0; border: 0; border-radius: 0; background: var(--card); }
+    .maker label { display: block; margin-bottom: 7px; font-weight: 500; } .maker textarea, .maker input { width: 100%; padding: 11px 14px; font: 400 16px/1.5 var(--sans); color: var(--text); background: var(--page); border: 1px solid var(--line-2); border-radius: var(--r-s); resize: none; } .maker .keys { display: grid; gap: 7px; margin-top: 18px; } .maker .keys > div { display: flex; gap: 7px; } .maker .keys button { width: 44px; flex: none; display: grid; place-items: center; color: var(--muted); border-radius: var(--r-s); } .maker .keys button:hover { background: var(--card-2); color: var(--text); } .maker .keys .ic { width: 18px; height: 18px; } .maker .add { margin-top: 10px; color: var(--accent-text); font-weight: 500; min-height: 40px; }
+    .chatv { display: flex; flex-direction: column; justify-content: flex-end; background: var(--page) !important; } .chatv .b { max-width: 94%; padding: 11px 16px; border-radius: 19px 19px 19px 6px; background: var(--card-2); overflow-wrap: anywhere; white-space: pre-wrap; } .chatv .k { display: grid; gap: 6px; margin-top: 7px; max-width: 94%; grid-template-columns: 1fr 1fr; } .chatv .k button { min-height: 42px; padding: 6px 12px; border-radius: 13px; background: var(--card-2); font-weight: 500; overflow-wrap: anywhere; transition: transform .16s var(--out); } .chatv .k button:active { transform: scale(.96); } .chatv .k button:only-child, .chatv .k button:last-child:nth-child(odd) { grid-column: 1 / -1; } .chatv small { margin-top: 12px; min-height: 40px; color: var(--muted); font: 400 13.5px/1.45 var(--mono); overflow-wrap: anywhere; }
+    .codebox { position: relative; } .codebox .cp { position: absolute; top: 10px; right: 10px; width: 38px; height: 38px; display: grid; place-items: center; border-radius: var(--r-s); background: var(--card-2); color: var(--muted); } .codebox .cp:hover { color: var(--text); } .codebox .cp .ic { width: 18px; height: 18px; } .codebox .cp.ok { color: var(--accent-text); }
+    @media (max-width: 640px) { .maker { grid-template-columns: 1fr; } }
   </style>
 </head>
 <body>
 
   <nav class="nav">
     <div class="wrap">
-      <a class="brand-row" href="/"><img src="/src/landing/logo.webp" alt="Dialog" width="111" height="48" /></a>
+      <a class="brand-row" href="/"><img src="/src/landing/logo.webp" alt="Dialog" width="120" height="52" /></a>
       <div class="nav-links" id="navLinks">
         <a href="/#app">Features</a>
         <a href="/#security">Security</a>
         <a href="/download">Download</a>
-        <a href="/bots" style="color:var(--green)">Bots</a>
+        <a href="/bots" class="on">Bots</a>
         <a href="https://github.com/VanylixCODER/Dialog" target="_blank" rel="noopener">GitHub</a>
       </div>
       <div class="nav-right">
         <a class="btn btn-accent" href="/login">Open Dialog</a>
-        <button class="nav-burger" id="burger" aria-label="Menu">☰</button>
+        <button class="nav-burger" id="burger" aria-label="Menu"><i></i><i></i></button>
       </div>
     </div>
   </nav>
 
   <header class="page-head doc-head">
     <div class="wrap">
-      <div class="kicker" data-aos="fade-right">DEVELOPERS</div>
       <h1 data-aos="fade-up" data-aos-delay="80">Bot API</h1>
       <p class="lede" data-aos="fade-up" data-aos-delay="160">A bot is a Dialog account you own, driven by an external program that holds a
         secret token. Your program calls an <strong>HTTP API</strong> to send messages, and receives
@@ -57,7 +55,7 @@
 
   <main class="doc">
     <div class="toc">
-      <b>ON THIS PAGE</b>
+      <b>On this page</b>
       <ol>
         <li><a href="#create">Create a bot</a></li>
         <li><a href="#auth">Authentication</a></li>
@@ -73,19 +71,22 @@
       </ol>
     </div>
 
-    <p class="muted"><strong>Base URL:</strong> <code>https://dialogmsg.xyz</code>
-      &nbsp;·&nbsp; Everything is a bot user (DMable, addable to groups).
-      &nbsp;·&nbsp; Inline keyboards &amp; <code>callback_query</code> are supported.</p>
+    <div class="maker" aria-label="Try a message with buttons">
+      <div><label for="mText">What the bot says</label><textarea id="mText" rows="2" maxlength="300">Pizza tonight?</textarea><div class="keys" id="keys"></div><button class="add" id="add" type="button">Add a button</button></div>
+      <div class="chatv"><div class="b" id="vText"></div><div class="k" id="vKeys"></div><small id="vGot" aria-live="polite">Tap a button to see what your bot receives.</small></div>
+      <div class="out"><pre><code id="vCode"></code></pre></div>
+    </div>
+    <p class="muted">That request is real. Put in your token and a <code>chat_id</code>, and it sends.</p>
 
     <h2 id="create" data-aos="fade-up">1. Create a bot</h2>
-    <p>Bots are self-serve — no approval needed.</p>
+    <p>You make bots yourself. Nobody has to approve them.</p>
     <ul>
       <li>Open Dialog → <strong>Settings</strong> (gear) → <strong>Developer</strong>.</li>
       <li>Click <strong>New bot</strong>, enter a <strong>display name</strong> and a
         <strong>username</strong> (<code>3–24</code> chars, <code>a–z 0–9 _</code>; ending in
         <code>_bot</code> is a nice convention).</li>
       <li>You'll get a token like <code>dlg_XXXXXXXXXXXXXXXXXXXXXXXX</code>.
-        <strong>Copy it now — it is shown only once.</strong></li>
+        <strong>Copy it now, it is shown only once.</strong></li>
       <li>The same pane lets you set <strong>commands</strong>, a <strong>webhook</strong>, and
         <strong>group privacy</strong>, or regenerate the token / delete the bot.</li>
     </ul>
@@ -100,44 +101,44 @@ curl https://dialogmsg.xyz/bot&lt;token&gt;/getMe
 <span class="c"># B) Bearer header, via the /api/bot/&lt;method&gt; route:</span>
 curl https://dialogmsg.xyz/api/bot/getMe -H "Authorization: Bearer &lt;token&gt;"</code></pre>
     <p>Parameters may be sent as a <strong>JSON body</strong> (<code>Content-Type: application/json</code>)
-      <strong>or</strong> as a <strong>query string</strong> — the JSON body wins on conflict. Every
+      <strong>or</strong> as a <strong>query string</strong>; the JSON body wins on conflict. Every
       response is <code>{ "ok": true, "result": … }</code> or
       <code>{ "ok": false, "error_code": …, "description": … }</code>.</p>
 
-    <h2 id="chatid" data-aos="fade-up">3. <code>chat_id</code> — how chats are addressed</h2>
+    <h2 id="chatid" data-aos="fade-up">3. <code>chat_id</code>: how chats are addressed</h2>
     <div class="tbl-wrap"><table>
       <tr><th>Chat</th><th>Format</th><th>Example</th></tr>
-      <tr><td>Direct message</td><td><code>@dm:&lt;a&gt;~&lt;b&gt;</code> — the two logins <strong>sorted alphabetically</strong></td><td><code>@dm:demo_bot~vnx</code></td></tr>
+      <tr><td>Direct message</td><td><code>@dm:&lt;a&gt;~&lt;b&gt;</code>, the two logins <strong>sorted alphabetically</strong></td><td><code>@dm:demo_bot~vnx</code></td></tr>
       <tr><td>Group</td><td><code>@grp:&lt;id&gt;</code></td><td><code>@grp:8f3a1c</code></td></tr>
     </table></div>
     <p>Usually you just read <code>chat.id</code> off an incoming update and reply to it. A bot can
       only send to a chat it participates in, otherwise <code>sendMessage</code> returns <code>403</code>.</p>
 
     <h2 id="receiving" data-aos="fade-up">4. Receiving messages</h2>
-    <h3>Option A — <code>getUpdates</code> (long-polling)</h3>
+    <h3>Option A: <code>getUpdates</code> (long-polling)</h3>
     <pre><code>curl "https://dialogmsg.xyz/bot&lt;token&gt;/getUpdates?offset=0&amp;timeout=30"</code></pre>
     <ul>
-      <li><code>offset</code> — pass <code>&lt;highest update_id handled&gt; + 1</code> to acknowledge everything below it (acknowledged updates are deleted). Start at <code>0</code>.</li>
-      <li><code>timeout</code> — seconds to hold the connection open (<code>0</code>–<code>30</code>). Use ~<code>30</code> for efficient polling.</li>
-      <li><code>limit</code> — max updates to return (default <code>100</code>).</li>
+      <li><code>offset</code>: pass <code>&lt;highest update_id handled&gt; + 1</code> to acknowledge everything below it (acknowledged updates are deleted). Start at <code>0</code>.</li>
+      <li><code>timeout</code>: seconds to hold the connection open (<code>0</code>–<code>30</code>). Use ~<code>30</code> for efficient polling.</li>
+      <li><code>limit</code>: max updates to return (default <code>100</code>).</li>
     </ul>
-    <h3>Option B — Webhook</h3>
+    <h3>Option B: a webhook</h3>
     <pre><code>curl -X POST "https://dialogmsg.xyz/bot&lt;token&gt;/setWebhook" \
   -H 'Content-Type: application/json' \
   -d '{"url":"https://your.app/dialog/hook","secret":"my-shared-secret"}'</code></pre>
     <ul>
-      <li>URL must be <strong>HTTPS</strong> + a <strong>public</strong> host (loopback / private ranges rejected — SSRF guard).</li>
+      <li>URL must be <strong>HTTPS</strong> + a <strong>public</strong> host (loopback / private ranges rejected).</li>
       <li>Each delivery is signed: header <code>X-Dialog-Signature: sha256=&lt;hex&gt;</code> where
         <code>hex = HMAC_SHA256(secret, rawBody)</code>. <strong>Verify it</strong> before trusting the payload.</li>
-      <li>While a webhook is set, updates go to it and are <strong>not</strong> queued for <code>getUpdates</code>. Failed deliveries are dropped (no retry in v1).</li>
+      <li>While a webhook is set, updates go to it and are <strong>not</strong> queued for <code>getUpdates</code>. Failed deliveries are dropped (there is no retry).</li>
     </ul>
 
     <h2 id="sending" data-aos="fade-up">5. Sending &amp; managing messages</h2>
     <pre><code>curl -X POST "https://dialogmsg.xyz/bot&lt;token&gt;/sendMessage" \
   -H 'Content-Type: application/json' \
-  -d '{"chat_id":"@dm:demo_bot~vnx","text":"Hello 👋"}'</code></pre>
-    <p>Media methods — <code>sendPhoto</code> / <code>sendVideo</code> / <code>sendAudio</code> /
-      <code>sendDocument</code> — take the media as a <code>data:</code> URL or a public
+  -d '{"chat_id":"@dm:demo_bot~vnx","text":"Hello"}'</code></pre>
+    <p>The media methods <code>sendPhoto</code>, <code>sendVideo</code>, <code>sendAudio</code> and
+      <code>sendDocument</code>: take the media as a <code>data:</code> URL or a public
       <code>https:</code> URL (field name any of <code>media</code>, <code>photo</code>,
       <code>document</code>, <code>video</code>, <code>audio</code>, <code>url</code>), plus optional
       <code>caption</code> and <code>filename</code>. Max <strong>75&nbsp;MB</strong>. You can also
@@ -145,7 +146,7 @@ curl https://dialogmsg.xyz/api/bot/getMe -H "Authorization: Bearer &lt;token&gt;
       indicator with <code>sendChatAction</code>.</p>
 
     <h2 id="buttons" data-aos="fade-up">6. Inline buttons (keyboards)</h2>
-    <p>Attach an inline keyboard to any message with <code>reply_markup</code> (Telegram-shaped) — a
+    <p>Attach an inline keyboard to any message with <code>reply_markup</code> (the same shape as Telegram's): a
       list of rows, each a list of buttons. A button is a <strong>link</strong>
       (<code>url</code>, opens in the user's browser) or a <strong>callback</strong>
       (<code>callback_data</code>, ≤ 64 chars). Works on <code>sendMessage</code> and the media
@@ -154,7 +155,7 @@ curl https://dialogmsg.xyz/api/bot/getMe -H "Authorization: Bearer &lt;token&gt;
   "chat_id": "@dm:demo_bot~vnx",
   "text": "Pick one:",
   "reply_markup": { "inline_keyboard": [
-    [ {"text":"👍 Yes","callback_data":"yes"}, {"text":"👎 No","callback_data":"no"} ],
+    [ {"text":"Yes","callback_data":"yes"}, {"text":"No","callback_data":"no"} ],
     [ {"text":"Open site","url":"https://dialogmsg.xyz"} ]
   ] }
 }'</code></pre>
@@ -181,7 +182,7 @@ await call(<span class="s">"editMessageReplyMarkup"</span>, { message_id: q.mess
   }
 }</code></pre>
     <p><code>chat.type</code> is <code>"private"</code> or <code>"group"</code>. <code>text</code> is
-      present for text; <code>media_type</code> ∈ <code>image · video · audio · file</code> for media.
+      present for text; <code>media_type</code> ∈ <code>image, video, audio, file</code> for media.
       <code>update_id</code> is the acknowledgement cursor for <code>getUpdates</code>.</p>
     <p>A button tap arrives as a <code>callback_query</code> update instead of a <code>message</code>:</p>
     <pre><code>{
@@ -195,7 +196,7 @@ await call(<span class="s">"editMessageReplyMarkup"</span>, { message_id: q.mess
 }</code></pre>
 
     <h2 id="commands" data-aos="fade-up">8. Commands</h2>
-    <p>Register slash-commands — they power the <strong>/ command menu</strong> that appears in the
+    <p>Register slash commands. They power the <strong>/ command menu</strong> that appears in the
       composer when a user chats with your bot.</p>
     <pre><code>curl -X POST .../setMyCommands -H 'Content-Type: application/json' -d '{
   "commands": [
@@ -204,7 +205,7 @@ await call(<span class="s">"editMessageReplyMarkup"</span>, { message_id: q.mess
   ]
 }'</code></pre>
 
-    <h2 id="groups" data-aos="fade-up">9. Behavior in groups — privacy</h2>
+    <h2 id="groups" data-aos="fade-up">9. Groups and privacy</h2>
     <p>Bots are added to groups through the normal member picker. By default a bot has
       <strong>group privacy ON</strong>: inside a group it only receives messages that start with a
       slash command (<code>/…</code>) or <code>@mention</code> the bot. Turn privacy <strong>off</strong>
@@ -213,11 +214,11 @@ await call(<span class="s">"editMessageReplyMarkup"</span>, { message_id: q.mess
     <h2 id="methods" data-aos="fade-up">10. Method reference</h2>
     <div class="tbl-wrap"><table>
       <tr><th>Method</th><th>Params</th><th>Result</th></tr>
-      <tr><td><code>getMe</code></td><td>—</td><td>bot identity</td></tr>
-      <tr><td><code>getMyCommands</code></td><td>—</td><td><code>[{command, description}]</code></td></tr>
+      <tr><td><code>getMe</code></td><td>none</td><td>bot identity</td></tr>
+      <tr><td><code>getMyCommands</code></td><td>none</td><td><code>[{command, description}]</code></td></tr>
       <tr><td><code>setMyCommands</code></td><td><code>commands</code></td><td><code>true</code></td></tr>
       <tr><td><code>setWebhook</code></td><td><code>url</code>, <code>secret?</code></td><td><code>true</code></td></tr>
-      <tr><td><code>deleteWebhook</code></td><td>—</td><td><code>true</code></td></tr>
+      <tr><td><code>deleteWebhook</code></td><td>none</td><td><code>true</code></td></tr>
       <tr><td><code>getUpdates</code></td><td><code>offset?</code>, <code>limit?</code>, <code>timeout?</code></td><td><code>[update, …]</code></td></tr>
       <tr><td><code>sendMessage</code></td><td><code>chat_id</code>, <code>text</code>, <code>reply_markup?</code></td><td>sent message</td></tr>
       <tr><td><code>sendPhoto</code> / <code>Video</code> / <code>Audio</code> / <code>Document</code></td><td><code>chat_id</code>, media, <code>caption?</code>, <code>filename?</code>, <code>reply_markup?</code></td><td>sent message</td></tr>
@@ -228,7 +229,7 @@ await call(<span class="s">"editMessageReplyMarkup"</span>, { message_id: q.mess
       <tr><td><code>sendChatAction</code></td><td><code>chat_id</code>, <code>action</code></td><td><code>true</code></td></tr>
     </table></div>
 
-    <h2 id="examples" data-aos="fade-up">11. Example — a polling echo bot (Node.js, zero deps)</h2>
+    <h2 id="examples" data-aos="fade-up">11. Example: an echo bot in Node.js, no packages</h2>
     <pre><code><span class="k">const</span> TOKEN = process.env.DIALOG_TOKEN;               <span class="c">// dlg_…</span>
 <span class="k">const</span> BASE  = `https://dialogmsg.xyz/bot${TOKEN}`;
 
@@ -249,28 +250,13 @@ await call(<span class="s">"editMessageReplyMarkup"</span>, { message_id: q.mess
     offset = u.update_id + 1;
     <span class="k">const</span> msg = u.message;
     <span class="k">if</span> (!msg?.text) <span class="k">continue</span>;
-    <span class="k">const</span> reply = msg.text === <span class="s">"/start"</span> ? <span class="s">"👋 Hi!"</span> : `You said: ${msg.text}`;
+    <span class="k">const</span> reply = msg.text === <span class="s">"/start"</span> ? <span class="s">"Hi!"</span> : `You said: ${msg.text}`;
     <span class="k">await</span> call(<span class="s">"sendMessage"</span>, { chat_id: msg.chat.id, text: reply });
   }
 }</code></pre>
     <p class="muted">Run: <code>DIALOG_TOKEN=dlg_… node bot.mjs</code> (Node 18+ for built-in
       <code>fetch</code>). The full webhook example and every detail live in the
       <a href="https://github.com/VanylixCODER/Dialog/blob/main/docs/bots.md" target="_blank" rel="noopener">Markdown reference on GitHub</a>.</p>
-
-    <div class="card-preview">☁️  Arezzo · Tuscany, Italy
-━━━━━━━━━━━━━━━━━━━━
-
-      🌡️  25°C
-      feels like 27°C
-
-☁️  Overcast
-💧  Humidity   54%
-🌬️  Wind       2 km/h
-
-😎 Lovely out there.
-
-🕐  08:44 · Europe/Rome</div>
-    <p class="muted">↑ A real bot built on this API in ~90 lines — see the polling example above.</p>
 
     <div class="btn-row">
       <a class="btn btn-accent" href="/login">Create a bot</a>
@@ -280,7 +266,7 @@ await call(<span class="s">"editMessageReplyMarkup"</span>, { message_id: q.mess
 
   <footer class="footer">
     <div class="wrap">
-      <span>© <span id="yr"></span> Dialog · AGPL-3.0</span>
+      <span>© <span id="yr"></span> Dialog, AGPL-3.0</span>
       <div class="links">
         <a href="/">Home</a>
         <a href="/download">Downloads</a>
@@ -291,11 +277,22 @@ await call(<span class="s">"editMessageReplyMarkup"</span>, { message_id: q.mess
     </div>
   </footer>
 
-  <script src="/js/aos.js"></script>
+  <script src="/js/aos.js"></script><script src="/js/icons.js"></script><script src="/js/site-play.js"></script>
   <script>
-    document.getElementById("yr").textContent = new Date().getFullYear();
-    document.getElementById("burger").onclick = () =>
-      document.getElementById("navLinks").classList.toggle("open");
+    (() => {   // try a message, see the request
+      const { $, $$ } = Play, el = (t, p = {}, ...c) => { const n = Object.assign(document.createElement(t), p); n.append(...c); return n; }, ic = (n) => { const s = el("span", { className: "ic" }); s.innerHTML = Play.icon(n); return s; };
+      let keys = ["Yes", "Only with pineapple"]; const id = (t, i) => t.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 40) || "button_" + (i + 1);
+      const view = () => {
+        const text = $("#mText").value || " ", k = keys.filter((x) => x.trim()); $("#vText").textContent = text;
+        $("#vKeys").replaceChildren(...k.map((t, i) => el("button", { type: "button", textContent: t, onclick: () => { Play.tick(900, 0.05, 0.06); $("#vGot").textContent = JSON.stringify({ callback_query: { from: { login: "you" }, data: id(t, i) } }); } })));
+        const rows = []; k.forEach((t, i) => { if (i % 2 === 0) rows.push([]); rows.at(-1).push({ text: t, callback_data: id(t, i) }); });
+        const body = JSON.stringify({ chat_id: "@dm:demo_bot~you", text, ...(k.length && { reply_markup: { inline_keyboard: rows } }) }, null, 2).replace(/'/g, "\\u0027");
+        $("#vCode").textContent = `curl -X POST "https://dialogmsg.xyz/bot<token>/sendMessage" \\\n  -H "Content-Type: application/json" \\\n  -d '${body}'`;
+      };
+      const edit = () => { $("#keys").replaceChildren(...keys.map((t, i) => { const inp = el("input", { value: t, maxLength: 40, ariaLabel: "Button " + (i + 1), oninput: (e) => { keys[i] = e.target.value; view(); } }); const x = el("button", { type: "button", ariaLabel: "Remove button " + (i + 1), onclick: () => { keys.splice(i, 1); edit(); view(); } }, ic("close")); return el("div", {}, inp, x); })); $("#add").hidden = keys.length > 3; };
+      $("#mText").oninput = view; $("#add").onclick = () => { keys.push("Maybe"); edit(); view(); $$("#keys input").at(-1).select(); }; edit(); view();
+      $$(".doc pre").forEach((p) => { const b = el("div", { className: "codebox" }); p.replaceWith(b); const c = el("button", { className: "cp", type: "button", ariaLabel: "Copy" }, ic("copy")); c.onclick = async () => { if (!(await Play.copy(p.textContent))) return; c.replaceChildren(ic("check")); c.classList.add("ok"); setTimeout(() => { c.replaceChildren(ic("copy")); c.classList.remove("ok"); }, 1400); }; b.append(p, c); });
+    })();
   </script>
 </body>
 </html>

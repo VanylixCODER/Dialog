@@ -1,166 +1,143 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Download Dialog</title>
-  <meta name="description" content="Download the Dialog messenger for Windows, macOS, Linux and Android — or use the browser version." />
-  <meta name="theme-color" content="#00ff5a" />
-  <link rel="icon" href="/src/lil_dialog.webp" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/css/site.css" />
-  <style>
-    .dl-head {
-      position: relative; overflow: hidden;
-      background-image: linear-gradient(#151b17 1px, transparent 1px),
-                        linear-gradient(90deg, #151b17 1px, transparent 1px);
-      background-size: 56px 56px;
-    }
-    .dl-head::before {
-      content: ""; position: absolute; inset: 0; pointer-events: none;
-      background: radial-gradient(110% 70% at 20% 0%, rgba(0, 255, 90, .09), transparent 60%);
-    }
-    .dl-head .wrap { position: relative; }
-    .dl-foot { margin-top: 40px; text-align: center; font: 400 11px/1.9 var(--mono); letter-spacing: .06em; color: var(--dim); }
-    .dl-foot code { font-size: 11px; }
-  </style>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Download Dialog for Windows, macOS, Linux and Android</title>
+<meta name="description" content="Get the Dialog app for Windows, macOS, Linux or Android, or use it in the browser. Free, and it keeps itself up to date." />
+<meta name="theme-color" content="#060a08" />
+<link rel="icon" href="/src/lil_dialog.webp" />
+<link rel="canonical" href="https://dialogmsg.xyz/download" />
+<meta property="og:title" content="Download Dialog" /><meta property="og:image" content="https://dialogmsg.xyz/src/site/og.jpg" />
+<script>try{document.documentElement.dataset.theme=localStorage.dialog_site_theme||"matrix"}catch{}</script>
+<link rel="preload" href="/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="stylesheet" href="/css/site.css" />
+<style>
+  .arena { position: relative; }
+  .top { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: center; min-height: min(330px, 40dvh); padding-top: 10px; }
+  .top h1 { font: 700 clamp(48px, 7vw, 100px)/.94 var(--sans); letter-spacing: -.055em; } .top p { margin-top: 20px; max-width: 38ch; font-size: 19px; line-height: 1.5; color: var(--muted); } .top p a { color: var(--accent-text); text-decoration: underline; text-underline-offset: 3px; }
+  .sling-home { align-self: stretch; min-height: 300px; }
+  .shelf { position: relative; z-index: 2; display: flex; justify-content: center; align-items: flex-end; gap: 14px; height: 134px; padding-bottom: 6px; }
+  .shelf button { --k: 1; flex: none; display: grid; justify-items: center; align-content: center; gap: 9px; width: calc(118px * var(--k)); height: calc(104px * var(--k)); border-radius: calc(var(--r) + 4px); background: var(--card); border: 2px solid var(--line); font-weight: 600; font-size: 14px; color: var(--muted); transition: width .12s, height .12s, border-color .25s, background-color .25s, color .25s; }
+  .osi { width: calc(40px * var(--k)); height: calc(38px * var(--k)); background: var(--accent-text); -webkit-mask: var(--m) center / contain no-repeat; mask: var(--m) center / contain no-repeat; transition: width .12s, height .12s; } .shelf button[aria-selected="true"] { border-color: var(--accent); background: var(--card-2); color: var(--text); } .shelf button.hit { animation: hit .6s var(--spring); } @keyframes hit { 0% { transform: translateY(14px) scale(1.06, .8); } 100% { transform: none; } }
+
+  .stage { display: grid; grid-template-columns: 1.02fr 1fr; gap: 0; margin-top: 16px; border-radius: calc(var(--r) + 10px); background: var(--card); overflow: hidden; }
+  .get { padding: clamp(28px, 4vw, 54px); display: flex; flex-direction: column; align-items: flex-start; min-width: 0; } .get h2 { font: 600 clamp(32px, 4vw, 50px)/1.04 var(--sans); letter-spacing: -.04em; } .get .on { margin-top: 10px; color: var(--muted); }
+  .get .main { position: relative; overflow: hidden; min-height: 62px; padding: 0 30px; margin-top: 30px; font-size: 18px; } .get .main::before { content: ""; position: absolute; inset: 0; background: color-mix(in srgb, var(--on-accent) 22%, transparent); transform: scaleX(0); transform-origin: left; } .get .main.go::before { transform: scaleX(1); transition: transform 1.4s var(--out); } .get .main > * { position: relative; }
+  .other { display: flex; flex-wrap: wrap; gap: 6px 22px; margin-top: 20px; } .other a { display: inline-block; padding: 5px 0; font-weight: 500; color: var(--muted); text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 5px; } .other a::first-letter { text-transform: uppercase; } .other a:hover { color: var(--text); text-decoration-color: currentColor; }
+  .upd { margin-top: auto; padding-top: 38px; font-size: 15px; color: var(--muted); max-width: 46ch; } .upd b { color: var(--text); font-weight: 600; }
+  .next { padding: clamp(28px, 4vw, 54px); background: var(--card-2); min-width: 0; } .next h3 { font: 600 21px/1.25 var(--sans); letter-spacing: -.02em; } .next ol { margin: 22px 0 0; padding: 0; list-style: none; display: grid; gap: 20px; counter-reset: s; } .next li { position: relative; padding-left: 46px; color: var(--muted); counter-increment: s; } .next li b { display: block; color: var(--text); font-weight: 600; } .next li::before { content: counter(s); position: absolute; left: 0; top: 1px; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: var(--card); color: var(--text); font: 600 14px var(--sans); font-variant-numeric: tabular-nums; } .stage.done .next li::before { background: var(--accent); color: var(--on-accent); transition: background-color .4s calc(var(--i) * .16s), color .4s calc(var(--i) * .16s); }
+  .term { display: flex; align-items: center; gap: 10px; margin-top: 9px; padding: 9px 9px 9px 15px; border-radius: var(--r-s); background: var(--card); font: 400 13.5px/1.5 var(--mono); color: var(--text); } .term span { flex: 1; min-width: 0; overflow-wrap: anywhere; } .term button { flex: none; min-height: 32px; padding: 0 12px; border-radius: var(--pill); background: var(--card-2); font: 600 13px var(--sans); }
+  .swap { animation: swap .45s var(--out); } @keyframes swap { from { opacity: 0; transform: translateY(12px); } }
+
+  .phone { display: grid; grid-template-columns: auto 1fr; gap: 30px; align-items: center; margin-top: 16px; padding: 28px clamp(28px, 4vw, 54px); border-radius: calc(var(--r) + 10px); border: 1px solid var(--line); } .phone .qr { width: 128px; padding: 12px; border-radius: 14px; background: #fff; } .phone h3 { font: 600 22px/1.2 var(--sans); letter-spacing: -.02em; } .phone p { margin-top: 6px; color: var(--muted); max-width: 56ch; }
+
+  .news { display: grid; grid-template-columns: 1.25fr 1fr; gap: 16px; margin-top: 40px; } .news figure { border-radius: calc(var(--r) + 4px); background: var(--card); overflow: hidden; display: flex; flex-direction: column; } .news figcaption { padding: 26px 28px 28px; color: var(--muted); } .news figcaption b { display: block; margin-bottom: 5px; color: var(--text); font: 600 20px/1.25 var(--sans); letter-spacing: -.02em; }
+  .news .pic { flex: 1; min-height: 250px; background: #03130a; display: grid; place-items: center; overflow: hidden; } .news .pic img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; } .news .pic.pad img { width: 82%; height: auto; border-radius: 12px; box-shadow: 0 30px 70px #000a, 0 0 0 1px #2f4437; } .news figure:nth-child(3) { grid-column: 1 / -1; flex-direction: row; align-items: center; } .news figure:nth-child(3) .pic { flex: 0 0 34%; align-self: stretch; min-height: 210px; } .news .spin { width: 180px !important; height: auto !important; box-shadow: none !important; }
+  .rel { margin-top: 26px; } .rel a { font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+
+  @media (max-width: 900px) {
+    .top { grid-template-columns: 1fr; min-height: 0; gap: 0; } .sling-home { min-height: 250px; } .shelf { height: auto; gap: 8px; padding-top: 20px; } .shelf button { flex: 1 1 0; width: auto; min-width: 0; height: 84px; font-size: 12px; gap: 7px; } .osi { height: 28px; }
+    .stage, .news { grid-template-columns: 1fr; } .get .main { width: 100%; padding: 0 16px; } .phone { display: none; } .news figure:nth-child(3) { flex-direction: column; } .news figure:nth-child(3) .pic { flex: none; width: 100%; }
+  }
+</style>
 </head>
 <body>
+<nav class="nav"><div class="wrap">
+  <a class="brand-row" href="/" aria-label="Dialog"><img src="/src/landing/logo.webp" alt="Dialog" width="120" height="52" /></a>
+  <div class="nav-links" id="navLinks"><a href="/#app" data-t="nFeat">Features</a><a href="/#security" data-t="nSec">Security</a><a href="/download" class="on" aria-current="page" data-t="nDl">Download</a><a href="/bots" data-t="nBots">Bots</a><a href="https://github.com/VanylixCODER/Dialog" target="_blank" rel="noopener">GitHub</a></div>
+  <div class="nav-right"><span class="lang-pick" id="langPick"></span><a class="btn btn-accent" href="/login" data-t="nOpen">Open Dialog</a><button class="nav-burger" id="burger" aria-label="Menu"><i></i><i></i></button></div>
+</div></nav>
 
-  <nav class="nav">
-    <div class="wrap">
-      <a class="brand-row" href="/"><img src="/src/landing/logo.webp" alt="Dialog" width="111" height="48" /></a>
-      <div class="nav-links" id="navLinks">
-        <a href="/#app" data-t="nFeat">Features</a>
-        <a href="/#security" data-t="nSec">Security</a>
-        <a href="/download" style="color:var(--green)" data-t="nDl">Download</a>
-        <a href="/bots" data-t="nBots">Bots</a>
-        <a href="https://github.com/VanylixCODER/Dialog" target="_blank" rel="noopener">GitHub</a>
-      </div>
-      <div class="nav-right">
-        <span class="lang-pick" id="langPick"></span>
-        <a class="btn btn-accent" href="/login" data-t="nOpen">Open Dialog</a>
-        <button class="nav-burger" id="burger" aria-label="Menu">☰</button>
-      </div>
-    </div>
-  </nav>
+<main>
+<div class="wrap arena" id="arena">
+  <div class="top"><div><h1 id="h1" data-t-html="h1"></h1><p data-t-html="sub"></p></div><div class="sling-home" id="home"></div></div>
+  <div class="shelf" id="shelf" role="tablist" aria-label="System"></div>
+</div>
 
-  <header class="page-head dl-head">
-    <div class="wrap">
-      <div class="kicker">01 — <span data-t="kicker">DOWNLOADS</span></div>
-      <h1 data-aos="fade-up" data-aos-delay="80" data-t="h1">Get Dialog</h1>
-      <p class="lede" id="recoLine" data-aos="fade-up" data-aos-delay="160" data-t="reco_none">Pick your platform below — or use Dialog right in
-        your browser, with nothing to install.</p>
-      <div class="btn-row" data-aos="fade-up" data-aos-delay="240">
-        <a class="btn btn-accent" href="/login" data-t="use_web">Use in browser instead</a>
-        <a class="btn btn-line" href="https://github.com/VanylixCODER/Dialog/releases" target="_blank" rel="noopener" data-t="all_rel">All releases</a>
-      </div>
-    </div>
-  </header>
+<section class="wrap">
+  <div class="stage" id="stage" role="tabpanel"><div class="get" id="get"></div><div class="next" id="next"></div></div>
+  <div class="phone" id="qr"><img class="qr" src="/src/site/qr.svg" alt="QR code for dialogmsg.xyz/download" width="128" height="128" /><div><h3 data-t="qT"></h3><p data-t="qS"></p></div></div>
+</section>
 
-  <section class="wrap" style="padding-top:8px">
-    <div class="dl-grid" id="dlGrid"></div>
-    <p class="dl-foot" data-aos="fade" data-t-html="foot_note">
-      ALL BUILDS ARE VERSION <span id="ver"></span> · LINUX APPIMAGE RUNS ON ANY DISTRO
-      (<code>chmod +x</code> THEN RUN)
-    </p>
-  </section>
+<section class="section wrap">
+  <h2 class="sec-h" data-aos="fade-up"><span data-t="wT"></span> <span id="ver"></span></h2>
+  <div class="news">
+    <figure data-aos="fade-up"><div class="pic pad"><img src="/src/site/call-window.webp" loading="lazy" width="1800" height="1232" alt="A call with four people in a window of its own" /></div><figcaption><b data-t="w1"></b><span data-t="w1s"></span></figcaption></figure>
+    <figure data-aos="fade-up" data-aos-delay="80"><div class="pic"><img src="/src/site/call-share.webp" loading="lazy" width="1800" height="1125" style="object-position:42% 50%;transform:scale(1.7)" alt="A shared screen inside a call" /></div><figcaption><b data-t="w2"></b><span data-t="w2s"></span></figcaption></figure>
+    <figure data-aos="fade-up"><div class="pic"><img class="spin" src="/src/landing/boot.webp" loading="lazy" width="300" height="300" alt="" /></div><figcaption><b data-t="w3"></b><span data-t="w3s"></span></figcaption></figure>
+  </div>
+  <p class="rel"><a href="https://github.com/VanylixCODER/Dialog/releases" target="_blank" rel="noopener" data-t="all"></a></p>
+</section>
+</main>
 
-  <footer class="footer">
-    <div class="wrap">
-      <span>© <span id="yr"></span> Dialog · v<span id="ver2"></span> · AGPL-3.0</span>
-      <div class="links">
-        <a href="/" data-t="fl0">Home</a>
-        <a href="/bots" data-t="nBots">Bots</a>
-        <a href="/privacy" data-t="fl2">Privacy</a>
-        <a href="/guidelines" data-t="fl3">Guidelines</a>
-        <a href="/login" data-t="fl4">Sign in</a>
-      </div>
-    </div>
-  </footer>
+<footer class="footer"><div class="wrap"><span>© <span id="yr"></span> Dialog, AGPL-3.0</span><div class="links"><a href="/" data-t="fH">Home</a><a href="/bots" data-t="nBots">Bots</a><a href="/privacy" data-t="fP">Privacy</a><a href="/guidelines" data-t="fG">Guidelines</a><a href="https://github.com/VanylixCODER/Dialog" target="_blank" rel="noopener">GitHub</a></div></div></footer>
 
-  <script src="/js/aos.js"></script>
-  <script src="/js/downloads-data.js"></script>
-  <script src="/js/site-i18n.js"></script>
-  <script>
-    document.getElementById("burger").onclick = () =>
-      document.getElementById("navLinks").classList.toggle("open");
+<script src="/js/aos.js"></script><script src="/js/icons.js"></script><script src="/js/downloads-data.js"></script><script src="/js/site-i18n.js"></script><script src="/js/site-play.js"></script>
+<script>
+(() => {
+  const { $, $$ } = Play, D = DialogDownloads, V = D.VERSION, mine = D.detectOS(); let T = {}, os = ["windows", "mac", "linux", "android", "ios"].includes(mine) ? mine : "windows";
+  const ask = location.hash.slice(1); if (["windows", "mac", "linux", "android", "ios"].includes(ask)) os = ask;
+  const ICON = { windows: "windows", mac: "apple", linux: "linux", android: "android", ios: "apple" }, NAME = { windows: "Windows", mac: "macOS", linux: "Linux", android: "Android", ios: "iPhone" };
+  const esc = (s) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]), term = (c) => `<div class="term"><span>${esc(c)}</span><button type="button" data-copy="${esc(c)}">${T.copy}</button></div>`;
+  $("#shelf").innerHTML = Object.keys(NAME).map((k) => `<button type="button" role="tab" data-dock data-os="${k}" aria-controls="stage"><i class="osi" style="--m:url(/src/os/${ICON[k]}.png)"></i>${NAME[k]}</button>`).join("");
+  let kind = 0;
+  function steps() {
+    const p = D.PLATFORMS[os], f = p && p.installers[kind].file.split("/").pop();
+    if (os === "windows") return kind ? [[T.wp1, T.wp1s], [T.w_warn, T.w_warnS]] : [[T.wi1, T.wi1s], [T.w_warn, T.w_warnS], [T.wi3, T.wi3s]];
+    if (os === "mac") return [[T.m1, T.m1s], [T.m2, T.m2s], [T.m3, T.m3s]];
+    if (os === "android") return [[T.a1, T.a1s], [T.a2, T.a2s], [T.a3, T.a3s]];
+    if (os === "ios") return [[T.i1, T.i1s], [T.i2, T.i2s], [T.i3, T.i3s]];
+    return kind === 1 ? [[T.l1, term(`sudo apt install ./${f}`)], [T.l2, T.l2s]] : kind === 2 ? [[T.l1, term(`sudo pacman -U ${f}`)], [T.l2, T.l2s]] : [[T.la1, term(`chmod +x ${f}`)], [T.la2, term(`./${f}`)]];
+  }
+  function draw(anim) {
+    const p = D.PLATFORMS[os], main = p && p.installers[kind];
+    $$("#shelf button").forEach((b) => { b.setAttribute("aria-selected", String(b.dataset.os === os)); b.tabIndex = b.dataset.os === os ? 0 : -1; });
+    $("#stage").classList.remove("done");
+    $("#get").innerHTML = p ? `<h2>${T.dFor.replace("{p}", NAME[os])}</h2><p class="on">${T["n_" + os]}${mine === os ? " " + T.yours : ""}</p><a class="btn btn-accent main" id="go" href="${D.url(main.file)}" download><span class="ic">${Play.icon("download")}</span><span>${T.get} ${T.k[os][kind]}</span></a>${p.installers.length > 1 ? `<div class="other">${p.installers.map((x, i) => i === kind ? "" : `<a href="${D.url(x.file)}" data-kind="${i}">${T.k[os][i]}</a>`).join("")}</div>` : ""}<p class="upd">${T.up[os][kind] || T.up[os][0]}</p>`
+      : `<h2>${T.iosT}</h2><p class="on">${T.iosS}</p><a class="btn btn-accent main" href="/login"><span>${T.nOpen}</span></a><p class="upd">${T.iosU}</p>`;
+    $("#next").innerHTML = `<h3>${os === "ios" ? T.iosN : T.then}</h3><ol>${steps().map(([b, s], i) => `<li style="--i:${i}"><b>${b}</b>${s}</li>`).join("")}</ol>`;
+    $("#qr").classList.toggle("hidden", mine === "android" || mine === "ios");
+    if (anim) for (const e of [$("#get"), $("#next")]) { e.classList.remove("swap"); void e.offsetWidth; e.classList.add("swap"); }
+  }
+  const pick = (k) => { if (!NAME[k]) return; const same = k === os; os = k; if (!same) kind = 0; draw(!same); };
+  $("#shelf").onclick = (e) => { const b = e.target.closest("button"); if (b) { pick(b.dataset.os); Play.tick(760); } };
+  $("#shelf").onkeydown = (e) => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!d) return; e.preventDefault(); const l = Object.keys(NAME); pick(l[(l.indexOf(os) + d + l.length) % l.length]); $('#shelf [aria-selected="true"]').focus(); };
+  document.addEventListener("click", async (e) => {
+    const k = e.target.closest("[data-kind]"), c = e.target.closest("[data-copy]"), g = e.target.closest("#go");
+    if (k) { kind = +k.dataset.kind; setTimeout(() => { draw(true); $("#stage").classList.add("done"); }, 50); }   // the link itself downloads
+    if (c && await Play.copy(c.dataset.copy)) { c.textContent = T.copied; setTimeout(() => (c.textContent = T.copy), 1500); }
+    if (g) { g.classList.add("go"); g.lastElementChild.textContent = T.got; $("#stage").classList.add("done"); Play.sfx("message", 0.3); setTimeout(() => { if (innerWidth < 900) $("#next").scrollIntoView({ behavior: Play.still ? "auto" : "smooth", block: "center" }); }, 700); }
+  });
+  Play.dock($("#shelf"), { max: 1.28, reach: 190 }); new IntersectionObserver(([e], o) => { if (e.isIntersecting) { Play.roll($("#ver"), V); o.disconnect(); } }).observe($("#ver")); $("#ver").textContent = V;
 
-    (function () {
-      var D = window.DialogDownloads;
-      var os = D.detectOS();
-      var grid = document.getElementById("dlGrid");
-
-      document.getElementById("yr").textContent = new Date().getFullYear();
-      document.getElementById("ver2").textContent = D.VERSION;
-
-      var DLICON = '<svg class="dl-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0l-4-4m4 4l4-4M5 21h14"/></svg>';
-
-      var order = Object.keys(D.PLATFORMS);
-      // Put the detected platform first.
-      if (D.PLATFORMS[os]) order = [os].concat(order.filter(function (k) { return k !== os; }));
-
-      // Rebuilt on every language switch: the platform labels come from
-      // downloads-data.js, so only the chrome around them is translated.
-      function render(dict) {
-        grid.innerHTML = "";
-        order.forEach(function (key) {
-          var p = D.PLATFORMS[key];
-          var recommended = key === os;
-          var items = p.installers.map(function (i) {
-            return '<a class="dl-item ' + (i.primary ? "primary" : "") + '" href="' + D.url(i.file) + '" download>' +
-                   '<span>' + i.kind + '</span>' + DLICON + '</a>';
-          }).join("");
-          var card = document.createElement("div");
-          card.className = "dl-card" + (recommended ? " recommended" : "");
-          card.setAttribute("data-aos", "fade-up");
-          card.setAttribute("data-aos-delay", String(order.indexOf(key) * 90));
-          card.innerHTML =
-            (recommended ? '<span class="reco-tag">' + dict.reco_tag + '</span>' : "") +
-            '<div class="os-ic"><img src="/src/os/' + p.icon + '.png" alt="' + p.label + '" /></div>' +
-            "<h3>" + p.label + "</h3>" +
-            '<div class="note-l">' + p.note + "</div>" +
-            '<div class="dl-list">' + items + "</div>";
-          grid.appendChild(card);
-        });
-        // Cards are new DOM nodes; the observer has to be told about them.
-        if (window.DialogAOS) window.DialogAOS.scan();
-
-        var reco = document.getElementById("recoLine");
-        if (os === "ios") reco.innerHTML = dict.reco_ios;
-        else if (D.PLATFORMS[os]) reco.innerHTML = dict.reco_os.replace("{p}", D.PLATFORMS[os].label);
-        else reco.innerHTML = dict.reco_none;
-
-        document.getElementById("ver").textContent = D.VERSION;
-      }
-
-      DialogI18n.init({
-        en: {
-          nFeat: "Features", nSec: "Security", nDl: "Download", nBots: "Bots", nOpen: "Open Dialog",
-          kicker: "DOWNLOADS", h1: "Get Dialog",
-          use_web: "Use in browser instead", all_rel: "All releases",
-          reco_none: "Pick your platform below — or use Dialog right in your browser, with nothing to install.",
-          reco_os: 'We detected <b style="color:var(--green)">{p}</b> — the recommended download is highlighted.',
-          reco_ios: 'There\'s no iOS app yet — <a href="/login" style="color:var(--green)">use Dialog in your browser</a>. Native builds are below.',
-          reco_tag: "RECOMMENDED FOR YOU",
-          foot_note: 'ALL BUILDS ARE VERSION <span id="ver"></span> · LINUX APPIMAGE RUNS ON ANY DISTRO (<code>chmod +x</code> THEN RUN)',
-          fl0: "Home", fl2: "Privacy", fl3: "Guidelines", fl4: "Sign in"
-        },
-        ru: {
-          nFeat: "Возможности", nSec: "Безопасность", nDl: "Скачать", nBots: "Боты", nOpen: "Открыть Dialog",
-          kicker: "ЗАГРУЗКИ", h1: "Скачать Dialog",
-          use_web: "Открыть в браузере", all_rel: "Все релизы",
-          reco_none: "Выберите свою платформу ниже — или откройте Dialog прямо в браузере, без установки.",
-          reco_os: 'Мы определили <b style="color:var(--green)">{p}</b> — рекомендованная загрузка выделена.',
-          reco_ios: 'Приложения для iOS пока нет — <a href="/login" style="color:var(--green)">откройте Dialog в браузере</a>. Нативные сборки ниже.',
-          reco_tag: "РЕКОМЕНДУЕМ ВАМ",
-          foot_note: 'ВСЕ СБОРКИ ВЕРСИИ <span id="ver"></span> · LINUX APPIMAGE РАБОТАЕТ НА ЛЮБОМ ДИСТРИБУТИВЕ (<code>chmod +x</code>, ЗАТЕМ ЗАПУСК)',
-          fl0: "Главная", fl2: "Приватность", fl3: "Правила", fl4: "Войти"
-        }
-      }, function (lang, dict) { render(dict); });
-    })();
-  </script>
+  DialogI18n.init({
+    en: { nFeat: "Features", nSec: "Security", nDl: "Download", nBots: "Bots", nOpen: "Open Dialog", fH: "Home", fP: "Privacy", fG: "Guidelines", h1: "<span>Get</span> <span>Dialog</span>", sub: 'Throw the logo at your system, or click it. Dialog also <a href="/login">works in the browser</a>.', ball: "Throw the logo at a system",
+      dFor: "Dialog for {p}", yours: "Looks like the one you're on.", get: "Download", got: "Your browser has it", then: "Then", copy: "Copy", copied: "Copied",
+      n_windows: "Windows 10 and 11, 64-bit.", n_mac: "macOS 13 or newer, Apple Silicon and Intel.", n_linux: "64-bit. The AppImage runs on almost any distribution.", n_android: "Android 7 or newer.",
+      k: { windows: ["installer", "portable version, no install"], mac: ["disk image", "zip archive"], linux: ["AppImage", "Debian and Ubuntu, .deb", "Arch, .pacman"], android: ["APK"] },
+      up: { windows: ["<b>Updates itself.</b> New versions download while Dialog starts and install without a question.", "<b>Tells you about updates.</b> A portable file can't replace itself, so it opens this page when there's a new one."], mac: ["<b>Tells you about updates.</b> Apple only lets paid developer accounts replace an app silently, so Dialog opens this page instead."], linux: ["<b>Updates itself.</b> The AppImage downloads the new version while Dialog starts and swaps the file.", "<b>Updates with one password.</b> Dialog downloads the new package and your system asks before installing it.", "<b>Updates with one password.</b> Dialog downloads the new package and your system asks before installing it."], android: ["<b>Updates itself on Android 12 and newer,</b> a few minutes after you leave the app. Older versions ask first."] },
+      wi1: "Open the file", wi1s: "It's the .exe in your Downloads folder.", w_warn: "If Windows stops you", w_warnS: "\"Windows protected your PC\" shows up because we don't have a paid certificate. Choose More info, then Run anyway.", wi3: "Pick a folder", wi3s: "Dialog starts when it's done.", wp1: "Open the file", wp1s: "There's nothing to install. Keep it on a USB stick if you like.",
+      m1: "Drag Dialog to Applications", m1s: "Open the disk image first.", m2: "Open it once", m2s: "macOS says it can't check the developer. Close that message.", m3: "Allow it", m3s: "Go to System Settings, Privacy & Security, and press Open Anyway. You only do this once.",
+      a1: "Open the APK", a1s: "Tap the finished download.", a2: "Allow your browser to install apps", a2s: "Android asks the first time and takes you to the switch.", a3: "Turn on notifications", a3s: "That's how calls ring when Dialog is closed.",
+      l1: "Install it from the download folder", l2: "Start Dialog from your app menu", l2s: "It sits in the tray when you close the window.", la1: "Make it runnable", la2: "Start it",
+      iosT: "Dialog on iPhone", iosS: "There is no App Store version yet. It runs in Safari.", iosN: "Put it on your Home Screen", iosU: "<b>Always up to date,</b> because it's the website.", i1: "Open Dialog in Safari", i1s: "Sign in as usual.", i2: "Tap the share button", i2s: "Then choose Add to Home Screen.", i3: "Open it from the icon", i3s: "It gets its own window, without the address bar.",
+      qT: "Want it on your phone?", qS: "Point the camera at the code. It opens this page there.",
+      wT: "New in", w1: "Calls in their own window", w1s: "Pull the call out of Dialog, keep it above your game, and put it back when you're done.", w2: "Shared sound without the call in it", w2s: "Your friends hear the game. They no longer hear themselves.", w3: "It starts, it updates, it opens", w3s: "The logo turns while Dialog starts. If there's a new version, you see it download and it installs itself.", all: "Every version on GitHub" },
+    ru: { nFeat: "Возможности", nSec: "Безопасность", nDl: "Скачать", nBots: "Боты", nOpen: "Открыть Dialog", fH: "Главная", fP: "Приватность", fG: "Правила", h1: "<span>Скачать</span> <span>Dialog</span>", sub: 'Бросьте логотип в свою систему или нажмите на неё. Dialog ещё <a href="/login">работает в браузере</a>.', ball: "Бросить логотип в систему",
+      dFor: "Dialog для {p}", yours: "Похоже, это ваша система.", get: "Скачать", got: "Браузер уже качает", then: "Что дальше", copy: "Копировать", copied: "Готово",
+      n_windows: "Windows 10 и 11, 64 бита.", n_mac: "macOS 13 и новее, Apple Silicon и Intel.", n_linux: "64 бита. AppImage работает почти в любом дистрибутиве.", n_android: "Android 7 и новее.",
+      k: { windows: ["установщик", "портативная версия, без установки"], mac: ["образ диска", "архив zip"], linux: ["AppImage", "Debian и Ubuntu, .deb", "Arch, .pacman"], android: ["APK"] },
+      up: { windows: ["<b>Обновляется сам.</b> Новая версия скачивается при запуске и ставится без вопросов.", "<b>Сообщает об обновлениях.</b> Портативный файл не может заменить сам себя, поэтому Dialog откроет эту страницу."], mac: ["<b>Сообщает об обновлениях.</b> Apple разрешает тихую замену только платным аккаунтам разработчиков, поэтому Dialog откроет эту страницу."], linux: ["<b>Обновляется сам.</b> AppImage скачивает новую версию при запуске и заменяет файл.", "<b>Обновляется после пароля.</b> Dialog скачает новый пакет, а система спросит разрешение на установку.", "<b>Обновляется после пароля.</b> Dialog скачает новый пакет, а система спросит разрешение на установку."], android: ["<b>На Android 12 и новее обновляется сам,</b> через несколько минут после выхода из приложения. Более старые версии сначала спросят."] },
+      wi1: "Откройте файл", wi1s: "Это .exe в папке загрузок.", w_warn: "Если Windows не пускает", w_warnS: "Сообщение «Система Windows защитила ваш компьютер» появляется, потому что у нас нет платного сертификата. Нажмите «Подробнее», затем «Выполнить в любом случае».", wi3: "Выберите папку", wi3s: "После установки Dialog запустится.", wp1: "Откройте файл", wp1s: "Устанавливать ничего не нужно. Можно носить на флешке.",
+      m1: "Перетащите Dialog в «Программы»", m1s: "Сначала откройте образ диска.", m2: "Откройте его один раз", m2s: "macOS скажет, что не может проверить разработчика. Закройте сообщение.", m3: "Разрешите запуск", m3s: "Системные настройки, «Конфиденциальность и безопасность», кнопка «Всё равно открыть». Это нужно один раз.",
+      a1: "Откройте APK", a1s: "Нажмите на готовую загрузку.", a2: "Разрешите браузеру установку", a2s: "Android спросит в первый раз и сам откроет нужный переключатель.", a3: "Включите уведомления", a3s: "Так звонок слышен, даже когда Dialog закрыт.",
+      l1: "Установите из папки загрузок", l2: "Запустите Dialog из меню приложений", l2s: "После закрытия окна он остаётся в трее.", la1: "Разрешите запуск файла", la2: "Запустите",
+      iosT: "Dialog на iPhone", iosS: "В App Store его пока нет. Он работает в Safari.", iosN: "Добавьте на экран «Домой»", iosU: "<b>Всегда свежая версия,</b> потому что это сайт.", i1: "Откройте Dialog в Safari", i1s: "Войдите как обычно.", i2: "Нажмите «Поделиться»", i2s: "Затем «На экран „Домой“».", i3: "Открывайте по значку", i3s: "У него будет своё окно, без адресной строки.",
+      qT: "Нужен на телефоне?", qS: "Наведите камеру на код. Там откроется эта же страница.",
+      wT: "Новое в", w1: "Звонок в своём окне", w1s: "Вытащите звонок из Dialog, держите его поверх игры и верните на место, когда закончите.", w2: "Общий звук без самого звонка", w2s: "Друзья слышат игру, а себя больше не слышат.", w3: "Запускается, обновляется, открывается", w3s: "Пока Dialog запускается, крутится логотип. Если есть новая версия, вы увидите загрузку, и она поставится сама.", all: "Все версии на GitHub" }
+  }, (l, d) => { T = d; draw(); $(".sling")?.remove(); Play.sling($("#arena"), { home: $("#home"), src: "/src/landing/boot.webp", size: 200, words: $$("#h1 span"), targets: $$("#shelf button"), label: d.ball, hit: (b) => { b.classList.remove("hit"); void b.offsetWidth; b.classList.add("hit"); pick(b.dataset.os); Play.sfx("user_join", 0.3); } }); });
+})();
+</script>
 </body>
 </html>

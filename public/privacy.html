@@ -3,20 +3,19 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Privacy Policy — Dialog</title>
+  <title>Privacy Policy | Dialog</title>
   <meta name="description" content="How Dialog handles your data: accounts, messages, calls and more." />
-  <meta name="theme-color" content="#00ff5a" />
+  <meta name="theme-color" content="#060a08" />
   <link rel="icon" href="/src/lil_dialog.webp" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <script>try{document.documentElement.dataset.theme=localStorage.dialog_site_theme||"matrix"}catch{}</script>
+  <link rel="preload" href="/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="/css/site.css" />
 </head>
 <body>
 
   <nav class="nav">
     <div class="wrap">
-      <a class="brand-row" href="/"><img src="/src/landing/logo.webp" alt="Dialog" width="111" height="48" /></a>
+      <a class="brand-row" href="/"><img src="/src/landing/logo.webp" alt="Dialog" width="120" height="52" /></a>
       <div class="nav-links" id="navLinks">
         <a href="/#app">Features</a>
         <a href="/#security">Security</a>
@@ -26,16 +25,15 @@
       </div>
       <div class="nav-right">
         <a class="btn btn-accent" href="/login">Open Dialog</a>
-        <button class="nav-burger" id="burger" aria-label="Menu">☰</button>
+        <button class="nav-burger" id="burger" aria-label="Menu"><i></i><i></i></button>
       </div>
     </div>
   </nav>
 
   <header class="page-head doc-head">
     <div class="wrap">
-      <div class="kicker" data-aos="fade-right">PRIVACY</div>
       <h1 data-aos="fade-up" data-aos-delay="80">Privacy Policy</h1>
-      <div class="updated" data-aos="fade-up" data-aos-delay="160">LAST UPDATED — 30 JUNE 2026</div>
+      <div class="updated" data-aos="fade-up" data-aos-delay="160">Last updated 26 December 2026</div>
     </div>
   </header>
 
@@ -46,36 +44,39 @@
       Dialog you agree to this policy.</p>
 
     <div class="note">Dialog is open source (AGPL-3.0). Anyone can read the code,
-      verify how data is handled, or self-host their own instance — in which case the
+      verify how data is handled, or self-host their own instance. In that case the
       operator of that instance, not us, is the data controller.</div>
 
     <h2 data-aos="fade-up">1. Information we collect</h2>
     <ul>
-      <li><strong>Account data</strong> — your username (login), display name, and
-        password. Passwords are stored only as a salted hash; we never store or see
+      <li><strong>Account data</strong>: your username (login), display name, password, and
+        email address (used to confirm the account and to reset a lost password). Passwords are stored only as a salted hash; we never store or see
         your plaintext password.</li>
-      <li><strong>Profile</strong> — optional avatar, description, and status
+      <li><strong>Profile</strong>: optional avatar, description, and status
         (online / do not disturb / invisible).</li>
-      <li><strong>Messages &amp; media</strong> — the content of messages you send
+      <li><strong>Messages &amp; media</strong>: the content of messages you send
         (text, images, voice notes, GIFs, files, reactions, edits) and the chats/groups
         they belong to. These are stored so your conversations sync across devices.</li>
-      <li><strong>Contacts &amp; groups</strong> — your friend relationships, blocks,
+      <li><strong>Contacts &amp; groups</strong>: your friend relationships, blocks,
         and group memberships.</li>
-      <li><strong>Technical data</strong> — connection metadata needed to operate the
+      <li><strong>Technical data</strong>: connection metadata needed to operate the
         service (e.g. delivery/read receipts, presence, and standard server logs such as
-        IP address and timestamps).</li>
-      <li><strong>Push subscriptions</strong> — if you enable notifications, the push
-        endpoint and keys your browser/device provides.</li>
+        IP address and timestamps). For each place you are signed in we keep the device type,
+        IP address and time last used, so you can see the list and sign a device out.</li>
+      <li><strong>Push subscriptions</strong>: if you enable notifications, the push
+        endpoint and keys your browser or device provides.</li>
+      <li><strong>Feedback and reports</strong>: what you write when you send feedback or
+        report a message, so that we can act on it.</li>
     </ul>
 
-    <h2 data-aos="fade-up">2. Encryption — what is and isn't end-to-end</h2>
+    <h2 data-aos="fade-up">2. Encryption: what is and isn't end-to-end</h2>
     <p><strong>Secret DMs are end-to-end encrypted.</strong> Turn on a secret chat in a
       one-to-one conversation and messages are encrypted on your device and only
-      decryptable on the participants' devices — the server stores an opaque blob it
+      decryptable on the participants' devices. The server stores an opaque blob it
       cannot read. The private keys are generated on your device and never leave it, so
       no one, including us, can decrypt those messages. Because the keys are device-only,
       a new device or a cleared browser cannot read a secret chat's earlier messages, and
-      losing all your devices loses that history — that is the trade-off for the server
+      losing all your devices loses that history. That is the trade-off for the server
       never holding a key.</p>
     <p><strong>Everything else is not end-to-end encrypted.</strong> Normal chats, group
       chats, channels and anything involving a bot travel over TLS and are stored on the
@@ -83,14 +84,15 @@
       instance; you if you self-host). Encryption at rest for that stored content is on
       the roadmap.</p>
     <p><strong>Encryption hides content, not metadata.</strong> Even for a secret DM, the
-      server still sees who is talking to whom, when, and roughly how much — the same
+      server still sees who is talking to whom, when, and roughly how much, the same
       limitation every messenger has. And the crypto is our own implementation pending an
       independent audit; the code is public, so verify it rather than take our word.</p>
 
     <h2 data-aos="fade-up">3. Local storage on your device</h2>
-    <p>We store a login token and some preferences in your browser's local storage to
-      keep you signed in. The desktop and Android apps are thin wrappers around the same
-      web app and store the same data locally on your device. We do not use third-party
+    <p>A sign-in cookie that scripts on the page cannot read keeps you signed in, and your
+      preferences and the keys of secret chats are kept in your browser's storage. The desktop
+      and Android apps are thin wrappers around the same web app and store the same data
+      locally on your device; the apps also keep the sign-in token. We do not use third-party
       advertising or tracking cookies.</p>
 
     <h2 data-aos="fade-up">4. Calls &amp; screen sharing</h2>
@@ -105,19 +107,19 @@
     <h2 data-aos="fade-up">5. Third-party services</h2>
     <p>To provide certain features, limited data is shared with:</p>
     <ul>
-      <li><strong>TURN/relay providers</strong> — used only as a fallback, to route
+      <li><strong>TURN/relay providers</strong>: used only as a fallback, to route
         call and screen-share media.</li>
-      <li><strong>Giphy</strong> — when you search for GIFs, your search query is sent to
+      <li><strong>Giphy</strong>: when you search for GIFs, your search query is sent to
         Giphy to return results.</li>
-      <li><strong>Link previews</strong> — when a link is shared, our server may fetch that
+      <li><strong>Link previews</strong>: when a link is shared, our server may fetch that
         URL to generate a preview (title/image).</li>
-      <li><strong>Web Push services</strong> — your browser/OS push provider (e.g. Mozilla,
+      <li><strong>Web Push services</strong>: your browser/OS push provider (e.g. Mozilla,
         Apple, Google) delivers notifications you've enabled.</li>
     </ul>
 
     <h2 data-aos="fade-up">6. How we use your data</h2>
     <ul>
-      <li>To operate the messenger — deliver messages, sync chats, place calls, and show
+      <li>To operate the messenger: deliver messages, sync chats, place calls, and show
         presence.</li>
       <li>To authenticate you and keep your account secure.</li>
       <li>To send notifications you've opted into.</li>
@@ -161,7 +163,7 @@
 
   <footer class="footer">
     <div class="wrap">
-      <span>© <span id="yr"></span> Dialog · AGPL-3.0</span>
+      <span>© <span id="yr"></span> Dialog, AGPL-3.0</span>
       <div class="links">
         <a href="/">Home</a>
         <a href="/download">Downloads</a>
@@ -172,11 +174,6 @@
     </div>
   </footer>
 
-  <script src="/js/aos.js"></script>
-  <script>
-    document.getElementById("yr").textContent = new Date().getFullYear();
-    document.getElementById("burger").onclick = () =>
-      document.getElementById("navLinks").classList.toggle("open");
-  </script>
+  <script src="/js/aos.js"></script><script src="/js/icons.js"></script><script src="/js/site-play.js"></script>
 </body>
 </html>

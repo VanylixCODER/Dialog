@@ -3,139 +3,62 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Join a group — Dialog</title>
+  <title>Join a group | Dialog</title>
   <meta name="robots" content="noindex" />
-  <meta name="theme-color" content="#00ff5a" />
+  <meta name="theme-color" content="#060a08" />
   <link rel="icon" href="/src/lil_dialog.webp" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <script>try{document.documentElement.dataset.theme=localStorage.dialog_site_theme||"matrix"}catch{}</script>
+  <link rel="preload" href="/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="/css/site.css" />
   <style>
-    body {
-      background-image: linear-gradient(#151b17 1px, transparent 1px),
-                        linear-gradient(90deg, #151b17 1px, transparent 1px);
-      background-size: 56px 56px;
-    }
-    .join-wrap { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
-    .join-card { width: min(420px, 94vw); padding: 32px 28px; text-align: center;
-      background: var(--card); border: 1px solid var(--line); border-radius: var(--r);
-      box-shadow: 0 30px 80px rgba(0, 0, 0, .6); }
-    .join-ava { width: 72px; height: 72px; margin: 0 auto 18px; display: grid; place-items: center; overflow: hidden;
-      background: var(--band); border: 1px solid var(--band-line); border-radius: var(--r);
-      color: var(--green); font: 600 28px/1 Inter, sans-serif; }
-    .join-ava img { width: 100%; height: 100%; object-fit: cover; }
-    .join-eyebrow { margin-bottom: 10px; font: 400 11px/1 var(--mono); letter-spacing: .18em; color: var(--green); text-transform: uppercase; }
-    .join-name { margin: 0 0 8px; font: 600 24px/1.2 Inter, sans-serif; letter-spacing: -.02em; word-break: break-word; }
-    .join-meta { margin-bottom: 24px; font: 400 12px/1.6 var(--mono); color: var(--dim); }
-    .join-btn { display: block; width: 100%; margin-top: 10px; padding: 12px;
-      font: 500 14px/1.2 Inter, sans-serif; border: 1px solid transparent; border-radius: var(--r); cursor: pointer; }
-    .join-primary { color: var(--green); border-color: var(--green); background: transparent; box-shadow: 0 0 24px rgba(0, 255, 90, .18); }
-    .join-primary:hover { background: rgba(0, 255, 90, .12); }
-    .join-secondary { background: transparent; border-color: var(--line-3); color: var(--text); }
-    .join-secondary:hover { border-color: var(--green-2); color: var(--green-2); }
-    .join-hint { margin-top: 18px; font-size: 12px; line-height: 1.6; color: var(--dim); }
-    .join-hint a { color: var(--green-2); }
-    .spin { width: 30px; height: 30px; margin: 20px auto; border: 2px solid var(--line);
-      border-top-color: var(--green); border-radius: 50%; animation: sp .8s linear infinite; }
-    @keyframes sp { to { transform: rotate(360deg); } }
-    .hidden { display: none !important; }
-    .brand-top { position: fixed; top: 20px; left: 24px; }
-    .brand-top img { height: 28px; width: auto; display: block; }
+    body { min-height: 100dvh; display: grid; grid-template-rows: auto 1fr; } .top { display: flex; align-items: center; justify-content: space-between; padding: 14px clamp(20px, 3vw, 40px); } .top img { height: 52px; width: auto; }
+    main { display: grid; justify-items: center; align-content: center; padding: 20px 20px 9vh; text-align: center; } .buddy { width: clamp(150px, 24vh, 220px); margin-bottom: 6px; } .buddy.sad { filter: grayscale(1); }
+    .box { width: min(460px, 100%); min-height: 270px; } .box p { color: var(--muted); } .name { margin: 8px 0 6px; font: 600 clamp(34px, 6vw, 52px)/1.06 var(--sans); letter-spacing: -.04em; overflow-wrap: anywhere; }
+    .acts { display: grid; gap: 10px; margin: 28px auto 0; max-width: 320px; } .hint { margin-top: 20px; font-size: 15px; } .hint a { color: var(--accent-text); text-decoration: underline; text-underline-offset: 3px; }
+    .bone { height: 20px; margin: 16px auto; border-radius: var(--r-s); background: var(--card-2); animation: bone 1.1s ease-in-out infinite alternate; } @keyframes bone { to { opacity: .45; } }
   </style>
 </head>
 <body>
-  <a class="brand-top" href="/"><img src="/src/landing/logo.webp" alt="Dialog" /></a>
-
-  <div class="join-wrap">
-    <div class="join-card">
-      <div id="loading"><div class="spin"></div><div class="join-meta">Loading invite…</div></div>
-
-      <div id="invalid" class="hidden">
-        <div class="join-ava">⚠</div>
-        <div class="join-name" id="invalidTitle">Invite unavailable</div>
-        <div class="join-meta" id="invalidMsg"></div>
-        <a class="join-btn join-secondary" href="/login">Open Dialog</a>
-      </div>
-
-      <div id="offer" class="hidden">
-        <div class="join-ava" id="gAva">#</div>
-        <div class="join-eyebrow">You're invited to join</div>
-        <h1 class="join-name" id="gName">Group</h1>
-        <div class="join-meta" id="gMeta"></div>
-        <button class="join-btn join-primary" id="joinBtn">Join group</button>
-        <button class="join-btn join-secondary" id="appBtn">Open in Dialog app</button>
-        <div class="join-hint" id="hint"></div>
-      </div>
-
-      <div id="working" class="hidden"><div class="spin"></div><div class="join-meta" id="workingMsg">Joining…</div></div>
+  <header class="top"><a href="/"><img src="/src/landing/logo.webp" alt="Dialog" width="120" height="52" /></a><span class="lang-pick" id="langPick"></span></header>
+  <main>
+    <button type="button" id="buddy" aria-hidden="true" tabindex="-1"></button>
+    <div class="box" id="loading" role="status"><span class="sr" data-t="loading">Loading the invite</span><div class="bone" style="width:50%"></div><div class="bone" style="width:82%;height:50px"></div><div class="bone" style="width:34%"></div></div>
+    <div class="box hidden" id="invalid"><h1 class="name" data-t="badH">This link doesn't work</h1><p id="why"></p><div class="acts"><a class="btn btn-accent" href="/login" data-t="open">Open Dialog</a></div></div>
+    <div class="box hidden" id="offer">
+      <p data-t="invited">You're invited to</p><h1 class="name" id="gName"></h1><p id="gMeta"></p>
+      <div class="acts"><button class="btn btn-accent" id="join" data-t="join">Join the group</button><button class="btn btn-line" id="app" data-t="app">Join in the app</button></div>
+      <p class="hint" data-t-html="hint"></p><p class="hint" id="oops" role="alert"></p>
     </div>
-  </div>
-
+  </main>
+  <script src="/js/icons.js"></script><script src="/js/site-i18n.js"></script><script src="/js/site-play.js"></script>
   <script>
-    (function () {
-      // /invite/<code> or /join/<code>
-      var code = decodeURIComponent((location.pathname.split("/").filter(Boolean)[1] || ""));
-      var group = null;
-      var $ = function (id) { return document.getElementById(id); };
-      function show(id) { ["loading", "invalid", "offer", "working"].forEach(function (s) { $(s).classList.toggle("hidden", s !== id); }); }
-      function token() { try { return localStorage.getItem("dialog_token"); } catch (e) { return null; } }
+    (() => {   // /invite/<code> or /join/<code>
+      const { $ } = Play, buddy = Play.buddy($("#buddy")); let code = "", d = null, bad = "", T = {};
+      try { code = decodeURIComponent(location.pathname.split("/").filter(Boolean)[1] || ""); } catch {}
+      const show = (id) => ["loading", "invalid", "offer"].forEach((s) => $("#" + s).classList.toggle("hidden", s !== id));
+      const fail = (s) => { bad = { expired: "expired", used_up: "used" }[s] || "bad"; buddy.classList.add("sad"); show("invalid"); draw(); };
+      const many = (n, w) => { const f = new Intl.PluralRules(document.documentElement.lang).select(n); return `${n} ${w[f] || w.other}`; };
+      const draw = () => { if (bad) $("#why").textContent = T[bad]; if (d) { $("#gName").textContent = d.group.name; $("#gMeta").textContent = many(d.group.members, T.members) + (d.remaining == null ? "" : ", " + T.left.replace("{n}", d.remaining)); document.title = d.group.name + " | Dialog"; } };
+      if (!code) fail(); else fetch("/api/invite/" + encodeURIComponent(code)).then((r) => r.json()).then((r) => { if (!r.ok) return fail(r.status); d = r; draw(); show("offer"); }).catch(() => fail());
 
-      function fail(status) {
-        show("invalid");
-        var m = { expired: "This invite link has expired.", used_up: "This invite link has reached its use limit.", invalid: "This invite link is invalid or was revoked." };
-        $("invalidMsg").textContent = m[status] || m.invalid;
-      }
+      // Signed-in browsers carry a cookie the page can't see, so just ask the server.
+      const join = $("#join"); join.onclick = async () => {
+        join.disabled = true; $("#oops").textContent = "";
+        const h = { "Content-Type": "application/json" }; try { const t = localStorage.getItem("dialog_token"); if (t) h.Authorization = "Bearer " + t; } catch {}
+        try {
+          const r = await fetch("/api/groups/redeem", { method: "POST", headers: h, body: JSON.stringify({ code }) }).then((x) => x.json());
+          if (r.loginRequired) { location.href = "/login?invite=" + encodeURIComponent(code); return; }
+          if (r.ok) { buddy.classList.add("hop"); Play.sfx("user_join", 0.3); setTimeout(() => (location.href = "/go/g/" + r.group), 520); return; }
+          if (r.status) return fail(r.status); throw 0;
+        } catch { join.disabled = false; $("#oops").textContent = T.net; }
+      };
+      // The desktop app answers dialog:// links. If nothing takes over, join here.
+      $("#app").onclick = () => { let gone = false; const f = () => { gone = true; }; addEventListener("blur", f); document.addEventListener("visibilitychange", f); location.href = "dialog://join/" + encodeURIComponent(code); setTimeout(() => { removeEventListener("blur", f); document.removeEventListener("visibilitychange", f); if (!gone) join.click(); }, 1500); };
 
-      // Load the group preview.
-      if (!code) { fail("invalid"); return; }
-      fetch("/api/invite/" + encodeURIComponent(code))
-        .then(function (r) { return r.json(); })
-        .then(function (d) {
-          if (!d || !d.ok) { fail(d && d.status); return; }
-          group = d.group;
-          $("gName").textContent = group.name;
-          $("gAva").textContent = (group.name || "#").trim().charAt(0).toUpperCase() || "#";
-          var bits = [group.members + (group.members === 1 ? " member" : " members")];
-          if (d.remaining != null) bits.push(d.remaining + " use" + (d.remaining === 1 ? "" : "s") + " left");
-          $("gMeta").textContent = bits.join(" · ");
-          $("joinBtn").textContent = token() ? "Join group" : "Sign in & join";
-          $("hint").innerHTML = "Not in Dialog? <a href='/download'>Get the app</a> or continue in your browser.";
-          show("offer");
-        })
-        .catch(function () { fail("invalid"); });
-
-      // Join via the web app (works in-app too — same origin).
-      function webJoin() {
-        var tk = token();
-        if (!tk) { location.href = "/login?invite=" + encodeURIComponent(code); return; }
-        show("working");
-        fetch("/api/groups/redeem", {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "Authorization": "Bearer " + tk },
-          body: JSON.stringify({ code: code })
-        }).then(function (r) { return r.json(); }).then(function (d) {
-          if (d.loginRequired) { location.href = "/login?invite=" + encodeURIComponent(code); return; }
-          if (d.status === "joined" || d.status === "already") { location.href = "/en/group/" + d.group; return; }
-          fail(d.status);
-        }).catch(function () { show("offer"); });
-      }
-
-      // Try to open the native app via deep link; if it doesn't take over, fall back to browser.
-      function openInApp() {
-        var opened = false;
-        var onHide = function () { if (document.hidden) opened = true; };
-        document.addEventListener("visibilitychange", onHide);
-        // Desktop registers dialog://; if nothing handles it, we quietly continue in the browser.
-        try { location.href = "dialog://join/" + encodeURIComponent(code); } catch (e) {}
-        setTimeout(function () {
-          document.removeEventListener("visibilitychange", onHide);
-          if (!opened) webJoin(); // no app grabbed it → join in the browser
-        }, 1300);
-      }
-
-      $("joinBtn").addEventListener("click", webJoin);
-      $("appBtn").addEventListener("click", openInApp);
+      DialogI18n.init({
+        en: { loading: "Loading the invite", badH: "This link doesn't work", open: "Open Dialog", invited: "You're invited to", join: "Join the group", app: "Join in the app", hint: 'New to Dialog? Join here in the browser, or <a href="/download">get the app</a>.', expired: "The invite has expired. Ask for a new one.", used: "The invite has been used as many times as it allows. Ask for a new one.", bad: "It may have a typo, or the group switched it off. Ask for a new one.", members: { one: "member", other: "members" }, left: "uses left: {n}", net: "No connection. Try again." },
+        ru: { loading: "Загружаем приглашение", badH: "Ссылка не работает", open: "Открыть Dialog", invited: "Вас приглашают в", join: "Вступить в группу", app: "Вступить в приложении", hint: 'Впервые в Dialog? Вступайте прямо в браузере или <a href="/download">скачайте приложение</a>.', expired: "Срок приглашения истёк. Попросите новое.", used: "Приглашение уже использовали максимальное число раз. Попросите новое.", bad: "Возможно, в ней опечатка или группа её отключила. Попросите новую.", members: { one: "участник", few: "участника", many: "участников", other: "участника" }, left: "осталось вступлений: {n}", net: "Нет соединения. Попробуйте ещё раз." }
+      }, (_l, t) => { T = t; draw(); });
     })();
   </script>
 </body>

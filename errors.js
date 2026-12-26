@@ -8,7 +8,7 @@
 export const ERRORS = {
   400: { en: ["Bad request", "That request didn't make sense to us. Check the link or try again."], ru: ["Неверный запрос", "Мы не поняли этот запрос. Проверьте ссылку или попробуйте ещё раз."] },
   401: { en: ["Sign in first", "You need to be signed in to see this page."], ru: ["Сначала войдите", "Чтобы открыть эту страницу, нужно войти в аккаунт."] },
-  403: { en: ["Not allowed", "You don't have access to this. If you think you should, ask whoever sent you the link."], ru: ["Нет доступа", "У вас нет доступа к этому. Если он должен быть — спросите того, кто прислал ссылку."] },
+  403: { en: ["Not allowed", "You don't have access to this. If you think you should, ask whoever sent you the link."], ru: ["Нет доступа", "У вас нет доступа к этому. Если он должен быть, спросите того, кто прислал ссылку."] },
   404: { en: ["Nothing here", "This page doesn't exist, or it moved. The link might have a typo."], ru: ["Здесь ничего нет", "Такой страницы нет или она переехала. Возможно, в ссылке опечатка."] },
   405: { en: ["Not like that", "This address doesn't accept that kind of request."], ru: ["Так нельзя", "Этот адрес не принимает такой запрос."] },
   408: { en: ["Took too long", "The request timed out. Check your connection and try again."], ru: ["Слишком долго", "Время ожидания истекло. Проверьте соединение и попробуйте снова."] },
@@ -17,8 +17,8 @@ export const ERRORS = {
   414: { en: ["Link too long", "That address is longer than we can handle."], ru: ["Слишком длинная ссылка", "Эта ссылка длиннее, чем мы можем обработать."] },
   429: { en: ["Slow down a little", "Too many requests in a short time. Wait a minute, then try again."], ru: ["Чуть помедленнее", "Слишком много запросов за короткое время. Подождите минуту и попробуйте снова."] },
   500: { en: ["Something broke", "That's on us, not you. Try again in a moment."], ru: ["Что-то сломалось", "Это наша ошибка, не ваша. Попробуйте через минуту."] },
-  501: { en: ["Not built yet", "This isn't something Dialog does — at least not yet."], ru: ["Пока не умеем", "Dialog этого пока не умеет."] },
-  502: { en: ["Back in a moment", "Dialog is restarting, usually for an update. Give it a minute."], ru: ["Скоро вернёмся", "Dialog перезапускается — обычно из-за обновления. Подождите минуту."] },
+  501: { en: ["Not built yet", "This isn't something Dialog does, at least not yet."], ru: ["Пока не умеем", "Dialog этого пока не умеет."] },
+  502: { en: ["Back in a moment", "Dialog is restarting, usually for an update. Give it a minute."], ru: ["Скоро вернёмся", "Dialog перезапускается, обычно из-за обновления. Подождите минуту."] },
   503: { en: ["Down for a moment", "Dialog is temporarily unavailable. Please try again shortly."], ru: ["Временно недоступно", "Dialog ненадолго недоступен. Попробуйте чуть позже."] },
   504: { en: ["Taking too long", "The server didn't answer in time. Try again in a moment."], ru: ["Сервер не отвечает", "Сервер не ответил вовремя. Попробуйте через минуту."] },
 };
@@ -50,15 +50,14 @@ export function renderErrorPage(code, opts = {}) {
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="robots" content="noindex" />
-<title>${esc(opts.title || `${code} · ${tx[lang][0]}`)} — Dialog</title>
-<meta name="theme-color" content="#00ff5a" />
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<title>${esc(opts.title || `${code} · ${tx[lang][0]}`)} | Dialog</title>
+<meta name="theme-color" content="#060a08" />
+<link rel="icon" href="/src/lil_dialog.webp" />
+<script>try{document.documentElement.dataset.theme=localStorage.dialog_site_theme||"matrix"}catch(e){}</script>
 ${style}
 </head>
 <body>
-<nav class="err-nav"><div class="wrap"><a class="err-brand" href="/"><img src="/src/landing/logo.webp" alt="Dialog" width="111" height="48" /></a></div></nav>
+<nav class="err-nav"><div class="wrap"><a class="err-brand" href="/"><img src="/src/landing/logo.webp" alt="Dialog" width="120" height="52" /></a></div></nav>
 <main class="err">
   <div class="err-box">
     ${codeHtml}
@@ -68,7 +67,7 @@ ${style}
       <a class="btn btn-accent" href="${esc(primary.href)}" ${primary.href ? "" : 'data-retry="1"'} ${t({ en: pLabel("en"), ru: pLabel("ru") })}>${esc(pLabel(lang))}</a>
       <a class="btn btn-line" href="${second.href}" ${t({ en: UI.en[second.key], ru: UI.ru[second.key] })}>${esc(UI[lang][second.key])}</a>
     </div>
-    ${opts.showCode === false ? "" : `<div class="meta">HTTP ${esc(code)}</div>`}
+    ${opts.showCode === false ? "" : code === 404 ? `<p class="meta"><a href="/dialos" ${t({ en: "This page has a phone number, though.", ru: "Зато у этой страницы есть номер телефона." })}>${lang === "ru" ? "Зато у этой страницы есть номер телефона." : "This page has a phone number, though."}</a></p>` : `<div class="meta">HTTP ${esc(code)}</div>`}
   </div>
 </main>
 <script>
