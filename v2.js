@@ -13,6 +13,7 @@ import {
   messagesBefore, messagesFrom, getPinned, getDmSettings, favMessageIds, listGroupAddRequests,
   listNotifications, getNotification, unreadNotifications, readNotifications, pendingWarnings, isBlockedBy, mutualGroups,
   addFeedback, feedbackSince, feedbackOf, getFeedback, setFeedback, adminFeedback, adminReports, adminUsers, adminTrends, adminStats, reportMediaSummary, countPendingReports,
+  listAwards, createAward, updateAward, deleteAward, grantAward, revokeAward, userAwards, awardOwners, shownAwards, setShownAwards, listAwardCodes, addAwardCode, dropAwardCode, redeemAwardCode, mutualFriends,
 } from "./db.js";
 import { parseLink, parseRoom, partnerOf, linkTo, toBeta, toClassic } from "./links.js";
 
@@ -174,10 +175,56 @@ export function mountV2(app, io, d) {
   route("get", "/api/v2/profile/:login", async (req, res, me) => {
     const login = String(req.params.login).toLowerCase(), c = await getProfileCard(login);
     if (!c) return res.status(404).json({ error: "not_found" });
-    const rel = await getRelationsFull(me.login);
+    const self = login === me.login, [rel, med] = await Promise.all([getRelationsFull(me.login), medalsOf(login)]);
     const relation = login === me.login ? "me" : rel.blocked.includes(login) ? "blocked" : rel.friends.includes(login) ? "friend" : rel.incoming.includes(login) ? "incoming" : rel.sent.includes(login) ? "sent" : "none";
     res.json({ login, name: c.name, bot: c.isBot, about: c.description || "", activity: c.activity, since: Number(c.created_at) || 0, accountStatus: c.accountStatus,
-      status: d.effectiveStatus(login), relation, groups: login === me.login ? [] : await mutualGroups(me.login, login) });
+      status: d.effectiveStatus(login), relation, groups: self ? [] : await mutualGroups(me.login, login),
+      friends: self ? [] : await friendsInCommon(me.login, login), medals: med.all, shown: med.shown, commands: c.commands || [] });
+  });
+
+  async function friendsInCommon(a, b) {
+    const l = (await mutualFriends(a, b)).slice(0, 100), n = await namesFor(l);
+    return l.map((login) => ({ login, name: n.get(login)?.name || login, status: d.effectiveStatus(login) }));
+  }
+
+  // ---------- medals ----------
+  // Ranked by value (tier), then by how few people have it. Someone's own choice of up to SHOW wins.
+  const SHOW = 8;
+  let owners = null;
+  const ownersOf = async () => { if (!owners || Date.now() - owners.at > 60e3) owners = { at: Date.now(), n: await awardOwners() }; return owners.n; };
+  const medal = (a, n) => ({ id: a.id, code: a.code, auto: !!a.auto, name: a.name, icon: a.icon, color: a.color, description: a.description || "", tier: a.tier || 1, owners: n.get(a.id) || 0, ...(a.grantedAt ? { at: Number(a.grantedAt) } : {}) });
+  const byValue = (x, y) => y.tier - x.tier || x.owners - y.owners || (x.at || 0) - (y.at || 0);
+  async function medalsOf(login) {
+    const [list, pick, n] = await Promise.all([userAwards(login), shownAwards(login), ownersOf()]), all = list.map((a) => medal(a, n)).sort(byValue);
+    // A chosen medal may have been taken away since; an empty choice means "show none".
+    return { all, chosen: !!pick, shown: pick ? pick.filter((id) => all.some((m) => m.id === id)) : all.slice(0, SHOW).map((m) => m.id) };
+  }
+  route("get", "/api/v2/medals", async (req, res, me) => {
+    if (await d.evaluateAwards(me.login)) owners = null;
+    const [mine, every, ahead, n] = await Promise.all([medalsOf(me.login), listAwards(), d.awardProgress(me.login), ownersOf()]);
+    const locked = ahead.map((p) => { const a = every.find((x) => x.code === p.code); return a && !mine.all.some((m) => m.id === a.id) ? { ...medal(a, n), have: Math.min(p.have, p.need), need: p.need } : null; }).filter(Boolean).sort((x, y) => y.have / y.need - x.have / x.need);
+    res.json({ ...mine, max: SHOW, locked, special: every.filter((a) => !a.auto && !mine.all.some((m) => m.id === a.id)).length });
+  });
+  route("post", "/api/v2/medals/show", async (req, res, me) => {
+    const ids = (req.body || {}).ids;
+    if (ids === null) { await setShownAwards(me.login, null); return res.json(await medalsOf(me.login)); }
+    if (!Array.isArray(ids)) return res.status(400).json({ error: "bad_input" });
+    const have = new Set((await userAwards(me.login)).map((a) => a.id));
+    await setShownAwards(me.login, [...new Set(ids.map(Number))].filter((id) => have.has(id)).slice(0, SHOW));
+    res.json(await medalsOf(me.login));
+  });
+  const misses = new Map();   // login → times of recent wrong codes, so codes can't be guessed
+  const cleanCode = (s) => String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 32);
+  route("post", "/api/v2/medals/redeem", async (req, res, me) => {
+    const bad = (misses.get(me.login) || []).filter((x) => x > Date.now() - 6e5);
+    if (bad.length >= 8) return res.status(429).json({ error: "rate_limited" });
+    const code = cleanCode((req.body || {}).code); if (!code) return res.status(400).json({ error: "medal_code" });
+    // Counted before the lookup: many tries sent at once are still many tries.
+    bad.push(Date.now()); misses.set(me.login, bad); if (misses.size > 5000) misses.clear();
+    const r = await redeemAwardCode(me.login, code);
+    if (r.error) return res.status(400).json({ error: r.error });
+    misses.delete(me.login); owners = null;
+    const all = (await medalsOf(me.login)).all; res.json({ ok: true, medal: all.find((m) => m.id === r.id) });
   });
 
   // Per-chat switches: pinned, muted (0 = for good, a time = until then, null = off), hidden from the list.
@@ -410,4 +457,50 @@ export function mountV2(app, io, d) {
     const on = d.onlineLogins(), r = await adminUsers({ filter: one(req.query.filter, ["online", "banned", "unstable", "unverified", "admins", "bots"]), q: text(req.query.q), online: [...on.keys()].slice(0, 5000), admins: [...d.adminLogins], offset: from(req.query.offset) });
     res.json({ ...r, items: r.items.map((u) => ({ ...u, admin: d.isAdmin(u.login), online: on.has(u.login), devices: on.get(u.login)?.size || 0 })) });
   });
+  // Medals: what they're worth, who gets them, and codes that hand them out.
+  const cleanMedal = (b) => {
+    const name = String(b.name || "").trim().slice(0, 48), icon = ([...new Intl.Segmenter().segment(String(b.icon || "").trim())][0]?.segment || "🏅").slice(0, 8);
+    return { name, icon, color: /^#[0-9a-f]{6}$/i.test(b.color) ? b.color : "#f0b93a", description: String(b.description || "").trim().slice(0, 190), tier: Math.max(1, Math.min(5, Math.floor(Number(b.tier)) || 4)) };
+  };
+  admin("get", "/api/v2/admin/medals", async (req, res) => {
+    const [list, codes, n] = await Promise.all([listAwards(), listAwardCodes(), awardOwners()]);
+    res.json({ medals: list.map((a) => ({ ...medal(a, n), codes: codes.filter((c) => c.awardId === a.id) })).sort(byValue) });
+  });
+  const findMedal = async (id) => (await listAwards()).find((a) => a.id === Number(id));
+  admin("post", "/api/v2/admin/medals", async (req, res) => {
+    const m = cleanMedal(req.body || {}); if (!m.name) return res.status(400).json({ error: "bad_input" });
+    const id = await createAward({ ...m, code: "m_" + crypto.randomBytes(6).toString("hex"), auto: 0 }); owners = null;
+    res.json({ ok: true, id });
+  });
+  admin("post", "/api/v2/admin/medals/:id", async (req, res) => {
+    const a = await findMedal(req.params.id); if (!a) return res.status(404).json({ error: "not_found" });
+    const m = cleanMedal({ ...a, ...req.body }); if (!m.name) return res.status(400).json({ error: "bad_input" });
+    await updateAward(a.id, a.auto ? { ...a, tier: m.tier } : m);   // the built-in ones are named by the app, in every language
+    res.json({ ok: true });
+  });
+  admin("delete", "/api/v2/admin/medals/:id", async (req, res) => {
+    const a = await findMedal(req.params.id); if (!a) return res.status(404).json({ error: "not_found" });
+    if (a.auto) return res.status(400).json({ error: "bad_input" });   // it would come back by itself
+    await deleteAward(a.id); owners = null; res.json({ ok: true });
+  });
+  admin("post", "/api/v2/admin/medals/:id/give", async (req, res, me) => {
+    const a = await findMedal(req.params.id); if (!a) return res.status(404).json({ error: "not_found" });
+    const b = req.body || {}, list = [...new Set(String(b.logins || "").toLowerCase().split(/[\s,;]+/).map((x) => x.replace(/^@/, "")).filter(Boolean))].slice(0, 200), done = [], missing = [];
+    for (const l of list) {
+      if (!(await getUser(l))) { missing.push(l); continue; }
+      if (b.revoke) await revokeAward(l, a.id);
+      else if (await grantAward(l, a.id, me.login)) await d.alertUser(l, { kind: "medal", title: a.icon + " " + a.name, body: a.description || "", link: "/go/settings/medals" }, { kind: "medal", title: "Dialog", body: a.icon + " " + a.name });
+      done.push(l);
+    }
+    owners = null; res.json({ ok: true, done, missing });
+  });
+  admin("post", "/api/v2/admin/medals/:id/code", async (req, res, me) => {
+    const a = await findMedal(req.params.id); if (!a) return res.status(404).json({ error: "not_found" });
+    const b = req.body || {}, own = cleanCode(b.code); if (own && own.length < 6) return res.status(400).json({ error: "code_short" });
+    const abc = "ABCDEFGHJKMNPQRSTUVWXYZ23456789", code = own || Array.from({ length: 12 }, () => abc[crypto.randomInt(abc.length)]).join("");
+    const ok = await addAwardCode({ code, awardId: a.id, uses: Math.max(1, Math.min(100000, Math.floor(Number(b.uses)) || 1)), expires: Number(b.days) > 0 ? Date.now() + Math.min(3650, Number(b.days)) * 864e5 : 0, by: me.login });
+    if (!ok) return res.status(400).json({ error: "code_taken" });
+    res.json({ ok: true, code });
+  });
+  admin("delete", "/api/v2/admin/medals/code/:code", async (req, res) => { await dropAwardCode(cleanCode(req.params.code)); res.json({ ok: true }); });
 }

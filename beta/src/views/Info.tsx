@@ -15,6 +15,7 @@ import { Avatar, confirm, IconBtn, openMenu, type Item } from "../ui/ui";
 import { cropped, pickImage } from "../ui/image";
 import { copy } from "./Message";
 import { openDialog } from "./Dialogs";
+import { Profile } from "./Profile";
 
 export function Info({ room, onClose }: { room: Room; onClose: () => void }) {
   const t = useT();
@@ -41,7 +42,7 @@ function Dm({ room }: { room: Room }) {
   };
   return (
     <>
-      <div className="info-top"><button type="button" onClick={() => openDialog({ kind: "profile", login: room.login! })} aria-label={t("profile")}><Avatar login={room.login} name={room.name} size={92} status={room.bot ? undefined : room.status} /></button><h3>{room.name}</h3><p className="dim">@{room.login}{room.bot ? " · " + t("bot") : ""}</p>{room.about && <p className="pre">{room.about}</p>}</div>
+      <Profile login={room.login!} side shut={() => {}} />
       {!room.bot && <div className="set"><div className="set-row"><span><b>{t("secret")}</b><small>{t("secret_text_only")}</small></span><Switch on={sec} disabled={busy} label={t("secret")} onChange={toggle} /></div>{sec && num && <div className="safety"><small>{t("safety")}</small><code>{num}</code><small>{t("safety_d", { name: room.name })}</small></div>}</div>}
     </>
   );

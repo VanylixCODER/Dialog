@@ -16,8 +16,8 @@
 
 export const LOGIN_RE = /^[a-z0-9_]{3,24}$/;
 const GROUP_RE = /^\d{1,18}$/;
-export const SETTINGS_TABS = ["general", "feedback", "profile", "account", "look", "sound", "notifications", "privacy", "devices"];
-export const ADMIN_TABS = ["reports", "feedback", "users", "system"];
+export const SETTINGS_TABS = ["general", "feedback", "profile", "medals", "account", "look", "sound", "notifications", "privacy", "devices"];
+export const ADMIN_TABS = ["reports", "feedback", "users", "medals", "system"];
 
 export const dmRoom = (a, b) => "@dm:" + [a, b].sort().join("~");
 export const groupRoom = (id) => "@grp:" + id;

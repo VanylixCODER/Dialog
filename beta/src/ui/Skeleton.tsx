@@ -12,7 +12,7 @@ const TALK: [boolean, number[], boolean?][] = [[false, [210, 150]], [false, [120
 export const SkMsgs = () => <Wrap className="sk-msgs msgs-box">{TALK.map(([mine, lines, pic], i) => <div key={i} data-mine={mine || undefined}>{!mine && (TALK[i + 1]?.[0] !== false ? <Dot s={34} /> : <s />)}<span>{pic && <i className="sk sk-pic" />}{lines.map((w, k) => <Bar key={k} w={w + "px"} />)}</span></div>)}</Wrap>;
 export const SkOlder = () => <Wrap className="sk-msgs few">{TALK.slice(3, 6).map(([mine, lines], i) => <div key={i} data-mine={mine || undefined}>{!mine && <Dot s={34} />}<span>{lines.map((w, k) => <Bar key={k} w={w + "px"} />)}</span></div>)}</Wrap>;
 export const SkCards = ({ n = 6, h = 150 }: { n?: number; h?: number }) => <Wrap className="sk-cards">{Array.from({ length: n }, (_, i) => <i key={i} className="sk" style={{ height: h }} />)}</Wrap>;
-export const SkProfile = () => <Wrap className="sk-prof"><Dot s={96} /><Bar w="150px" h={16} /><Bar w="90px" /><Bar w="220px" h={40} /></Wrap>;
+export const SkProfile = () => <Wrap className="sk-prof"><i className="sk" /><Dot s={104} /><div><Bar w="150px" h={18} /><Bar w="110px" /><Bar w="80%" h={26} /><Bar w="60%" /><Bar w="100%" h={44} /></div></Wrap>;
 export const SkHead = () => <Wrap className="sk-head"><Dot s={42} /><span><Bar w="140px" h={13} /><Bar w="80px" h={10} /></span></Wrap>;
 export const SkComp = () => <div className="sk-comp"><i className="sk" /></div>;
 export const SkChat = () => <section className="chat panel"><header className="chat-head"><SkHead /></header><SkMsgs /><SkComp /></section>;

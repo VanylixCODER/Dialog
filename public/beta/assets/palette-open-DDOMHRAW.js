@@ -1,1 +1,0 @@
-import{ft as e,z as t}from"./store-Dahr0LBo.js";var n=e(()=>({open:!1,used:!1})),r=()=>n.setState({open:!1});addEventListener(`keydown`,e=>{(e.metaKey||e.ctrlKey)&&!e.altKey&&!e.shiftKey&&e.code===`KeyK`&&t.getState().phase===`ready`&&(e.preventDefault(),n.setState(e=>({open:!e.open,used:!0})))});export{n,r as t};

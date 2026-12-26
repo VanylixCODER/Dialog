@@ -3,7 +3,7 @@
 // replaces it a moment later. Who is an administrator is the server's call; every route checks again.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { motion } from "framer-motion";
-import { Activity, ArrowLeft, Ban, Check, Clock, Cpu, Flag, Gauge, HardDrive, Hourglass, Inbox, KeyRound, LogOut, Mail, MemoryStick, MessageCircle, MessageSquareHeart, MessagesSquare, Pencil, Search, Server, ShieldCheck, ShieldOff, Unplug, Users, UsersRound, X } from "lucide-react";
+import { Activity, ArrowLeft, Ban, Check, Clock, Cpu, Flag, Gauge, HardDrive, Hourglass, Inbox, KeyRound, LogOut, Mail, Medal, MemoryStick, MessageCircle, MessageSquareHeart, MessagesSquare, Pencil, Search, Server, ShieldCheck, ShieldOff, Unplug, Users, UsersRound, X } from "lucide-react";
 import { act, refresh, toast, useStore } from "../lib/store";
 import { api } from "../lib/api";
 import { back, go } from "../lib/router";
@@ -14,6 +14,7 @@ import { Avatar, confirm, cx, Empty, IconBtn, Sheet, usePhone, useWin } from "..
 import { SkCards, SkRows } from "../ui/Skeleton";
 import { REASONS } from "./Dialogs";
 import { openDialog } from "./Dialogs";
+import { AdminMedals } from "./AdminMedals";
 import { a, type AK } from "./admin-text";
 import "../styles/admin.css";
 
@@ -25,7 +26,7 @@ type Sys = { mem: { total: number; free: number; rss: number }; disk: { total: n
 type Over = { stats: Record<string, number>; days: { from: number; users: number[]; messages: number[]; reports: number[] }; reports: Page<Report>; feedback: Page<Fb>; sys: Sys };
 type Page<T> = { items: T[]; more: boolean; counts?: Counts; reasons?: Counts };
 
-const TABS = [["", "overview", Gauge], ["reports", "reports", Flag], ["feedback", "feedback", MessageSquareHeart], ["users", "users", Users], ["system", "system", Server]] as const;
+const TABS = [["", "overview", Gauge], ["reports", "reports", Flag], ["feedback", "feedback", MessageSquareHeart], ["users", "users", Users], ["medals", "medals", Medal], ["system", "system", Server]] as const;
 const num = (n: number) => new Intl.NumberFormat(getLang() === "en" ? undefined : getLang()).format(n);
 const short = (n: number) => new Intl.NumberFormat(getLang() === "en" ? undefined : getLang(), { notation: "compact", maximumFractionDigits: 1 }).format(n);
 const open = (tab: string) => go("/beta/admin" + (tab ? "/" + tab : ""), { replace: true });
@@ -38,7 +39,7 @@ export function Admin({ tab }: { tab: string }) {
     <section className="page panel adm">
       <header className="page-head"><IconBtn label={tr("back")} tip={false} onClick={() => back("/beta")}><ArrowLeft size={21} /></IconBtn><h1>{tr("admin")}</h1></header>
       <div className="tabs wide" role="tablist">{TABS.map(([k, l, Icon]) => <button key={k} type="button" role="tab" aria-selected={at === k} aria-label={a(l)} onClick={() => open(k)}>{at === k && <motion.i layoutId="adm-tab" className="tab-ind" transition={{ type: "spring", stiffness: 500, damping: 38 }} />}<span><Icon size={16} />{(!phone || at === k) && a(l)}{!k && todo > 0 && <b className="badge">{todo}</b>}</span></button>)}</div>
-      {at === "reports" ? <Reports /> : at === "feedback" ? <FeedbackList /> : at === "users" ? <People /> : at === "system" ? <System /> : <Overview />}
+      {at === "reports" ? <Reports /> : at === "feedback" ? <FeedbackList /> : at === "users" ? <People /> : at === "medals" ? <AdminMedals /> : at === "system" ? <System /> : <Overview />}
     </section>
   );
 }

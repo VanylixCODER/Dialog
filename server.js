@@ -70,7 +70,7 @@ import {
   createGroupAddRequest, listGroupAddRequests, getGroupAddRequest, deleteGroupAddRequest, deleteGroupAddRequestsFor,
   setUserBannedWithReason, getBanReason,
   getRichPresencePref, setRichPresencePref, listPresenceHidden, setPresenceHidden,
-  listAwards, getAwardByCode, createAward, deleteAward, grantAward, revokeAward, userAwards, hasAward, awardStats,
+  listAwards, getAwardByCode, createAward, deleteAward, grantAward, revokeAward, userAwards, hasAward, awardStats, updateAward,
   getDmSettings, setDmAutoClear, allDmAutoClear,
   createSticker, listStickers, deleteSticker, listFavStickers, favSticker, unfavSticker,
   setSessionExpiry, getSessionExpiry, sweepExpiredSessions,
@@ -3115,13 +3115,13 @@ io.on("connection", (socket) => {
 // Automatic awards are rules, evaluated cheaply and only when someone's profile is looked at
 // (or on sign-in) — not on every request. Manual ones are handed out by an admin.
 const AUTO_AWARDS = [
-  { code: "founder",    name: "Founder",      icon: "🌱", color: "#00ff5a", description: "Here in the first month",       test: (st) => st.createdAt < FOUNDER_CUTOFF },
-  { code: "verified",   name: "Verified",     icon: "✅", color: "#4ade80", description: "Email verified",                test: (st) => st.emailVerified },
-  { code: "chatty",     name: "Chatty",       icon: "💬", color: "#38bdf8", description: "1000 messages sent",            test: (st) => st.messages >= 1000 },
-  { code: "sociable",   name: "Sociable",     icon: "🤝", color: "#f59e0b", description: "10 friends",                    test: (st) => st.friends >= 10 },
-  { code: "organiser",  name: "Organiser",    icon: "🗂", color: "#a78bfa", description: "In 5 groups",                   test: (st) => st.groups >= 5 },
-  { code: "artist",     name: "Theme artist", icon: "🎨", color: "#ec4899", description: "Published a theme",             test: (st) => st.themesPublished >= 1 },
-  { code: "botwright",  name: "Botwright",    icon: "🤖", color: "#22d3ee", description: "Built a bot",                   test: (st) => st.bots >= 1 },
+  { code: "founder",    name: "Founder",      icon: "🌱", color: "#00ff5a", description: "Here in the first month",       tier: 4, test: (st) => st.createdAt < FOUNDER_CUTOFF },
+  { code: "verified",   name: "Verified",     icon: "✅", color: "#4ade80", description: "Email verified",                tier: 1, test: (st) => st.emailVerified },
+  { code: "chatty",     name: "Chatty",       icon: "💬", color: "#38bdf8", description: "1000 messages sent",            tier: 2, goal: ["messages", 1000], test: (st) => st.messages >= 1000 },
+  { code: "sociable",   name: "Sociable",     icon: "🤝", color: "#f59e0b", description: "10 friends",                    tier: 2, goal: ["friends", 10], test: (st) => st.friends >= 10 },
+  { code: "organiser",  name: "Organiser",    icon: "🗂", color: "#a78bfa", description: "In 5 groups",                   tier: 2, goal: ["groups", 5], test: (st) => st.groups >= 5 },
+  { code: "artist",     name: "Theme artist", icon: "🎨", color: "#ec4899", description: "Published a theme",             tier: 3, goal: ["themesPublished", 1], test: (st) => st.themesPublished >= 1 },
+  { code: "botwright",  name: "Botwright",    icon: "🤖", color: "#22d3ee", description: "Built a bot",                   tier: 3, goal: ["bots", 1], test: (st) => st.bots >= 1 },
 ];
 // Anyone who signed up in Dialog's first month.
 const FOUNDER_CUTOFF = Date.parse("2026-09-01T00:00:00Z");
@@ -3133,6 +3133,7 @@ async function ensureAutoAwards() {
     for (const a of AUTO_AWARDS) {
       let row = await getAwardByCode(a.code);
       if (!row) { await createAward({ ...a, auto: 1 }); row = await getAwardByCode(a.code); }
+      if (row && !row.tier) await updateAward(row.id, { ...row, tier: a.tier });
       if (row) map.set(a.code, row.id);
     }
     return map;
@@ -3153,9 +3154,14 @@ async function evaluateAwards(login) {
       granted.push(a);
     }
     // Tell them, once, when something new lands.
-    for (const a of granted) notifyUser(login, "award", { icon: a.icon, name: a.name, description: a.description });
+    for (const a of granted) notifyUser(login, "award", { code: a.code, auto: 1, icon: a.icon, name: a.name, description: a.description });
     return granted.length;
   } catch (e) { console.error("awards", e.message); return 0; }
+}
+// What's still ahead for someone: { code, have, need } for every medal that can still be earned.
+async function awardProgress(login) {
+  const st = await awardStats(login);
+  return AUTO_AWARDS.filter((a) => a.code !== "founder" && !a.test(st)).map((a) => ({ code: a.code, have: a.goal ? st[a.goal[0]] : 0, need: a.goal ? a.goal[1] : 1 }));
 }
 app.get("/api/awards", async (req, res) => {
   try {
@@ -3656,7 +3662,7 @@ mountV2(app, io, {
   authUser, sessionToken, notifyUser, isUserInRoom, effectiveStatus, canAccessRoom, postGate, mayReach, forwardOf, deliverMessage, deliverToOnline,
   applyWatermarkBump, getRoomWatermarkSnapshot, callStatePayload, prefsFor, spamReason, canFriendRequest, safeMedia, saveSystemMessage,
   savePushPrefs: async (login, p) => { await setPushPrefs(login, p); pushPrefs.set(login, p); }, parseCookies, appendCookie, isAdmin: auth.isAdmin,
-  adminLogins: auth.ADMIN_LOGINS, onlineLogins: () => userSockets, clearPushed, alertUser,
+  adminLogins: auth.ADMIN_LOGINS, onlineLogins: () => userSockets, clearPushed, alertUser, evaluateAwards, awardProgress,
   sysInfo: async () => {
     let disk = null; try { const s = await statfs("/"); disk = { total: s.blocks * s.bsize, free: s.bavail * s.bsize }; } catch {}
     return { mem: { total: totalmem(), free: freemem(), rss: process.memoryUsage().rss }, disk, load: loadavg(), cores: availableParallelism(), uptime: osUptime(), procUptime: process.uptime(), push: pushOn, fcm: fcmOn, mail: mailEnabled() };

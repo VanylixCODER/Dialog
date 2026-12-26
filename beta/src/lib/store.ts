@@ -3,7 +3,7 @@
 import { create } from "zustand";
 import { io, type Socket } from "socket.io-client";
 import { api, ApiError, getBearer, setBearer, upload, whenSignedOut, type Uploaded } from "./api";
-import { errText, t } from "./i18n";
+import { errText, t, type Key } from "./i18n";
 import { getRoute, getUnder, go } from "./router";
 import { messageSound } from "./sound";
 import { encrypt, isSecret, remember as rememberText } from "./e2e";
@@ -325,7 +325,7 @@ for (const ev of ["new-report", "admin-news"]) on(ev, () => { refresh(); dispatc
 on("warning", () => refresh()); on("user-warning", () => refresh());
 on("force-logout", () => { signedOut(); void boot(true); });
 on("auth-error", (m) => { if (m === "Session expired") void boot(); });
-on("award", (a) => toast({ kind: "ok", title: `${a.icon} ${a.name}`, body: a.description }));
+on("award", (a) => { toast({ kind: "ok", title: `${a.icon} ${t("md_got", { name: a.auto ? t(("ma_" + a.code) as Key) : a.name })}`, body: a.auto ? t(("ma_" + a.code + "_d") as Key) : a.description, link: "/beta/settings/medals" }); dispatchEvent(new Event("dialog-medal")); });
 
 export function preview(l: { type: string; text?: string | null; mediaName?: string | null } | null): string {
   if (!l) return "";

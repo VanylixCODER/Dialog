@@ -2,6 +2,8 @@
 // /beta, and going "back" is the browser's back. What an address MEANS (which room, may you see
 // it) is the server's answer, not decided here.
 import { useSyncExternalStore } from "react";
+import { flushSync } from "react-dom";
+import { motionOff } from "./theme";
 import { api } from "./api";
 
 export type Route =
@@ -27,10 +29,33 @@ let depth = 0;   // how many of our own entries are behind the current one
 const here = () => location.pathname + location.search;
 let cached = here(), route = parse(cached);
 // On a computer settings are a window over the screen you were on: that screen stays as it was.
-const floats = (r: Route) => r.view === "settings" || r.view === "auth";
+const floats = (r: Route): boolean => r.view === "settings" || r.view === "auth";
 let under: Route = floats(route) ? { view: "home" } : route;
-function sync() { const h = here(); if (h !== cached) { cached = h; route = parse(h); if (!floats(route)) under = route; } subs.forEach((f) => f()); }
-addEventListener("popstate", () => { depth = Math.max(0, (history.state?.d as number) ?? 0); sync(); });
+// getRoute() is always the newest address; what's drawn may follow a frame later, so that opening
+// a chat can slide from a picture of the old screen to the new one.
+let drawn: Route = route, drawnUnder: Route = under;
+const draw = () => { drawn = route; drawnUnder = under; subs.forEach((f) => f()); };
+function sync(own = false) {
+  const h = here(), from = under; if (h !== cached) { cached = h; route = parse(h); if (!floats(route)) under = route; }
+  const move = own ? null : how(from, under); if (!move) return draw();
+  const root = document.documentElement; root.dataset.go = move;
+  const done = () => { if (root.dataset.go === move && last === tr) delete root.dataset.go; };
+  let tr: { finished: Promise<void> } | null = null;
+  if (document.startViewTransition) { tr = last = document.startViewTransition(() => flushSync(draw)); tr.finished.then(done, done); }
+  else { tr = last = { finished: new Promise((ok) => setTimeout(ok, 340)) }; root.dataset.css = ""; draw(); void tr.finished.then(done); }
+}
+let last: { finished: Promise<void> } | null = null;
+// Which way the screens move: to a chat further down the list → up, further up → down; on a phone a
+// chat comes in from the side and leaves the same way. null = no movement.
+function how(a: Route, b: Route): string | null {
+  const key = (r: Route) => (r.view === "chat" ? r.key : ""), x = key(a), y = key(b);
+  if (x === y || floats(route) || motionOff() || document.hidden || document.querySelector(".scrim, .lb, .call-panel[data-mode=full]")) return null;
+  if (matchMedia("(max-width: 760px)").matches) return y ? "in" : "out";
+  if (!y) return null;
+  const rows = [...document.querySelectorAll(".chat-row")].map((e) => e.getAttribute("href")), i = rows.indexOf(x), j = rows.indexOf(y);
+  return i >= 0 && j >= 0 && j < i ? "down" : "up";
+}
+addEventListener("popstate", (e) => { depth = Math.max(0, (history.state?.d as number) ?? 0); sync((e as PopStateEvent & { hasUAVisualTransition?: boolean }).hasUAVisualTransition); });
 
 export function go(path: string, o: { replace?: boolean } = {}) {
   if (path === here()) { subs.forEach((f) => f()); return; }
@@ -40,7 +65,7 @@ export function go(path: string, o: { replace?: boolean } = {}) {
 export function back(fallback = "/beta") { if (depth > 0) history.back(); else go(fallback, { replace: true }); }
 export const getRoute = () => route, getUnder = () => under;
 const listen = (f: () => void) => (subs.add(f), () => { subs.delete(f); });
-export const useRoute = () => useSyncExternalStore(listen, getRoute), useUnder = () => useSyncExternalStore(listen, getUnder);
+export const useRoute = () => useSyncExternalStore(listen, () => drawn), useUnder = () => useSyncExternalStore(listen, () => drawnUnder);
 
 // Follow any Dialog link (/go/…, from a notification, a push or a message). The server resolves
 // it: marks the notification read, drops a stale "join call", answers with the page to show.

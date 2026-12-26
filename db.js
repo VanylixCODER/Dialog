@@ -306,6 +306,19 @@ export async function initSchema() {
     granted_at BIGINT NOT NULL, granted_by VARCHAR(24) NULL,
     PRIMARY KEY (login, award_id), KEY idx_ua_login (login)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`);
+  // What a medal is worth: 1 bronze, 2 silver, 3 gold, 4 diamond, 5 legendary (0 = not set yet).
+  try { await pool.query("ALTER TABLE awards ADD COLUMN tier TINYINT NOT NULL DEFAULT 0"); } catch {}
+  await pool.query("UPDATE awards SET tier=4 WHERE tier=0 AND auto=0");
+  // The medals someone chose to show, main one first. No row = the most valuable ones.
+  await pool.query(`CREATE TABLE IF NOT EXISTS award_show (
+    login VARCHAR(24) NOT NULL PRIMARY KEY, ids VARCHAR(190) NOT NULL
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS award_codes (
+    code VARCHAR(32) NOT NULL PRIMARY KEY, award_id INT NOT NULL,
+    uses_left INT NOT NULL DEFAULT 1, used INT NOT NULL DEFAULT 0,
+    expires BIGINT NOT NULL DEFAULT 0, created_by VARCHAR(24) NULL, created_at BIGINT NOT NULL,
+    KEY idx_ac_award (award_id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`);
 
   // Per-user DM settings. Auto-clear HIDES messages older than the window for the person who
   // set it — one side of a conversation must not be able to wipe the other's history.
@@ -1508,40 +1521,76 @@ export async function setPresenceHidden(login, target, hidden) {
 
 // ============================ Awards ============================
 export async function listAwards() {
-  return await query("SELECT id, code, name, icon, color, description, auto FROM awards ORDER BY auto DESC, id ASC");
+  return await query("SELECT id, code, name, icon, color, description, auto, tier FROM awards ORDER BY auto DESC, id ASC");
 }
 export async function getAwardByCode(code) {
-  const r = await query("SELECT id, code, name, icon, color, description, auto FROM awards WHERE code=?", [code]);
+  const r = await query("SELECT id, code, name, icon, color, description, auto, tier FROM awards WHERE code=?", [code]);
   return r[0] || null;
 }
-export async function createAward({ code, name, icon, color, description, auto }) {
+export async function createAward({ code, name, icon, color, description, auto, tier }) {
   const r = await execute(
-    "INSERT INTO awards (code, name, icon, color, description, auto, created_at) VALUES (?,?,?,?,?,?,?)",
+    "INSERT INTO awards (code, name, icon, color, description, auto, created_at, tier) VALUES (?,?,?,?,?,?,?,?)",
     [String(code).slice(0, 32), String(name).slice(0, 48), String(icon || "🏅").slice(0, 8),
-     String(color || "#00ff5a").slice(0, 9), (description || "").slice(0, 190) || null, auto ? 1 : 0, Date.now()]
+     String(color || "#00ff5a").slice(0, 9), (description || "").slice(0, 190) || null, auto ? 1 : 0, Date.now(), Number(tier) || 4]
   );
   return r.insertId;
 }
 export async function deleteAward(id) {
   await execute("DELETE FROM user_awards WHERE award_id=?", [id]);
+  await execute("DELETE FROM award_codes WHERE award_id=?", [id]);
   await execute("DELETE FROM awards WHERE id=?", [id]);
 }
 export async function grantAward(login, awardId, by) {
-  await execute("INSERT IGNORE INTO user_awards (login, award_id, granted_at, granted_by) VALUES (?,?,?,?)",
+  const r = await execute("INSERT IGNORE INTO user_awards (login, award_id, granted_at, granted_by) VALUES (?,?,?,?)",
     [login, awardId, Date.now(), by || null]);
+  return r.affectedRows > 0;   // false = had it already
 }
 export async function revokeAward(login, awardId) {
   await execute("DELETE FROM user_awards WHERE login=? AND award_id=?", [login, awardId]);
 }
 export async function userAwards(login) {
   return await query(
-    `SELECT a.id, a.code, a.name, a.icon, a.color, a.description, ua.granted_at AS grantedAt
+    `SELECT a.id, a.code, a.name, a.icon, a.color, a.description, a.auto, a.tier, ua.granted_at AS grantedAt
      FROM user_awards ua JOIN awards a ON a.id = ua.award_id WHERE ua.login=? ORDER BY ua.granted_at ASC`, [login]
   );
 }
 export async function hasAward(login, awardId) {
   const r = await query("SELECT 1 FROM user_awards WHERE login=? AND award_id=?", [login, awardId]);
   return r.length > 0;
+}
+export async function updateAward(id, a) {
+  await execute("UPDATE awards SET name=?, icon=?, color=?, description=?, tier=? WHERE id=?", [a.name, a.icon, a.color, a.description || null, a.tier, id]);
+}
+export async function awardOwners() {
+  const r = await query("SELECT award_id AS id, COUNT(*) AS n FROM user_awards GROUP BY award_id");
+  return new Map(r.map((x) => [x.id, Number(x.n)]));
+}
+export async function shownAwards(login) {
+  const r = await query("SELECT ids FROM award_show WHERE login=?", [login]);
+  return r[0] ? r[0].ids.split(",").map(Number).filter(Boolean) : null;
+}
+export async function setShownAwards(login, ids) {
+  if (!ids) return void (await execute("DELETE FROM award_show WHERE login=?", [login]));
+  await execute("INSERT INTO award_show (login, ids) VALUES (?,?) ON DUPLICATE KEY UPDATE ids=VALUES(ids)", [login, ids.join(",")]);
+}
+// Codes that hand out a medal.
+export async function listAwardCodes() {
+  const r = await query("SELECT code, award_id AS awardId, uses_left AS `left`, used, expires, created_at AS at FROM award_codes ORDER BY created_at DESC LIMIT 500");
+  return r.map((c) => ({ ...c, expires: Number(c.expires), at: Number(c.at) }));
+}
+export async function addAwardCode({ code, awardId, uses, expires, by }) {
+  const r = await execute("INSERT IGNORE INTO award_codes (code, award_id, uses_left, expires, created_by, created_at) VALUES (?,?,?,?,?,?)", [code, awardId, uses, expires, by, Date.now()]);
+  return r.affectedRows > 0;
+}
+export async function dropAwardCode(code) { await execute("DELETE FROM award_codes WHERE code=?", [code]); }
+// → { award } | { error }. Taking a use is one UPDATE, so the last one can't be spent twice.
+export async function redeemAwardCode(login, code) {
+  const now = Date.now(), r = await query("SELECT award_id AS id FROM award_codes WHERE code=? AND uses_left>0 AND (expires=0 OR expires>?)", [code, now]);
+  if (!r[0]) return { error: "medal_code" };
+  if (!(await grantAward(login, r[0].id, "code"))) return { error: "medal_have" };
+  const u = await execute("UPDATE award_codes SET uses_left=uses_left-1, used=used+1 WHERE code=? AND uses_left>0 AND (expires=0 OR expires>?)", [code, now]);
+  if (!u.affectedRows) { await revokeAward(login, r[0].id); return { error: "medal_code" }; }
+  return { id: r[0].id };
 }
 // Inputs the automatic rules are judged against.
 export async function awardStats(login) {

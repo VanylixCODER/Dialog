@@ -13,7 +13,7 @@ const check = (name, ok, info) => { ok ? pass++ : fail++; console.log((ok ? "  o
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function user(tag) {
   const login = "t_" + run + tag;
-  const r = await fetch(BASE + "/api/register", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ login, name: "User " + tag.toUpperCase(), password: "secret12", email: login + "@example.invalid" }) });
+  const r = await fetch(BASE + "/api/register", { method: "POST", headers: { "Content-Type": "application/json", "X-Forwarded-For": "10.8." + (Date.now() >> 8 & 255) + "." + (Date.now() & 255) }, body: JSON.stringify({ login, name: "User " + tag.toUpperCase(), password: "secret12", email: login + "@example.invalid" }) });
   const j = await r.json(); if (!j.token) throw new Error("register " + JSON.stringify(j));
   const u = { login, token: j.token, ev: [] };
   u.api = async (path, body, method) => {
@@ -185,10 +185,11 @@ await web("/api/session/signout", { login: names[0] }); check("signing out of on
 check("no list without a session", !(await (await fetch(BASE + "/api/session/accounts")).json()).accounts.length);
 
 console.log("feedback, admin panel, buttons on phone notifications");
+let boss;
 {
   const x = await user("fb"), y = await user("fc"), reg = await fetch(BASE + "/api/register", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ login: "boss_test", name: "Boss", password: "secret12", email: "boss_test@example.invalid" }) }).then((r) => r.json());
   const token = reg.token || (await fetch(BASE + "/api/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ login: "boss_test", password: "secret12" }) }).then((r) => r.json())).token;
-  const boss = async (path, body) => { const r = await fetch(BASE + path, { method: body ? "POST" : "GET", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" }, body: body && JSON.stringify(body) }); return { status: r.status, data: await r.json().catch(() => null) }; };
+  boss = async (path, body, method) => { const r = await fetch(BASE + path, { method: method || (body ? "POST" : "GET"), headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" }, body: body && JSON.stringify(body) }); return { status: r.status, data: await r.json().catch(() => null) }; };
   const word = "purple" + run, png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
   const up = await fetch(BASE + "/api/v2/upload?name=a.png&type=image/png", { method: "POST", headers: { Authorization: "Bearer " + x.token, "Content-Type": "application/octet-stream" }, body: png }).then((r) => r.json());
   check("feedback is taken, with a screenshot", (await x.api("/api/v2/feedback", { kind: "idea", text: `Make it ${word}`, upload: up.id, where: "chat" })).data?.ok);
@@ -221,6 +222,25 @@ console.log("feedback, admin panel, buttons on phone notifications");
   check("a stranger can't use those buttons", (await (await user("fd")).api("/api/v2/quick/reply", { room, text: "hi", localId: crypto.randomUUID() })).status === 400);
   await x.send(room, { text: "read me" }); await y.api("/api/v2/quick/read", { room }); check("mark as read works too", (await y.api("/api/v2/boot")).data.chats.find((c) => c.room === room)?.unread === 0);
   x.sock.disconnect();
+}
+
+console.log("medals");
+{
+  const x = await user("md"), y = await user("me"), un = await boss("/api/v2/admin/medals", { name: "Ring " + x.login, icon: "💍", color: "#a05bff", tier: 5, description: "one" }), id = un.data?.id;
+  check("only an admin makes medals", id > 0 && (await x.api("/api/v2/admin/medals", { name: "me too" })).status === 403 && (await x.api(`/api/v2/admin/medals/${id}/give`, { logins: x.login })).status === 403);
+  const c = (await boss(`/api/v2/admin/medals/${id}/code`, { uses: 1 })).data?.code;
+  const both = await Promise.all([x.api("/api/v2/medals/redeem", { code: c.toLowerCase().replace(/(.{4})/g, "$1-") }), y.api("/api/v2/medals/redeem", { code: c })]);
+  check("a code for one is good for one, typed any way", both.filter((r) => r.data?.ok).length === 1 && both.filter((r) => r.data?.error === "medal_code").length === 1, both.map((r) => r.data));
+  const g = (await boss(`/api/v2/admin/medals/${id}/give`, { logins: `@${x.login}, ${y.login} nobody_here_x` })).data; check("given by name, unknown names come back", g?.done.length === 2 && g.missing[0] === "nobody_here_x", g);
+  const tiers = []; for (const tier of [1, 3]) { const m = (await boss("/api/v2/admin/medals", { name: `T${tier} ${x.login}`, tier })).data.id; tiers.push(m); await boss(`/api/v2/admin/medals/${m}/give`, { logins: x.login }); }
+  const m1 = (await x.api("/api/v2/medals")).data; check("the most valuable comes first", m1.all[0].id === id && m1.shown[0] === id && m1.all.every((m, i, l) => !i || l[i - 1].tier >= m.tier), m1.all.map((m) => m.tier));
+  check("what's ahead has progress", m1.locked.some((m) => m.code === "chatty" && m.need === 1000 && m.have >= 0));
+  await x.api("/api/v2/medals/show", { ids: [tiers[0], 999999, id, id] }); const pr = (await y.api("/api/v2/profile/" + x.login)).data; check("others see your choice, in your order, and only medals you have", JSON.stringify(pr.shown) === JSON.stringify([tiers[0], id]) && pr.medals.length >= 3, pr.shown);
+  await x.api("/api/v2/medals/show", { ids: [] }); check("showing none stays none", (await x.api("/api/v2/medals")).data.shown.length === 0); await x.api("/api/v2/medals/show", { ids: null }); check("…and back to automatic", (await x.api("/api/v2/medals")).data.shown[0] === id);
+  const tries = await Promise.all(Array.from({ length: 14 }, (_, i) => y.api("/api/v2/medals/redeem", { code: "WRONG" + i }))); check("codes can't be guessed", tries.filter((r) => r.status === 429).length >= 5, tries.map((r) => r.status));
+  const auto = (await boss("/api/v2/admin/medals")).data.medals.find((m) => m.code === "chatty"); check("built-in medals can't be deleted", (await boss("/api/v2/admin/medals/" + auto.id, undefined, "DELETE")).status === 400);
+  for (const m of [id, ...tiers]) await boss("/api/v2/admin/medals/" + m, undefined, "DELETE"); check("a deleted medal is gone from profiles", !(await y.api("/api/v2/profile/" + x.login)).data.medals.some((m) => m.id === id));
+  x.sock.disconnect(); y.sock.disconnect();
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);
