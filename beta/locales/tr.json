@@ -642,5 +642,10 @@
  "win_back": "Dialog'a geri al",
  "win_show": "Arama penceresini göster",
  "popup_blocked": "Tarayıcı pencereyi engelledi. Dialog için açılır pencerelere izin verip yeniden deneyin.",
- "share_no_sound": "Ses olmadan paylaşılıyor: sistem veya tarayıcı ses vermedi."
+ "share_no_sound": "Ses olmadan paylaşılıyor: sistem veya tarayıcı ses vermedi.",
+ "not_now": "Şimdi değil",
+ "up_new": "Dialog {v} çıktı",
+ "up_why": "Bir dakikadan kısa sürer. Sohbetlerin olduğu gibi kalır.",
+ "up_latest": "En son sürümü kullanıyorsun",
+ "up_auto": "Güncellemeler Dialog kapalıyken kendiliğinden yüklenir"
 }

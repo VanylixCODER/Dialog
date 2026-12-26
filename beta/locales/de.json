@@ -642,5 +642,10 @@
  "win_back": "Zurück in Dialog",
  "win_show": "Anruffenster zeigen",
  "popup_blocked": "Der Browser hat das Fenster blockiert. Erlaube Pop-ups für Dialog und versuche es erneut.",
- "share_no_sound": "Ohne Ton geteilt: System oder Browser hat keinen geliefert."
+ "share_no_sound": "Ohne Ton geteilt: System oder Browser hat keinen geliefert.",
+ "not_now": "Nicht jetzt",
+ "up_new": "Dialog {v} ist da",
+ "up_why": "Dauert keine Minute. Deine Chats bleiben, wie sie sind.",
+ "up_latest": "Du hast die neueste Version",
+ "up_auto": "Updates installieren sich von selbst, während Dialog geschlossen ist"
 }

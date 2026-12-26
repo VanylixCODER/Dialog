@@ -25,4 +25,6 @@
     <string name="requests">Requests and other news</string>
     <string name="background">Background connection</string>
     <string name="you">You</string>
+    <string name="starting">Starting Dialog</string>
+    <string name="no_internet">No internet connection</string>
 </resources>

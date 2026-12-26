@@ -9,7 +9,7 @@ import { fullDate, when } from "../lib/format";
 import { preview, setSoundPrefs, soundPrefs, type SoundPrefs, type VolKey } from "../lib/sound";
 import { devices, level, noise, noiseOn, ptt, setDevice, setPtt, testMic } from "../call/engine";
 import { pushOff, pushOn, pushState } from "../lib/push";
-import { android, appVersion, checkUpdate, desktop, useUpdate, type ShellPrefs } from "../lib/native";
+import { android, appVersion, autoUpdates, checkUpdate, desktop, useUpdate, type ShellPrefs } from "../lib/native";
 import type { Prefs, Push } from "../lib/types";
 import { Switch } from "../bencho/Switch";
 import { Field } from "../bencho/Field";
@@ -89,7 +89,7 @@ function General() {
       <Card title={t("language")}><div className="langs" role="radiogroup" aria-label={t("language")}>{(Object.entries(LANGS) as [Lang, string][]).map(([k, n]) => <button key={k} type="button" role="radio" lang={k} aria-checked={lang === k} onClick={() => { setL(k); void setLang(k); }}><small>{k.slice(0, 2).toUpperCase()}</small><span>{n}</span></button>)}</div></Card>
       <Card title={t("quick")}><Scale /><Row title={t("snd_all")}><Switch on={snd} label={t("snd_all")} onChange={(sound) => { setSoundPrefs({ sound }); setSnd(sound); }} /></Row><Row title={t("beta_default")} sub={t("beta_default_d")}><Switch on={beta} label={t("beta_default")} onChange={async (v) => { if (await act(api("/api/v2/ui", { beta: v }))) useStore.setState({ betaDefault: v }); }} /></Row></Card>
       {!phone && <Card title={t("keys")}>{([["k_search", mod + " K"], ["settings", mod + " ,"], ["k_edit", "↑"], ["k_close", "Esc"]] as [Key, string][]).map(([k, x]) => <Row key={k} title={t(k)}><span className="row">{x.split(" ").map((y) => <kbd key={y}>{y}</kbd>)}</span></Row>)}</Card>}
-      <Card title="Dialog">{appVersion && <Row title={t("version", { v: appVersion })}><button type="button" className="btn small" onClick={() => void checkUpdate()}>{t("check_update")}</button></Row>}<button type="button" className="set-btn" onClick={async () => { await act(api("/api/v2/ui", { beta: false })); location.href = "/app"; }}><FlaskConical size={18} />{t("beta_back")}</button></Card>
+      <Card title="Dialog">{appVersion && <Row title={t("version", { v: appVersion })} sub={autoUpdates() ? t("up_auto") : undefined}><button type="button" className="btn small" onClick={() => void checkUpdate(true)}>{t("check_update")}</button></Row>}<button type="button" className="set-btn" onClick={async () => { await act(api("/api/v2/ui", { beta: false })); location.href = "/app"; }}><FlaskConical size={18} />{t("beta_back")}</button></Card>
     </>
   );
 }

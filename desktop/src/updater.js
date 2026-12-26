@@ -1,217 +1,100 @@
 "use strict";
-
-// Desktop auto-update via electron-updater against a generic feed
-// (https://dialogmsg.xyz/dl — same place the installers live). The app reads
-// latest-linux.yml / latest.yml / latest-mac.yml there.
+// Updates come from the GitHub releases (electron-updater reads latest*.yml there).
 //
-// Two flows:
-//   • Automatic  — checks on launch + every 6h, downloads in the background,
-//                  prompts to restart when ready. Silent if already up to date.
-//   • Manual     — tray "Check for updates": shows native dialogs for every
-//                  outcome (checking / up to date / downloading / error).
-
-const { dialog, app, BrowserWindow } = require("electron");
-
-let autoUpdater = null;
-let getMainWindow = () => null;
-let onReady = () => {};
-let ready = false; // downloaded, waiting for a restart
-let listenersReady = false;
-let manualCheck = false; // true when the current check came from the tray
-let downloading = false;
-
-// Two packagings cannot update themselves in place:
+// At the start the splash looks for a new version, loads it, installs it and starts Dialog again,
+// nobody has to press anything ("Not now" skips it). While Dialog runs it looks every few hours,
+// loads in the background and offers the restart in the title bar and the tray.
 //
-//   Flatpak  — /app is a read-only mount and Flathub rejects bundled updaters;
-//              users get new versions through `flatpak update`. FLATPAK_ID is
-//              exported into every Flatpak sandbox.
-//   Portable — the .exe unpacks into a temp directory and runs from there, so
-//              there is nothing stable to overwrite; replacing the file is the
-//              user's job. electron-builder sets PORTABLE_EXECUTABLE_DIR.
-//
-// Left unguarded, both would download an update on every launch and fail at the
-// install step.
-const IN_FLATPAK = !!process.env.FLATPAK_ID;
-const IN_PORTABLE = !!process.env.PORTABLE_EXECUTABLE_DIR;
-const SELF_UPDATE_OFF = IN_FLATPAK || IN_PORTABLE;
+// What a copy can do depends on how it was installed:
+//   self  Windows installer, AppImage: replaces itself.
+//   ask   .deb, .pacman: the package manager does it, so the system asks for a password.
+//   page  macOS (needs a paid Apple certificate) and the portable .exe: we can only point to the site.
+//   none  Flatpak updates itself.
+const { app, shell } = require("electron");
+const fs = require("fs");
+const path = require("path");
+const store = require("./store");
+const text = require("./text");
+
+const HOURS = 3 * 36e5, SITE = "https://dialogmsg.xyz/download";
+const packaged = () => { try { return fs.readFileSync(path.join(process.resourcesPath, "package-type"), "utf8").trim(); } catch { return ""; } };
+const KIND = process.env.FLATPAK_ID ? "none" : process.platform === "darwin" || process.env.PORTABLE_EXECUTABLE_DIR ? "page" : process.platform === "linux" && !process.env.APPIMAGE && packaged() ? "ask" : "self";
+
+let ctx = null, u = null;
+let phase = "idle";                 // idle | checking | loading | ready
+let front = "";                     // who is looking: "" nobody, "start" the splash, "hand" asked for by hand
+let next = "";                      // the version found
+let stall = null;
+
+const busy = () => !!front;
+const say = (key, v, o = {}) => ctx.show({ text: text.t(key, v), ...o });
+const button = (id, key, main) => ({ id, label: text.t(key), main });
+function finish() { clearTimeout(stall); if (!front) return; front = ""; ctx.done(); }
 
 function load() {
-  if (autoUpdater) return autoUpdater;
-  try {
-    ({ autoUpdater } = require("electron-updater"));
-  } catch (_) {
-    autoUpdater = null;
+  if (u) return u;
+  try { ({ autoUpdater: u } = require("electron-updater")); } catch (e) { console.error("updater:", e.message); return null; }
+  u.autoDownload = false; u.autoInstallOnAppQuit = KIND === "self"; u.logger = { info() {}, debug() {}, warn: console.warn, error: console.error };
+  u.on("update-available", ({ version }) => found(version));
+  u.on("update-not-available", () => { phase = "idle"; if (front === "hand") say("latest", { v: app.getVersion() }, { buttons: [button("close", "ok", true)] }); else finish(); });
+  u.on("download-progress", (p) => { if (front) { progress(p.percent); watch(); } });
+  u.on("update-downloaded", ({ version }) => { phase = "ready"; clearTimeout(stall); ctx.onReady(version); if (front) offer(); });
+  u.on("error", (e) => { console.error("updater:", (e && e.message) || e); phase = "idle"; failed(); });
+  // The AppImage's name has the version in it: "start with the computer" must follow.
+  u.on("appimage-filename-updated", (file) => { process.env.APPIMAGE = file; if (store.prefs().startup) store.setStartup(true); });
+  return u;
+}
+// A connection that hangs must not keep anybody out of their chats.
+function watch() { clearTimeout(stall); if (front === "start") stall = setTimeout(finish, 20000); }
+function failed() { if (front === "hand") say("failed", {}, { warn: true, buttons: [button("close", "ok", true)] }); else finish(); }
+const progress = (n) => say("newVersion", { v: next }, { sub: text.t("downloading", { n: Math.floor(n) }), pct: n, buttons: [button("close", "later")] });
+
+function found(version) {
+  next = version;
+  // It was installed before and we are still the old one: don't go round in circles.
+  const stuck = store.all().tried === version;
+  if (KIND === "page" || (stuck && KIND === "self")) {
+    phase = "idle"; if (front === "start" && store.all().told === version) return finish();
+    store.set({ told: version }); clearTimeout(stall);
+    if (front) say("newVersion", { v: version }, { sub: text.t("byHand"), buttons: [button("site", "getIt", true), button("close", "later")] });
+    return;
   }
-  return autoUpdater;
+  phase = "loading"; if (front) { progress(0); watch(); }
+  u.downloadUpdate().catch(() => {});                          // told through "error"
 }
-
-function win() {
-  const w = getMainWindow();
-  return w && !w.isDestroyed() ? w : BrowserWindow.getAllWindows()[0] || null;
+function offer() {
+  if (KIND === "ask") return say("newVersion", { v: next }, { sub: text.t("password"), buttons: [button("install", "installNow", true), button("close", "later")] });
+  if (front === "hand") return say("newVersion", { v: next }, { buttons: [button("install", "restart", true), button("close", "later")] });
+  install();
 }
-
-function box(opts) {
-  const w = win();
-  return w
-    ? dialog.showMessageBox(w, opts)
-    : dialog.showMessageBox(opts);
-}
-
-function registerListeners(u) {
-  if (listenersReady) return;
-  listenersReady = true;
-
-  u.autoDownload = true;
-  u.autoInstallOnAppQuit = true;
-
-  u.on("update-available", (info) => {
-    downloading = true;
-    if (manualCheck) {
-      manualCheck = false;
-      box({
-        type: "info",
-        title: "Update available",
-        message: `Dialog ${info.version} is available.`,
-        detail: "It's downloading in the background — you'll be prompted to restart when it's ready.",
-        buttons: ["OK"]
-      });
-    }
-  });
-
-  u.on("update-not-available", () => {
-    if (manualCheck) {
-      manualCheck = false;
-      box({
-        type: "info",
-        title: "You're up to date",
-        message: `Dialog ${app.getVersion()} is the latest version.`,
-        buttons: ["OK"]
-      });
-    }
-  });
-
-  // No pop-up in the middle of a chat: the title bar and the tray offer the restart, and quitting
-  // installs it anyway. (macOS has no title bar of ours, so it asks.)
-  u.on("update-downloaded", async (info) => {
-    downloading = false;
-    ready = true;
-    onReady(info.version);
-    if (process.platform !== "darwin") return;
-    const { response } = await box({
-      type: "info", title: "Update ready", message: `Dialog ${info.version} has been downloaded.`,
-      detail: "Restart now to finish updating.", buttons: ["Restart now", "Later"], defaultId: 0, cancelId: 1
-    });
-    if (response === 0) install();
-  });
-
-  u.on("error", (err) => {
-    downloading = false;
-    if (manualCheck) {
-      manualCheck = false;
-      box({
-        type: "error",
-        title: "Update check failed",
-        message: "Couldn't check for updates.",
-        detail: String((err && err.message) || err),
-        buttons: ["OK"]
-      });
-    }
-  });
-}
-
 function install() {
-  if (!ready || !autoUpdater) return;
-  app.isQuitting = true;
-  setImmediate(() => autoUpdater.quitAndInstall());
+  if (phase !== "ready" || !u) return;
+  store.set({ tried: next }); store.flush(); front = front || "start"; ctx.splash(); say("newVersion", { v: next }, { sub: text.t("installing"), pct: 100 });
+  // A moment for the window to say so: the installer runs unseen.
+  setTimeout(() => { app.isQuitting = true; u.quitAndInstall(true, true); setTimeout(() => { app.isQuitting = false; finish(); }, 60000); }, 900);
+}
+function check() {
+  if (phase !== "idle") return;
+  if (!load()) return failed();
+  phase = "checking"; u.checkForUpdates().then((r) => { if (!r && phase === "checking") { phase = "idle"; failed(); } }).catch(() => { if (phase === "checking") { phase = "idle"; failed(); } });
 }
 
-// ctx: getMainWindow (dialogs attach to it), auto (check by itself), onReady(version).
-function setup(ctx) {
-  getMainWindow = ctx.getMainWindow;
-  onReady = ctx.onReady;
-  if (!ctx.auto || SELF_UPDATE_OFF) return;
-  const u = load();
-  if (!u) return;
-  registerListeners(u);
-
-  // Automatic checks: shortly after launch, then every 6 hours.
-  setTimeout(() => run(false), 8000);
-  setInterval(() => run(false), 6 * 60 * 60 * 1000);
+// ctx: splash() opens the small window, show(state) fills it, done() continues to the app,
+// atStart: the splash is up, auto: look by itself, onReady(version): a restart would update.
+function setup(c) {
+  ctx = c; if (store.all().tried === app.getVersion()) store.set({ tried: "" });
+  if (!c.auto || !app.isPackaged || KIND === "none") return;
+  if (c.atStart) { front = "start"; stall = setTimeout(finish, 6000); }       // an answer in time, or the app opens anyway
+  check(); setInterval(() => { if (!front) check(); }, HOURS);
 }
-
-// Asked for by hand: the tray, or Settings in the app.
-const checkNow = () => run(true);
-
-function run(manual) {
-  if (SELF_UPDATE_OFF) {
-    if (manual) {
-      box({
-        type: "info",
-        title: "Updates",
-        message: IN_FLATPAK ? "Dialog updates through Flatpak." : "This is the portable build.",
-        detail: IN_FLATPAK
-          ? "Run `flatpak update xyz.dialogmsg.app`, or let your software centre do it."
-          : "Portable builds do not update themselves — download the latest .exe from dialogmsg.xyz/download and replace this one.",
-        buttons: ["OK"]
-      });
-    }
-    return;
-  }
-
-  const u = load();
-  if (!u) {
-    if (manual) {
-      box({
-        type: "info",
-        title: "Updates",
-        message: "Updater unavailable.",
-        detail: "electron-updater is not installed in this build.",
-        buttons: ["OK"]
-      });
-    }
-    return;
-  }
-  registerListeners(u);
-
-  // Not packaged (dev run) — electron-updater can't check.
-  if (!app.isPackaged) {
-    if (manual) {
-      box({
-        type: "info",
-        title: "Updates",
-        message: "Updates are only available in the installed app.",
-        detail: "Run a packaged build to test auto-update.",
-        buttons: ["OK"]
-      });
-    }
-    return;
-  }
-
-  if (downloading) {
-    if (manual) {
-      box({
-        type: "info",
-        title: "Updates",
-        message: "An update is already downloading…",
-        buttons: ["OK"]
-      });
-    }
-    return;
-  }
-
-  manualCheck = manual;
-  u.checkForUpdates().catch((err) => {
-    if (manual) {
-      manualCheck = false;
-      box({
-        type: "error",
-        title: "Update check failed",
-        message: "Couldn't reach the update server.",
-        detail: String((err && err.message) || err),
-        buttons: ["OK"]
-      });
-    }
-  });
+// From the tray or from Settings.
+function checkNow() {
+  if (front === "start") return;
+  front = "hand"; ctx.splash().show(); say("checking");
+  if (KIND === "none" || !app.isPackaged) return say(KIND === "none" ? "flatpak" : "latest", { v: app.getVersion() }, { buttons: [button("close", "ok", true)] });
+  if (phase === "ready") offer(); else if (phase === "loading") progress(0); else check();
 }
-
-module.exports = { setup, checkNow, install };
+// A button in the small window.
+function act(id) { if (id === "install") install(); else if (id === "site") { void shell.openExternal(SITE); finish(); } else finish(); }
+const closed = () => { clearTimeout(stall); front = ""; };
+module.exports = { setup, checkNow, install, act, busy, closed };

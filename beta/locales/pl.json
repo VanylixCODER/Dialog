@@ -642,5 +642,10 @@
  "win_back": "Wróć do Dialog",
  "win_show": "Pokaż okno rozmowy",
  "popup_blocked": "Przeglądarka zablokowała okno. Zezwól Dialog na wyskakujące okna i spróbuj ponownie.",
- "share_no_sound": "Udostępnianie bez dźwięku: system lub przeglądarka go nie przekazały."
+ "share_no_sound": "Udostępnianie bez dźwięku: system lub przeglądarka go nie przekazały.",
+ "not_now": "Nie teraz",
+ "up_new": "Jest już Dialog {v}",
+ "up_why": "Zajmie to mniej niż minutę. Twoje czaty zostają bez zmian.",
+ "up_latest": "Masz najnowszą wersję",
+ "up_auto": "Aktualizacje instalują się same, gdy Dialog jest zamknięty"
 }

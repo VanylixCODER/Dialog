@@ -24,4 +24,6 @@
     <string name="requests">Заявки и другие новости</string>
     <string name="background">Фоновое подключение</string>
     <string name="you">Вы</string>
+    <string name="starting">Запускаем Dialog</string>
+    <string name="no_internet">Нет подключения к интернету</string>
 </resources>

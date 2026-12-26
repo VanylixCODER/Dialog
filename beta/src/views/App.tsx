@@ -17,6 +17,7 @@ import { Grip, useWidth } from "./Grip";
 import { usePalette } from "./palette-open";
 import { Dialogs } from "./Dialogs";
 import { Lightbox } from "./Lightbox";
+import { UpdateAsk } from "./Update";
 
 // The chat screen comes first; the rest is fetched right after, before anyone clicks.
 const parts = { People: () => import("./People"), Alerts: () => import("./Alerts"), Settings: () => import("./Settings"), Palette: () => import("./Palette"), Admin: () => import("./Admin") };
@@ -54,7 +55,7 @@ function Shell() {
       {(mode === "dock" || mode === "full") && <CallPanel mode={mode} />}{dock && (top ? <Grip col="2 / 5" side="top" w={tall} set={setTall} /> : <Grip col={at === "right" ? 4 : 2} side={at} w={call} set={setCall} />)}<CallWindow /><DropZones />
       {(!phone || main) && <main className="main" key={phone ? (r.view === "chat" ? key : r.view) : "main"}><Suspense fallback={<SkPage />}>{main || <Blank />}</Suspense></main>}
       {phone && r.view !== "chat" && !(r.view === "settings" && r.tab) && <Dock />}
-      <Incoming />{!phone && <Suspense fallback={null}><SettingsWindow open={over} tab={now.view === "settings" ? now.tab : ""} /></Suspense>}<Suspense fallback={null}>{pal && <Palette />}</Suspense><Dialogs /><Lightbox /><Warning />
+      <Incoming />{!phone && <Suspense fallback={null}><SettingsWindow open={over} tab={now.view === "settings" ? now.tab : ""} /></Suspense>}<Suspense fallback={null}>{pal && <Palette />}</Suspense><Dialogs /><Lightbox /><Warning /><UpdateAsk />
       <span className="sr" aria-live="polite">{was && !live ? t("offline_banner") : ""}</span>
     </div>
   );

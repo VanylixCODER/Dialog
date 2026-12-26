@@ -20,11 +20,8 @@ module.exports = {
   // Our own title bar (Windows and Linux; macOS keeps the native window frame).
   BAR: process.platform === "darwin" ? 0 : 32,
 
-  // Frameless "hacker boot" loader window — kept at a 3:4 portrait ratio.
-  LOADER: {
-    width: 360,
-    height: 480
-  },
+  // The small window at the start: the turning logo, and updates.
+  LOADER: { width: 320, height: 372 },
 
   // Main app window.
   WINDOW: {

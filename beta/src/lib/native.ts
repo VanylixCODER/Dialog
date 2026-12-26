@@ -4,7 +4,8 @@
 // to it; the Android app gets them through Firebase even when closed. In a browser all this is idle.
 import { api } from "./api";
 import { getRoute, openLink } from "./router";
-import { emit, on, useStore } from "./store";
+import { emit, on, toast, useStore } from "./store";
+import { t } from "./i18n";
 import { useCall } from "../call/state";
 import { answer, decline, endCall, joinCall, setMic } from "../call/engine";
 import { create } from "zustand";
@@ -19,7 +20,7 @@ export type DesktopShell = {
 };
 export type AndroidShell = {
   getFcmToken?: () => void; incomingCall?: (room: string, name: string, login: string, title: string, group: boolean) => void; cancelIncomingCall?: () => void; callStarted?: (title: string, sub: string) => void;
-  callUpdate?: (title: string, sub: string, mic: boolean, since: number, room: string) => void; callEnded?: () => void; appVersion?: () => string; installUpdate?: (url: string) => void; clear?: (room: string) => void;
+  callUpdate?: (title: string, sub: string, mic: boolean, since: number, room: string) => void; callEnded?: () => void; appVersion?: () => string; installUpdate?: (url: string) => void; autoUpdates?: () => boolean; clear?: (room: string) => void;
   notifState?: () => string; openNotifSettings?: (what: string) => void; pageOpened?: () => void; keepAlive?: (on: boolean) => void; setSpeaker?: (on: boolean) => void;
 };
 export const desktop = window.dialogDesktop?.notify ? window.dialogDesktop : null, android = window.Android?.getFcmToken ? window.Android : null;
@@ -40,19 +41,20 @@ if (desktop) {
 }
 
 // ---------- Android ----------
-export const useUpdate = create<{ version: string; apk: string; state: "" | "downloading" | "installing" | "needperm" | "error"; pct: number }>(() => ({ version: "", apk: "", state: "", pct: 0 }));
+export const useUpdate = create<{ version: string; apk: string; state: "" | "downloading" | "installing" | "needperm" | "error"; pct: number; ask: boolean }>(() => ({ version: "", apk: "", state: "", pct: 0, ask: false }));
+export const autoUpdates = () => { try { return !!android?.autoUpdates?.(); } catch { return false; } };
 const newer = (a: string, b: string) => { const x = a.split(".").map(Number), y = b.split(".").map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
-export async function checkUpdate() {
+export async function checkUpdate(byHand = false) {
   if (desktop) return desktop.checkUpdate?.();
-  if (!android?.installUpdate || !appVersion) return;
-  try { const r = await api<{ version: string; apk: string }>("/api/app-version"); useUpdate.setState(r.version && r.apk && newer(r.version, appVersion) ? { version: r.version, apk: r.apk, state: "" } : { version: "" }); } catch { /* next time */ }
+  if (!android?.installUpdate || !appVersion || useUpdate.getState().state === "downloading") return;
+  try { const r = await api<{ version: string; apk: string }>("/api/app-version"); const is = !!r.version && !!r.apk && newer(r.version, appVersion); useUpdate.setState(is ? { version: r.version, apk: r.apk, state: "", ask: byHand || !autoUpdates() } : { version: "" }); if (byHand && !is) toast({ kind: "ok", title: t("up_latest") }); } catch { /* next time */ }
 }
 if (android) {
   let told = "";
   W.dialogFcmToken = (tk: string) => { if (!tk || !useStore.getState().me) return; localStorage.setItem("dialog_fcm", tk); void api("/api/push/fcm", { token: tk }).catch(() => {}); };
   addEventListener("dialog-signing-out", () => { const tk = localStorage.getItem("dialog_fcm"); if (tk) { localStorage.removeItem("dialog_fcm"); void api("/api/push/fcm/delete", { token: tk }).catch(() => {}); } });
-  useStore.subscribe((s) => { const l = s.me?.login || ""; if (l !== told) { told = l; if (l) { android.getFcmToken!(); setTimeout(checkUpdate, 5000); } } });
-  setInterval(checkUpdate, 3 * 36e5);
+  useStore.subscribe((s) => { const l = s.me?.login || ""; if (l !== told) { told = l; if (l) { android.getFcmToken!(); setTimeout(checkUpdate, 1500); } } });
+  setInterval(() => void checkUpdate(), 3 * 36e5);
   W.__dialogUpdate = (state: any, pct: number) => useUpdate.setState({ state, pct });
   on("read", ({ room }) => android.clear?.(room));
   // Ringing belongs to the system there (ringtone, vibration, lock screen); the call itself too.

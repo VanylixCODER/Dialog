@@ -2,33 +2,16 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self'" />
 <title>Dialog</title>
 <link rel="stylesheet" href="loader.css" />
 </head>
-<!-- Terminal boot loader — the handoff design, edge-to-edge (no device frame here). -->
 <body>
-  <div class="strip"><span>tty1</span><span class="strip-r"><span>▂▄▆</span><span id="stripPct">84%</span></span></div>
-
-  <div class="log">
-    <div class="prompt"><span class="user">root@dialog</span><span class="sep">:~#</span><span class="cmd" id="cmd"></span></div>
-    <div class="gap"></div>
-    <div id="lines" class="lines"></div>
-  </div>
-
-  <div class="loader">
-    <img id="logo" src="boot.gif" alt="Dialog" width="132" height="132" />
-    <div class="progress">
-      <div class="bar" id="bar"></div>
-      <div class="statusline" id="statusline"></div>
-    </div>
-  </div>
-
-  <div class="footer">
-    <div class="tail"><span class="arrow">--&gt;</span><span class="tailtext" id="tail"></span></div>
-    <div class="prompt2"><span class="user">root@dialog</span><span class="sep">:~#</span><span class="cursor"></span></div>
-  </div>
-
+  <img src="boot.gif" alt="" width="176" height="176" draggable="false" />
+  <p id="text" role="status"></p>
+  <p id="sub"></p>
+  <div id="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+  <div id="btns"></div>
   <script src="loader.js"></script>
 </body>
 </html>

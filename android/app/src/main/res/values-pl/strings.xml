@@ -24,4 +24,6 @@
     <string name="requests">Zaproszenia i inne nowości</string>
     <string name="background">Połączenie w tle</string>
     <string name="you">Ty</string>
+    <string name="starting">Uruchamianie Dialog</string>
+    <string name="no_internet">Brak połączenia z internetem</string>
 </resources>

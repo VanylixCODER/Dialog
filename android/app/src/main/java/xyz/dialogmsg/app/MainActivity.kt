@@ -47,8 +47,8 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    override fun onStart() { super.onStart(); onScreen = true }
-    override fun onStop() { onScreen = false; super.onStop() }
+    override fun onStart() { super.onStart(); onScreen = true; Updater.back(this) }
+    override fun onStop() { onScreen = false; Updater.left(this); super.onStop() }
 
     // Leaving the app (Home / recents) during a call → shrink into Picture-in-Picture.
     override fun onUserLeaveHint() {
@@ -243,16 +243,17 @@ class MainActivity : AppCompatActivity() {
             val room = pendingCall; pendingCall = ""
             main.postDelayed({ evalJs("window.__dialogCall && window.__dialogCall.answerRoom(${js(room)})") }, 1500)
         }
-        main.postDelayed({ fadeOutLoader() }, 700)
+        main.postDelayed({ fadeOutLoader() }, 150)
+        main.postDelayed({ Updater.check(this) }, 6000)
     }
 
     private fun fadeOutLoader() {
         val v: View = binding.loader.root
         ObjectAnimator.ofFloat(v, "alpha", 1f, 0f).apply {
-            duration = 700
+            duration = 320
             start()
         }
-        main.postDelayed({ v.visibility = View.GONE }, 720)
+        main.postDelayed({ v.visibility = View.GONE; loader.stop() }, 340)
     }
 
     // ---- Permissions ----

@@ -7021,7 +7021,7 @@ const verNewer = (a, b) => { const x = verParts(a), y = verParts(b); for (let i 
 let updInfo = null, updBusy = false;
 async function checkForUpdate() {
   if (!(NATIVE && NATIVE.appVersion && NATIVE.installUpdate) || updBusy || !token) return;
-  let cur = ""; try { cur = String(NATIVE.appVersion()); } catch { return; }
+  let cur = ""; try { if (NATIVE.autoUpdates && NATIVE.autoUpdates()) return; cur = String(NATIVE.appVersion()); } catch { return; }
   try {
     const r = await fetch("/api/app-version", { cache: "no-store" }); const j = await r.json();
     if (!j.version || !j.apk || !verNewer(j.version, cur)) return;
@@ -7270,8 +7270,8 @@ $("flipCam") && ($("flipCam").onclick = flipCamera);
 // Чтобы НЕ ловить эхо со звуком самого Dialog (голоса других участников):
 //   • selfBrowserSurface:"exclude" — вкладку dialogmsg.xyz нельзя выбрать как
 //     источник, поэтому её звук физически не попадёт в захват при шаринге вкладки;
-//   • suppressLocalAudioPlayback:true — захваченный звук не дублируется в наши же
-//     колонки, что разрывает петлю обратной связи.
+//   • restrictOwnAudio:true — при захвате звука всего компьютера звук самого Dialog
+//     вырезается (на Linux это делает desktop/src/sound.js).
 let screenTrack = null, screenAudioTrack = null;
 let screenQuality = { w: 1920, h: 1080, fps: 30 };
 // A natively-fullscreened element paints on top of everything, so a body-level
@@ -7300,8 +7300,8 @@ async function startScreenShare() {
       audio: includeAudio ? {
         // capture the shared audio raw (music/game quality) — no voice processing
         echoCancellation: false, noiseSuppression: false, autoGainControl: false,
-        // don't replay captured audio through our own speakers → no feedback loop
-        suppressLocalAudioPlayback: true,
+        // the computer's sound without ours: the others must not hear themselves back
+        restrictOwnAudio: true,
       } : false,
       // don't offer the Dialog tab itself as a source (so its audio — other participants'
       // voices — can never be captured/echoed back)

@@ -642,5 +642,10 @@
  "win_back": "Back into Dialog",
  "win_show": "Show the call window",
  "popup_blocked": "The browser blocked the window. Allow pop-ups for Dialog and try again.",
- "share_no_sound": "Sharing without sound: this system or browser didn't give any."
+ "share_no_sound": "Sharing without sound: this system or browser didn't give any.",
+ "not_now": "Not now",
+ "up_new": "Dialog {v} is here",
+ "up_why": "It takes under a minute. Your chats stay as they are.",
+ "up_latest": "You have the latest version",
+ "up_auto": "Updates install themselves while Dialog is closed"
 }

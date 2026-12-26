@@ -642,5 +642,10 @@
  "win_back": "Volver a Dialog",
  "win_show": "Mostrar la ventana de la llamada",
  "popup_blocked": "El navegador bloqueó la ventana. Permite las ventanas emergentes de Dialog e inténtalo de nuevo.",
- "share_no_sound": "Se comparte sin sonido: el sistema o el navegador no lo ha dado."
+ "share_no_sound": "Se comparte sin sonido: el sistema o el navegador no lo ha dado.",
+ "not_now": "Ahora no",
+ "up_new": "Ya está aquí Dialog {v}",
+ "up_why": "Tarda menos de un minuto. Tus chats se quedan como están.",
+ "up_latest": "Tienes la última versión",
+ "up_auto": "Las actualizaciones se instalan solas con Dialog cerrado"
 }

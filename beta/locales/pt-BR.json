@@ -642,5 +642,10 @@
  "win_back": "Voltar para o Dialog",
  "win_show": "Mostrar a janela da chamada",
  "popup_blocked": "O navegador bloqueou a janela. Permita pop-ups do Dialog e tente de novo.",
- "share_no_sound": "Compartilhando sem som: o sistema ou o navegador não forneceu."
+ "share_no_sound": "Compartilhando sem som: o sistema ou o navegador não forneceu.",
+ "not_now": "Agora não",
+ "up_new": "O Dialog {v} chegou",
+ "up_why": "Leva menos de um minuto. Suas conversas continuam como estão.",
+ "up_latest": "Você tem a versão mais recente",
+ "up_auto": "As atualizações se instalam sozinhas com o Dialog fechado"
 }

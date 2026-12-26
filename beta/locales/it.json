@@ -642,5 +642,10 @@
  "win_back": "Riporta in Dialog",
  "win_show": "Mostra la finestra della chiamata",
  "popup_blocked": "Il browser ha bloccato la finestra. Consenti i popup per Dialog e riprova.",
- "share_no_sound": "Condivisione senza audio: il sistema o il browser non l'ha fornito."
+ "share_no_sound": "Condivisione senza audio: il sistema o il browser non l'ha fornito.",
+ "not_now": "Non ora",
+ "up_new": "È arrivato Dialog {v}",
+ "up_why": "Ci vuole meno di un minuto. Le tue chat restano come sono.",
+ "up_latest": "Hai l'ultima versione",
+ "up_auto": "Gli aggiornamenti si installano da soli quando Dialog è chiuso"
 }

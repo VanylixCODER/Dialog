@@ -1,55 +1,13 @@
-/* Terminal boot loader. Colours, sizes and spacing come straight from the design handoff;
-   the only motion is the GIF and the cursor blink — deliberately nothing else. */
-@font-face {
-  font-family: "JetBrains Mono";
-  src: local("JetBrains Mono"), local("JetBrainsMono-Regular");
-  font-display: swap;
-}
-* { box-sizing: border-box; }
+* { box-sizing: border-box; margin: 0; }
 html, body { height: 100%; }
-body {
-  margin: 0;
-  background: #0a0e0b;
-  color: #28e05a;
-  font-family: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
-  overflow: hidden;
-  user-select: none;
-  -webkit-app-region: drag;      /* the splash is a frameless window */
-  display: flex; flex-direction: column;
-}
-.strip {
-  height: 52px; flex: none;
-  display: flex; align-items: flex-end; justify-content: space-between;
-  padding: 0 26px 8px;
-  font-size: 12px; letter-spacing: .04em; color: #3aa85c;
-}
-.strip-r { display: flex; gap: 10px; }
-
-.log { padding: 10px 20px 0; font-size: 12.5px; line-height: 1.75; }
-.prompt, .prompt2 { display: flex; gap: 8px; }
-.user { color: #3aa85c; }
-.sep { color: #1f6b3a; }
-.cmd { color: #7cf59c; }
-.gap { height: 14px; }
-.lines { display: flex; flex-direction: column; }
-.lines > div { display: flex; gap: 8px; white-space: pre; }
-.tag-ok { color: #28e05a; }
-.tag-info { color: #1f6b3a; }
-.msg { color: #4fb96f; }
-
-/* Between log and footer, centred — the fluid version of the mock's top:398px. */
-.loader { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px; }
-.loader img { display: block; }
-.progress { display: flex; flex-direction: column; align-items: center; gap: 10px; font-size: 12.5px; letter-spacing: .06em; }
-.bar { color: #28e05a; white-space: pre; }
-.statusline { color: #3aa85c; white-space: pre; }
-
-.footer { padding: 0 20px 34px; font-size: 12.5px; line-height: 1.75; }
-.tail { display: flex; gap: 8px; white-space: pre; }
-.arrow { color: #1f6b3a; }
-.tailtext { color: #4fb96f; }
-.prompt2 { align-items: center; margin-top: 6px; }
-.cursor { width: 8px; height: 15px; background: #28e05a; animation: blink 1.05s step-end infinite; }
-@keyframes blink { 0%, 49% { opacity: 1 } 50%, 100% { opacity: 0 } }
-
-@media (prefers-reduced-motion: reduce) { .cursor { animation: none; } }
+body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 22px 26px 20px; overflow: hidden; background: radial-gradient(90% 60% at 50% 34%, color-mix(in srgb, var(--accent, #0f8) 13%, transparent), transparent 70%) var(--bg, #000); color: var(--fg, #cfe9dc); font: 14px/1.4 system-ui, "Segoe UI", Cantarell, "Noto Sans", sans-serif; text-align: center; -webkit-app-region: drag; user-select: none; cursor: default; }
+img { flex: none; filter: drop-shadow(0 14px 26px color-mix(in srgb, var(--accent, #0f8) 28%, transparent)); }
+#text { margin-top: 10px; font-size: 16px; font-weight: 600; }
+#text.dots::after { content: "…"; display: inline-block; width: 1em; margin-right: -1em; text-align: left; clip-path: inset(0 100% 0 0); animation: dots 1.5s steps(4, jump-none) infinite; } @keyframes dots { to { clip-path: inset(0 0 0 0); } }
+#text.warn { color: #ff7a6b; }
+#sub { min-height: 1.4em; font-size: 13px; opacity: .72; text-wrap: balance; } #sub:empty { display: none; }
+#bar { width: 190px; height: 5px; margin-top: 8px; border-radius: 9px; overflow: hidden; background: color-mix(in srgb, var(--fg, #fff) 16%, transparent); } #bar[hidden] { display: none; } #bar i { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--accent, #0f8); transition: width .3s; }
+#btns { display: flex; gap: 8px; margin-top: 10px; } #btns:empty { display: none; }
+button { -webkit-app-region: no-drag; min-height: 34px; padding: 0 18px; border: 0; border-radius: 99px; background: color-mix(in srgb, var(--fg, #fff) 12%, transparent); color: inherit; font: inherit; font-weight: 600; } button:hover { background: color-mix(in srgb, var(--fg, #fff) 20%, transparent); } button.main { background: var(--accent, #0f8); color: var(--on, #000); } button:focus-visible { outline: 2px solid var(--accent, #0f8); outline-offset: 2px; }
+.xp { border: 3px solid #0058e6; border-top-width: 8px; } .xp button { border-radius: 3px; }
+@media (prefers-reduced-motion: reduce) { #text.dots::after { animation: none; clip-path: none; } }

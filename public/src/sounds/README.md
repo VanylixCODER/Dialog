@@ -38,7 +38,7 @@ Deafening also mutes your mic, but only the deafen sound plays, not both.
 `ringtone` and `ringback` are Dialog's own NES-style melody (source: `ultrabox/ringtone.mid`). All the
 short ones are rendered from [Bencho](https://bencho.dev/sounds)'s free sounds (MIT, see
 `beta/src/bencho/NOTICE.md`): which recipe goes to which slot, its pitch and its loudness are the table
-in `dev/sounds/render.mjs`. Change it there and run `node dev/sounds/render.mjs`.
+in `scripts/render-sounds.mjs`. Change it there and run `node scripts/render-sounds.mjs`.
 
 The beta also plays a few quiet interface sounds live (switches, sending, reactions) from the same
 recipes; those are in `beta/src/lib/sound.ts` (`ui`) and have their own switch in Settings.

@@ -10,6 +10,7 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- In-app updates: download the new APK and hand it to the system installer. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
@@ -91,6 +92,9 @@
             android:name=".CallActionReceiver"
             android:exported="false" />
 
+        <!-- Installs a loaded update, and hears how that went (Updater.kt). -->
+        <receiver android:name=".UpdateReceiver" android:exported="false" />
+
         <!-- Foreground service that keeps a call alive in the background. -->
         <service
             android:name=".CallService"
@@ -102,15 +106,6 @@
             android:name=".ConnectionService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
-
-        <!-- Shares the downloaded update APK with the system installer. -->
-        <provider
-            android:name="androidx.core.content.FileProvider"
-            android:authorities="${applicationId}.fileprovider"
-            android:exported="false"
-            android:grantUriPermissions="true">
-            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" />
-        </provider>
 
         <!-- FCM: receives data-only pushes so messages/calls arrive even when closed. -->
         <service

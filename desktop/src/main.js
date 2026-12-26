@@ -4,9 +4,8 @@
 // our title bar (src/titlebar, themed by the page) and, under it, a view with the site itself.
 // Notifications: src/notify.js. Which links stay inside: src/links.js.
 
-const { app, BrowserWindow, WebContentsView, Menu, clipboard, session, desktopCapturer, ipcMain, net, nativeImage } = require("electron");
+const { app, BrowserWindow, WebContentsView, Menu, clipboard, session, desktopCapturer, ipcMain, net, nativeImage, screen } = require("electron");
 const path = require("path");
-const fs = require("fs");
 const config = require("./config");
 const store = require("./store");
 const notify = require("./notify");
@@ -14,6 +13,7 @@ const links = require("./links");
 const text = require("./text");
 const { createTray, updateTrayState } = require("./tray");
 const updater = require("./updater");
+const sound = require("./sound");
 
 const isDev = !app.isPackaged && process.argv.includes("--dev");
 const startHidden = process.argv.includes("--hidden");
@@ -72,60 +72,39 @@ if (process.platform === "win32") {
 }
 
 // ---------------------------------------------------------------------------
-// Status reporting helper — pushes a status to the loader window.
+// Connection status, for the splash and the tray.
 // states: "offline" | "connecting" | "authenticating" | "online"
 // ---------------------------------------------------------------------------
-function setStatus(state, detail) {
+function setStatus(state) {
   lastStatus = state;
-  if (loaderWin && !loaderWin.isDestroyed()) {
-    loaderWin.webContents.send("status", { state, detail });
-  }
+  if (!updater.busy()) sendLoader({ text: text.t(state === "offline" ? state : "starting"), warn: state === "offline" });
   updateTrayState({ connectivity: state });
 }
 
 // ---------------------------------------------------------------------------
-// Loader window (frameless, 3:4)
+// The splash
 // ---------------------------------------------------------------------------
-// Boot-splash pace, remembered between launches (the splash predates the web app, so it
-// cannot ask it). Defaults to the designed cinematic speed.
-function bootSpeedFile() { return path.join(app.getPath("userData"), "boot-speed"); }
-function readBootSpeed() {
-  try { const v = parseFloat(fs.readFileSync(bootSpeedFile(), "utf8")); return v > 0 ? Math.min(6, v) : 1; }
-  catch { return 1; }
-}
-function writeBootSpeed(v) {
-  const n = Math.max(0.25, Math.min(6, parseFloat(v) || 1));
-  try { fs.writeFileSync(bootSpeedFile(), String(n)); } catch {}
-}
-
+// It turns the logo, says what is going on, and is where updates happen (src/updater.js).
 function createLoader() {
+  if (loaderWin && !loaderWin.isDestroyed()) return loaderWin;
+  const l = look();
   loaderWin = new BrowserWindow({
-    width: config.LOADER.width,
-    height: config.LOADER.height,
-    frame: false,
-    resizable: false,
-    maximizable: false,
-    fullscreenable: false,
-    center: true,
-    backgroundColor: "#000700",
-    show: false,
-    skipTaskbar: false,
-    title: "Dialog",
-    webPreferences: {
-      preload: path.join(__dirname, "loader", "loader-preload.js"),
-      contextIsolation: true,
-      nodeIntegration: false
-    }
+    ...config.LOADER, frame: false, resizable: false, maximizable: false, fullscreenable: false, center: true, show: false, backgroundColor: l.bg, title: "Dialog",
+    icon: path.join(__dirname, "..", "assets", "icon.png"),
+    webPreferences: { preload: path.join(__dirname, "loader", "loader-preload.js"), contextIsolation: true, nodeIntegration: false, sandbox: true, devTools: isDev }
   });
-
-  // The web app persists the user's "Loading" preference (Appearance settings) and reports it
-  // through the preload bridge; we keep the last value so the NEXT launch's splash — which
-  // runs before the web app exists — already paces the way they asked for.
-  loaderWin.loadFile(path.join(__dirname, "loader", "loader.html"), { search: "speed=" + readBootSpeed() });
-  loaderWin.once("ready-to-show", () => loaderWin.show());
-  loaderWin.on("closed", () => {
-    loaderWin = null;
-  });
+  loaderWin.setMenu(null);
+  loaderWin.loadFile(path.join(__dirname, "loader", "loader.html"));
+  loaderWin.webContents.on("did-finish-load", () => sendLoader());
+  loaderWin.once("ready-to-show", () => loaderWin && loaderWin.show());
+  // Closed by the person: open the app, or give up on it if it never opened.
+  loaderWin.on("closed", () => { loaderWin = null; updater.closed(); if (!appReady && !app.isQuitting) { if (store.all().tray) shown = false; else app.quit(); } });
+  return loaderWin;
+}
+let loaderState = {};
+function sendLoader(s) {
+  if (s) loaderState = s;
+  if (loaderWin && !loaderWin.isDestroyed()) loaderWin.webContents.send("state", { look: look(), dir: "ltr", version: app.getVersion(), ...loaderState });
 }
 
 // ---------------------------------------------------------------------------
@@ -218,7 +197,7 @@ function createMainWindow() {
 
   wc.on("did-start-navigation", (_e, url, inPage, isMainFrame) => {
     if (inPage || !isMainFrame) return;
-    appReady = false;
+    appReady = false; void sound.stop();
     if (lastStatus !== "offline") setStatus("connecting");
   });
   wc.on("did-finish-load", () => {
@@ -227,7 +206,7 @@ function createMainWindow() {
   });
   wc.on("did-fail-load", (_e, errorCode, errorDesc, _url, isMainFrame) => {
     if (!isMainFrame || errorCode === -3) return;             // -3: aborted, e.g. by a redirect
-    setStatus("offline", errorDesc);
+    setStatus("offline"); console.error("load:", errorDesc);
     scheduleReload();
   });
   wc.on("render-process-gone", (_e, d) => { if (d.reason !== "clean-exit") setTimeout(reloadApp, 800); });
@@ -242,16 +221,40 @@ function createMainWindow() {
   loadAppWhenOnline();
 }
 
+// The call in a window of its own. The page draws everything in it, its buttons too. Where it was is
+// remembered here: a window without a system frame reports its position wrongly to the page.
+let callWin = null;
+const callWinOptions = () => ({ frame: false, ...(process.platform === "darwin" ? { frame: true, titleBarStyle: "hiddenInset" } : {}), minWidth: 340, minHeight: 280, title: "Dialog", icon: path.join(__dirname, "..", "assets", "icon.png"), fullscreenable: true });
+function watchCallWin(w) {
+  callWin = w; w.setMenu(null);
+  if (store.all().call) w.setBounds(store.all().call);
+  const save = () => { if (!w.isMaximized() && !w.isMinimized() && !w.isFullScreen()) store.set({ call: w.getBounds() }); };
+  for (const ev of ["move", "resize"]) w.on(ev, save);
+  const b = w.getBounds(), a = screen.getDisplayMatching(b).workArea;
+  if (b.x > a.x + a.width - 80 || b.x + b.width < a.x + 80 || b.y < a.y - 10 || b.y > a.y + a.height - 60) w.center();
+  w.webContents.on("before-input-event", (e, i) => { const k = (i.key || "").toLowerCase(), mod = i.control || i.meta; if (k === "f5" || (mod && (k === "r" || k === "w")) || (!isDev && (k === "f12" || (mod && i.shift && "ijc".includes(k))))) e.preventDefault(); });
+  w.on("closed", () => { if (callWin === w) callWin = null; });
+}
+async function callWinDo(what, on) {
+  if (what === "touch") { await site.webContents.executeJavaScript("0", true); return true; }
+  const w = callWin; if (!w || w.isDestroyed()) return false;
+  if (what === "pin") { w.setAlwaysOnTop(on, "floating"); w.setVisibleOnAllWorkspaces?.(on); return on; }
+  if (what === "min") w.minimize(); else if (what === "max") w.isMaximized() ? w.unmaximize() : w.maximize();
+  else if (what === "focus") { if (w.isMinimized()) w.restore(); w.show(); w.focus(); }
+  return true;
+}
+
 // Every page in the app, popups and embedded players included, follows the same rule for links.
 app.on("web-contents-created", (_e, wc) => {
-  wc.setWindowOpenHandler(({ url }) => {
+  wc.setWindowOpenHandler(({ url, frameName }) => {
     const to = links.decide(url);
-    // Blank popups are the page's own (a call in its own window).
-    if (to.popup) return { action: "allow", overrideBrowserWindowOptions: { autoHideMenuBar: true, backgroundColor: look().bg, webPreferences: { contextIsolation: true, nodeIntegration: false, preload: undefined, devTools: isDev } } };
+    // Blank popups are the page's own; the call's window is the one that matters.
+    if (to.popup) return { action: "allow", overrideBrowserWindowOptions: { ...(frameName === "dialog-call" ? callWinOptions() : {}), autoHideMenuBar: true, backgroundColor: look().bg, webPreferences: { contextIsolation: true, nodeIntegration: false, preload: undefined, devTools: isDev, backgroundThrottling: false } } };
     if (to.out) links.openOut(to.out);
     else if (to.app && site) site.webContents.loadURL(to.app);
     return { action: "deny" };
   });
+  wc.on("did-create-window", (w, d) => { if (d.frameName === "dialog-call") watchCallWin(w); });
   const guard = (e, url, inPage, isMainFrame) => {
     if (isMainFrame === false || url.startsWith("file:")) return;      // our own pages; frames obey the site's policy
     const to = links.decide(url);
@@ -284,7 +287,7 @@ function scheduleReload() {
 async function loadAppWhenOnline() {
   const online = await probeConnectivity();
   if (!online) {
-    setStatus("offline", "No Internet Access");
+    setStatus("offline");
     scheduleReload();
     return;
   }
@@ -317,7 +320,7 @@ function startConnectivityWatch() {
   connectivityTimer = setInterval(async () => {
     if (appReady) return; // once revealed, the page handles its own reconnect
     const online = await probeConnectivity();
-    if (!online) setStatus("offline", "No Internet Access");
+    if (!online) setStatus("offline");
   }, 4000);
 }
 
@@ -326,10 +329,11 @@ function revealApp() {
   if (appReady) return;
   appReady = true;
   setStatus("online");
-  if (loaderWin && !loaderWin.isDestroyed()) {
-    // Give the loader a beat to play its "online" flourish, then close it.
-    setTimeout(() => { if (loaderWin && !loaderWin.isDestroyed()) loaderWin.close(); }, 900);
-  }
+  if (updater.busy()) return;                // the splash is installing an update: it finishes first
+  showApp();
+}
+function showApp() {
+  if (loaderWin && !loaderWin.isDestroyed()) { const w = loaderWin; loaderWin = null; w.removeAllListeners("closed"); setTimeout(() => { if (!w.isDestroyed()) w.close(); }, 250); }
   if (shown && mainWin && !mainWin.isDestroyed() && !mainWin.isVisible()) showMainWindow();
   shown = false;                            // later reloads must not pull a hidden window up
 }
@@ -357,10 +361,10 @@ function setupPermissions() {
   // getDisplayMedia (screen share): Electron needs a source from us. The system's picker where there
   // is one, otherwise the primary screen.
   ses.setDisplayMediaRequestHandler(
-    async (_request, callback) => {
+    async (req, callback) => {
       try {
         const sources = await desktopCapturer.getSources({ types: ["screen"] });
-        callback(sources.length ? { video: sources[0], audio: "loopback" } : {});
+        callback(sources.length ? { video: sources[0], ...(req.audioRequested && sound.canLoopback() ? { audio: "loopback" } : {}) } : {});
       } catch (_) {
         callback({});
       }
@@ -382,7 +386,6 @@ function setPrefs(p) {
 function setupIpc() {
   const on = (ch, f) => ipcMain.on(ch, (e, ...a) => { if (site && e.sender === site.webContents) f(...a); });
   on("app-ready", revealApp);
-  on("boot-speed", writeBootSpeed);
   on("notify", (p) => void notify.show(p));
   on("notify-test", () => void notify.show({ kind: "test", title: "Dialog", body: text.t("test") }, true));
   on("clear", (room) => notify.clear(String(room)));
@@ -399,6 +402,10 @@ function setupIpc() {
   });
   ipcMain.on("version", (e) => { e.returnValue = app.getVersion(); });
   ipcMain.handle("prefs", (e, p) => (site && e.sender === site.webContents ? (p ? setPrefs(p) : store.prefs()) : null));
+
+  ipcMain.on("loader", (e, id) => { if (loaderWin && e.sender === loaderWin.webContents) updater.act(id); });
+  ipcMain.handle("call-win", (e, what, on) => (site && e.sender === site.webContents ? callWinDo(what, on) : false));
+  ipcMain.handle("share-sound", (e, on) => (site && e.sender === site.webContents ? (on ? sound.start() : sound.stop()) : ""));
 
   ipcMain.on("bar", (e, what) => {
     if (!mainWin || e.sender !== mainWin.webContents) return;
@@ -465,10 +472,14 @@ if (gotLock) app.whenReady().then(() => {
   });
   updateTrayState({ muted: !store.all().notify });
 
-  updater.setup({ getMainWindow: () => mainWin, auto: !isDev, onReady: () => { updateReady = true; updateTrayState({ update: true }); sendBar(); } });
+  updater.setup({
+    splash: createLoader, show: sendLoader, atStart: !startHidden, auto: !isDev,
+    done: () => { if (appReady) showApp(); else setStatus(lastStatus || "connecting"); },
+    onReady: () => { updateReady = true; updateTrayState({ update: true }); sendBar(); }
+  });
 
   app.on("activate", showMainWindow);
 });
 
-app.on("before-quit", () => { app.isQuitting = true; store.flush(); });
+app.on("before-quit", () => { app.isQuitting = true; store.flush(); void sound.stop(); });
 app.on("window-all-closed", () => { if (app.isQuitting) app.quit(); });     // otherwise stay in the tray

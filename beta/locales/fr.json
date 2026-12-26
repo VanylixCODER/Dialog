@@ -642,5 +642,10 @@
  "win_back": "Remettre dans Dialog",
  "win_show": "Afficher la fenêtre d'appel",
  "popup_blocked": "Le navigateur a bloqué la fenêtre. Autorisez les pop-ups pour Dialog et réessayez.",
- "share_no_sound": "Partage sans le son : le système ou le navigateur ne l'a pas fourni."
+ "share_no_sound": "Partage sans le son : le système ou le navigateur ne l'a pas fourni.",
+ "not_now": "Pas maintenant",
+ "up_new": "Dialog {v} est là",
+ "up_why": "Moins d'une minute. Vos discussions restent telles quelles.",
+ "up_latest": "Vous avez la dernière version",
+ "up_auto": "Les mises à jour s'installent seules quand Dialog est fermé"
 }

@@ -24,4 +24,6 @@
     <string name="requests">Demandes et autres nouvelles</string>
     <string name="background">Connexion en arrière-plan</string>
     <string name="you">Vous</string>
+    <string name="starting">Démarrage de Dialog</string>
+    <string name="no_internet">Pas de connexion internet</string>
 </resources>

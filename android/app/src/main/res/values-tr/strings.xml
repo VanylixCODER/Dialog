@@ -24,4 +24,6 @@
     <string name="requests">İstekler ve diğer haberler</string>
     <string name="background">Arka plan bağlantısı</string>
     <string name="you">Sen</string>
+    <string name="starting">Dialog başlatılıyor</string>
+    <string name="no_internet">İnternet bağlantısı yok</string>
 </resources>

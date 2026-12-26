@@ -6,7 +6,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 
-const DEFAULTS = { notify: true, tray: true, window: null, look: null, lang: "" };
+const DEFAULTS = { notify: true, tray: true, window: null, look: null, lang: "", tried: "", told: "", call: null };
 const file = () => path.join(app.getPath("userData"), "shell.json");
 let data = null, timer = null;
 function all() { if (!data) { try { data = { ...DEFAULTS, ...JSON.parse(fs.readFileSync(file(), "utf8")) }; } catch { data = { ...DEFAULTS }; } } return data; }
@@ -27,7 +27,7 @@ function setStartup(on) {
   try {
     if (!on) return fs.rmSync(autostart(), { force: true });
     fs.mkdirSync(path.dirname(autostart()), { recursive: true });
-    const exe = (process.env.APPIMAGE || process.execPath).replace(/(["\\`$])/g, "\\$1").replace(/%/g, "%%");
+    const exe = (process.env.APPIMAGE || process.execPath.replace(/\.bin$/, "")).replace(/(["\\`$])/g, "\\$1").replace(/%/g, "%%");
     fs.writeFileSync(autostart(), `[Desktop Entry]\nType=Application\nName=Dialog\nExec="${exe}" --hidden\nIcon=dialog-desktop\nTerminal=false\nX-GNOME-Autostart-enabled=true\n`);
   } catch (e) { console.error("startup", e.message); }
 }

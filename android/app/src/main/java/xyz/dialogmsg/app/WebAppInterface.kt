@@ -31,13 +31,9 @@ class WebAppInterface(
         onReady()
     }
 
-    // Appearance → Loading screen. Kept in SharedPreferences because the boot splash runs
-    // before the WebView exists to be asked; the value applies from the next launch.
+    // The start screen has no speed any more; the classic app still calls this.
     @JavascriptInterface
-    fun setBootSpeed(v: Float) {
-        context.getSharedPreferences("dialog", android.content.Context.MODE_PRIVATE)
-            .edit().putFloat("boot_speed", v.coerceIn(0.25f, 6f)).apply()
-    }
+    fun setBootSpeed(v: Float) {}
 
     // Background mode: keep the process (and its socket) alive while signed in so
     // messages/calls arrive when the app is off-screen. Called on login/logout and when
@@ -65,15 +61,17 @@ class WebAppInterface(
     @JavascriptInterface
     fun appVersion(): String = BuildConfig.VERSION_NAME
 
+    // True: updates install themselves while Dialog is off screen (Updater), so the page needn't ask.
+    @JavascriptInterface
+    fun autoUpdates(): Boolean = Updater.automatic(context)
+
     // Download the new APK (only from our own GitHub releases) and open the system installer.
     // Progress and the outcome go back to the page via window.__dialogUpdate(state, pct).
     @JavascriptInterface
     fun installUpdate(url: String) {
-        if (!url.startsWith("https://github.com/VanylixCODER/Dialog/releases/download/")) {
-            MainActivity.evalJs("window.__dialogUpdate && window.__dialogUpdate('error', 0)"); return
-        }
+        if (!Updater.trusted(url)) { MainActivity.evalJs("window.__dialogUpdate && window.__dialogUpdate('error', 0)"); return }
         // Android asks for "install unknown apps" once per app — send the user to that switch first.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !context.packageManager.canRequestPackageInstalls()) {
+        if (!Updater.allowed(context)) {
             runCatching {
                 context.startActivity(
                     Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, android.net.Uri.parse("package:" + context.packageName))
@@ -84,31 +82,9 @@ class WebAppInterface(
         }
         Thread {
             try {
-                val dir = java.io.File(context.cacheDir, "updates").apply { mkdirs() }
-                val file = java.io.File(dir, "dialog-update.apk")
-                val conn = java.net.URL(url).openConnection() as java.net.HttpURLConnection
-                conn.connectTimeout = 15000; conn.readTimeout = 30000; conn.instanceFollowRedirects = true
-                val total = conn.contentLengthLong
-                var done = 0L; var last = -1
-                conn.inputStream.use { input ->
-                    file.outputStream().use { out ->
-                        val buf = ByteArray(64 * 1024)
-                        while (true) {
-                            val n = input.read(buf); if (n < 0) break
-                            out.write(buf, 0, n); done += n
-                            if (total > 0) {
-                                val pct = (done * 100 / total).toInt()
-                                if (pct != last) { last = pct; MainActivity.evalJs("window.__dialogUpdate && window.__dialogUpdate('downloading', $pct)") }
-                            }
-                        }
-                    }
-                }
-                val uri = androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
-                val install = Intent(Intent.ACTION_VIEW).apply {
-                    setDataAndType(uri, "application/vnd.android.package-archive")
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-                context.startActivity(install)
+                val file = Updater.file(context)
+                Updater.download(url, file) { pct -> MainActivity.evalJs("window.__dialogUpdate && window.__dialogUpdate('downloading', $pct)") }
+                Updater.install(context, file, false)
                 MainActivity.evalJs("window.__dialogUpdate && window.__dialogUpdate('installing', 100)")
             } catch (e: Exception) {
                 MainActivity.evalJs("window.__dialogUpdate && window.__dialogUpdate('error', 0)")

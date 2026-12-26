@@ -65,6 +65,31 @@ contextBridge.exposeInMainWorld("dialogDesktop", {
   prefs: () => ipcRenderer.invoke("prefs"),
   setPrefs: (p) => ipcRenderer.invoke("prefs", { ...p }),
   checkUpdate: () => ipcRenderer.send("check-update"),
-  // The "Loading" preference: the splash runs before the web app exists, so the shell remembers it.
-  setBootSpeed: (v) => ipcRenderer.send("boot-speed", v)
+  // The call in a window of its own (beta/src/call/window.ts): "focus" | "pin" | "min" | "max", and
+  // "touch": pass a click in there on to this page, which screen sharing asks for.
+  callWin: (what, on) => ipcRenderer.invoke("call-win", String(what), !!on),
+  // Kept for the classic app's "Loading" setting; the splash has no speed any more.
+  setBootSpeed: () => {}
+});
+
+// ---------- screen sharing with the computer's sound on Linux (src/sound.js) ----------
+// The page asks for a screen with sound as usual. The picture comes from the system, the sound from
+// the virtual microphone that has every program but us in it.
+if (process.platform === "linux") contextBridge.executeInMainWorld({
+  func: (begin, end) => {
+    const md = navigator.mediaDevices, real = md && md.getDisplayMedia; if (!real) return;
+    md.getDisplayMedia = async function (c) {
+      const st = await real.call(md, { ...c, audio: false }); if (!c || !c.audio) return st;
+      const label = await begin(); if (!label) return st;
+      try {
+        let dev = null; for (let i = 0; i < 30 && !dev; i++) { dev = (await md.enumerateDevices()).find((d) => d.kind === "audioinput" && d.label.includes(label)); if (!dev) await new Promise((r) => setTimeout(r, 100)); }
+        const snd = await md.getUserMedia({ audio: { deviceId: { exact: dev.deviceId }, echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2 } }), tr = snd.getAudioTracks()[0];
+        const stop = tr.stop.bind(tr); tr.stop = () => { stop(); end(); };                       // stop() sends no event
+        tr.addEventListener("ended", () => end()); st.getVideoTracks()[0].addEventListener("ended", () => tr.stop());
+        st.addTrack(tr);
+      } catch { end(); }
+      return st;
+    };
+  },
+  args: [() => ipcRenderer.invoke("share-sound", true), () => { ipcRenderer.invoke("share-sound", false); }]
 });

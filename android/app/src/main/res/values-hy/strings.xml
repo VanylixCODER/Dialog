@@ -24,4 +24,6 @@
     <string name="requests">Հայցեր և այլ նորություններ</string>
     <string name="background">Ֆոնային կապ</string>
     <string name="you">Դուք</string>
+    <string name="starting">Dialog-ը գործարկվում է</string>
+    <string name="no_internet">Ինտերնետ կապ չկա</string>
 </resources>

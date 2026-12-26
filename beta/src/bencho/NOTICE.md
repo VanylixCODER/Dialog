@@ -7,7 +7,7 @@ use Dialog's theme colours and corners, and respect reduced motion.
 
 `sounds.ts` is Bencho's free sound library, unchanged. Its Beacon and Plop are rebuilt from cuelume
 (https://cuelume.dev), MIT, Copyright (c) 2026 Daniel Belyi. The short sounds in `public/src/sounds` are
-rendered from it (`dev/sounds/render.mjs`). The public pages use `slingshot`, `eye-tracker`, `image-compare`,
+rendered from it (`scripts/render-sounds.mjs`). The public pages use `slingshot`, `eye-tracker`, `image-compare`,
 `dock`, `tilt` and `rolling-counter`, rewritten without React in `public/js/site-play.js`.
 
 MIT License
