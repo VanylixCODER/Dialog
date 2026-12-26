@@ -445,5 +445,14 @@
  "nt_unsupported": "Niedostępne w tej przeglądarce",
  "online_n": "{n} online",
  "dock_chats": "Czaty",
- "dock_settings": "Opcje"
+ "dock_settings": "Opcje",
+ "ring_place": "Okno połączenia przychodzącego",
+ "ring_center": "Środek ekranu",
+ "ring_tl": "Lewy górny róg",
+ "ring_tr": "Prawy górny róg",
+ "accounts_full": "Do 5 kont",
+ "e_too_many_accounts": "Do 5 kont na jednym urządzeniu. Najpierw wyloguj się z jednego.",
+ "resize": "Zmień szerokość",
+ "enlarge": "Powiększ",
+ "auto": "Auto"
 }

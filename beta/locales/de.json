@@ -445,5 +445,14 @@
  "nt_unsupported": "In diesem Browser nicht verfügbar",
  "online_n": "{n} online",
  "dock_chats": "Chats",
- "dock_settings": "Optionen"
+ "dock_settings": "Optionen",
+ "ring_place": "Fenster für eingehende Anrufe",
+ "ring_center": "Bildschirmmitte",
+ "ring_tl": "Oben links",
+ "ring_tr": "Oben rechts",
+ "accounts_full": "Bis zu 5 Konten",
+ "e_too_many_accounts": "Bis zu 5 Konten pro Gerät. Melde dich zuerst bei einem ab.",
+ "resize": "Breite ändern",
+ "enlarge": "Vergrößern",
+ "auto": "Auto"
 }

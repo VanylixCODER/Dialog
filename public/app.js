@@ -928,12 +928,14 @@ function emailErr(data) {
 function regErr(code) {
   const map = { bad_login: "err_bad_login", pass_short: "err_pass_short", bad_email: "err_bad_email",
     login_taken: "err_login_taken", email_taken: "err_email_taken" };
+  if (code === "too_many_accounts") return t("acct_limit", { n: MAX_ACCOUNTS });
   return map[code] ? t(map[code]) : (code || t("err_register_failed"));
 }
 // Map server auth error codes to the current UI language.
 function authErr(code) {
   if (!code) return t("err_login_failed");
   if (code === "bad_credentials") return t("err_login_failed");
+  if (code === "too_many_accounts") return t("acct_limit", { n: MAX_ACCOUNTS });
   if (String(code).startsWith("account_banned")) {
     // "account_banned[:reason]" — guideline codes render localized, free text shows as typed.
     const raw = String(code).slice("account_banned".length + 1);
@@ -996,7 +998,7 @@ function onAuth({ token: tk, profile: p }) {
 }
 
 // ---------- Multi-account (switch account, max 2 per device) ----------
-const MAX_ACCOUNTS = 2;
+const MAX_ACCOUNTS = 5;
 let addingAccount = false;
 // Raw store: {login,name} on web; {login,name,token} on native (the token lets a
 // shell switch accounts even if cookies are dropped). getAccounts() returns

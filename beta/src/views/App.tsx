@@ -5,12 +5,13 @@ import { act, boot, leaveRoom, openPath, useStore } from "../lib/store";
 import { go, useRoute } from "../lib/router";
 import { useT } from "../lib/i18n";
 import { api } from "../lib/api";
-import { Confirm, cx, Empty, MenuHost, Sheet, Spinner, usePhone } from "../ui/ui";
+import { Confirm, cx, Empty, MenuHost, Sheet, Spinner, usePhone, useWin } from "../ui/ui";
 import { Toasts } from "../bencho/Toasts";
 import { Auth } from "./Auth";
 import { Dock, Sidebar } from "./Sidebar";
 import { ChatView } from "./Chat";
-import { CallIsland } from "./CallIsland";
+import { CallBar, CallPanel, Incoming, useCallMode } from "./CallPanel";
+import { Grip, useWidth } from "./Grip";
 import { usePalette } from "./palette-open";
 import { Dialogs } from "./Dialogs";
 import { Lightbox } from "./Lightbox";
@@ -35,18 +36,21 @@ export function App() {
 }
 
 function Shell() {
-  const r = useRoute(), t = useT(), phone = usePhone(), live = useStore((s) => s.live), was = useStore((s) => s.everLive), pal = usePalette((s) => s.used);
+  const r = useRoute(), t = useT(), phone = usePhone(), live = useStore((s) => s.live), was = useStore((s) => s.everLive), pal = usePalette((s) => s.used), mode = useCallMode(), win = useWin(), [side, setSide] = useWidth("side", Math.min(372, Math.max(290, win.w * 0.26)), 250, Math.min(520, win.w * 0.4)), [call, setCall] = useWidth("call", Math.min(460, win.w * 0.27), 330, Math.max(330, win.w - side - 380));
   const key = r.view === "chat" ? r.key : "", path = r.view === "chat" ? r.path : "";
   useEffect(() => { if (path) void openPath(path, key); else leaveRoom(); }, [path, key]);
   const main = r.view === "chat" ? <ChatView key={r.key} link={r.key} wantCall={r.call} /> : r.view === "people" ? <People tab={r.tab} /> : r.view === "alerts" ? <Alerts /> : r.view === "settings" ? <Settings tab={r.tab} /> : null;
   // On a phone the list and the open screen are two layers; on a wide window they sit side by side.
   return (
-    <div className={cx("app", phone && "phone")} data-view={r.view}>
+    <div className={cx("app", phone && "phone")} data-view={r.view} data-call={mode || undefined} style={{ "--side": side + "px", "--call": (mode === "dock" ? call : 0) + "px" } as React.CSSProperties}>
+      <AnimatePresence>{phone && mode === "mini" && <CallBar />}</AnimatePresence>
       <Offline show={was && !live} />
       {(!phone || r.view === "home") && <Sidebar />}
+      {!phone && <Grip col={1} w={side} set={setSide} />}
+      {(mode === "dock" || mode === "full") && <CallPanel mode={mode} />}{mode === "dock" && <Grip col={2} w={call} set={setCall} />}
       {(!phone || main) && <main className="main" key={phone ? (r.view === "chat" ? key : r.view) : "main"}><Suspense fallback={<div className="page panel" />}>{main || <Blank />}</Suspense></main>}
       {phone && r.view !== "chat" && !(r.view === "settings" && r.tab) && <Dock />}
-      <CallIsland /><Suspense fallback={null}>{pal && <Palette />}</Suspense><Dialogs /><Lightbox /><Warning />
+      <Incoming /><Suspense fallback={null}>{pal && <Palette />}</Suspense><Dialogs /><Lightbox /><Warning />
       <span className="sr" aria-live="polite">{was && !live ? t("offline_banner") : ""}</span>
     </div>
   );

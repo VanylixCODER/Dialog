@@ -445,5 +445,14 @@
  "nt_unsupported": "Bu tarayıcıda kullanılamıyor",
  "online_n": "{n} çevrimiçi",
  "dock_chats": "Sohbetler",
- "dock_settings": "Ayarlar"
+ "dock_settings": "Ayarlar",
+ "ring_place": "Gelen arama penceresi",
+ "ring_center": "Ekranın ortası",
+ "ring_tl": "Sol üst",
+ "ring_tr": "Sağ üst",
+ "accounts_full": "En fazla 5 hesap",
+ "e_too_many_accounts": "Bir cihazda en fazla 5 hesap olabilir. Önce birinden çıkış yap.",
+ "resize": "Genişliği değiştir",
+ "enlarge": "Büyüt",
+ "auto": "Otomatik"
 }

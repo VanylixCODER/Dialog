@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowDown, ArrowLeft, EllipsisVertical, Info as InfoIcon, Lock, Phone, Pin, Search, SearchX, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, EllipsisVertical, Info as InfoIcon, Lock, Phone, PhoneOff, Pin, Search, SearchX, X } from "lucide-react";
 import { act, loadNewer, loadOlder, setAtBottom, SYS, toLatest, useStore } from "../lib/store";
 import { api } from "../lib/api";
 import { back, go } from "../lib/router";
@@ -8,7 +8,7 @@ import { plural, useT, type Key } from "../lib/i18n";
 import { dayKey, dayName, when } from "../lib/format";
 import { isSecret } from "../lib/e2e";
 import { wallpaperFor } from "../lib/theme";
-import { joinCall } from "../call/engine";
+import { endCall, joinCall } from "../call/engine";
 import { useCall } from "../call/state";
 import type { Msg, Room } from "../lib/types";
 import { Avatar, Empty, IconBtn, openMenu, Spinner, usePhone } from "../ui/ui";
@@ -67,6 +67,7 @@ function Head({ room, panel, setPanel }: { room: Room; panel: string; setPanel: 
         <Avatar login={room.login} group={room.id} channel={room.kind === "channel"} name={room.name} size={42} status={room.kind === "dm" && !room.bot ? room.status : undefined} />
         <span><b>{secret && <Lock size={13} aria-label={t("secret")} />}{room.name}</b><small>{sub}</small></span>
       </button>
+      {inCall && <IconBtn label={t("hang_up")} className="hang" onClick={() => endCall()}><PhoneOff size={19} /></IconBtn>}
       {room.can.call && !inCall && (live ? <button type="button" className="btn primary small join-call" onClick={() => joinCall(room.room, room.name, room.kind === "dm" ? "dm" : "group")}><Phone size={16} /> {t("join")} · {live}</button>
         : <IconBtn label={t("start_call")} onClick={() => joinCall(room.room, room.name, room.kind === "dm" ? "dm" : "group")}><Phone size={19} /></IconBtn>)}
       <IconBtn label={t("search_chat")} aria-pressed={panel === "search"} onClick={() => setPanel(panel === "search" ? "" : "search")}><Search size={19} /></IconBtn>

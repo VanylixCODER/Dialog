@@ -173,6 +173,17 @@ check("signing a device out closes its live connection", !c.sock.connected);
 check("export works", (await a.api("/api/export")).status === 200);
 check("push address inside our network is refused", (await a.api("/api/push/subscribe", { endpoint: "https://127.0.0.1/x", keys: {} })).status === 400);
 
+console.log("accounts in one browser");
+const jar = {}, web = async (path, body) => { const r = await fetch(BASE + path, { method: body ? "POST" : "GET", headers: { "Content-Type": "application/json", Origin: BASE, "X-Forwarded-For": "10.9." + (Date.now() >> 8 & 255) + "." + (process.pid % 250), Cookie: Object.entries(jar).map((x) => x.join("=")).join("; ") }, body: body && JSON.stringify(body) }); for (const k of r.headers.getSetCookie()) { const [, n, v] = /^([^=]+)=([^;]*)/.exec(k); if (v) jar[n] = v; else delete jar[n]; } return r.json(); };
+const names = [...Array(6)].map((_, i) => "m" + i + "_" + Date.now().toString(36)), signUp = (l) => web("/api/register", { login: l, name: l, password: "secret12", email: l + "@example.invalid" });
+for (const l of names.slice(0, 5)) await signUp(l);
+let accs = await web("/api/session/accounts"); check("five accounts fit, the newest is active", accs.accounts.length === 5 && accs.accounts[0].login === names[4], accs);
+check("a sixth is refused", (await signUp(names[5])).error === "too_many_accounts");
+check("…also by signing in", (await web("/api/login", { login: a.login, password: "secret12" })).error === "too_many_accounts" && !jar["dlg_sess_" + a.login]);
+check("signing in again to one of the five is fine", !!(await web("/api/login", { login: names[1], password: "secret12" })).token);
+await web("/api/session/signout", { login: names[0] }); check("signing out of one makes room", !!(await signUp(names[5])).token);
+check("no list without a session", !(await (await fetch(BASE + "/api/session/accounts")).json()).accounts.length);
+
 console.log(`\n${pass} passed, ${fail} failed`);
 for (const u of [a, b, c, d]) u.sock.disconnect();
 process.exit(fail ? 1 : 0);

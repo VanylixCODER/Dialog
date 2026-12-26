@@ -512,12 +512,20 @@ function clearSession(res, login) {
   appendCookie(res, "dlg_sess" + gone);
 }
 async function authUser(req) { return auth.userByToken(sessionToken(req)); }
+// Accounts this browser is really signed into (expired sessions don't count), the active one first.
+const MAX_ACCOUNTS = 5;
+async function browserAccounts(req) {
+  const c = parseCookies(req), toks = Object.keys(c).filter((k) => /^dlg_sess_[a-z0-9_]{3,24}$/.test(k)).slice(0, 20);
+  const users = (await Promise.all(toks.map((k) => auth.userByToken(c[k]).catch(() => null)))).filter(Boolean);
+  return users.map((u) => ({ login: u.login, name: u.name })).sort((a, b) => (b.login === c.dlg_active) - (a.login === c.dlg_active));
+}
 
 // ---------- REST: аутентификация ----------
 app.post("/api/register", async (req, res) => {
   try {
     if (authGuard(req, res)) return;
     const { login, name, password, email } = req.body;
+    if ((await browserAccounts(req)).length >= MAX_ACCOUNTS) throw new Error("too_many_accounts");
     const out = await auth.register(login, name, password, email);
     setUserLastIp(out.profile.login, normIp(req.ip)).catch(() => {});
     const addr = String(email).trim().toLowerCase();
@@ -534,6 +542,8 @@ app.post("/api/login", async (req, res) => {
     const { login, password, code } = req.body;
     // ua/ip are stamped on the session row so Settings → Account can list real devices.
     const out = await auth.login(login, password, code, { ua: req.headers["user-agent"], ip: normIp(req.ip) });
+    // Checked after sign-in: only now is it known whether this is one of the accounts already here.
+    if ((await browserAccounts(req)).filter((a) => a.login !== out.profile.login).length >= MAX_ACCOUNTS) { await auth.logout(out.token); throw new Error("too_many_accounts"); }
     setUserLastIp(out.profile.login, normIp(req.ip)).catch(() => {});
     evaluateAwards(out.profile.login).catch(() => {});
     setSession(res, out.profile.login, out.token);
@@ -566,6 +576,9 @@ app.post("/api/logout", async (req, res) => {
 // signed into. Only succeeds if that account's HttpOnly session cookie exists —
 // the client never holds the token, so it cannot forge a switch to an account it
 // hasn't logged into in this browser.
+app.get("/api/session/accounts", async (req, res) => {
+  try { res.set("Cache-Control", "no-store").json({ accounts: await browserAccounts(req), max: MAX_ACCOUNTS }); } catch { res.status(500).json({ error: "server_error" }); }
+});
 app.post("/api/session/activate", async (req, res) => {
   const login = String(req.body.login || "").toLowerCase();
   if (!/^[a-z0-9_]{3,24}$/.test(login)) return res.status(400).json({ error: "bad_login" });

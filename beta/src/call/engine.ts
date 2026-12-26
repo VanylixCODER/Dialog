@@ -168,7 +168,7 @@ async function reconcile(logins: string[]) {
 
 // ---------- join / leave ----------
 export async function joinCall(room: string, title: string, kind: "dm" | "group") {
-  const s = get(); if (s.phase === "joining" || (s.phase === "active" && s.room === room)) return set({ big: true });
+  const s = get(); if (s.phase === "joining" || (s.phase === "active" && s.room === room)) return set({ view: "dock" });
   if (s.phase === "active") endCall();
   stopLoop("ringtone"); audioCtx();
   set({ ...IDLE, phase: "joining", room, title, kind, ring: null });
@@ -261,7 +261,7 @@ export async function toggleScreen(sound = false) {
   if (get().phase !== "active") return st.getTracks().forEach((x) => x.stop());
   screen = st; st.getVideoTracks()[0].onended = () => { if (screen) void toggleScreen(); };
   for (const p of peers.values()) attachScreen(p);
-  tellAll({ screen: st.id }); sfx.screenOn(); set((s) => ({ sharing: true, big: true, rev: s.rev + 1 }));
+  tellAll({ screen: st.id }); sfx.screenOn(); set((s) => ({ sharing: true, rev: s.rev + 1 }));
 }
 export const canShare = !!navigator.mediaDevices && "getDisplayMedia" in navigator.mediaDevices;
 

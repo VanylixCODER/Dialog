@@ -755,7 +755,7 @@ const I18N = {
     err_mic_voice: "Микрофон недоступен для голосового сообщения",
     info: "Информация", pending: "Ожидание", remove_friend: "Удалить из друзей",
     switch_account: "Сменить аккаунт", add_account: "Добавить аккаунт", acct_current: "текущий",
-    acct_limit: "Максимум {n} аккаунта на устройстве", account_banned: "Этот аккаунт заблокирован.", back_to_app: "← Назад в приложение",
+    acct_limit: "Максимум {n} аккаунтов на устройстве", account_banned: "Этот аккаунт заблокирован.", back_to_app: "← Назад в приложение",
     admin_panel: "Панель админа", admin_ban_ip: "Забанить IP", admin_refresh: "Обновить",
     adm_users: "Юзеры", adm_online: "Онлайн", adm_banned: "Забанены", adm_verified: "Подтв.",
     adm_messages: "Сообщения", adm_groups: "Группы", adm_ip_bans: "IP-баны", adm_email: "Почта",

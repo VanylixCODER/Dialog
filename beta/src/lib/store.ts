@@ -75,11 +75,20 @@ export async function signOut() { const l = get().me?.login; await act(api("/api
 // Accounts used on this device (names only; the sessions are HttpOnly cookies). Shared with the classic app.
 export type Acc = { login: string; name: string; token?: string };
 export const accounts = (): Acc[] => { try { return JSON.parse(localStorage.getItem("dialog_accounts") || "[]"); } catch { return []; } };
-const keepAccounts = (l: Acc[]) => localStorage.setItem("dialog_accounts", JSON.stringify(l.slice(0, 5)));
+export const MAX_ACCOUNTS = 5;
+const keepAccounts = (l: Acc[]) => localStorage.setItem("dialog_accounts", JSON.stringify(l.slice(0, MAX_ACCOUNTS)));
 function remember(me: Me) { const tk = getBearer(); keepAccounts([{ login: me.login, name: me.name, ...(tk ? { token: tk } : {}) }, ...accounts().filter((a) => a.login !== me.login)]); }
 export async function switchAccount(login: string) {
   const a = accounts().find((x) => x.login === login);
   try { await api("/api/session/activate", { login }); if (a?.token) setBearer(a.token); location.href = "/beta"; return true; } catch { keepAccounts(accounts().filter((x) => x.login !== login)); return false; }
+}
+// The server says which accounts are really signed in here; a native shell may hold more by token.
+export async function loadAccounts(): Promise<Acc[]> {
+  try {
+    const { accounts: real } = await api("/api/session/accounts") as { accounts: Acc[] }, old = accounts(), tok = (l: string) => old.find((x) => x.login === l)?.token;
+    keepAccounts([...real.map((a) => ({ ...a, ...(tok(a.login) ? { token: tok(a.login) } : {}) })), ...old.filter((a) => a.token && !real.some((x) => x.login === a.login))]);
+  } catch {}
+  return accounts();
 }
 export async function dropAccount(login: string) { await act(api("/api/session/signout", { login })); keepAccounts(accounts().filter((x) => x.login !== login)); }
 

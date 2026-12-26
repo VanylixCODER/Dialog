@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ArrowLeft, Bell, Camera, ChevronRight, Copy, Download, FlaskConical, ImageIcon, LogOut, MonitorSmartphone, Palette, Play, Plus, Shield, Smartphone, Trash2, UserRound, Volume2, KeyRound } from "lucide-react";
-import { accounts, act, boot, dropAccount, fail, signedOut, signOut, switchAccount, useStore } from "../lib/store";
+import { PLACES, setPlace, usePlace, type Place } from "../call/state";
+import { accounts, loadAccounts, MAX_ACCOUNTS, act, boot, dropAccount, fail, signedOut, signOut, switchAccount, useStore } from "../lib/store";
 import { api, ApiError } from "../lib/api";
 import { back, go } from "../lib/router";
 import { useT, type Key } from "../lib/i18n";
 import { fullDate, when } from "../lib/format";
-import { applyDisplay, applyTheme, currentTheme, THEMES, type Tokens } from "../lib/theme";
+import { applyDisplay, applyTheme, currentTheme, THEMES, type Tokens, zoom } from "../lib/theme";
 import { preview, setSoundPrefs, soundPrefs, type SoundPrefs, type VolKey } from "../lib/sound";
 import { devices, level, noise, noiseOn, ptt, setDevice, setPtt, testMic } from "../call/engine";
 import { pushOff, pushOn, pushState } from "../lib/push";
@@ -52,11 +53,11 @@ function Profile() {
 }
 
 function Account() {
-  const t = useT(), me = useStore((s) => s.me!), beta = useStore((s) => s.betaDefault), [pw, setPw] = useState({ a: "", b: "", c: "" }), [mail, setMail] = useState(""), [list, setList] = useState(accounts);
+  const t = useT(), me = useStore((s) => s.me!), beta = useStore((s) => s.betaDefault), [pw, setPw] = useState({ a: "", b: "", c: "" }), [mail, setMail] = useState(""), [list, setList] = useState(accounts); useEffect(() => { void loadAccounts().then(setList); }, []);
   const password = async (e: FormEvent) => { e.preventDefault(); if (pw.b !== pw.c) return; if (await act(api("/api/account/password", { current: pw.a, password: pw.b }), t("password_changed"))) setPw({ a: "", b: "", c: "" }); };
   return (
     <>
-      <Card title={t("accounts")}>{list.map((a) => <div key={a.login} className="person"><button type="button" className="person-go" disabled={a.login === me.login} onClick={() => void switchAccount(a.login)}><Avatar login={a.login} name={a.name} size={40} /><span><b>{a.name}</b><small>@{a.login}{a.login === me.login ? " · " + t("now") : ""}</small></span></button>{a.login !== me.login && <IconBtn label={t("sign_out")} onClick={async () => { await dropAccount(a.login); setList(accounts()); }}><LogOut size={17} /></IconBtn>}</div>)}<button type="button" className="set-btn" onClick={() => signedOut()}><Plus size={18} /> {t("add_account")}</button></Card>
+      <Card title={`${t("accounts")} ${list.length}/${MAX_ACCOUNTS}`}>{list.map((a) => <div key={a.login} className="person"><button type="button" className="person-go" disabled={a.login === me.login} onClick={() => void switchAccount(a.login)}><Avatar login={a.login} name={a.name} size={40} /><span><b>{a.name}</b><small>@{a.login}{a.login === me.login ? " · " + t("now") : ""}</small></span></button>{a.login !== me.login && <IconBtn label={t("sign_out")} onClick={async () => { await dropAccount(a.login); setList(accounts()); }}><LogOut size={17} /></IconBtn>}</div>)}<button type="button" className="set-btn" disabled={list.length >= MAX_ACCOUNTS} onClick={() => signedOut()}><Plus size={18} /> {t(list.length >= MAX_ACCOUNTS ? "accounts_full" : "add_account")}</button></Card>
       <Card title={t("change_password")}><form className="stack" onSubmit={password}><input type="text" hidden autoComplete="username" defaultValue={me.login} /><Field label={t("current_password")} type="password" autoComplete="current-password" required value={pw.a} onChange={(e) => setPw({ ...pw, a: e.target.value })} /><Field label={t("new_password")} type="password" autoComplete="new-password" required minLength={6} value={pw.b} onChange={(e) => setPw({ ...pw, b: e.target.value })} /><Field label={t("password_again")} type="password" autoComplete="new-password" required value={pw.c} error={pw.c && pw.b !== pw.c ? t("password_mismatch") : undefined} onChange={(e) => setPw({ ...pw, c: e.target.value })} /><div className="row end"><button className="btn primary" disabled={!pw.a || !pw.b || pw.b !== pw.c}>{t("save")}</button></div></form></Card>
       <Card title={t("change_email")}><form className="stack" onSubmit={async (e) => { e.preventDefault(); if (await act(api("/api/account/email", { email: mail }), t("email_sent"))) setMail(""); }}><Field label={t("email")} type="email" autoComplete="email" required value={mail} onChange={(e) => setMail(e.target.value)} /><div className="row end"><button className="btn primary" disabled={!mail}>{t("save")}</button></div></form></Card>
       <TwoFa />
@@ -78,7 +79,7 @@ function TwoFa() {
 
 type Theme = { id: number; name: string; owner: string; tokens: Partial<Tokens>; published?: boolean };
 function Look() {
-  const t = useT(), [cur, setCur] = useState(currentTheme()), [mine, setMine] = useState<Theme[]>([]), [shop, setShop] = useState<Theme[] | null>(null), [scale, setScale] = useState(() => Math.round((parseFloat(localStorage.getItem("dialog_ui_scale") || "1") || 1) * 100)), [shape, setShape] = useState(localStorage.getItem("dialog_ava_shape") || "theme"), [mot, setMot] = useState(localStorage.getItem("dialog_beta_motion") !== "0"), [wp, setWp] = useState(!!localStorage.getItem("dialog_bg_global"));
+  const t = useT(), [cur, setCur] = useState(currentTheme()), [mine, setMine] = useState<Theme[]>([]), [shop, setShop] = useState<Theme[] | null>(null), [scale, setScale] = useState(() => Math.round(zoom() * 100)), [auto, setAuto] = useState(!localStorage.getItem("dialog_ui_scale")), [shape, setShape] = useState(localStorage.getItem("dialog_ava_shape") || "theme"), [mot, setMot] = useState(localStorage.getItem("dialog_beta_motion") !== "0"), [wp, setWp] = useState(!!localStorage.getItem("dialog_bg_global"));
   useEffect(() => { api<{ themes: Theme[] }>("/api/themes").then((r) => setMine(r.themes), () => {}); api<{ themes: Theme[] }>("/api/themes/workshop").then((r) => setShop(r.themes), () => setShop([])); }, []);
   const use = (k: string, tk?: Partial<Tokens>) => { applyTheme(k, tk, true); setCur(k); };
   const T = ({ th, by }: { th: Theme; by?: boolean }) => <button type="button" className="theme" onClick={async () => { if (by) void api(`/api/themes/${th.id}/install`, {}).catch(() => {}); use("user", th.tokens); }}><i style={{ background: `linear-gradient(135deg, ${safe(th.tokens.bg)} 0 50%, ${safe(th.tokens.primary)} 50% 78%, ${safe(th.tokens.secondary)} 78%)` }} /><b>{th.name}</b>{by && <small>{t("workshop_by", { name: th.owner })}</small>}</button>;
@@ -90,17 +91,17 @@ function Look() {
       {mine.length > 0 && <Card title={t("my_themes")}><div className="themes">{mine.map((x) => <T key={x.id} th={x} />)}</div></Card>}
       <Card title={t("workshop")}>{shop?.length ? <div className="themes">{shop.map((x) => <T key={x.id} th={x} by />)}</div> : <p className="dim">{shop ? t("workshop_empty") : t("loading")}</p>}<p className="dim small">{t("studio_d")}</p></Card>
       <Card><Row title={t("wallpaper")} sub={t("wallpaper_d")}><span className="row">{wp && <button type="button" className="btn ghost small" onClick={() => { localStorage.removeItem("dialog_bg_global"); setWp(false); }}>{t("remove")}</button>}<button type="button" className="btn small" onClick={background}>{t("choose")}</button></span></Row>
-        <Row title={t("ui_scale")}><span className="range"><input type="range" min={80} max={150} step={5} value={scale} aria-label={t("ui_scale")} onChange={(e) => setScale(Number(e.target.value))} onPointerUp={() => size()} onKeyUp={() => size()} /><small>{scale}%</small></span></Row>
+        <Row title={t("ui_scale")}><span className="range"><input type="range" min={80} max={200} step={5} value={scale} aria-label={t("ui_scale")} onChange={(e) => setScale(Number(e.target.value))} onPointerUp={() => size()} onKeyUp={() => size()} /><small>{scale}%</small><button type="button" className="btn small ghost" aria-pressed={auto} onClick={() => { localStorage.removeItem("dialog_ui_scale"); applyDisplay(); setScale(Math.round(zoom() * 100)); setAuto(true); dispatchEvent(new Event("resize")); }}>{t("auto")}</button></span></Row>
         <Row title={t("ava_shape")}><select value={shape} aria-label={t("ava_shape")} onChange={(e) => { setShape(e.target.value); localStorage.setItem("dialog_ava_shape", e.target.value); applyDisplay(); }}>{(["theme", "circle", "rounded", "square"] as const).map((k) => <option key={k} value={k}>{t(("av_" + k) as Key)}</option>)}</select></Row>
         <Row title={t("motion")} sub={t("motion_d")}><Switch on={mot} label={t("motion")} onChange={(v) => { localStorage.setItem("dialog_beta_motion", v ? "1" : "0"); setMot(v); applyDisplay(); }} /></Row></Card>
     </>
   );
-  function size() { localStorage.setItem("dialog_ui_scale", String(scale / 100)); applyDisplay(); dispatchEvent(new Event("resize")); }
+  function size() { setAuto(false); localStorage.setItem("dialog_ui_scale", String(scale / 100)); applyDisplay(); dispatchEvent(new Event("resize")); }
 }
 const safe = (c?: string) => (/^#[0-9a-f]{3,8}$/i.test(c || "") ? c : "#000");
 
 function Sound() {
-  const t = useT(), [p, setP] = useState(soundPrefs), [d, setD] = useState<MediaDeviceInfo[]>([]), [cur, setCur] = useState(devices), [nz, setNz] = useState(noiseOn), [hold, setHold] = useState(ptt), [test, setTest] = useState(false), bar = useRef<HTMLElement>(null), stop = useRef<(() => void) | null>(null);
+  const t = useT(), place = usePlace((s) => s.at), [p, setP] = useState(soundPrefs), [d, setD] = useState<MediaDeviceInfo[]>([]), [cur, setCur] = useState(devices), [nz, setNz] = useState(noiseOn), [hold, setHold] = useState(ptt), [test, setTest] = useState(false), bar = useRef<HTMLElement>(null), stop = useRef<(() => void) | null>(null);
   const put = (x: Partial<SoundPrefs>) => { setSoundPrefs(x); setP(soundPrefs()); };
   useEffect(() => { const f = () => navigator.mediaDevices?.enumerateDevices().then(setD, () => {}); void f(); navigator.mediaDevices?.addEventListener("devicechange", f); return () => { navigator.mediaDevices?.removeEventListener("devicechange", f); stop.current?.(); }; }, []);
   useEffect(() => { if (!test) return; let r = 0; const f = () => { if (bar.current) bar.current.style.transform = `scaleX(${Math.max(0.02, level("~test"))})`; r = requestAnimationFrame(f); }; f(); return () => cancelAnimationFrame(r); }, [test]);
@@ -111,7 +112,7 @@ function Sound() {
       <Card title={t("snd_all")}><Row title={t("snd_all")}><Switch on={p.sound} label={t("snd_all")} onChange={(sound) => put({ sound })} /></Row>{vols.map(([k, l]) => <Row key={k} title={t(l)}><span className="range"><input type="range" min={0} max={1} step={0.05} disabled={!p.sound} value={p[k]} aria-label={t(l)} onChange={(e) => put({ [k]: Number(e.target.value) })} /><IconBtn label={t("play")} tip={false} className="small" onClick={() => void preview(k)}><Play size={15} /></IconBtn></span></Row>)}<Row title={t("snd_open")}><Switch on={p.sndOpenChat} label={t("snd_open")} onChange={(sndOpenChat) => put({ sndOpenChat })} /></Row><Row title={t("snd_quiet_call")}><Switch on={p.sndQuietInCall} label={t("snd_quiet_call")} onChange={(sndQuietInCall) => put({ sndQuietInCall })} /></Row></Card>
       <Card title={t("tab_sound")}>{dev("mic", "audioinput", "microphone")}{"setSinkId" in HTMLMediaElement.prototype && dev("spk", "audiooutput", "speaker")}{dev("cam", "videoinput", "camera")}
         <div className="mic-test"><button type="button" className="btn small" onClick={async () => { if (stop.current) { stop.current(); stop.current = null; setTest(false); return; } stop.current = await testMic(); if (stop.current) { setTest(true); setD(await navigator.mediaDevices.enumerateDevices()); } }}>{t(test ? "test_stop" : "test_mic")}</button><span><i ref={bar} /></span></div>
-        <Row title={t("noise")}><Switch on={nz} label={t("noise")} onChange={(v) => { setNz(v); void noise(v); }} /></Row><Row title={t("ptt")}><Switch on={hold} label={t("ptt")} onChange={(v) => { setHold(v); setPtt(v); }} /></Row></Card>
+        <Row title={t("ring_place")}><select value={place} aria-label={t("ring_place")} onChange={(e) => setPlace(e.target.value as Place)}>{PLACES.map((k) => <option key={k} value={k}>{t(("ring_" + k) as Key)}</option>)}</select></Row><Row title={t("noise")}><Switch on={nz} label={t("noise")} onChange={(v) => { setNz(v); void noise(v); }} /></Row><Row title={t("ptt")}><Switch on={hold} label={t("ptt")} onChange={(v) => { setHold(v); setPtt(v); }} /></Row></Card>
     </>
   );
 }

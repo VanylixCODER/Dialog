@@ -38,7 +38,7 @@ export const bigEmoji = (s: string) => s.length < 24 && /^(?:\p{Extended_Pictogr
 const loc = () => (getLang() === "en" ? undefined : getLang());
 const fmt = new Map<string, Intl.DateTimeFormat>();
 const df = (o: Intl.DateTimeFormatOptions) => { const k = getLang() + JSON.stringify(o); let f = fmt.get(k); if (!f) fmt.set(k, (f = new Intl.DateTimeFormat(loc(), o))); return f; };
-export const clock = (ts: number) => df({ hour: "2-digit", minute: "2-digit" }).format(ts);
+export const clock = (ts: number) => df({ hour: "numeric", minute: "2-digit" }).format(ts);
 export const dayKey = (ts: number) => { const d = new Date(ts); return d.getFullYear() * 400 + d.getMonth() * 32 + d.getDate(); };
 export function dayName(ts: number) { const k = dayKey(ts); if (k === dayKey(Date.now())) return t("today"); if (k === dayKey(Date.now() - 864e5)) return t("yesterday"); return df({ day: "numeric", month: "long", ...(new Date(ts).getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) }).format(ts); }
 export function when(ts: number) { if (!ts) return ""; if (dayKey(ts) === dayKey(Date.now())) return clock(ts); return Date.now() - ts < 6 * 864e5 ? df({ weekday: "short" }).format(ts) : df({ day: "numeric", month: "short" }).format(ts); }

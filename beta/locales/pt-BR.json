@@ -445,5 +445,14 @@
  "nt_unsupported": "Indisponível neste navegador",
  "online_n": "{n} online",
  "dock_chats": "Conversas",
- "dock_settings": "Ajustes"
+ "dock_settings": "Ajustes",
+ "ring_place": "Janela de chamada recebida",
+ "ring_center": "Centro da tela",
+ "ring_tl": "Canto superior esquerdo",
+ "ring_tr": "Canto superior direito",
+ "accounts_full": "Até 5 contas",
+ "e_too_many_accounts": "Até 5 contas por aparelho. Saia de uma primeiro.",
+ "resize": "Ajustar largura",
+ "enlarge": "Ampliar",
+ "auto": "Auto"
 }

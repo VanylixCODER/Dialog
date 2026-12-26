@@ -445,5 +445,14 @@
  "nt_unsupported": "Indisponible dans ce navigateur",
  "online_n": "{n} en ligne",
  "dock_chats": "Chats",
- "dock_settings": "Réglages"
+ "dock_settings": "Réglages",
+ "ring_place": "Fenêtre d'appel entrant",
+ "ring_center": "Centre de l'écran",
+ "ring_tl": "En haut à gauche",
+ "ring_tr": "En haut à droite",
+ "accounts_full": "Jusqu'à 5 comptes",
+ "e_too_many_accounts": "Jusqu'à 5 comptes par appareil. Déconnectez-en d'abord un.",
+ "resize": "Modifier la largeur",
+ "enlarge": "Agrandir",
+ "auto": "Auto"
 }

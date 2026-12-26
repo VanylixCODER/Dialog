@@ -71,7 +71,7 @@ export function Confirm() {
 }
 
 // ---------- menus ----------
-export type Item = { icon?: ReactNode; label: string; run?: () => void; danger?: boolean; checked?: boolean; sub?: Item[] } | "-";
+export type Item = { icon?: ReactNode; label: string; run?: () => void; note?: string; off?: boolean; danger?: boolean; checked?: boolean; radio?: boolean; sub?: Item[] } | { head: string } | "-";
 type MenuAt = { x: number; y: number; items: Item[]; top?: ReactNode; from?: HTMLElement | null };
 const useMenu = create<{ m: MenuAt | null }>(() => ({ m: null }));
 export function openMenu(e: { clientX: number; clientY: number; currentTarget?: EventTarget | null } | HTMLElement, items: Item[], top?: ReactNode) {
@@ -91,11 +91,11 @@ function MenuBox({ m }: { m: MenuAt }) {
     setPos({ left, top, o: `${x > left + w / 2 ? "right" : "left"} ${top < y ? "bottom" : "top"}` });
   }, [m, sub]);
   useEffect(() => {
-    box.current?.querySelector<HTMLElement>("[role^=menuitem]")?.focus({ preventScroll: true });
+    box.current?.querySelector<HTMLElement>("[role^=menuitem]:not(:disabled)")?.focus({ preventScroll: true });
   }, [pos === null, sub]);
   useEffect(() => { const f = m.from; const off = () => closeMenu(); addEventListener("resize", off); addEventListener("popstate", off); return () => { removeEventListener("resize", off); removeEventListener("popstate", off); if (document.activeElement === document.body || box.current?.contains(document.activeElement)) f?.focus?.({ preventScroll: true }); }; }, [m]);
   const key = (e: React.KeyboardEvent) => {
-    const all = [...box.current!.querySelectorAll<HTMLElement>("[role^=menuitem]")], i = all.indexOf(document.activeElement as HTMLElement);
+    const all = [...box.current!.querySelectorAll<HTMLElement>("[role^=menuitem]:not(:disabled)")], i = all.indexOf(document.activeElement as HTMLElement);
     if (e.key === "Escape") { e.stopPropagation(); sub ? setSub(null) : closeMenu(); } else if (e.key === "ArrowDown") { e.preventDefault(); all[(i + 1) % all.length]?.focus(); } else if (e.key === "ArrowUp") { e.preventDefault(); all[(i - 1 + all.length) % all.length]?.focus(); } else if (e.key === "Tab") { e.preventDefault(); closeMenu(); }
   };
   return (
@@ -104,9 +104,9 @@ function MenuBox({ m }: { m: MenuAt }) {
         initial={{ opacity: 0, scale: 0.92 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.96, transition: { duration: 0.1 } }} transition={{ type: "spring", stiffness: 600, damping: 36 }}>
         {m.top && !sub && <Close.Provider value={closeMenu}>{m.top}</Close.Provider>}
         <div className="menu" role="menu">
-          {items.map((it, i) => it === "-" ? <hr key={i} /> : (
-            <button key={i} type="button" role={it.checked === undefined ? "menuitem" : "menuitemcheckbox"} aria-checked={it.checked} className={cx(it.danger && "danger")} onClick={() => { if (it.sub) return setSub(it.sub); closeMenu(); it.run?.(); }}>
-              <span className="menu-ic">{it.icon}</span><span>{it.label}</span>{it.checked && <i className="menu-dot" />}
+          {items.map((it, i) => it === "-" ? <hr key={i} /> : "head" in it ? <p key={i} className="menu-head">{it.head}</p> : (
+            <button key={i} type="button" disabled={it.off} role={it.checked === undefined ? "menuitem" : it.radio ? "menuitemradio" : "menuitemcheckbox"} aria-checked={it.checked} className={cx(it.danger && "danger")} onClick={() => { if (it.sub) return setSub(it.sub); closeMenu(); it.run?.(); }}>
+              <span className="menu-ic">{it.icon}</span><span>{it.label}{it.note && <small>{it.note}</small>}</span>{it.checked && <i className="menu-dot" />}
             </button>
           ))}
         </div>
@@ -130,3 +130,6 @@ export function useHold(open: (e: { clientX: number; clientY: number }) => void)
 export function useMedia(q: string) { const [m, setM] = useState(() => matchMedia(q).matches); useEffect(() => { const l = matchMedia(q), f = () => setM(l.matches); f(); l.addEventListener("change", f); return () => l.removeEventListener("change", f); }, [q]); return m; }
 export const usePhone = () => useMedia("(max-width: 760px)");
 export function useTick(ms: number, run = true) { const [, set] = useState(0); useEffect(() => { if (!run) return; const i = setInterval(() => set((n) => n + 1), ms); return () => clearInterval(i); }, [ms, run]); }
+
+// Window size in page pixels ("interface size" is CSS zoom).
+export function useWin() { const get = () => ({ w: innerWidth / zoom(), h: innerHeight / zoom() }), [s, set] = useState(get); useEffect(() => { const f = () => set(get()); f(); addEventListener("resize", f); return () => removeEventListener("resize", f); }, []); return s; }

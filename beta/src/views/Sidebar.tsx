@@ -1,14 +1,15 @@
 import { useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Bell, BellOff, EyeOff, Megaphone, MessageCircle, Phone, Pin, PinOff, Plus, Search, Settings as Cog, UserRoundPlus, Users, UsersRound, Volume2 } from "lucide-react";
-import { act, emit, preview, useStore } from "../lib/store";
-import { api } from "../lib/api";
+import { Bell, BellOff, ChevronDown, EyeOff, LogOut, Megaphone, MessageCircle, Phone, Pin, PinOff, Plus, Search, Settings as Cog, UserRound, UserRoundPlus, Users, UsersRound, Volume2 } from "lucide-react";
+import { accounts, act, emit, fail, loadAccounts, MAX_ACCOUNTS, preview, signedOut, signOut, switchAccount, useStore, type Acc } from "../lib/store";
+import { api, ApiError } from "../lib/api";
 import { go, useRoute } from "../lib/router";
 import { t, useT, type Key } from "../lib/i18n";
 import { when } from "../lib/format";
 import { useCall } from "../call/state";
 import type { Chat, Status } from "../lib/types";
-import { Avatar, confirm, cx, Empty, IconBtn, openMenu, useHold, type Item } from "../ui/ui";
+import { Avatar, confirm, cx, Empty, IconBtn, openMenu, useHold, usePhone, type Item } from "../ui/ui";
+import { CallBar, useCallMode } from "./CallPanel";
 import { openPalette } from "./palette-open";
 import { openDialog } from "./Dialogs";
 
@@ -17,14 +18,14 @@ export function useSorted() {
   return useMemo(() => [...chats].sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.ts - a.ts), [chats]);
 }
 export function Sidebar() {
-  const t = useT(), me = useStore((s) => s.me)!, live = useStore((s) => s.live), was = useStore((s) => s.everLive), all = useSorted(), [tab, setTab] = useState<"all" | "unread" | "groups">("all");
+  const t = useT(), mode = useCallMode(), phone = usePhone(), me = useStore((s) => s.me)!, live = useStore((s) => s.live), was = useStore((s) => s.everLive), all = useSorted(), [tab, setTab] = useState<"all" | "unread" | "groups">("all");
   const list = all.filter((c) => (tab === "unread" ? c.unread > 0 : tab === "groups" ? c.kind !== "dm" : true));
   const add = (e: React.MouseEvent<HTMLElement>) => openMenu(e.currentTarget, [
     { icon: <UserRoundPlus size={17} />, label: t("new_chat"), run: () => go("/beta/people") }, { icon: <UsersRound size={17} />, label: t("new_group"), run: () => openDialog({ kind: "create", channel: false }) }, { icon: <Megaphone size={17} />, label: t("new_channel"), run: () => openDialog({ kind: "create", channel: true }) }]);
   return (
     <aside className="side panel">
       <header className="side-head">
-        <button type="button" className="me" onClick={(e) => statusMenu(e.currentTarget)} aria-label={`${me.name}, ${t(me.status as Key)}`}><Avatar login={me.login} name={me.name} size={38} status={live ? me.status : "offline"} /><span><b>{me.name}</b><small>{was && !live ? t("reconnecting") : t(me.status as Key)}</small></span></button>
+        <button type="button" className="me" aria-haspopup="menu" onClick={(e) => void meMenu(e.currentTarget)} aria-label={`${me.name}, ${t(me.status as Key)}`}><Avatar login={me.login} name={me.name} size={38} status={live ? me.status : "offline"} /><span><b>{me.name}</b><small>{was && !live ? t("reconnecting") : t(me.status as Key)}</small></span><ChevronDown size={16} className="me-more" /></button>
         <IconBtn label={t("search")} onClick={openPalette}><Search size={19} /></IconBtn><IconBtn label={t("new_chat")} onClick={add}><Plus size={20} /></IconBtn>
       </header>
       <div className="tabs" role="tablist">
@@ -33,14 +34,26 @@ export function Sidebar() {
       <nav className="list" aria-label={t("chats")}>
         {list.length ? list.map((c) => <Row key={c.room} c={c} />) : <Empty title={t(tab === "all" ? "no_chats" : "nothing_found")} sub={tab === "all" ? t("no_chats_sub") : undefined} />}
       </nav>
+      <AnimatePresence>{!phone && mode === "mini" && <CallBar />}</AnimatePresence>
       <Dock />
     </aside>
   );
 }
-function statusMenu(el: HTMLElement) {
-  const cur = useStore.getState().me!.status;
+// Status, profile and accounts, all behind your own name.
+async function meMenu(el: HTMLElement) {
+  const r = el.getBoundingClientRect(), at = { clientX: r.left, clientY: r.bottom + 6 };
   const pick = (s: Status) => { useStore.setState((x) => ({ me: { ...x.me!, status: s } })); emit("set-status", s); };
-  openMenu(el, [...(["online", "dnd", "invisible"] as const).map((s): Item => ({ icon: <i className="st in" data-st={s === "invisible" ? "offline" : s} />, label: t(s), checked: cur === s, run: () => pick(s) })), "-", { icon: <Cog size={17} />, label: t("tab_profile"), run: () => go("/beta/settings/profile") }]);
+  const show = (list: Acc[]) => {
+    const me = useStore.getState().me!, full = list.length >= MAX_ACCOUNTS;
+    openMenu(at, [
+      { icon: <UserRound size={17} />, label: t("tab_profile"), run: () => go("/beta/settings/profile") }, "-", { head: t("status") },
+      ...(["online", "dnd", "invisible"] as const).map((s): Item => ({ icon: <i className="st in" data-st={s === "invisible" ? "offline" : s} />, label: t(s), radio: true, checked: me.status === s, run: () => pick(s) })), "-", { head: `${t("accounts")} ${list.length}/${MAX_ACCOUNTS}` },
+      ...list.map((a): Item => ({ icon: <Avatar login={a.login} name={a.name} size={28} />, label: a.name, note: "@" + a.login, radio: true, checked: a.login === me.login, run: async () => { if (a.login !== me.login && !(await switchAccount(a.login))) fail(new ApiError("unauth", 401, null)); } })),
+      { icon: <Plus size={17} />, label: t(full ? "accounts_full" : "add_account"), off: full, run: () => signedOut() }, "-",
+      { icon: <Cog size={17} />, label: t("tab_account"), run: () => go("/beta/settings/account") },
+      { icon: <LogOut size={17} />, label: t("sign_out"), danger: true, run: async () => { if (await confirm(t("sign_out_q"), t("sign_out"))) void signOut(); } }]);
+  };
+  show(await Promise.race([loadAccounts(), new Promise<Acc[]>((ok) => setTimeout(() => ok(accounts()), 400))]));
 }
 
 export function chatMenu(c: Chat): Item[] {

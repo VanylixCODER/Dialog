@@ -74,7 +74,7 @@ export function applyTheme(key: string, tokens?: Partial<Tokens> | null, animate
 }
 // Size, avatar shape, motion: per-device preferences shared with the classic app.
 export function applyDisplay() {
-  const z = parseFloat(localStorage.getItem("dialog_ui_scale") || "1"), zf = Number.isFinite(z) ? Math.min(1.5, Math.max(0.8, z)) : 1;
+  const z = parseFloat(localStorage.getItem("dialog_ui_scale") || ""), zf = Number.isFinite(z) ? Math.min(2, Math.max(0.8, z)) : autoScale();
   document.documentElement.style.setProperty("zoom", String(zf)); document.documentElement.style.setProperty("--zf", String(zf));
   const s = localStorage.getItem("dialog_ava_shape") || "theme";
   for (const k of ["circle", "rounded", "square"]) document.body.classList.toggle("ava-" + k, s === k);
@@ -82,6 +82,9 @@ export function applyDisplay() {
 }
 const reduce = matchMedia("(prefers-reduced-motion: reduce)");
 export const motionOff = () => reduce.matches || localStorage.getItem("dialog_beta_motion") === "0";
+// Nobody chose a size: big windows (1440p, 4K) get a bigger interface instead of more empty space.
+export const autoScale = () => Math.round(Math.max(1, Math.min(2, innerWidth / 1920, innerHeight / 1000)) * 20) / 20;
+addEventListener("resize", () => { if (!localStorage.getItem("dialog_ui_scale") && autoScale() !== zoom()) { applyDisplay(); dispatchEvent(new Event("resize")); } });
 export const zoom = () => parseFloat(document.documentElement.style.getPropertyValue("--zf")) || 1;
 
 export function wallpaperFor(room: string): string {
