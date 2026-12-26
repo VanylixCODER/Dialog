@@ -152,9 +152,9 @@ window.Play = (function () {
 
   // ── Rolling digits
   function roll(el, text) {
-    el.classList.add("roll"); el.setAttribute("aria-label", text); const old = $$("span", el);
-    if (old.length !== text.length) el.innerHTML = [...text].map((c) => /\d/.test(c) ? `<span aria-hidden="true">${"0123456789".split("").map((d) => `<b>${d}</b>`).join("")}</span>` : `<b aria-hidden="true">${c}</b>`).join("");
-    void el.offsetWidth; let i = 0; for (const c of text) if (/\d/.test(c)) { const s = $$("span", el)[i]; s.style.transitionDelay = i++ * 70 + "ms"; s.style.transform = `translateY(-${c * 10}%)`; }
+    el.classList.add("roll"); el.setAttribute("aria-label", text); const fresh = $$("span", el).length !== text.replace(/\D/g, "").length;   // built once; after that only changed digits move
+    if (fresh) el.innerHTML = [...text].map((c) => /\d/.test(c) ? `<span aria-hidden="true">${"0123456789".split("").map((d) => `<b>${d}</b>`).join("")}</span>` : `<b aria-hidden="true">${c}</b>`).join("");
+    void el.offsetWidth; let i = 0; for (const c of text) if (/\d/.test(c)) { const s = $$("span", el)[i]; s.style.transitionDelay = (fresh ? i * 70 : 0) + "ms"; i++; s.style.transform = `translateY(-${c * 10}%)`; }
   }
   const icon = (n) => (window.ICON && window.ICON[n]) || "";
   const copy = async (text) => { try { await navigator.clipboard.writeText(text); tick(1200, 0.05, 0.05); return true; } catch { return false; } };

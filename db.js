@@ -1775,13 +1775,14 @@ export async function getMessage(id) {
 
 const notifRow = (n) => ({ ...n, id: Number(n.id), at: Number(n.at), read: !!n.readAt, readAt: undefined });
 const NOTIF_COLS = "id, kind, actor, room, message_id AS messageId, title, body, link, created_at AS at, read_at AS readAt";
-export async function addNotification(login, n) {
+// read: stored as already read (the person turned Alerts off; pushes still link to the row)
+export async function addNotification(login, n, read = false) {
   const at = Date.now();
   const r = await execute(
-    "INSERT INTO notifications (login, kind, actor, room, message_id, title, body, link, created_at) VALUES (?,?,?,?,?,?,?,?,?)",
-    [login, n.kind, n.actor || null, n.room || null, n.messageId || null, String(n.title).slice(0, 80), String(n.body || "").slice(0, 200), n.link, at]);
+    "INSERT INTO notifications (login, kind, actor, room, message_id, title, body, link, created_at, read_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
+    [login, n.kind, n.actor || null, n.room || null, n.messageId || null, String(n.title).slice(0, 80), String(n.body || "").slice(0, 200), n.link, at, read ? at : null]);
   return { id: r.insertId, kind: n.kind, actor: n.actor || null, room: n.room || null, messageId: n.messageId || null,
-    title: String(n.title).slice(0, 80), body: String(n.body || "").slice(0, 200), link: n.link, at, read: false };
+    title: String(n.title).slice(0, 80), body: String(n.body || "").slice(0, 200), link: n.link, at, read };
 }
 export async function listNotifications(login, before = 0, limit = 40) {
   return (await query(`SELECT ${NOTIF_COLS} FROM notifications WHERE login=? ${before ? "AND id<?" : ""} ORDER BY id DESC LIMIT ?`,
@@ -1804,6 +1805,10 @@ export async function readNotifications(login, what = {}) {
   if (what.kind) { w.push("kind=?"); p.push(what.kind); }
   if (what.actor) { w.push("actor=?"); p.push(what.actor); }
   return (await execute("UPDATE notifications SET read_at=? WHERE " + w.join(" AND "), p)).affectedRows;
+}
+// id: one of yours, 0: all of yours
+export async function deleteNotifications(login, id = 0) {
+  return (await execute("DELETE FROM notifications WHERE login=?" + (id ? " AND id=?" : ""), id ? [login, id] : [login])).affectedRows;
 }
 export async function pruneNotifications() {
   await execute("DELETE FROM notifications WHERE created_at < ?", [Date.now() - 60 * 86400000]);

@@ -229,7 +229,7 @@ function cancelRing(login, room) {
 // `push` is optional: messages and calls send their own richer push.
 async function alertUser(login, n, push) {
   try {
-    const row = await addNotification(login, n);
+    const row = await addNotification(login, n, (await prefsFor(login)).alerts === false);
     notifyUser(login, "notif", row);
     if (push) sendPush(login, { ...push, link: "/go/n/" + row.id });
     return row;
@@ -1819,6 +1819,7 @@ app.post("/api/push/prefs", async (req, res) => {
     for (const k of ["dm", "group", "mention", "call", "friend", "invite", "preview"]) if (typeof b[k] === "boolean") out[k] = b[k];
     if (b.muted && typeof b.muted === "object") for (const [r, u] of Object.entries(b.muted).slice(0, 500)) if (/^@(dm|grp):/.test(r)) out.muted[r] = Number(u) || 0;
     if (b.quiet && typeof b.quiet === "object") out.quiet = { on: !!b.quiet.on, from: String(b.quiet.from || "23:00").slice(0, 5), to: String(b.quiet.to || "08:00").slice(0, 5), tz: Number(b.quiet.tz) || 0 };
+    const { alerts } = await prefsFor(me.login); if (typeof alerts === "boolean") out.alerts = alerts;   // set in the new client only
     await setPushPrefs(me.login, out); pushPrefs.set(me.login, out); res.json({ ok: true });
   } catch (e) { console.error("push prefs", e.message); res.status(500).json({ error: "server error" }); }
 });

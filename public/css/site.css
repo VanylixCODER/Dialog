@@ -106,7 +106,8 @@ main { overflow-x: clip; }   /* the logo at the edge must not make the page wide
 /* 2003: white dots on black, like a screen that is switched on */
 html[data-theme="aero"] .buddy { background: radial-gradient(circle at 34% 24%, #0a0a0a 0 5.4%, #0000 5.6%), radial-gradient(circle at 49.5% 24%, #0a0a0a 0 5.4%, #0000 5.6%), radial-gradient(circle at 64.5% 24%, #0a0a0a 0 5.4%, #0000 5.6%); } html[data-theme="aero"] .buddy i { background: #fff; }
 .buddy.hop { animation: hop .62s var(--out); } @keyframes hop { 0% { transform: scale(1.08, .88); } 40% { transform: translateY(-22%) scale(.95, 1.07); } 78% { transform: scale(1.05, .94); } 100% { transform: none; } }
-.roll { display: inline-flex; height: 1.1em; line-height: 1.1; overflow: hidden; font-variant-numeric: tabular-nums; vertical-align: bottom; } .roll span { display: block; transition: transform .8s var(--spring); } .roll b { display: block; font-weight: inherit; }
+/* flex-start: a strip keeps the height of its ten digits, a step is a tenth of that */
+.roll { display: inline-flex; align-items: flex-start; height: 1.1em; line-height: 1.1; overflow: hidden; font-variant-numeric: tabular-nums; vertical-align: bottom; } .roll span { display: block; transition: transform .8s var(--spring); } .roll b { display: block; font-weight: inherit; }
 
 @media (max-width: 900px) {
   .wrap, .doc, .doc-head .wrap { width: calc(100% - 40px); }

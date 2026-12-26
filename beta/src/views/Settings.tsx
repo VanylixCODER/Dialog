@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ArrowLeft, Bell, Bug, Camera, ChevronRight, CircleHelp, Copy, Download, Flag, FlaskConical, Gauge, ImageIcon, ImagePlus, KeyRound, LayoutGrid, Lightbulb, LogOut, Medal, MessageSquareHeart, Mic, MonitorSmartphone, Paintbrush, Palette, Play, Plus, Search, Shield, Smartphone, Trash2, UserRound, UserRoundPlus, UsersRound, Volume2, X } from "lucide-react";
 import { PLACES, setPlace, usePlace, type Place } from "../call/state";
-import { accounts, loadAccounts, MAX_ACCOUNTS, act, boot, dropAccount, fail, setStatus, signedOut, signOut, switchAccount, toast, useStore } from "../lib/store";
+import { accounts, loadAccounts, MAX_ACCOUNTS, act, boot, dropAccount, fail, setStatus, showAlerts, signedOut, signOut, switchAccount, toast, useStore } from "../lib/store";
 import { api, ApiError, upload } from "../lib/api";
 import { back, go, useUnder } from "../lib/router";
 import { getLang, LANGS, setLang, t as t0, useT, type Key, type Lang } from "../lib/i18n";
@@ -26,7 +26,7 @@ type Tab = "general" | "profile" | "medals" | "account" | "look" | "sound" | "no
 const TABS: [Tab, Key, typeof Bell, number][] = [["general", "tab_general", LayoutGrid, 210], ["profile", "tab_profile", UserRound, 160], ["medals", "tab_medals", Medal, 60], ["account", "tab_account", KeyRound, 40], ["look", "tab_look", Palette, 285], ["sound", "tab_sound", Volume2, 330], ["notifications", "tab_notifications", Bell, 4], ["privacy", "tab_privacy", Shield, 130], ["devices", "tab_devices", MonitorSmartphone, 235], ["feedback", "tab_feedback", MessageSquareHeart, 350]];
 // What the search box knows: a setting's name and the page it is on.
 const FIND: [Tab, Key[]][] = [["general", ["language", "ui_scale", "shortcuts", "beta_default"]], ["profile", ["change_photo", "change_banner", "display_name", "about", "activity"]], ["medals", ["md_shown", "md_inv", "md_code", "md_locked"]], ["account", ["accounts", "add_account", "change_password", "change_email", "twofa", "export"]], ["look", ["theme", "studio", "workshop", "wallpaper", "ui_scale", "text_size", "dense", "ava_shape", "motion"]],
-  ["sound", ["snd_all", "snd_ui", "snd_msg", "snd_mention", "snd_ring", "snd_call", "microphone", "speaker", "camera", "ring_place", "noise", "ptt"]], ["notifications", ["nt_push", "nt_dm", "nt_group", "nt_mention", "nt_call", "nt_preview", "nt_quiet"]], ["privacy", ["pv_friend", "pv_group", "pv_dm", "pv_receipts", "blocked"]], ["devices", ["devices_others"]], ["feedback", ["fb_idea", "fb_problem", "fb_question", "fb_person"]]];
+  ["sound", ["snd_all", "snd_ui", "snd_msg", "snd_mention", "snd_ring", "snd_call", "microphone", "speaker", "camera", "ring_place", "noise", "ptt"]], ["notifications", ["nt_push", "nt_dm", "nt_group", "nt_mention", "nt_call", "nt_preview", "nt_quiet", "alerts_show"]], ["privacy", ["pv_friend", "pv_group", "pv_dm", "pv_receipts", "blocked"]], ["devices", ["devices_others"]], ["feedback", ["fb_idea", "fb_problem", "fb_question", "fb_person"]]];
 const PANES = { general: General, profile: Profile, medals: Medals, account: Account, look: Look, sound: Sound, notifications: Notifications, privacy: Privacy, devices: Devices, feedback: Feedback };
 const open = (tab: string, replace = false) => go("/beta/settings/" + tab, { replace });
 const leave = async () => { if (await confirm(t0("sign_out_q"), t0("sign_out"))) void signOut(); };
@@ -197,6 +197,7 @@ function Notifications() {
         : <Card><Row title={t("nt_push")} sub={t(st === "blocked" ? "nt_blocked" : !key || st === "none" ? "nt_unsupported" : "nt_push_d")}><Switch on={st === "on"} disabled={busy || st === "blocked" || st === "none" || !key} label={t("nt_push")} onChange={async (v) => { setBusy(true); try { if (v) await pushOn(key); else await pushOff(); } catch (e) { fail(e); } setSt(await pushState()); setBusy(false); }} /></Row></Card>}
       <Card>{kinds.map(([k, l]) => <Row key={k} title={t(l)}><Switch on={p[k] !== false} label={t(l)} onChange={(v) => put({ [k]: v })} /></Row>)}<Row title={t("nt_preview")}><Switch on={p.preview !== false} label={t("nt_preview")} onChange={(preview) => put({ preview })} /></Row></Card>
       <Card><Row title={t("nt_quiet")}><Switch on={q.on} label={t("nt_quiet")} onChange={(on) => quiet({ on })} /></Row>{q.on && <div className="row times"><label>{t("from")} <input type="time" className="plain" value={q.from} onChange={(e) => e.target.value && quiet({ from: e.target.value })} /></label><label>{t("to")} <input type="time" className="plain" value={q.to} onChange={(e) => e.target.value && quiet({ to: e.target.value })} /></label></div>}</Card>
+      <Card><Row title={t("alerts_show")} sub={t("alerts_show_d")}><Switch on={p.alerts !== false} label={t("alerts_show")} onChange={(v) => void showAlerts(v)} /></Row></Card>
     </>
   );
 }

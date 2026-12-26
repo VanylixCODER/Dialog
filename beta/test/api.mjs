@@ -135,6 +135,19 @@ const viaBeta = await fetch(BASE + men.link, { redirect: "manual", headers: { Au
 check("…and the beta for people who chose it", viaBeta.headers.get("location") === `/beta/g/${g}?m=${r.msg.id}`, viaBeta.headers.get("location"));
 check("following it marked it read", (await c.api("/api/v2/notifs")).data.unread === 0, (await c.api("/api/v2/notifs")).data);
 check("someone else's notification leads nowhere", (await b.api(`/api/v2/resolve?path=/go/n/${men.id}`)).data.path === "/beta/alerts");
+console.log("alerts: delete, turn off");
+{
+  const list = async () => (await c.api("/api/v2/notifs")).data, had = (await list()).items; c.clear();
+  check("there is something to delete", had.length > 0);
+  await b.api("/api/v2/notifs/" + had[0].id, undefined, "DELETE"); check("nobody else can delete it", (await list()).items.length === had.length);
+  await c.api("/api/v2/notifs/" + had[0].id, undefined, "DELETE"); check("one is gone, the rest stays", (await list()).items.length === had.length - 1 && !(await list()).items.some((n) => n.id === had[0].id));
+  await wait(150); check("other devices hear it", c.got("notif-gone", (x) => x.id === had[0].id).length === 1);
+  check("a wrong id is refused", (await c.api("/api/v2/notifs/x", undefined, "DELETE")).status === 400);
+  await c.api("/api/v2/notifs", undefined, "DELETE"); check("all are gone", (await list()).items.length === 0);
+  check("turned off", (await c.api("/api/v2/push", { alerts: false })).data.push.alerts === false);
+  await c.api("/api/push/prefs", { dm: true }); check("the classic app's settings keep it off", (await c.api("/api/v2/boot")).data.push.alerts === false);
+  await c.api("/api/v2/push", { alerts: true }); check("and on again", (await c.api("/api/v2/boot")).data.push.alerts === true);
+}
 check("signed out, a link asks you to sign in and remembers where", (await fetch(BASE + men.link, { redirect: "manual", headers: { Cookie: "dlg_ui=beta" } })).headers.get("location").startsWith("/beta/login?next=%2Fgo%2Fg"));
 await c.join(G); c.clear();
 await a.api(`/api/groups/${g}/members`, { remove: c.login }); await wait(200);

@@ -108,14 +108,14 @@ function Row({ c }: { c: Chat }) {
 export const Dots = () => <span className="dots" aria-hidden="true"><i /><i /><i /></span>;
 
 export function Dock() {
-  const t = useT(), r = useRoute(), todo = useStore((s) => s.todo), alerts = useStore((s) => s.alerts), unread = useStore((s) => s.chats.reduce((n, c) => n + (c.unread && !c.muted ? 1 : 0), 0)), reqs = useStore((s) => s.people.incoming.length + s.people.invites.length);
-  const at = r.view === "people" ? 1 : r.view === "alerts" ? 2 : r.view === "settings" || r.view === "admin" ? 3 : 0;
-  const items = [["/beta", "dock_chats", MessageCircle, unread], ["/beta/people", "people", Users, reqs], ["/beta/alerts", "alerts", Bell, alerts], ["/beta/settings", "dock_settings", Cog, todo]] as const;
+  const t = useT(), r = useRoute(), todo = useStore((s) => s.todo), alerts = useStore((s) => s.alerts), hasAlerts = useStore((s) => s.push.alerts !== false), unread = useStore((s) => s.chats.reduce((n, c) => n + (c.unread && !c.muted ? 1 : 0), 0)), reqs = useStore((s) => s.people.incoming.length + s.people.invites.length);
+  const at = r.view === "people" ? "people" : r.view === "alerts" ? "alerts" : r.view === "settings" || r.view === "admin" ? "dock_settings" : "dock_chats";
+  const items = [["/beta", "dock_chats", MessageCircle, unread], ["/beta/people", "people", Users, reqs], ...(hasAlerts ? [["/beta/alerts", "alerts", Bell, alerts] as const] : []), ["/beta/settings", "dock_settings", Cog, todo]] as const;
   return (
     <nav className="dock" aria-label={t("menu")}>
-      {items.map(([to, k, Icon, n], i) => (
-        <a key={k} href={to} aria-current={at === i ? "page" : undefined} onClick={(e) => { e.preventDefault(); go(to); }}>
-          {at === i && <motion.i layoutId="dock-ind" className="dock-ind" transition={{ type: "spring", stiffness: 480, damping: 36 }} />}
+      {items.map(([to, k, Icon, n]) => (
+        <a key={k} href={to} aria-current={at === k ? "page" : undefined} onClick={(e) => { e.preventDefault(); go(to); }}>
+          {at === k && <motion.i layoutId="dock-ind" className="dock-ind" transition={{ type: "spring", stiffness: 480, damping: 36 }} />}
           <span className="dock-ic"><Icon size={20} /><AnimatePresence>{n > 0 && <motion.b className="badge" initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }}>{n > 99 ? "99+" : n}</motion.b>}</AnimatePresence></span><small>{t(k)}</small>
         </a>
       ))}

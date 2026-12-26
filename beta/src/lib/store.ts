@@ -314,13 +314,14 @@ on("relations-changed", () => { refresh(); const r = getUnder(); if (r.view === 
 for (const ev of ["group-updated", "groups-changed", "group-deleted", "chats-changed", "group-invite", "pending-new", "pending-resolved"]) on(ev, () => refresh());
 on("group-updated", ({ id }) => { if (get().room === "@grp:" + id) reload(); set((s) => ({ ava: { ...s.ava, ["g" + id]: Date.now() } })); });
 on("notif", (n: Notif) => {
-  set((s) => ({ alerts: s.alerts + 1, notifs: s.notifs ? [n, ...s.notifs] : null }));
+  set((s) => ({ alerts: s.alerts + (n.read ? 0 : 1), notifs: s.notifs ? [n, ...s.notifs] : null }));
   if (["friend", "invite", "feedback"].includes(n.kind) && get().me?.status !== "dnd" && !document.hidden) toast({ kind: "message", title: n.title, body: n.body, link: "/go/n/" + n.id, login: n.actor || undefined });
 });
 on("notif-read", async (w) => {
   set((s) => ({ notifs: s.notifs?.map((n) => (w.all || n.id === w.id || (w.room && n.room === w.room) || (w.actor && n.actor === w.actor && n.kind === "friend") ? { ...n, read: true } : n)) || null }));
   if (typeof w.unread === "number") set({ alerts: w.unread }); else refresh();
 });
+on("notif-gone", (w: { id?: number; all?: boolean; unread: number }) => set((s) => ({ alerts: w.unread, notifs: w.all ? [] : s.notifs?.filter((n) => n.id !== w.id) || null, notifsMore: !w.all && s.notifsMore })));
 for (const ev of ["new-report", "admin-news"]) on(ev, () => { refresh(); dispatchEvent(new Event("dialog-admin-news")); });
 on("warning", () => refresh()); on("user-warning", () => refresh());
 on("force-logout", () => { signedOut(); void boot(true); });
@@ -342,6 +343,14 @@ export async function loadNotifs(more = false) {
   const have = get().notifs || [];
   try { const r = await api(`/api/v2/notifs${more && have.length ? "?before=" + have.at(-1)!.id : ""}`); set({ notifs: more ? [...have, ...r.items] : r.items, notifsMore: r.more, alerts: r.unread }); } catch (e) { fail(e); }
 }
+export const dropNotif = async (id: number) => {
+  set((s) => ({ notifs: s.notifs?.filter((n) => n.id !== id) || null }));
+  if (!(await act(api("/api/v2/notifs/" + id, undefined, "DELETE")))) return void loadNotifs();
+  if (get().notifsMore && !get().notifs?.length) void loadNotifs();
+};
+export const dropAll = () => act(api("/api/v2/notifs", undefined, "DELETE"));
+// Off: no button, no list, no count. Messages, calls and pushes go on as before.
+export async function showAlerts(alerts: boolean) { try { set({ push: (await api<{ push: Push }>("/api/v2/push", { alerts })).push }); return true; } catch (e) { fail(e); return false; } }
 export const readAll = () => act(api("/api/v2/notifs/read", { all: true }));
 
 // ---------- unread in the tab title ----------

@@ -11,7 +11,7 @@ import {
   getUser, getGroup, isBot, isGroupMember, isGroupPublic, getGroupMembersDetailed, getProfileCard, getRelationsFull, getPrefs,
   getUserDMs, groupsOf, getPinnedChats, savePinnedChats, lastMessagesFor, namesFor, unreadCounts, markRead, hideDm,
   messagesBefore, messagesFrom, getPinned, getDmSettings, favMessageIds, listGroupAddRequests,
-  listNotifications, getNotification, unreadNotifications, readNotifications, pendingWarnings, isBlockedBy, mutualGroups,
+  listNotifications, getNotification, unreadNotifications, readNotifications, deleteNotifications, pendingWarnings, isBlockedBy, mutualGroups,
   addFeedback, feedbackSince, feedbackOf, getFeedback, setFeedback, adminFeedback, adminReports, adminUsers, adminTrends, adminStats, reportMediaSummary, countPendingReports,
   listAwards, createAward, updateAward, deleteAward, grantAward, revokeAward, userAwards, awardOwners, shownAwards, setShownAwards, listAwardCodes, addAwardCode, dropAwardCode, redeemAwardCode, mutualFriends,
 } from "./db.js";
@@ -247,12 +247,16 @@ export function mountV2(app, io, d) {
   // Notification switches: a patch, so two devices can't overwrite each other's mutes.
   route("post", "/api/v2/push", async (req, res, me) => {
     const b = req.body || {}, p = { ...(await d.prefsFor(me.login)) };
-    for (const k of ["dm", "group", "mention", "call", "friend", "invite", "preview"]) if (typeof b[k] === "boolean") p[k] = b[k];
+    for (const k of ["dm", "group", "mention", "call", "friend", "invite", "preview", "alerts"]) if (typeof b[k] === "boolean") p[k] = b[k];
     if (b.quiet && typeof b.quiet === "object") {
       const hm = (v, def) => (/^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : def);
       p.quiet = { on: !!b.quiet.on, from: hm(b.quiet.from, "23:00"), to: hm(b.quiet.to, "08:00"), tz: Number(b.quiet.tz) || 0 };
     }
     await d.savePushPrefs(me.login, p);
+    if (typeof b.alerts === "boolean") {   // the button comes and goes on every device
+      if (!b.alerts) await readNotifications(me.login);
+      notifyUser(me.login, "chats-changed", {});
+    }
     res.json({ push: p });
   });
 
@@ -268,6 +272,16 @@ export function mountV2(app, io, d) {
     await readNotifications(me.login, id ? { id } : {});
     await tellUnread(me.login, id ? { id } : { all: true });
     res.json({ ok: true });
+  });
+  const drop = async (res, me, id) => {
+    await deleteNotifications(me.login, id);
+    notifyUser(me.login, "notif-gone", { ...(id ? { id } : { all: true }), unread: await unreadNotifications(me.login) });
+    res.json({ ok: true });
+  };
+  route("delete", "/api/v2/notifs", (req, res, me) => drop(res, me, 0));
+  route("delete", "/api/v2/notifs/:id", (req, res, me) => {
+    const id = Number(req.params.id); if (!Number.isSafeInteger(id) || id < 1) return res.status(400).json({ error: "bad_args" });
+    return drop(res, me, id);
   });
 
   // ---------- uploads ----------
