@@ -32,7 +32,7 @@
   <div class="status" id="status">reconnecting…</div>
 
   <script>
-    var APP = "https://dialogmsg.xyz/login";
+    var APP = "https://dialogmsg.xyz/go/";
     function retry() { document.getElementById("status").textContent = "connecting…"; location.href = APP; }
     // Auto-reconnect: when the device reports it's back online, jump straight back in.
     window.addEventListener("online", retry);

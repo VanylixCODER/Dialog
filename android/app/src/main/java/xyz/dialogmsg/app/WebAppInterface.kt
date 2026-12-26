@@ -121,32 +121,50 @@ class WebAppInterface(
         notifications.show(title, body, chatId)
     }
 
-    // Incoming call → ring/vibrate per ringer mode, then post a call notification with a
-    // full-screen intent. Android shows the full-screen call screen when locked/idle, and a
-    // heads-up Answer/Cancel notification when another app is in the foreground. DND = missed call.
+    // The page rings: it is in the background (beta), or leaves the ringing to us (classic). The same
+    // call may also arrive as a push; whichever comes second changes nothing.
     @JavascriptInterface
     fun incomingCall(room: String, name: String, login: String, title: String, isGroup: Boolean) {
-        val display = if (name.isNotBlank()) name else title
-        val mode = RingController.classify(context)
-        if (mode == RingController.Mode.DND) {
-            notifications.missedCall(display, room)
-            return
-        }
-        RingController.start(context, mode) // NORMAL = ring+vibrate, VIBRATE = buzz only, SILENT = quiet
-        notifications.showIncomingCall(room, display, isGroup)
+        notifications.showIncomingCall(room, name.ifBlank { title }, isGroup)
+        // Notifications are off, so nothing rings: let the page do it.
+        if (!androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()) MainActivity.evalJs("typeof startRingtone === 'function' && startRingtone()")
     }
 
     @JavascriptInterface
-    fun cancelIncomingCall() {
-        RingController.stop(context)
-        notifications.cancelIncoming()
-        IncomingCallActivity.dismiss(context)
+    fun cancelIncomingCall() = notifications.cancelIncoming()
+
+    // ---- notifications, as the page sees them ----
+    @JavascriptInterface
+    fun hasPush(): Boolean = FcmService.hasPush
+
+    // This chat was read.
+    @JavascriptInterface
+    fun clear(room: String) { notifications.clear(room); notifications.cancelTag("missed:$room") }
+
+    // {"on": notifications allowed, "full": the call screen may cover the lock screen}
+    @JavascriptInterface
+    fun notifState(): String {
+        val on = androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()
+        val full = Build.VERSION.SDK_INT < 34 || context.getSystemService(android.app.NotificationManager::class.java).canUseFullScreenIntent()
+        return "{\"on\":$on,\"full\":$full}"
+    }
+
+    @JavascriptInterface
+    fun openNotifSettings(what: String) {
+        val pkg = context.packageName
+        val i = if (what == "full" && Build.VERSION.SDK_INT >= 34)
+            Intent(android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, android.net.Uri.parse("package:$pkg"))
+        else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
+            Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, pkg)
+        else Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$pkg"))
+        runCatching { context.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
 
     // Call started/ended → run a foreground service so the call survives leaving the app.
     @JavascriptInterface
     fun callStarted(title: String, sub: String) {
         MainActivity.setCallActive(true)
+        notifications.cancelIncoming()
         ConnectionService.stop(context) // CallService keeps the process alive during the call
         CallService.start(context, title, sub)
     }
@@ -161,8 +179,6 @@ class WebAppInterface(
     @JavascriptInterface
     fun callEnded() {
         MainActivity.setCallActive(false)
-        RingController.stop(context)
-        notifications.cancelIncoming()
         CallService.stop(context)
         if (keepAliveWanted) ConnectionService.start(context) // resume background mode
     }
@@ -188,6 +204,7 @@ class WebAppInterface(
 
     @JavascriptInterface
     fun friendRequest(login: String, name: String) {
+        if (FcmService.hasPush) return   // the server's push says it, with the real name
         notifications.friendRequest(login, if (name.isNotBlank()) name else login)
     }
 }

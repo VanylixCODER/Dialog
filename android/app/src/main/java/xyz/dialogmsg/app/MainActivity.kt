@@ -39,11 +39,16 @@ class MainActivity : AppCompatActivity() {
         @Volatile private var callActive = false
         fun setCallActive(active: Boolean) { callActive = active }
         fun isCallActive() = callActive
+        // The app is in front of the person: the page shows messages and calls itself.
+        @Volatile var onScreen = false
         fun evalJs(js: String) {
             val wv = webRef?.get() ?: return
             ui.post { try { wv.evaluateJavascript(js, null) } catch (_: Exception) {} }
         }
     }
+
+    override fun onStart() { super.onStart(); onScreen = true }
+    override fun onStop() { onScreen = false; super.onStop() }
 
     // Leaving the app (Home / recents) during a call → shrink into Picture-in-Picture.
     override fun onUserLeaveHint() {
@@ -66,6 +71,9 @@ class MainActivity : AppCompatActivity() {
 
     private val main = Handler(Looper.getMainLooper())
     private var pageReady = false
+    // What to load: also after waiting for the network, so a tapped notification isn't forgotten.
+    private var target = BuildConfig.APP_URL
+    private var pendingCall = ""
     private var connected = true
 
     private val connectivityManager by lazy {
@@ -96,61 +104,58 @@ class MainActivity : AppCompatActivity() {
         loader.start()
         loader.setStatus(BootLoader.Status.CONNECTING)
 
+        target = startUrl(intent)
         if (isOnline()) {
-            webView.loadUrl(startUrl(intent))
+            webView.loadUrl(target)
         } else {
             loader.setStatus(BootLoader.Status.OFFLINE)
             scheduleReload()
         }
     }
 
-    // App opened while already running (singleTask) via a deep link → load the target.
+    // App opened while already running (singleTask): a notification, an answered call, a link.
     override fun onNewIntent(newIntent: Intent) {
         super.onNewIntent(newIntent)
         setIntent(newIntent)
-        // Answered a call (call screen / notification) → join THAT call.
-        val callRoom = newIntent.getStringExtra("callRoom")
-        if (!callRoom.isNullOrBlank()) {
-            newIntent.removeExtra("callRoom")
-            val safeRoom = callRoom.replace("\\", "").replace("'", "")
-            evalJs("window.__dialogCall && window.__dialogCall.answerRoom('$safeRoom')")
+        val url = webView.url ?: ""
+        if (!pageReady || !url.startsWith(Links.ORIGIN)) {
+            target = startUrl(newIntent)
+            if (target != BuildConfig.APP_URL || pendingCall.isNotEmpty()) webView.loadUrl(target)
             return
         }
-        // Tapped a message notification while the app is running → open THAT chat.
-        val chat = newIntent.getStringExtra("chatId")
-        if (!chat.isNullOrBlank()) {
-            newIntent.removeExtra("chatId")
-            val safe = chat.replace("\\", "").replace("'", "")
-            evalJs("window.openRoomByKey && openRoomByKey('$safe')")
-            return
+        val callRoom = newIntent.getStringExtra("callRoom") ?: ""
+        val room = newIntent.getStringExtra("chatId") ?: ""
+        val link = newIntent.getStringExtra("link") ?: ""
+        newIntent.removeExtra("callRoom"); newIntent.removeExtra("chatId"); newIntent.removeExtra("link")
+        when {
+            callRoom.isNotBlank() -> { notifications.cancelIncoming(callRoom); evalJs("window.__dialogCall && window.__dialogCall.answerRoom(${js(callRoom)})") }
+            link.startsWith("/go/") || room.isNotBlank() -> evalJs("window.__dialogOpen ? window.__dialogOpen(${js(link)}, ${js(room)}) : window.openRoomByKey && openRoomByKey(${js(room)})")
+            else -> { val u = startUrl(newIntent); if (u != BuildConfig.APP_URL) webView.loadUrl(u) }
         }
-        val u = startUrl(newIntent)
-        if (u != BuildConfig.APP_URL) webView.loadUrl(u)
     }
+    private fun js(s: String) = org.json.JSONObject.quote(s)
 
-    // Resolve the URL to load from a launch/deep-link intent.
-    //   https://dialogmsg.xyz/invite/<code>  → open that exact page
-    //   dialog://join/<code>  |  dialog://invite/<code>  → /login?invite=<code>
+    // What a launch should load: the chat behind a notification, an answered call, or a link.
+    //   https://dialogmsg.xyz/invite/<code>  |  dialog://join/<code>  → /login?invite=<code>
     private fun startUrl(src: Intent?): String {
-        // Cold start from answering a call → open that chat and join it (?room=&autojoin=1).
-        val callRoom = src?.getStringExtra("callRoom")
-        if (!callRoom.isNullOrBlank()) return BuildConfig.APP_URL + (if (BuildConfig.APP_URL.contains("?")) "&" else "?") + "room=" + Uri.encode(callRoom) + "&autojoin=1"
-        // Cold start from a message notification → the page opens that chat (?room=).
-        val chat = src?.getStringExtra("chatId")
-        if (!chat.isNullOrBlank()) return BuildConfig.APP_URL + (if (BuildConfig.APP_URL.contains("?")) "&" else "?") + "room=" + Uri.encode(chat)
-        val data: Uri? = src?.data
-        if (data != null) {
-            if (data.scheme == "dialog") {
-                val code = data.lastPathSegment ?: data.host
-                if (!code.isNullOrBlank()) {
-                    val origin = BuildConfig.APP_URL.substringBefore("/login")
-                    return origin + "/login?invite=" + Uri.encode(code)
-                }
-            } else if (data.scheme == "https" && data.host == "dialogmsg.xyz") {
-                return data.toString()
-            }
+        val callRoom = src?.getStringExtra("callRoom") ?: ""
+        val room = src?.getStringExtra("chatId") ?: ""
+        val link = src?.getStringExtra("link") ?: ""
+        src?.removeExtra("callRoom"); src?.removeExtra("chatId"); src?.removeExtra("link")
+        if (callRoom.isNotBlank()) {
+            notifications.cancelIncoming(callRoom)
+            // The server's link joins the call. Without one, the page is told once it has loaded.
+            if (!link.startsWith("/go/")) pendingCall = callRoom
         }
-        return BuildConfig.APP_URL
+        if (link.startsWith("/go/")) return Links.ORIGIN + link
+        if (room.isNotBlank()) return Links.ORIGIN + "/app?room=" + Uri.encode(room)
+        val data: Uri = src?.data ?: return BuildConfig.APP_URL
+        if (data.scheme == "dialog") {
+            if (data.host == "go") return Links.ORIGIN + "/go" + (data.path ?: "")
+            val code = data.lastPathSegment ?: data.host
+            if (!code.isNullOrBlank()) return Links.ORIGIN + "/login?invite=" + Uri.encode(code)
+        }
+        return Links.inApp(data) ?: BuildConfig.APP_URL
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -171,6 +176,9 @@ class MainActivity : AppCompatActivity() {
         if (BuildConfig.DEBUG) {
             WebView.setWebContentsDebuggingEnabled(true)
         }
+
+        // A saved file: the browser downloads it.
+        webView.setDownloadListener { url, _, _, _, _ -> Links.openOut(this, Uri.parse(url)) }
 
         // JS bridge: page can call Android.notify(...) / Android.ready() etc.
         webView.addJavascriptInterface(
@@ -211,9 +219,11 @@ class MainActivity : AppCompatActivity() {
                 var N = window.Notification;
                 function Wrapped(title, opts){
                   opts = opts || {};
+                  // The server's push already shows it.
+                  if (Android.hasPush()) return { close: function(){} };
                   var chatId = (opts.data && opts.data.chatId) || '';
                   try { Android.notify(String(title||'Dialog'), String(opts.body||''), String(chatId)); } catch(e){}
-                  return new N(title, opts);
+                  return N ? new N(title, opts) : { close: function(){} };
                 }
                 Wrapped.requestPermission = function(cb){ var p = Promise.resolve('granted'); if (cb) cb('granted'); return p; };
                 Object.defineProperty(Wrapped, 'permission', { get: function(){ return 'granted'; } });
@@ -229,6 +239,10 @@ class MainActivity : AppCompatActivity() {
         if (pageReady) return
         pageReady = true
         loader.setStatus(BootLoader.Status.ONLINE)
+        if (pendingCall.isNotEmpty()) {
+            val room = pendingCall; pendingCall = ""
+            main.postDelayed({ evalJs("window.__dialogCall && window.__dialogCall.answerRoom(${js(room)})") }, 1500)
+        }
         main.postDelayed({ fadeOutLoader() }, 700)
     }
 
@@ -270,7 +284,7 @@ class MainActivity : AppCompatActivity() {
                 connected = true
                 if (!pageReady) main.post {
                     loader.setStatus(BootLoader.Status.CONNECTING)
-                    webView.loadUrl(BuildConfig.APP_URL)
+                    webView.loadUrl(target)
                 }
             }
 
@@ -285,7 +299,7 @@ class MainActivity : AppCompatActivity() {
         main.postDelayed({
             if (!pageReady && isOnline()) {
                 loader.setStatus(BootLoader.Status.CONNECTING)
-                webView.loadUrl(BuildConfig.APP_URL)
+                webView.loadUrl(target)
             } else if (!pageReady) {
                 scheduleReload()
             }

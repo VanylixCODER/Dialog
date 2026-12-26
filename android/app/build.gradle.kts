@@ -12,12 +12,12 @@ android {
         applicationId = "xyz.dialogmsg.app"
         minSdk = 24
         targetSdk = 35
-        versionCode = 14
-        versionName = "1.1.8"
+        versionCode = 15
+        versionName = "1.2.0"
 
-        // The hosted web app the WebView loads — straight into the messenger
-        // (/login), never the marketing landing page.
-        buildConfigField("String", "APP_URL", "\"https://dialogmsg.xyz/login\"")
+        // /go/ is the server's own "wherever this person uses Dialog": the beta, the classic
+        // app, or the sign-in page. Never the marketing landing page.
+        buildConfigField("String", "APP_URL", "\"https://dialogmsg.xyz/go/\"")
     }
 
     // Release signing — keystore details come from the environment (set by CI).

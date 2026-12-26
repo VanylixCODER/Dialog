@@ -139,6 +139,7 @@ async function prefsFor(login) {
 function pushAllowed(p, payload) {
   if (payload.kind === "call") return p.call !== false && !inQuiet(p);
   if (inQuiet(p)) return false;
+  if (payload.kind === "missed") return p.call !== false;
   if (payload.kind === "friend") return p.friend !== false;
   if (payload.kind === "invite") return p.invite !== false;
   const isGroup = String(payload.room || "").startsWith("@grp:");
@@ -158,7 +159,7 @@ function inQuiet(p) {
 async function sendPush(login, payload) {
   const prefs = await prefsFor(login);
   if (!pushAllowed(prefs, payload)) return;
-  if (prefs.preview === false && payload.kind !== "call") payload = { ...payload, body: "New message" };
+  if (prefs.preview === false && !/^(call|missed)$/.test(payload.kind)) payload = { ...payload, body: "New message" };
   try { // «не беспокоить» — не шлём уведомления
     const st = userStatus.has(login) ? userStatus.get(login) : await getStatus(login);
     if (st === "dnd") return;
@@ -176,7 +177,7 @@ async function sendPush(login, payload) {
     ));
   }
   // FCM (native Android app) — the WebView can't receive Web Push.
-  if (payload.kind === "msg" && payload.room) { if (!pushedRooms.has(login)) pushedRooms.set(login, new Set()); pushedRooms.get(login).add(payload.room); }
+  if (/^(msg|missed)$/.test(payload.kind) && payload.room) { if (!pushedRooms.has(login)) pushedRooms.set(login, new Set()); pushedRooms.get(login).add(payload.room); }
   sendFcm(login, payload).catch(() => {});
 }
 // Chats with a notification possibly still showing on a phone. Read somewhere else → take it down.
@@ -2172,7 +2173,8 @@ function removeFromCall(room, sid, dropped = false) {
 }
 function missedCall(room, meta) {
   if (meta.declined) return;   // they saw it
-  for (const login of (meta.recips || [])) alertUser(login, { kind: "call", actor: meta.initiatorLogin, room, title: meta.initiatorName, body: "Missed call", link: linkTo(room, login) });
+  for (const login of (meta.recips || [])) alertUser(login, { kind: "call", actor: meta.initiatorLogin, room, title: meta.initiatorName, body: "Missed call", link: linkTo(room, login) },
+    { kind: "missed", title: meta.initiatorName, body: "Missed call", room, icon: `${APP_ORIGIN}/api/avatar/${meta.initiatorLogin}` });
 }
 function fmtDuration(ms) {
   const sec = Math.floor(ms / 1000);

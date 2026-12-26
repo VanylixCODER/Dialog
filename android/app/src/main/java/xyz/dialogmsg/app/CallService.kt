@@ -1,11 +1,14 @@
 package xyz.dialogmsg.app
 
+import android.Manifest
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import androidx.core.content.ContextCompat
 
 /**
  * Foreground service that runs for the duration of a call so the app process (and its
@@ -15,69 +18,45 @@ import android.os.IBinder
 class CallService : Service() {
 
     companion object {
-        const val ACTION_START = "xyz.dialogmsg.app.CALL_START"
-        const val ACTION_STOP = "xyz.dialogmsg.app.CALL_STOP"
         const val ONGOING_ID = 4002
 
+        @Volatile private var running = false
+        private fun has(ctx: Context, p: String) = ContextCompat.checkSelfPermission(ctx, p) == PackageManager.PERMISSION_GRANTED
+        // Android refuses a service type whose permission is missing, and then the call would drop
+        // as soon as the app leaves the screen.
+        private fun types(ctx: Context): Int {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return 0
+            return (if (has(ctx, Manifest.permission.RECORD_AUDIO)) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0) or
+                (if (has(ctx, Manifest.permission.CAMERA)) ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA else 0)
+        }
+
         fun start(ctx: Context, title: String, sub: String) {
-            val i = Intent(ctx, CallService::class.java).apply {
-                action = ACTION_START
-                putExtra("title", title); putExtra("sub", sub)
-            }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) ctx.startForegroundService(i) else ctx.startService(i)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && types(ctx) == 0) return
+            val i = Intent(ctx, CallService::class.java).putExtra("title", title).putExtra("sub", sub)
+            runCatching { ContextCompat.startForegroundService(ctx, i) }
         }
 
-        // Refresh the ongoing notification (participants, mic state, timer start, call room).
+        // Refresh the notification (participants, mic state, timer). Not a new start: Android forbids
+        // starting services from the background, which is where a call often is.
         fun update(ctx: Context, title: String, sub: String, micOn: Boolean, startMs: Long, room: String) {
-            val i = Intent(ctx, CallService::class.java).apply {
-                action = ACTION_START
-                putExtra("title", title); putExtra("sub", sub)
-                putExtra("micOn", micOn); putExtra("startMs", startMs); putExtra("room", room)
-            }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) ctx.startForegroundService(i) else ctx.startService(i)
+            if (!running) return
+            val h = NotificationHelper(ctx)
+            h.updateOngoing(h.buildOngoingCall(title, sub, micOn, startMs, room))
         }
 
-        fun stop(ctx: Context) {
-            ctx.startService(Intent(ctx, CallService::class.java).apply { action = ACTION_STOP })
-        }
+        fun stop(ctx: Context) { running = false; ctx.stopService(Intent(ctx, CallService::class.java)) }
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        when (intent?.action) {
-            ACTION_STOP -> { stopForegroundCompat(); stopSelf(); return START_NOT_STICKY }
-            else -> {
-                val title = intent?.getStringExtra("title") ?: "On a call"
-                val sub = intent?.getStringExtra("sub") ?: ""
-                val micOn = intent?.getBooleanExtra("micOn", true) ?: true
-                val startMs = intent?.getLongExtra("startMs", 0L) ?: 0L
-                val room = intent?.getStringExtra("room") ?: ""
-                val notif = NotificationHelper(this).buildOngoingCall(title, sub, micOn, startMs, room)
-                try {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                        startForeground(
-                            ONGOING_ID, notif,
-                            ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE or ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
-                        )
-                    } else {
-                        startForeground(ONGOING_ID, notif)
-                    }
-                } catch (_: Exception) {
-                    try { startForeground(ONGOING_ID, notif) } catch (_: Exception) {}
-                }
-            }
-        }
-        return START_STICKY
+        val notif = NotificationHelper(this).buildOngoingCall(intent?.getStringExtra("title") ?: "", intent?.getStringExtra("sub") ?: "")
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) startForeground(ONGOING_ID, notif, types(this)) else startForeground(ONGOING_ID, notif)
+            running = true
+        } catch (_: Exception) { stopSelf() }
+        return START_NOT_STICKY   // a call doesn't survive its process, so neither may its notification
     }
 
-    private fun stopForegroundCompat() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) stopForeground(STOP_FOREGROUND_REMOVE)
-        else @Suppress("DEPRECATION") stopForeground(true)
-    }
-
-    override fun onDestroy() {
-        RingController.stop(this)
-        super.onDestroy()
-    }
+    override fun onDestroy() { running = false; super.onDestroy() }
 }

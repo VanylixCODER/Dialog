@@ -29,11 +29,11 @@ class ConnectionService : Service() {
 
         fun start(ctx: Context) {
             val i = Intent(ctx, ConnectionService::class.java).apply { action = ACTION_START }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) ctx.startForegroundService(i) else ctx.startService(i)
+            runCatching { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) ctx.startForegroundService(i) else ctx.startService(i) }
         }
 
         fun stop(ctx: Context) {
-            ctx.startService(Intent(ctx, ConnectionService::class.java).apply { action = ACTION_STOP })
+            ctx.stopService(Intent(ctx, ConnectionService::class.java))
         }
     }
 

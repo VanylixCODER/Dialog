@@ -33,7 +33,8 @@ class DialogWebChromeClient(activity: AppCompatActivity) : WebChromeClient() {
     override fun onPermissionRequest(request: PermissionRequest) {
         // Grant everything the page asks for, including
         // RESOURCE_AUDIO_CAPTURE, RESOURCE_VIDEO_CAPTURE, RESOURCE_MIDI_SYSEX.
-        request.grant(request.resources)
+        // Only for the messenger itself, never for a page embedded in it.
+        if (request.origin.host == Links.HOST) request.grant(request.resources) else request.deny()
     }
 
     override fun onShowFileChooser(

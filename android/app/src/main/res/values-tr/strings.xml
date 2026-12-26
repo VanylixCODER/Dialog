@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reply">Yanıtla</string>
+    <string name="mark_read">Okundu işaretle</string>
+    <string name="mute_chat">Sohbeti sessize al</string>
+    <string name="mute">Sessize al</string>
+    <string name="unmute">Mikrofonu aç</string>
+    <string name="end_call">Bitir</string>
+    <string name="answer">Cevapla</string>
+    <string name="decline">Reddet</string>
+    <string name="decline_dnd">Reddet ve rahatsız etme</string>
+    <string name="incoming_call">Gelen arama</string>
+    <string name="incoming_group">Gelen grup araması</string>
+    <string name="missed_call">Cevapsız arama</string>
+    <string name="accept">Kabul et</string>
+    <string name="friend_request">%s arkadaşın olmak istiyor</string>
+    <string name="on_call">Aramada</string>
+    <string name="back_to_call">Aramaya dönmek için dokun</string>
+    <string name="staying">Aramalar ve mesajlar için bağlı</string>
+    <string name="not_sent">Gönderilemedi: %s</string>
+    <string name="messages">Mesajlar</string>
+    <string name="calls">Süren arama</string>
+    <string name="ringing">Gelen aramalar</string>
+    <string name="requests">İstekler ve diğer haberler</string>
+    <string name="background">Arka plan bağlantısı</string>
+    <string name="you">Sen</string>
+</resources>

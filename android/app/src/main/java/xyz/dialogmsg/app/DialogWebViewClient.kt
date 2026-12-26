@@ -8,7 +8,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 
 /**
- * Keeps navigation inside the Dialog origin in the WebView and forwards
+ * Keeps the messenger in the WebView and everything else out of it (Links), and forwards
  * lifecycle/error events to MainActivity to drive the boot loader status.
  */
 class DialogWebViewClient(
@@ -17,39 +17,15 @@ class DialogWebViewClient(
     private val onError: () -> Unit
 ) : WebViewClient() {
 
-    private val appHost = "dialogmsg.xyz"
-
-    // Public marketing pages the app must never display.
-    private val MARKETING_PATHS = setOf(
-        "/", "/landing.html", "/download", "/downloads", "/download.html"
-    )
-
-    override fun shouldOverrideUrlLoading(
-        view: WebView,
-        request: WebResourceRequest
-    ): Boolean {
-        val host = request.url.host ?: return false
-        // Same-origin (and its subdomains) load in the WebView; everything else
-        // opens in the system browser.
-        if (host == appHost || host.endsWith(".$appHost")) {
-            // Never let the app land on the marketing landing/downloads pages —
-            // bounce those back into the chat at /login.
-            val path = request.url.path ?: "/"
-            if (path in MARKETING_PATHS) {
-                view.loadUrl("https://$appHost/login")
-                return true
-            }
-            return false
-        }
-        return try {
-            val intent = android.content.Intent(
-                android.content.Intent.ACTION_VIEW, request.url
-            )
-            view.context.startActivity(intent)
-            true
-        } catch (e: Exception) {
-            false
-        }
+    override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+        if (!request.isForMainFrame) return false           // embedded players
+        val u = request.url
+        if (u.scheme == "file" && u.toString() == ERROR_PAGE) return false
+        val inside = Links.inApp(u)
+        if (inside == null) { Links.openOut(view.context, u); return true }
+        if (inside == u.toString()) return false
+        view.loadUrl(inside)
+        return true
     }
 
     override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {

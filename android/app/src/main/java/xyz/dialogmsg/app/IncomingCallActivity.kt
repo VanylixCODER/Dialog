@@ -15,35 +15,37 @@ import android.view.WindowManager
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.core.app.NotificationManagerCompat
 import java.lang.ref.WeakReference
 
 /**
  * Full-screen incoming-call screen that shows over the lock screen (Telegram-style).
- * Three actions drive the web app back through MainActivity.evalJs():
- *   Answer         → window.__dialogCall.answer()   + bring the app forward
- *   Decline        → window.__dialogCall.decline()
- *   Decline + DND  → window.__dialogCall.declineDnd()
+ * It has no sound of its own: the notification behind it rings (NotificationHelper).
  */
 class IncomingCallActivity : Activity() {
 
     companion object {
         const val EXTRA_ROOM = "room"
         const val EXTRA_NAME = "name"
-        const val EXTRA_LOGIN = "login"
-        const val EXTRA_TITLE = "title"
         const val EXTRA_GROUP = "group"
+        const val EXTRA_LINK = "link"
         private var current: WeakReference<IncomingCallActivity>? = null
         // Called when the call is answered elsewhere / cancelled.
-        fun dismiss(ctx: Context) { current?.get()?.let { runCatching { it.finish() } } }
+        fun dismiss(room: String = "") {
+            current?.get()?.let { a -> if (room.isBlank() || a.room == room) a.runOnUiThread { runCatching { a.finish() } } }
+        }
     }
+
+    private val room get() = intent.getStringExtra(EXTRA_ROOM) ?: ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         current = WeakReference(this)
         showOverLockScreen()
 
-        val name = intent.getStringExtra(EXTRA_NAME) ?: "Incoming call"
+        // The notification stops ringing by itself after this long; so does this screen.
+        window.decorView.postDelayed({ finish() }, NotificationHelper.RING_MS)
+
+        val name = intent.getStringExtra(EXTRA_NAME)?.takeIf { it.isNotBlank() } ?: getString(R.string.incoming_call)
         val isGroup = intent.getBooleanExtra(EXTRA_GROUP, false)
 
         val root = LinearLayout(this).apply {
@@ -70,7 +72,7 @@ class IncomingCallActivity : Activity() {
             layoutParams = LinearLayout.LayoutParams(dp(112), dp(112))
         }
         val sub = TextView(this).apply {
-            text = if (isGroup) "Incoming group call" else "Incoming call"
+            text = getString(if (isGroup) R.string.incoming_group else R.string.incoming_call)
             setTextColor(Color.parseColor("#98a29c"))
             textSize = 15f
             gravity = Gravity.CENTER
@@ -92,10 +94,10 @@ class IncomingCallActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
-        buttons.addView(actionButton("Decline", "#ff5252", outline = true) { onDecline() })
-        buttons.addView(actionButton("Answer", "#00ff5a", outline = true) { onAnswer() })
+        buttons.addView(actionButton(getString(R.string.decline), "#ff5252", outline = true) { onDecline() })
+        buttons.addView(actionButton(getString(R.string.answer), "#00ff5a", outline = true) { onAnswer() })
 
-        val dnd = actionButton("Decline & Do Not Disturb", "#3a443e", outline = true) { onDeclineDnd() }.apply {
+        val dnd = actionButton(getString(R.string.decline_dnd), "#3a443e", outline = true) { onDeclineDnd() }.apply {
             setTextColor(Color.parseColor("#98a29c"))
             val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52))
             lp.topMargin = dp(16); lp.leftMargin = dp(8); lp.rightMargin = dp(8)
@@ -132,42 +134,27 @@ class IncomingCallActivity : Activity() {
         return b
     }
 
-    private fun clearNotif() {
-        runCatching { NotificationManagerCompat.from(this).cancel(NotificationHelper.INCOMING_ID) }
-    }
-
     private fun onAnswer() {
-        RingController.stop(this)
-        clearNotif()
-        // Bring the app forward WITH the call's room: MainActivity joins that exact call, whether the
-        // page is already running or has to cold-start first (the old evalJs did nothing then).
-        val room = intent.getStringExtra(EXTRA_ROOM) ?: ""
+        // The app joins that exact call, whether the page is running or has to start first.
         runCatching {
             startActivity(Intent(this, MainActivity::class.java).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                 putExtra("callRoom", room)
+                putExtra("link", intent.getStringExtra(EXTRA_LINK) ?: "")
             })
         }
+        NotificationHelper(this).cancelIncoming(room)
         finish()
     }
 
     private fun onDecline() {
-        RingController.stop(this)
-        clearNotif()
-        MainActivity.evalJs("window.__dialogCall && window.__dialogCall.decline()")
+        sendBroadcast(Intent(this, CallActionReceiver::class.java).setAction(CallActionReceiver.ACTION_CALL_DECLINE).putExtra("arg", room))
         finish()
     }
 
     private fun onDeclineDnd() {
-        RingController.stop(this)
-        clearNotif()
         MainActivity.evalJs("window.__dialogCall && window.__dialogCall.declineDnd()")
-        finish()
-    }
-
-    override fun onDestroy() {
-        RingController.stop(this)
-        super.onDestroy()
+        onDecline()
     }
 
     private fun showOverLockScreen() {

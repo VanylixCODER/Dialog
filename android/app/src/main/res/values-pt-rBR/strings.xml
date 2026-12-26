@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reply">Responder</string>
+    <string name="mark_read">Marcar como lida</string>
+    <string name="mute_chat">Silenciar conversa</string>
+    <string name="mute">Silenciar</string>
+    <string name="unmute">Ativar microfone</string>
+    <string name="end_call">Encerrar</string>
+    <string name="answer">Atender</string>
+    <string name="decline">Recusar</string>
+    <string name="decline_dnd">Recusar e não perturbar</string>
+    <string name="incoming_call">Chamada recebida</string>
+    <string name="incoming_group">Chamada em grupo recebida</string>
+    <string name="missed_call">Chamada perdida</string>
+    <string name="accept">Aceitar</string>
+    <string name="friend_request">%s quer ser seu amigo</string>
+    <string name="on_call">Em chamada</string>
+    <string name="back_to_call">Toque para voltar à chamada</string>
+    <string name="staying">Conectado para chamadas e mensagens</string>
+    <string name="not_sent">Não enviada: %s</string>
+    <string name="messages">Mensagens</string>
+    <string name="calls">Chamada atual</string>
+    <string name="ringing">Chamadas recebidas</string>
+    <string name="requests">Solicitações e outras novidades</string>
+    <string name="background">Conexão em segundo plano</string>
+    <string name="you">Você</string>
+</resources>

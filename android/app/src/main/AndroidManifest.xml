@@ -21,6 +21,15 @@
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
+    <!-- To find the person's browser (Links.openOut). -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" />
+        </intent>
+    </queries>
+
     <application
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
@@ -45,12 +54,17 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- Optional deep links: https://dialogmsg.xyz/... open in the app -->
+            <!-- Optional deep links: the messenger's own addresses open in the app -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="dialogmsg.xyz" />
+                <data android:pathPrefix="/go/" />
+                <data android:pathPrefix="/invite/" />
+                <data android:pathPrefix="/join/" />
+                <data android:pathPrefix="/beta" />
+                <data android:pathPrefix="/app" />
             </intent-filter>
             <!-- Custom scheme: dialog://join/<code> (invite "Open in app" button) -->
             <intent-filter>

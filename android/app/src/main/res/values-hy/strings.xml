@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reply">Պատասխանել</string>
+    <string name="mark_read">Նշել կարդացված</string>
+    <string name="mute_chat">Անջատել ձայնը</string>
+    <string name="mute">Անջատել խոսափողը</string>
+    <string name="unmute">Միացնել խոսափողը</string>
+    <string name="end_call">Ավարտել</string>
+    <string name="answer">Պատասխանել</string>
+    <string name="decline">Մերժել</string>
+    <string name="decline_dnd">Մերժել և չխանգարել</string>
+    <string name="incoming_call">Մուտքային զանգ</string>
+    <string name="incoming_group">Մուտքային խմբային զանգ</string>
+    <string name="missed_call">Բաց թողնված զանգ</string>
+    <string name="accept">Ընդունել</string>
+    <string name="friend_request">%s ցանկանում է ընկերանալ ձեզ հետ</string>
+    <string name="on_call">Զանգի մեջ</string>
+    <string name="back_to_call">Հպեք՝ զանգին վերադառնալու համար</string>
+    <string name="staying">Կապի մեջ՝ զանգերի և հաղորդագրությունների համար</string>
+    <string name="not_sent">Չուղարկվեց՝ %s</string>
+    <string name="messages">Հաղորդագրություններ</string>
+    <string name="calls">Ընթացիկ զանգ</string>
+    <string name="ringing">Մուտքային զանգեր</string>
+    <string name="requests">Հայցեր և այլ նորություններ</string>
+    <string name="background">Ֆոնային կապ</string>
+    <string name="you">Դուք</string>
+</resources>

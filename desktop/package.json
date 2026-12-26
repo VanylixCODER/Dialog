@@ -1,7 +1,7 @@
 {
   "name": "dialog-desktop",
   "productName": "Dialog",
-  "version": "1.1.8",
+  "version": "1.2.0",
   "description": "Dialog — cross-platform desktop client (Chat · Group calls · Screen share)",
   "desktopName": "dialog-desktop.desktop",
   "homepage": "https://dialogmsg.xyz",

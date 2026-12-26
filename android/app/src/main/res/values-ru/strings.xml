@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reply">Ответить</string>
+    <string name="mark_read">Прочитано</string>
+    <string name="mute_chat">Без звука</string>
+    <string name="mute">Выключить микрофон</string>
+    <string name="unmute">Включить микрофон</string>
+    <string name="end_call">Завершить</string>
+    <string name="answer">Ответить</string>
+    <string name="decline">Отклонить</string>
+    <string name="decline_dnd">Отклонить и не беспокоить</string>
+    <string name="incoming_call">Входящий звонок</string>
+    <string name="incoming_group">Входящий групповой звонок</string>
+    <string name="missed_call">Пропущенный звонок</string>
+    <string name="accept">Принять</string>
+    <string name="friend_request">%s хочет добавить вас в друзья</string>
+    <string name="on_call">Идёт звонок</string>
+    <string name="back_to_call">Нажмите, чтобы вернуться к звонку</string>
+    <string name="staying">На связи для звонков и сообщений</string>
+    <string name="not_sent">Не отправлено: %s</string>
+    <string name="messages">Сообщения</string>
+    <string name="calls">Текущий звонок</string>
+    <string name="ringing">Входящие звонки</string>
+    <string name="requests">Заявки и другие новости</string>
+    <string name="background">Фоновое подключение</string>
+    <string name="you">Вы</string>
+</resources>
