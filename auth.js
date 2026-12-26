@@ -101,7 +101,10 @@ export async function userByToken(token) {
   const rbu = Number(u.report_ban_until) || 0;
   if (rbu && rbu > Date.now()) return null; // active report ban → kicked until it lapses
   const profile = profileOf(u);
-  cacheSet("sess:" + token, JSON.stringify(profile), SESS_TTL).catch(() => {}); // best-effort, не блокируем ответ
+  // A session with a self-destruct time must not outlive it in the cache.
+  let ttl = SESS_TTL;
+  try { const at = await db.getSessionExpiry(token); if (at) ttl = Math.min(ttl, Math.floor((at - Date.now()) / 1000)); } catch {}
+  if (ttl > 0) cacheSet("sess:" + token, JSON.stringify(profile), ttl).catch(() => {}); // best-effort, не блокируем ответ
   return profile;
 }
 

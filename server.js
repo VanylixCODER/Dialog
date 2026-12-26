@@ -74,7 +74,11 @@ import {
   getDmSettings, setDmAutoClear, allDmAutoClear,
   createSticker, listStickers, deleteSticker, listFavStickers, favSticker, unfavSticker,
   setSessionExpiry, getSessionExpiry, sweepExpiredSessions,
+  touchDm, getMessage, addNotification, readNotifications, pruneNotifications,
 } from "./db.js";
+import { cacheDel } from "./cache.js";
+import { parseRoom, linkTo } from "./links.js";
+import { mountV2 } from "./v2.js";
 import { sendVerifyEmail, sendResetEmail, sendWelcomeEmail, mailEnabled } from "./mail.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -208,6 +212,18 @@ function cancelRing(login, room) {
   notifyUser(login, "call-cancelled", { room });
   sendFcm(login, { kind: "call-cancel", room }).catch(() => {});
 }
+// One entry point for "tell this person something happened": store it (so it's in their Alerts on
+// every device), show it live, and push it. `link` decides where a click goes, everywhere.
+// `push` is optional: messages and calls send their own richer push.
+async function alertUser(login, n, push) {
+  try {
+    const row = await addNotification(login, n);
+    notifyUser(login, "notif", row);
+    if (push) sendPush(login, { ...push, link: "/go/n/" + row.id });
+    return row;
+  } catch (e) { console.error("alert", e.message); return null; }
+}
+setInterval(() => pruneNotifications().catch(() => {}), 6 * 3600000).unref();
 async function sendFcm(login, payload) {
   if (!fcmOn) return;
   let tokens = [];
@@ -220,7 +236,7 @@ async function sendFcm(login, payload) {
     method: "POST", headers: { Authorization: "Bearer " + at, "Content-Type": "application/json" },
     body: JSON.stringify({ message: {
       token: tk, android: { priority: "high" },
-      data: { kind: String(payload.kind || ""), title: String(payload.title || "Dialog"), body: String(payload.body || ""), room: String(payload.room || ""), icon: String(payload.icon || "") },
+      data: { kind: String(payload.kind || ""), title: String(payload.title || "Dialog"), body: String(payload.body || ""), room: String(payload.room || ""), icon: String(payload.icon || ""), link: String(payload.link || "") },
     } }),
   }).then((r) => { if (r.status === 404 || r.status === 400) deleteFcmToken(tk).catch(() => {}); }).catch(() => {})));
 }
@@ -248,6 +264,7 @@ const httpServer = useHttps
 
 // Ping every 15s, give up after 15s more: a vanished client (closed laptop, dead network) is
 // noticed in ~30s instead of socket.io's default ~45s — that's how long a call partner waits.
+httpServer.requestTimeout = 30 * 60e3;   // a 75 MB upload on a slow phone takes longer than the default 5 min
 const io = new Server(httpServer, { maxHttpBufferSize: B64_BUFFER_MB * 1024 * 1024, pingInterval: 15000, pingTimeout: 15000 });
 // Session identity now comes from the HttpOnly cookie on the WebSocket handshake.
 // Stash the token on the handshake; identify/join fall back to it when the client
@@ -283,6 +300,16 @@ app.get("/src/sounds/manifest.json", async (req, res) => {
   res.set("Cache-Control", "no-cache");
   res.json({ files });
 });
+
+// The rebuilt client (source in beta/, built into public/beta/). Its assets have hashed names, so
+// they are cached forever; the page itself is always revalidated.
+app.get(/^\/beta(?:\/(?!assets\/).*)?$/, (req, res, next) => {
+  const page = join(__dirname, "public", "beta", "index.html");
+  if (!existsSync(page)) return next();
+  res.set({ "Content-Security-Policy": BETA_CSP, "Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "X-Frame-Options": "DENY", "Strict-Transport-Security": "max-age=31536000; includeSubDomains" });
+  res.sendFile(page);
+});
+app.use("/beta/assets", express.static(join(__dirname, "public", "beta", "assets"), { immutable: true, maxAge: "1y", fallthrough: false }));
 
 // index:false so "/" is not auto-served as the SPA — the marketing landing
 // page owns "/", the messenger SPA lives at /login and /{lang}/... routes.
@@ -753,8 +780,9 @@ app.post("/api/profile", async (req, res) => {
     const { name, avatar, banner, description, status, activity } = req.body || {};
     const patch = {};
     if (typeof name === "string" && name.trim()) patch.name = name.trim().slice(0, 64);
-    if (typeof avatar === "string") patch.avatar = avatar.slice(0, 5_000_000);
-    if (typeof banner === "string") patch.banner = banner.slice(0, 5_000_000);
+    if ((avatar != null && !okImage(avatar)) || (banner != null && !okImage(banner))) return res.status(400).json({ error: "bad_image" });
+    if (typeof avatar === "string") patch.avatar = avatar;
+    if (typeof banner === "string") patch.banner = banner;
     if (typeof description === "string") patch.description = description.slice(0, 280);
     if (typeof activity === "string") patch.activity = activity.trim().slice(0, 80);
     if (["online", "dnd", "invisible"].includes(status)) patch.status = status;
@@ -781,6 +809,12 @@ app.get("/api/profile/:login", async (req, res) => {
 });
 // 1×1 прозрачный PNG — отдаём при отсутствии аватара вместо 404, чтобы не сыпались ошибки в консоли
 // у клиентов с большим списком чатов (каждый видимый собеседник без аватара иначе логирует ERR).
+// Avatars and banners come from users, and the declared type used to be echoed as Content-Type:
+// "data:text/html;base64,…" as an avatar was a page running script on our own origin.
+const SAFE_IMAGE = /^data:(image\/(?:png|jpe?g|gif|webp|avif|bmp));base64,([A-Za-z0-9+/=\s]*)$/i;
+const IMG_CAP = 5_000_000;
+// "" clears the picture, a valid image sets it, anything else is refused.
+const okImage = (v) => v === "" || (typeof v === "string" && v.length <= IMG_CAP && SAFE_IMAGE.test(v));
 const TRANSPARENT_PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=", "base64");
 const sendTransparent = (res) => { res.set("Content-Type", "image/png"); res.set("Cache-Control", "public, max-age=60"); res.send(TRANSPARENT_PNG); };
 // Default PFP fallback chain: pfp.svg (when user drops the file) > lil_dialog.webp (mini-logo) > 1×1 transparent.
@@ -797,7 +831,7 @@ app.get("/api/avatar/:login", async (req, res) => {
   try {
     const dataUrl = await getAvatar(req.params.login.toLowerCase());
     if (!dataUrl) return sendPfpDefault(res);
-    const m = /^data:(.+?);base64,(.*)$/.exec(dataUrl);
+    const m = SAFE_IMAGE.exec(dataUrl);
     if (!m) return sendPfpDefault(res);
     res.set("Content-Type", m[1]); res.set("Cache-Control", "public, max-age=60");
     res.send(Buffer.from(m[2], "base64"));
@@ -808,7 +842,7 @@ app.get("/api/banner/:login", async (req, res) => {
   try {
     const dataUrl = await getBanner(req.params.login.toLowerCase());
     if (!dataUrl) return res.status(404).end();
-    const m = /^data:(.+?);base64,(.*)$/.exec(dataUrl);
+    const m = SAFE_IMAGE.exec(dataUrl);
     if (!m) return res.status(404).end();
     res.set("Content-Type", m[1]); res.set("Cache-Control", "public, max-age=60");
     res.send(Buffer.from(m[2], "base64"));
@@ -817,8 +851,9 @@ app.get("/api/banner/:login", async (req, res) => {
 app.get("/api/group-avatar/:id", async (req, res) => {
   try {
     const dataUrl = await getGroupAvatar(req.params.id);
+    if (!dataUrl && req.query.own) return res.status(204).end();   // the beta draws initials instead
     if (!dataUrl) return sendPfpDefault(res);
-    const m = /^data:(.+?);base64,(.*)$/.exec(dataUrl); if (!m) return sendPfpDefault(res);
+    const m = SAFE_IMAGE.exec(dataUrl); if (!m) return sendPfpDefault(res);
     res.set("Content-Type", m[1]); res.set("Cache-Control", "public, max-age=60");
     res.send(Buffer.from(m[2], "base64"));
   } catch { sendPfpDefault(res); }
@@ -828,7 +863,7 @@ app.get("/api/group-banner/:id", async (req, res) => {
   try {
     if (!/^\d+$/.test(req.params.id)) return res.status(404).end();
     const dataUrl = await getGroupBanner(req.params.id);
-    const m = dataUrl && /^data:(image\/[\w.+-]+);base64,(.*)$/.exec(dataUrl);
+    const m = dataUrl && SAFE_IMAGE.exec(dataUrl);
     if (!m) return res.status(404).end();
     res.set("Content-Type", m[1]); res.set("Cache-Control", "public, max-age=60");
     res.send(Buffer.from(m[2], "base64"));
@@ -880,7 +915,9 @@ app.get("/api/groups/:id", async (req, res) => {
     const id = req.params.id;
     if (!/^\d+$/.test(id)) return res.status(400).json({ error: "bad id" });
     const g = await getGroup(id); if (!g) return res.status(404).json({ error: "not found" });
-    const members = await getGroupMembersDetailed(id);
+    const inside = await isGroupMember(id, me.login);
+    if (!inside && !(await isGroupPublic(id))) return res.status(404).json({ error: "not found" });
+    const members = inside ? await getGroupMembersDetailed(id) : [];
     const hook = (g.channel && g.owner === me.login && g.hook_secret) ? `${APP_ORIGIN}/api/hook/${g.id}/${g.hook_secret}` : null;
     res.json({ ok: true, id: g.id, name: g.name, owner: g.owner, members, channel: !!g.channel, hook, isPublic: !!g.is_public, about: g.about || "" });
   } catch (e) { console.error("group get", e.message); res.status(500).json({ error: "server error" }); }
@@ -897,9 +934,13 @@ app.post("/api/groups", async (req, res) => {
     const memberList = [...new Set(String(req.body?.members || "").split(",").map((s) => s.trim().toLowerCase()).filter((l) => l && l !== me.login))];
     const isChannel = !!req.body?.channel;
     const hookSecret = isChannel ? crypto.randomBytes(16).toString("hex") : null;
-    const id = await createGroup(cleanName, me.login, memberList, isChannel, hookSecret);
+    const addable = [];
+    for (const l of memberList.slice(0, 100)) {
+      if ((await getPrefs(l)).groupAdd && !(await isBlockedBy(me.login, l)) && (await getUser(l))) addable.push(l);
+    }
+    const id = await createGroup(cleanName, me.login, addable, isChannel, hookSecret);
     // Опциональный аватар: если передали — ставим отдельным UPDATE (не в createGroup, тот его не принимает). Лимит 3 MB как в rename/avatar верху.
-    if (typeof req.body?.avatar === "string" && req.body.avatar) await setGroupAvatar(id, req.body.avatar.slice(0, 5_000_000));
+    if (req.body?.avatar && okImage(req.body.avatar)) await setGroupAvatar(id, req.body.avatar);
     // Рассылаем group-updated всем новым участникам (включая овнера), чтобы их клиенты показали группу в списке чатов без ручного refetch.
     try { for (const l of await getGroupMembers(id)) notifyUser(l, "group-updated", { id }); } catch {}
     res.json({ ok: true, id, name: cleanName });
@@ -945,6 +986,7 @@ app.post("/api/groups/:id/leave", async (req, res) => {
       saveSystemMessage("@grp:" + id, me.login, me.name, "leave", "");
     }
     await leaveGroup(id, me.login);
+    evict(me.login, "@grp:" + id);
     if (willDelete) {
       // Одинокий участник — он же овнер; после leaveGroup() группа пуста, а сообщения в нёй орфаны. Проще всё удалить целиком.
       await deleteGroup(id);
@@ -988,6 +1030,22 @@ app.post("/api/groups/redeem", async (req, res) => {
 });
 
 // Управление (только владелец): rename / avatar / add / remove / delete
+// Membership is checked when a socket enters a room, so losing it has to push the socket out:
+// otherwise a removed member keeps receiving (and posting) until they reload.
+function evict(login, room) {
+  for (const sid of [...(userSockets.get(login) || [])]) {
+    const c = callRooms.get(room);
+    if (c && c.has(sid)) { io.to(sid).emit("call-kicked", { by: "" }); removeFromCall(room, sid); }
+    if (socketRoom.get(sid) !== room) continue;
+    const sock = io.sockets.sockets.get(sid);
+    if (sock && sock._leaveRoom) sock._leaveRoom();
+    io.to(sid).emit("room-closed", { room });
+  }
+}
+// A signed-out session must not live on in an open socket.
+function dropSockets(token) {
+  for (const sock of io.sockets.sockets.values()) if (sock._sess && sock._sess === token) { sock.emit("force-logout", { reason: "revoked" }); sock.disconnect(true); }
+}
 async function notifyGroup(id, event, data) { try { for (const l of await getGroupMembers(id)) notifyUser(l, event, data); } catch {} }
 app.post("/api/groups/:id", async (req, res) => {
   const me = await authUser(req); if (!me) return res.status(401).json({ error: "unauth" });
@@ -995,11 +1053,11 @@ app.post("/api/groups/:id", async (req, res) => {
   if (!(await isGroupOwner(id, me.login))) return res.status(403).json({ error: "not owner" });
   const { name, avatar, banner } = req.body || {};
   if (typeof name === "string" && name.trim()) await renameGroup(id, name.trim().slice(0, 64));
-  if (typeof avatar === "string") await setGroupAvatar(id, avatar.slice(0, 5_000_000));
+  if ((avatar != null && !okImage(avatar)) || (banner != null && !okImage(banner))) return res.status(400).json({ error: "bad_image" });
+  if (typeof avatar === "string") await setGroupAvatar(id, avatar);
   // banner: a data:image URL sets it, "" removes it.
   if (typeof banner === "string") {
-    if (banner && !/^data:image\/[\w.+-]+;base64,/.test(banner)) return res.status(400).json({ error: "bad_banner" });
-    await setGroupBanner(id, banner ? banner.slice(0, 5_000_000) : null);
+    await setGroupBanner(id, banner || null);
   }
   await notifyGroup(id, "group-updated", { id }); res.json({ ok: true });
 });
@@ -1015,7 +1073,7 @@ app.post("/api/groups/:id/members", async (req, res) => {
     // gates who may even ask.
     const requested = req.body.add.map((l) => String(l).toLowerCase());
     const logins = [];
-    for (const l of requested) { if ((await getPrefs(l)).groupAdd) logins.push(l); }
+    for (const l of requested) { if ((await getPrefs(l)).groupAdd && !(await isBlockedBy(me.login, l)) && (await getUser(l))) logins.push(l); }
     const blocked = requested.filter((l) => !logins.includes(l));
     const g = await getGroup(id);
     for (const login of logins) {
@@ -1025,7 +1083,8 @@ app.post("/api/groups/:id/members", async (req, res) => {
         id: reqId, groupId: Number(id), groupName: g ? g.name : "", channel: !!(g && g.channel),
         fromLogin: me.login, fromName: me.name,
       });
-      sendPush(login, { kind: "invite", title: g ? g.name : "Group invite", body: me.name + " invited you to " + ((g && g.channel) ? "a channel" : "a group"), room: "", icon: `${APP_ORIGIN}/api/group-avatar/${id}` });
+      const what = { kind: "invite", title: g ? g.name : "Group invite", body: me.name + " invited you to " + ((g && g.channel) ? "a channel" : "a group") };
+      alertUser(login, { ...what, actor: me.login, room, link: "/go/people/requests" }, { ...what, room: "", icon: `${APP_ORIGIN}/api/group-avatar/${id}` });
     }
     if (blocked.length && !logins.length) { res.json({ ok: false, error: "add_blocked", blocked }); return; }
     req._blockedAdds = blocked;
@@ -1034,6 +1093,7 @@ app.post("/api/groups/:id/members", async (req, res) => {
     const login = String(req.body.remove).toLowerCase();
     const u = await getUser(login);
     await removeGroupMember(id, login);
+    evict(login, room);
     if (u) saveSystemMessage(room, login, u.name, "leave", "");
   }
   const after = await getGroupMembers(id);
@@ -1046,7 +1106,7 @@ app.delete("/api/groups/:id", async (req, res) => {
   if (!(await isGroupOwner(id, me.login))) return res.status(403).json({ error: "not owner" });
   const members = await getGroupMembers(id);
   await deleteGroup(id);
-  for (const l of members) notifyUser(l, "group-deleted", { id });
+  for (const l of members) { evict(l, "@grp:" + id); notifyUser(l, "group-deleted", { id }); }
   res.json({ ok: true });
 });
 
@@ -1273,6 +1333,10 @@ app.post("/api/themes/:id/install", async (req, res) => {
   res.json({ ok: true, theme: { name: th.name, tokens: th.tokens, owner: th.owner } });
 });
 
+function friendAlert(to, me, body, link) {
+  const what = { kind: "friend", title: me.name, body };
+  return alertUser(to, { ...what, actor: me.login, link }, { ...what, room: "", icon: `${APP_ORIGIN}/api/avatar/${me.login}` });
+}
 app.post("/api/friend", async (req, res) => {
   const me = await authUser(req); if (!me) return res.status(401).json({ error: "unauth" });
   const target = String(req.body.target || "").toLowerCase();
@@ -1280,13 +1344,21 @@ app.post("/api/friend", async (req, res) => {
   if (!target || target === me.login) return res.status(400).json({ error: "bad target" });
   if (action === "request") {
     if (!(await getUser(target))) return res.status(404).json({ error: "not found" });
+    if (await isBlockedBy(me.login, target)) return res.status(403).json({ error: "req_blocked" });
+    const relBefore = await getRelationsFull(me.login), repeat = relBefore.sent.includes(target) || relBefore.friends.includes(target);
     // Bots skip the privacy gate and auto-accept (handled in sendFriendRequest).
     if (!(await isBot(target)) && !(await canFriendRequest(me.login, target))) return res.status(403).json({ error: "req_blocked" });
     await sendFriendRequest(me.login, target);
-    if (!(await isBot(target))) sendPush(target, { kind: "friend", title: me.name, body: "wants to be your friend", room: "", icon: `${APP_ORIGIN}/api/avatar/${me.login}` });
+    if (!repeat && !(await isBot(target))) friendAlert(target, me, "wants to be your friend", "/go/people/requests");
   }
-  else if (action === "accept") { await acceptFriend(me.login, target); sendPush(target, { kind: "friend", title: me.name, body: "accepted your friend request", room: "", icon: `${APP_ORIGIN}/api/avatar/${me.login}` }); }
-  else if (action === "decline") await declineFriend(me.login, target);
+  else if (action === "accept") {
+    // Only a request that exists can be accepted — this used to befriend anyone who was named.
+    if (!(await getRelationsFull(me.login)).incoming.includes(target)) return res.status(404).json({ error: "no_request" });
+    await acceptFriend(me.login, target);
+    readNotifications(me.login, { kind: "friend", actor: target }).then(() => notifyUser(me.login, "notif-read", { actor: target })).catch(() => {});
+    friendAlert(target, me, "accepted your friend request", "/go/dm/" + me.login);
+  }
+  else if (action === "decline") { await declineFriend(me.login, target); readNotifications(me.login, { kind: "friend", actor: target }).then(() => notifyUser(me.login, "notif-read", { actor: target })).catch(() => {}); }
   else if (action === "remove") await removeFriend(me.login, target);
   // Take back a request you sent (the row is keyed the other way round from "decline").
   else if (action === "cancel") await cancelFriendRequest(me.login, target);
@@ -1727,7 +1799,8 @@ app.get("/api/push/key", (req, res) => res.json({ key: pushOn ? VAPID_PUBLIC : "
 app.post("/api/push/subscribe", async (req, res) => {
   try {
     const me = await authUser(req); if (!me) return res.status(401).json({ error: "unauth" });
-    if (!req.body || !req.body.endpoint) return res.status(400).json({ error: "bad sub" });
+    // We POST to this address later, so it must be a real public push service, not our own network.
+    if (!req.body || !/^https:\/\//i.test(String(req.body.endpoint || "")) || !(await assertPublicUrl(req.body.endpoint))) return res.status(400).json({ error: "bad sub" });
     await savePushSub(me.login, req.body); res.json({ ok: true });
   } catch (e) { console.error("push sub", e.message); res.status(500).json({ error: "server error" }); }
 });
@@ -2020,9 +2093,12 @@ function callStatePayload(room) {
 // To everyone viewing the chat AND every socket in the call: a participant who has wandered
 // into another chat while the call runs isn't in the chat's socket.io room any more, and used
 // to miss the "they left" update entirely.
+const roomMembers = async (room) => (room.startsWith("@dm:") ? room.slice(4).split("~") : room.startsWith("@grp:") ? await getGroupMembers(room.slice(5)) : []);
 function broadcastCallState(room) {
   const c = callRooms.get(room);
   io.to([room, ...(c ? c.keys() : [])]).emit("call-state", callStatePayload(room));
+  // Everyone else in the chat: just "a call is on here", for the chat list.
+  roomMembers(room).then((ls) => { const n = callStatePayload(room).count; for (const l of ls) notifyUser(l, "call-live", { room, count: n }); }).catch(() => {});
 }
 // How long someone may sit alone in a call that WAS answered before it ends for them.
 // 1-on-1: the other side hung up → at once; their connection dropped → a short grace, so a
@@ -2061,11 +2137,16 @@ function removeFromCall(room, sid, dropped = false) {
         saveSystemMessage(room, meta.initiatorLogin, meta.initiatorName, "call_missed", fmtDuration(dur));
         // Caller left before anyone answered → stop the callees' ringtone/popup.
         for (const login of (meta.recips || [])) cancelRing(login, room);
+        missedCall(room, meta);
       }
       callMeta.delete(room);
     }
   }
   broadcastCallState(room);
+}
+function missedCall(room, meta) {
+  if (meta.declined) return;   // they saw it
+  for (const login of (meta.recips || [])) alertUser(login, { kind: "call", actor: meta.initiatorLogin, room, title: meta.initiatorName, body: "Missed call", link: linkTo(room, login) });
 }
 function fmtDuration(ms) {
   const sec = Math.floor(ms / 1000);
@@ -2087,6 +2168,8 @@ async function saveSystemMessage(room, fromLogin, name, type, text) {
     if (room.startsWith("@dm:")) recips = room.slice(4).split("~");
     else if (room.startsWith("@grp:")) recips = await getGroupMembers(room.slice(5));
   } catch {}
+  // A call can be the first thing in a chat: it has to be in both people's lists, like a message.
+  if (room.startsWith("@dm:")) { try { const [a, b] = await Promise.all(recips.map(getUser)); if (a && b) await touchDm(room, a.login, a.name, b.login, b.name, ts); } catch (e) { console.error("touchDm", e.message); } }
   for (const login of recips) notifyUser(login, "chat-preview", { room, ts, last: { type, text: payload.text } });
 }
 
@@ -2151,7 +2234,53 @@ function normalizeButtons(input) {
 const pendingCb = new Map();
 setInterval(() => { const now = Date.now(); for (const [k, v] of pendingCb) if (now - v.ts > 120000) pendingCb.delete(k); }, 60000);
 
-async function deliverMessage({ room, fromLogin, name, from, type, text, media, mediaName, localId, buttons, replyTo, fwdFrom, fwdName }) {
+// What may be attached: bytes sent with the message, a file already on this server, or a GIPHY gif
+// (the only outside host the picker offers). Any other URL would make every reader's app call it.
+const MEDIA_TYPES = new Set(["image", "gif", "video", "audio", "file", "sticker"]);
+function safeMedia(m) {
+  if (typeof m !== "string" || !m) return null;
+  if (/^data:[^,]{0,200};base64,/i.test(m)) return m;
+  if (/^\/uploads\/[a-f0-9]{64}\.[a-z0-9]{1,5}$/.test(m)) return m;
+  if (/^https:\/\/([a-z0-9-]+\.)*giphy\.com\/[^\s"'<>]{1,500}$/i.test(m)) return m;
+  return null;
+}
+// A message `login` may read → the fields a forwarded copy of it carries. Encrypted originals
+// can't be copied by the server, so there only the attribution is taken.
+async function forwardOf(login, id) {
+  const m = await getMessage(id);
+  if (!m || !(await canAccessRoom(login, m.room)) || (m.type !== "e2e" && m.type !== "text" && !MEDIA_TYPES.has(m.type))) return null;
+  const who = { fwdFrom: m.fwdFrom || m.fromLogin, fwdName: m.fwdName || m.name };
+  return m.type === "e2e" ? who : { ...who, type: m.type, text: m.text || "", media: m.media || null, mediaName: m.mediaName || "", mediaSize: m.mediaSize || null };
+}
+// May `login` write in `room` right now? The one rulebook, for both clients. A first message to
+// someone who only accepts friends turns into a friend request instead (as it always has).
+async function postGate(login, room) {
+  if (!(await canAccessRoom(login, room))) return { ok: false, error: "no_access", emit: ["auth-error", "No access"] };
+  const dmTo = dmPartner(room, login);
+  if (dmTo && !(await isBot(dmTo))) {
+    const no = (error, extra) => ({ ok: false, error, emit: ["dm-blocked", { partner: dmTo, ...extra }] });
+    if (await isBlockedBy(login, dmTo)) return no("blocked_by_recipient", { reason: "blocked_by_recipient" });
+    if (await isBlockedBy(dmTo, login)) return no("blocked_sender", { reason: "blocked_sender" });
+    if (!(await mayReach(login, dmTo))) {
+      if (!(await getUser(dmTo)) || !(await canFriendRequest(login, dmTo))) return no("not_accepting", { status: "blocked" });
+      const repeat = (await getRelationsFull(login)).sent.includes(dmTo);
+      const status = await sendFriendRequest(login, dmTo);
+      const me = await getUser(login);
+      if (!repeat && me) friendAlert(dmTo, me, "wants to be your friend", "/go/people/requests");
+      notifyUser(dmTo, "relations-changed", {}); notifyUser(login, "relations-changed", {});
+      return no("request_sent", { status });
+    }
+  }
+  if (room.startsWith("@grp:")) {
+    const g = await getGroup(room.slice(5));
+    if (!g) return { ok: false, error: "no_access", emit: ["auth-error", "No access"] };
+    if (g.channel && g.owner !== login && !(await isBot(login))) return { ok: false, error: "readonly", emit: ["channel-readonly", { room }] };
+  }
+  return { ok: true };
+}
+const mayReach = async (from, to) => (await areFriends(from, to)) || (await shareGroup(from, to)) || (await dmOpen(to));
+
+async function deliverMessage({ room, fromLogin, name, from, type, text, media, mediaName, localId, buttons, replyTo, fwdFrom, fwdName, mediaSize }) {
   const off = media ? offloadResult(media) : { media: null, size: 0 };
   // Secret DMs: the body is an opaque encrypted envelope. Preserve the "e2e" type
   // (don't let the no-media branch rewrite it to "text") and allow the larger
@@ -2159,10 +2288,10 @@ async function deliverMessage({ room, fromLogin, name, from, type, text, media, 
   const isE2E = type === "e2e";
   const payload = {
     from: from || fromLogin, fromLogin, name, ts: Date.now(),
-    type: isE2E ? "e2e" : (media ? (type || "file") : "text"),
+    type: isE2E ? "e2e" : (media ? (MEDIA_TYPES.has(type) ? type : "file") : "text"),
     // Keep the caption on media too (was previously dropped) — up to 1024 chars, Telegram-style.
     text: isE2E ? String(text || "").slice(0, 64000) : String(text || "").slice(0, media ? 1024 : 4000),
-    media: off.media, mediaSize: off.size || null, mediaName: (mediaName || "").slice(0, 255),
+    media: off.media, mediaSize: off.size || Number(mediaSize) || null, mediaName: (mediaName || "").slice(0, 255),
     buttons: buttons || null,
     replyTo: Number(replyTo) > 0 ? Number(replyTo) : null,
     fwdFrom: fwdFrom ? String(fwdFrom).slice(0, 24) : null,
@@ -2175,11 +2304,12 @@ async function deliverMessage({ room, fromLogin, name, from, type, text, media, 
   if (payload.replyTo) {
     try {
       const rs = await replySnippet(payload.replyTo);
-      if (rs && rs.room === room) { payload.replyName = rs.name; payload.replyType = rs.type; payload.replyText = rs.text; }
+      if (rs && rs.room === room) { payload.replyName = rs.name; payload.replyLogin = rs.fromLogin; payload.replyType = rs.type; payload.replyText = rs.text; }
       else payload.replyTo = null;
     } catch { payload.replyTo = null; }
   }
-  try { payload.id = await saveMessage({ room, ...payload }); } catch (e) { console.error("saveMessage", e.message); }
+  payload.room = room;
+  try { payload.id = await saveMessage({ ...payload }); } catch (e) { console.error("saveMessage", e.message); }
   if (!payload.id) return null;
   io.to(room).emit("message", payload);
   const capPrev = payload.text ? " " + payload.text.slice(0, 110) : "";
@@ -2193,16 +2323,25 @@ async function deliverMessage({ room, fromLogin, name, from, type, text, media, 
   const dmTo = dmPartner(room, fromLogin);
   if (dmTo) recips = [dmTo];
   else if (room.startsWith("@grp:")) { try { recips = await getGroupMembers(room.slice(5)); } catch {} }
-  const mentions = resolveMentions(payload.text, recips, fromLogin, room);
+  if (dmTo) { try { const u = await getUser(dmTo); await touchDm(room, fromLogin, name, dmTo, u ? u.name : dmTo, payload.ts); } catch (e) { console.error("touchDm", e.message); } }
+  const last = { type: payload.type, text: payload.type === "e2e" ? "" : String(payload.text || "").slice(0, 120), mediaName: payload.mediaName || null };
+  // The sender's own other devices: their chat list moves too.
+  notifyUser(fromLogin, "chat-preview", { room, ts: payload.ts, last, mine: true });
+  const mentions = payload.type === "e2e" ? new Set() : resolveMentions(payload.text, recips, fromLogin, room);
+  // Groups: being replied to is worth an alert. In a DM every message already is one.
+  const repliedTo = !dmTo && payload.replyTo ? payload.replyLogin : null;
   for (const login of recips) {
     if (login === fromLogin) continue;
     const mentioned = mentions.has(login);
     // `last` lets the chat list show the new preview without opening the chat (the full
     // "message" event only goes to people viewing the room). Never the ciphertext of an E2E msg.
-    notifyUser(login, "dm-ping", { room, fromLogin, fromName: name, mention: mentioned, ts: payload.ts,
-      last: { type: payload.type, text: payload.type === "e2e" ? "" : String(payload.text || "").slice(0, 120), mediaName: payload.mediaName || null } });
+    const link = linkTo(room, login, { msg: payload.id });
+    notifyUser(login, "dm-ping", { room, fromLogin, fromName: name, mention: mentioned, ts: payload.ts, id: payload.id, link, last });
+    if ((mentioned || login === repliedTo) && !isUserInRoom(login, room)) {
+      alertUser(login, { kind: mentioned ? "mention" : "reply", actor: fromLogin, room, messageId: payload.id, title: name, body: preview, link });
+    }
     // A mention pushes even if the recipient is elsewhere; normal msgs push only when not in the room.
-    if (mentioned || !isUserInRoom(login, room)) sendPush(login, { kind: "msg", mention: mentioned, title: name, body: (mentioned ? "@ " : "") + preview, room, icon: `${APP_ORIGIN}/api/avatar/${fromLogin}` });
+    if (mentioned || !isUserInRoom(login, room)) sendPush(login, { kind: "msg", mention: mentioned, title: name, body: (mentioned ? "@ " : "") + preview, room, link, icon: `${APP_ORIGIN}/api/avatar/${fromLogin}` });
   }
   maybeDeliverToBots(room, payload).catch((e) => console.error("bot fanout", e.message));
   return payload;
@@ -2402,6 +2541,9 @@ async function getRoomWatermarkSnapshot(room) {
 // продвинутым, и последующие идентичные бампы молча no-op'или — рассогласование с диском.
 async function applyWatermarkBump(room, logins, { delivered, seen } = {}) {
   if (!logins || !logins.length) return;
+  const newest = Number(((await lastMessageIds([room]))[0] || {}).id) || 0;   // "seen" can't be ahead of the last message
+  if (delivered != null) delivered = Math.min(Number(delivered), newest);
+  if (seen != null) seen = Math.min(Number(seen), newest);
   const snap = await getRoomWatermarkSnapshot(room);
   const advanced = [];
   const planned = {};
@@ -2484,7 +2626,7 @@ io.on("connection", (socket) => {
     const p = await auth.userByToken(token || socket.handshake._sessTok); if (!p) return;
     userLogin = p.login; userName = p.name;
     if (typeof ack === "function") ack(true);   // client waits for this before rejoining a call
-    socket._token = token; socket._authLogin = userLogin;
+    socket._token = token; socket._authLogin = userLogin; socket._sess = token || socket.handshake._sessTok;
     setUserLastIp(userLogin, sockIp).catch(() => {});
     const cameOnline = !userSockets.has(userLogin);
     addUserSocket(userLogin, socket.id);
@@ -2508,27 +2650,31 @@ io.on("connection", (socket) => {
     currentRoom = null;
   }
 
-  socket.on("join", async ({ room, token } = {}) => {
+  socket._leaveRoom = doLeave;
+  // The beta and v2.js share this connection: who it is and which chat it's looking at.
+  socket._me = () => (userLogin ? { login: userLogin, name: userName, room: currentRoom } : null);
+
+  // `light` = the beta: it loads history over REST and only wants the live events (+ an answer).
+  socket.on("join", async ({ room, token, light } = {}, ack) => {
     const p = await auth.userByToken(token || socket.handshake._sessTok);
     if (!p) { socket.emit("auth-error", "Session expired"); return; }
-    const newRoom = (room || "lobby").trim().slice(0, 64) || "lobby";
-    // контроль доступа к приватным комнатам
-    if (newRoom.startsWith("@dm:")) {
-      if (!newRoom.slice(4).split("~").includes(p.login)) { socket.emit("auth-error", "No access"); return; }
-    } else if (newRoom.startsWith("@grp:")) {
-      const gid = newRoom.slice(5);
-      if (!/^\d+$/.test(gid) || !(await isGroupMember(gid, p.login))) { socket.emit("auth-error", "No access"); return; }
+    // Only real rooms you belong to. Anything else used to be accepted as an open, unlisted room.
+    const newRoom = typeof room === "string" ? room.trim() : "";
+    if (!parseRoom(newRoom) || !(await canAccessRoom(p.login, newRoom))) {
+      if (typeof ack === "function") ack({ error: "no_access" }); else socket.emit("auth-error", "No access");
+      return;
     }
     if (currentRoom && currentRoom !== newRoom) doLeave();
     currentRoom = newRoom; socketRoom.set(socket.id, newRoom);
-    userName = p.name; userLogin = p.login;
+    userName = p.name; userLogin = p.login; socket._sess = token || socket.handshake._sessTok;
     addUserSocket(userLogin, socket.id);
     if (!userStatus.has(userLogin)) { try { userStatus.set(userLogin, await getStatus(userLogin)); } catch {} }
 
     const peers = getPeers(currentRoom);
     socket.join(currentRoom);
     peers.set(socket.id, { name: userName, login: userLogin });
-    try {
+    if (light) { if (typeof ack === "function") ack({ ok: true }); }
+    else try {
       let hist = await recentMessages(currentRoom, HISTORY_LIMIT);
       const ac = (await getDmSettings(userLogin, currentRoom)).autoClearMs;
       if (ac) hist = hist.filter((m) => m.ts >= Date.now() - ac);   // your window, your view
@@ -2579,33 +2725,17 @@ io.on("connection", (socket) => {
     // Анти-спам: дёшево отсекаем флуд/дубли до любой работы с БД и рассылки.
     const spam = spamReason(socket, msg.text, !!msg.media);
     if (spam) { socket.emit("rate-limited", { reason: spam, localId: msg.localId || null }); return; }
-    const dmTo = dmPartner(currentRoom, userLogin);
-    if (dmTo && !(await isBot(dmTo))) { // гейтинг ЛС (боты авто-принимают ЛС — гейт пропускаем)
-      if (await isBlockedBy(userLogin, dmTo)) { socket.emit("dm-blocked", { partner: dmTo, reason: "blocked_by_recipient" }); return; }
-      if (await isBlockedBy(dmTo, userLogin)) { socket.emit("dm-blocked", { partner: dmTo, reason: "blocked_sender" }); return; }
-      // Recipient opted to accept DMs from anyone → let it straight through.
-      const allowed = (await areFriends(userLogin, dmTo)) || (await shareGroup(userLogin, dmTo)) || (await dmOpen(dmTo));
-      if (!allowed) {
-        // Respect the recipient's friend-request preference before auto-creating one.
-        if (!(await canFriendRequest(userLogin, dmTo))) { socket.emit("dm-blocked", { partner: dmTo, status: "blocked" }); return; }
-        const status = await sendFriendRequest(userLogin, dmTo);
-        socket.emit("dm-blocked", { partner: dmTo, status });
-        notifyUser(dmTo, "relations-changed", {}); notifyUser(userLogin, "relations-changed", {});
-        return;
-      }
-    }
-    // Channel (broadcast) group: only the owner + bots may post; everyone else is read-only.
-    if (currentRoom.startsWith("@grp:")) {
-      const g = await getGroup(currentRoom.slice(5));
-      if (g && g.channel && g.owner !== userLogin && !(await isBot(userLogin))) { socket.emit("channel-readonly", { room: currentRoom }); return; }
-    }
+    const room = currentRoom;   // awaits below: the person may open another chat meanwhile
+    const gate = await postGate(userLogin, room);
+    if (!gate.ok) { socket.emit(...gate.emit); return; }
     // Defense-in-depth: если клиент всё-таки послал media > 75 MB (по base64-строке; raw bytes ≈
     // ¾ от длины), аккуратно отказываем: текст сохраняем, файл просто не сохраняем, и кинем
     // отправителю локализованный toast через emit. Остальные участники ничего не увидят — без
     // шума в ленте "что это было". Заодно это страхует от случайного бампa `maxHttpBufferSize`
     // в одной из сред.
-    let media = msg.media || null;
-    let mediaName = (msg.mediaName || "").slice(0, 255);
+    let media = safeMedia(msg.media);
+    let mediaName = String(msg.mediaName || "").slice(0, 255);
+    if (msg.media && !media) { socket.emit("file-rejected", { reason: "save_failed" }); return; }
     if (media) {
       // base64 упаковывает 3 байта → 4 символа. Точный raw ≈ length * 3 / 4. Используем тот же
       // лимит что и у клиента (75 MB), чтобы отправитель не получил false negative из-за недос-
@@ -2619,17 +2749,19 @@ io.on("connection", (socket) => {
         media = null; mediaName = "";
       }
     }
+    // A forward names the original by id; who wrote it and what it said come from the database.
+    const fwd = msg.fwdId ? await forwardOf(userLogin, msg.fwdId) : null;
     const payload = await deliverMessage({
-      room: currentRoom, fromLogin: userLogin, name: userName, from: socket.id,
-      type: msg.type, text: msg.text, media, mediaName, localId: msg.localId,
-      replyTo: msg.replyTo, fwdFrom: msg.fwdFrom, fwdName: msg.fwdName,
+      room, fromLogin: userLogin, name: userName, from: socket.id,
+      type: MEDIA_TYPES.has(msg.type) || msg.type === "e2e" ? msg.type : null, text: msg.text, media, mediaName, localId: msg.localId,
+      replyTo: msg.replyTo, ...(fwd || {}),
     });
     // Сообщаем только после успешного сохранения: если БД не приняла медиа (max_allowed_packet),
     // не шлём ни broadcast, ни ACK, и отправляем отправителю ошибку.
     if (!payload) { socket.emit("file-rejected", { reason: "save_failed" }); return; }
     // Возвращаем автору ACK с id, чтобы клиент снял статус «отправляется».
-    socket.emit("msg-ack", { localId: payload.localId, id: payload.id, room: currentRoom, ts: payload.ts });
-    deliverToOnline(currentRoom, userLogin, payload.id);
+    socket.emit("msg-ack", { localId: payload.localId, id: payload.id, room, ts: payload.ts });
+    deliverToOnline(room, userLogin, payload.id);
   });
 
   // ---------- Activities (watch together / games) ----------
@@ -2695,7 +2827,7 @@ io.on("connection", (socket) => {
   socket.on("typing", (st) => {
     if (!currentRoom) return;
     const kind = st === true ? "text" : ["text", "voice", "file"].includes(st) ? st : "";
-    socket.to(currentRoom).emit("typing", { id: socket.id, name: userName, isTyping: !!kind, kind: kind || undefined });
+    socket.to(currentRoom).emit("typing", { id: socket.id, room: currentRoom, login: userLogin, name: userName, isTyping: !!kind, kind: kind || undefined });
   });
   // Курсоры доставки / просмотра
   // — delivery: получатель подтверждает, что сообщения долетели до его устройства.
@@ -2713,11 +2845,14 @@ io.on("connection", (socket) => {
     if (id <= 0) return;
     // «Просмотр» подразумевает доставку: доставка не может быть меньше просмотра.
     applyWatermarkBump(currentRoom, [userLogin], { seen: id, delivered: id }).catch((e) => console.error("seen bump", e.message));
+    // Read here = read everywhere: alerts about this chat are done, other devices drop the badge.
+    const room = currentRoom, me = userLogin;
+    readNotifications(me, { room, upTo: id }).then((n) => { notifyUser(me, "read", { room, id }); if (n) notifyUser(me, "notif-read", { room }); }).catch(() => {});
   });
 
   socket.on("msg-delete", async ({ id }) => {
     if (!currentRoom || !userLogin) return;
-    try { if (await deleteMessage(id, userLogin)) io.to(currentRoom).emit("msg-deleted", { id }); } catch (e) { console.error("del", e.message); }
+    try { const r = await deleteMessage(id, userLogin); if (r) io.to(r).emit("msg-deleted", { id, room: r }); } catch (e) { console.error("del", e.message); }
   });
   // A user tapped an inline callback button — hand it to the bot(s) in this chat as a
   // callback_query (webhook or getUpdates). The bot answers via answerCallbackQuery, which
@@ -2751,7 +2886,7 @@ io.on("connection", (socket) => {
   socket.on("msg-edit", async ({ id, text }) => {
     if (!currentRoom || !userLogin) return;
     const t = String(text || "").trim().slice(0, 4000); if (!t) return;
-    try { if (await editMessage(id, userLogin, t)) io.to(currentRoom).emit("msg-edited", { id, text: t }); } catch (e) { console.error("edit", e.message); }
+    try { const r = await editMessage(id, userLogin, t); if (r) io.to(r).emit("msg-edited", { id, text: t, room: r }); } catch (e) { console.error("edit", e.message); }
   });
   socket.on("msg-react", async ({ id, emoji }) => {
     if (!currentRoom || !userLogin) return;
@@ -2769,11 +2904,7 @@ io.on("connection", (socket) => {
     callRoom = null;
     removeFromCall(room, socket.id, dropped);
   }
-  async function mayUseRoom(room) {
-    if (room.startsWith("@dm:")) return room.slice(4).split("~").includes(userLogin);
-    if (room.startsWith("@grp:")) { const gid = room.slice(5); return /^\d+$/.test(gid) && !!(await isGroupMember(gid, userLogin)); }
-    return false;
-  }
+  const mayUseRoom = (room) => canAccessRoom(userLogin, room);
   // `room` + `rejoin`: the client's socket reconnected mid-call (the disconnect took it out of
   // the call) and it's coming back in — possibly while viewing a different chat. A rejoin never
   // starts or rings a call: if the call ended meanwhile, the client is told so instead.
@@ -2782,6 +2913,14 @@ io.on("connection", (socket) => {
     const target = typeof wanted === "string" && wanted ? wanted : currentRoom;
     if (!target || (target !== currentRoom && !(await mayUseRoom(target)))) return;
     if (rejoin && !callMeta.has(target)) { socket.emit("call-auto-end", { room: target, reason: "ended" }); return; }
+    // Ringing someone needs the same permission as writing to them. Joining a call that is
+    // already running in your DM is fine (they called you).
+    const callee = dmPartner(target, userLogin);
+    if (callee && !callMeta.has(target)) {
+      const barred = (await isBlockedBy(userLogin, callee)) || (await isBlockedBy(callee, userLogin)) || (await isBot(callee)) || !(await mayReach(userLogin, callee));
+      if (barred) { socket.emit("call-refused", { room: target, reason: "blocked" }); socket.emit("call-auto-end", { room: target, reason: "ended" }); return; }
+    }
+    if (callRoom && callRoom !== target) callLeave();   // one call per connection: no ghost left behind
     { const currentRoom = target; // the call's room from here on (shadows the viewed chat)
     callRoom = currentRoom;
     // Channels are broadcast rooms — no calls in them. The UI hides the button; this is the
@@ -2855,8 +2994,9 @@ io.on("connection", (socket) => {
         const c2 = callRooms.get(room);
         const meta2 = callMeta.get(room);
         if (c2 && c2.size < 2 && meta2 && !meta2.answered) {
-          io.to(room).emit("call-auto-end", { reason: "no_answer" });
+          io.to([room, ...c2.keys()]).emit("call-auto-end", { room, reason: "no_answer" });
           for (const login of (meta2.recips || [])) cancelRing(login, room);
+          missedCall(room, meta2);
           saveSystemMessage(room, meta2.initiatorLogin, meta2.initiatorName, "call_missed", fmtDuration(60000));
           c2.clear();
           callRooms.delete(room);
@@ -2877,8 +3017,9 @@ io.on("connection", (socket) => {
     const ringed = recips.filter((l) => l !== userLogin);
     const meta = callMeta.get(room); if (meta) meta.recips = ringed; // to dismiss on cancel
     for (const login of ringed) {
-      notifyUser(login, "call-ring", payload);
-      sendPush(login, { kind: "call", title: "📞 " + userName, body: payload.title, room, icon: `${APP_ORIGIN}/api/avatar/${userLogin}` });
+      const link = linkTo(room, login, { call: true });
+      notifyUser(login, "call-ring", { ...payload, fromLogin: userLogin, link });
+      sendPush(login, { kind: "call", title: "📞 " + userName, body: payload.title, room, link, icon: `${APP_ORIGIN}/api/avatar/${userLogin}` });
     }
     }
   });
@@ -3061,7 +3202,13 @@ app.post("/api/fav-message", async (req, res) => {
     if (!id || !room) return res.status(400).json({ error: "bad_args" });
     if (!(await canAccessRoom(me.login, room))) return res.status(403).json({ error: "forbidden" });
     if (req.body.on === false) await unfavMessage(me.login, id);
-    else await favMessage(me.login, id, room);
+    else {
+      // The message must really be in that chat: the favourites list shows its text, so taking the
+      // client's word for the room let anyone read any message by id.
+      const m = await getMessageMeta(id);
+      if (!m || m.room !== room) return res.status(404).json({ error: "not_found" });
+      await favMessage(me.login, id, room);
+    }
     res.json({ ok: true });
   } catch (e) { console.error("fav msg", e.message); res.status(500).json({ error: "server error" }); }
 });
@@ -3214,6 +3361,8 @@ app.post("/api/group-invites/:id/:action", async (req, res) => {
     const r = await getGroupAddRequest(Number(req.params.id) || 0, me.login);
     if (!r) return res.status(404).json({ error: "not_found" });
     const action = req.params.action;
+    // Answered → its alert is done, on every device.
+    if (["accept", "decline"].includes(action)) readNotifications(me.login, { kind: "invite", room: "@grp:" + r.groupId }).then(() => notifyUser(me.login, "notif-read", { room: "@grp:" + r.groupId })).catch(() => {});
     if (action === "accept") {
       await addGroupMembers(r.groupId, [me.login]);
       await deleteGroupAddRequest(r.id);
@@ -3232,7 +3381,7 @@ app.post("/api/group-invites/:id/:action", async (req, res) => {
 // ---------- Room access (shared by search / jump / pin / schedule) ----------
 // A DM room encodes both participants; a group room has to be checked against membership.
 async function canAccessRoom(login, room) {
-  if (!login || typeof room !== "string") return false;
+  if (!login || !parseRoom(room)) return false;
   if (room.startsWith("@dm:")) return room.slice(4).split("~").includes(login);
   if (room.startsWith("@grp:")) { try { return await isGroupMember(room.slice(5), login); } catch { return false; } }
   return false;
@@ -3292,7 +3441,7 @@ app.post("/api/sessions/revoke", async (req, res) => {
     const cur = sessionToken(req);
     if (req.body.others) {
       const rows = await listSessions(me.login);
-      for (const s of rows) if (s.token !== cur) await auth.logout(s.token); // clears the Redis copy too
+      for (const s of rows) if (s.token !== cur) { await auth.logout(s.token); dropSockets(s.token); } // clears the Redis copy too
       return res.json({ ok: true, revoked: await deleteOtherSessions(me.login, cur) });
     }
     const id = String(req.body.id || "");
@@ -3300,7 +3449,7 @@ app.post("/api/sessions/revoke", async (req, res) => {
     const target = rows.find((s) => s.token.slice(0, 12) === id);
     if (!target) return res.status(404).json({ error: "not_found" });
     if (target.token === cur) return res.status(400).json({ error: "current_session" });
-    await auth.logout(target.token);
+    await auth.logout(target.token); dropSockets(target.token);
     await deleteSessionOf(me.login, target.token);
     res.json({ ok: true });
   } catch (e) { console.error("revoke", e.message); res.status(500).json({ error: "server error" }); }
@@ -3321,6 +3470,7 @@ app.post("/api/session/expiry", async (req, res) => {
     const at = Number(req.body.at) || 0;
     if (at && at < Date.now()) return res.status(400).json({ error: "past" });
     await setSessionExpiry(sessionToken(req), at || null);
+    await cacheDel("sess:" + sessionToken(req));   // the cached copy didn't know about the deadline
     res.json({ ok: true, at });
   } catch { res.status(500).json({ error: "server error" }); }
 });
@@ -3469,6 +3619,13 @@ setInterval(async () => {
   } catch (e) { console.error("schedule sweep", e.message); }
 }, 30000);
 
+mountV2(app, io, {
+  authUser, sessionToken, notifyUser, isUserInRoom, effectiveStatus, canAccessRoom, postGate, mayReach, forwardOf, deliverMessage, deliverToOnline,
+  applyWatermarkBump, getRoomWatermarkSnapshot, callStatePayload, prefsFor, spamReason, canFriendRequest, safeMedia, saveSystemMessage,
+  savePushPrefs: async (login, p) => { await setPushPrefs(login, p); pushPrefs.set(login, p); }, parseCookies, appendCookie, isAdmin: auth.isAdmin,
+  UPLOAD_DIR, UPLOAD_TYPES, MIME_EXT, MAX_FILE_BYTES, vapidPublic: pushOn ? VAPID_PUBLIC : "",
+});
+
 // Content-Security-Policy for the messenger SPA. The whole point is script-src
 // without 'unsafe-inline': if any XSS ever slips past formatMessage(), it still
 // can't run injected inline script or an on*= handler, and connect-src 'self'
@@ -3501,11 +3658,20 @@ const APP_CSP = [
   "manifest-src 'self'",
 ].join("; ");
 
+// The beta needs less: no third-party scripts at all.
+const BETA_CSP = APP_CSP.replace(/script-src [^;]+/, "script-src 'self' 'wasm-unsafe-eval'").replace(/connect-src [^;]+/, "connect-src 'self' blob: data:").replace(/frame-src [^;]+/, "frame-src 'none'");
+
 // The messenger SPA owns exactly these paths: /login, /app (+ /signup, /register), and the
 // language-prefixed chat URLs /en/…, /ru/… (/en/@login, /ru/group/12). Everything else that
 // isn't a page or a file above is a real 404 — it used to silently load the app instead.
 const SPA_PATH = /^\/(?:(?:login|app|signup|register)(?:\/.*)?|(?:en|ru)(?:\/.*)?)$/;
 app.get(SPA_PATH, (req, res) => {
+  // "Open the beta by default" is on for this browser → old bookmarks and pushes land there too.
+  if (/^\/app\/?$/.test(req.path) && parseCookies(req).dlg_ui === "beta" && !/DialogApp|Electron/i.test(req.headers["user-agent"] || "")) {
+    const r = parseRoom(String(req.query.room || ""));
+    if (!r) return res.redirect(302, "/beta");
+    return authUser(req).then((me) => res.redirect(302, me ? linkTo(String(req.query.room), me.login, { call: !!req.query.autojoin }) : "/beta")).catch(() => res.redirect(302, "/beta"));
+  }
   res.setHeader("Content-Security-Policy", APP_CSP);
   res.sendFile(join(__dirname, "public", "index.html"));
 });

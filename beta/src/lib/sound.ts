@@ -1,0 +1,84 @@
+// Same sounds, same slots, same volumes as the classic app: files in /src/sounds named after the
+// slot, with built-in tones for slots that have none.
+import { currentCallActive } from "../call/state";
+
+const DIR = "/src/sounds/";
+const DEF = { sound: true, volMsg: 0.25, volMention: 0.35, volRing: 0.5, volRingback: 0.25, volCall: 0.4, sndOpenChat: true, sndQuietInCall: false };
+export type SoundPrefs = typeof DEF;
+export type VolKey = "volMsg" | "volMention" | "volRing" | "volRingback" | "volCall";
+export function soundPrefs(): SoundPrefs { try { return { ...DEF, ...JSON.parse(localStorage.getItem("dialog_notif") || "{}") }; } catch { return { ...DEF }; } }
+export function setSoundPrefs(p: Partial<SoundPrefs>) { let all = {}; try { all = JSON.parse(localStorage.getItem("dialog_notif") || "{}"); } catch { /* fresh */ } localStorage.setItem("dialog_notif", JSON.stringify({ ...all, ...p })); }
+
+let ctx: AudioContext | null = null;
+export function audioCtx() {
+  if (!ctx) { try { ctx = new AudioContext(); } catch { return null; } }
+  if (ctx.state === "suspended") void ctx.resume();
+  return ctx;
+}
+const urls = new Map<string, string>(), bufs = new Map<string, AudioBuffer>();
+const LOOPED = new Set(["ringtone", "ringback"]);
+const manifest = fetch(DIR + "manifest.json").then((r) => r.json()).then(({ files }) => { for (const f of files || []) { const s = f.replace(/\.[^.]+$/, "").toLowerCase(); if (!urls.has(s)) urls.set(s, DIR + f); } }).catch(() => {});
+let loading: Promise<unknown> | null = null;
+export function preload() {
+  return (loading ||= manifest.then(() => { const c = audioCtx(); if (!c) return; return Promise.all([...urls].filter(([s]) => !LOOPED.has(s)).map(async ([s, u]) => { try { bufs.set(s, await c.decodeAudioData(await (await fetch(u)).arrayBuffer())); } catch { /* keep the tone */ } })); }));
+}
+addEventListener("pointerdown", () => { audioCtx(); void preload(); }, { once: true });
+addEventListener("keydown", () => { audioCtx(); void preload(); }, { once: true });
+
+function beep(freq: number, dur: number, vol = 0.05) {
+  const c = audioCtx(); if (!c) return;
+  const o = c.createOscillator(), g = c.createGain();
+  o.frequency.value = freq; g.gain.value = vol; o.connect(g).connect(c.destination); o.start();
+  g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + dur); o.stop(c.currentTime + dur);
+}
+const seq = (...n: [number, number][]) => { let at = 0; for (const [f, d] of n) { setTimeout(() => beep(f, d), at); at += d * 900; } };
+const last = new Map<string, number>();
+function play(slot: string, tone: (() => void) | null, vol: number) {
+  const now = performance.now(); if (now - (last.get(slot) || -1e9) < 120) return; last.set(slot, now);
+  const b = bufs.get(slot), c = b && audioCtx();
+  if (!b || !c) return tone?.();
+  const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; g.gain.value = vol; s.connect(g).connect(c.destination); s.start();
+}
+const call = (slot: string, tone: (() => void) | null) => () => { const p = soundPrefs(); if (p.sound) play(slot, tone, p.volCall); };
+const one = (slot: string, k: VolKey, tone: () => void) => () => { const p = soundPrefs(); if (p.sound) play(slot, tone, p[k]); };
+export const sfx = {
+  msg: one("message", "volMsg", () => beep(660, 0.12)), mention: one("mention", "volMention", () => beep(880, 0.18)),
+  start: call("call_start", () => seq([440, 0.1], [660, 0.1], [880, 0.13])), end: call("call_end", () => seq([523, 0.12], [330, 0.18])),
+  join: call("user_join", () => seq([523, 0.09], [784, 0.12])), leave: call("user_leave", () => seq([784, 0.09], [415, 0.13])),
+  micOff: call("mic_off", () => beep(300, 0.07)), micOn: call("mic_on", () => beep(560, 0.07)),
+  deafen: call("deafen_on", () => seq([440, 0.07], [262, 0.1])), undeafen: call("deafen_off", () => seq([262, 0.07], [440, 0.1])),
+  camOn: call("camera_on", null), camOff: call("camera_off", null),
+  screenOn: call("screen_start", () => seq([587, 0.07], [880, 0.1])), screenOff: call("screen_stop", () => seq([880, 0.07], [587, 0.1])),
+};
+// The rules for a message sound: the open-chat switch, "quiet during a call"; a mention always pings.
+export function messageSound(o: { mention: boolean; openChat: boolean }) {
+  const p = soundPrefs();
+  if (o.mention) return sfx.mention();
+  if ((o.openChat && !p.sndOpenChat) || (p.sndQuietInCall && currentCallActive())) return;
+  sfx.msg();
+}
+
+// Looped ones: ringing and the outgoing tone.
+const loops = new Map<string, { el?: HTMLAudioElement; timer?: number; stop: () => void }>();
+export function startLoop(slot: "ringtone" | "ringback", sink = "") {
+  if (loops.has(slot)) return;
+  const p = soundPrefs(), vol = slot === "ringtone" ? p.volRing : p.volRingback;
+  if (!p.sound && slot === "ringtone") return;
+  const h: { el?: HTMLAudioElement; timer?: number; stop: () => void } = { stop: () => { h.el?.pause(); clearInterval(h.timer); loops.delete(slot); } };
+  loops.set(slot, h);
+  void manifest.then(() => {
+    if (loops.get(slot) !== h) return;
+    const tone = () => (slot === "ringtone" ? seq([523, 0.2], [659, 0.2], [784, 0.35]) : (beep(440, 0.9, 0.03), beep(480, 0.9, 0.03)));
+    const url = urls.get(slot) || (slot === "ringtone" ? "/ringtone.mp3" : "");
+    if (!url) { tone(); h.timer = window.setInterval(tone, 3000); return; }
+    const a = (h.el = new Audio(url)); a.loop = true; a.volume = vol;
+    if (sink && "setSinkId" in a) void (a as any).setSinkId(sink).catch(() => {});
+    a.play().catch(() => { if (loops.get(slot) === h) { tone(); h.timer = window.setInterval(tone, 3000); } });
+  });
+}
+export const stopLoop = (slot: "ringtone" | "ringback") => loops.get(slot)?.stop();
+export async function preview(k: VolKey) {
+  const slot = { volMsg: "message", volMention: "mention", volRing: "ringtone", volRingback: "ringback", volCall: "call_start" }[k];
+  if (slot === "ringtone" || slot === "ringback") { stopLoop(slot); startLoop(slot); setTimeout(() => stopLoop(slot), 3000); return; }
+  await preload(); last.delete(slot); play(slot, () => beep(660, 0.12), soundPrefs()[k]);
+}

@@ -1,0 +1,321 @@
+// Peer-to-peer calls (mesh). Speaks exactly the classic app's protocol, so people on either client
+// can be in the same call: rtc-signal carries {description}, {candidate}, {mic}, {screen}, {screenOff}.
+import { api } from "../lib/api";
+import { emit, on, onReady, socket, toast, useStore } from "../lib/store";
+import { t } from "../lib/i18n";
+import { audioCtx, sfx, startLoop, stopLoop } from "../lib/sound";
+import { IDLE, useCall, type Peer, type Ring } from "./state";
+
+const get = useCall.getState, set = useCall.setState;
+const me = () => useStore.getState().me!.login;
+type P = {
+  login: string; name: string; pc: RTCPeerConnection; polite: boolean; making: boolean; ignore: boolean; queue: RTCIceCandidateInit[]; fails: number; restartT: number; stuckT: number; told: boolean;
+  tracks: Map<string, { video?: MediaStreamTrack; audio?: MediaStreamTrack }>; screenId: string | null; camTrack: MediaStreamTrack | null; screenSenders: RTCRtpSender[];
+  voice: HTMLAudioElement; screenAudio: HTMLAudioElement; chain: Promise<void>;
+};
+const peers = new Map<string, P>();
+let local: MediaStream | null = null, camTrack: MediaStreamTrack | null = null, screen: MediaStream | null = null, joinedAt = 0, ringT = 0;
+let ice: RTCIceServer[] | null = null, iceAt = 0, iceWait: Promise<unknown> | null = null;
+
+// ---------- devices ----------
+export type Devices = { mic: string; spk: string; cam: string };
+export const devices = (): Devices => { try { return { mic: "", spk: "", cam: "", ...JSON.parse(localStorage.getItem("dialog_beta_devices") || "{}") }; } catch { return { mic: "", spk: "", cam: "" }; } };
+export async function setDevice(k: keyof Devices, id: string) {
+  localStorage.setItem("dialog_beta_devices", JSON.stringify({ ...devices(), [k]: id }));
+  if (get().phase !== "active") return;
+  if (k === "spk") for (const p of peers.values()) { sink(p.voice); sink(p.screenAudio); }
+  if (k === "mic") { try { await swapMic(await getMic()); } catch { toast({ kind: "error", title: t("mic_denied") }); } }
+  if (k === "cam" && camTrack) await swapCam(id);
+}
+const sink = (a: HTMLAudioElement) => { const id = devices().spk; if ("setSinkId" in a) void (a as any).setSinkId(id).catch(() => {}); };
+const getMic = () => navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: true, ...(devices().mic ? { deviceId: { ideal: devices().mic } } : {}) } });
+
+// ---------- levels: who's talking ----------
+// Read by the avatars on animation frames; never goes through React.
+const meters = new Map<string, { an: AnalyserNode; src: MediaStreamAudioSourceNode; buf: Uint8Array<ArrayBuffer> }>();
+function meter(login: string, track: MediaStreamTrack | null) {
+  const old = meters.get(login); if (old) { old.src.disconnect(); meters.delete(login); }
+  const c = track && audioCtx(); if (!c || !track) return;
+  const src = c.createMediaStreamSource(new MediaStream([track])), an = c.createAnalyser(); an.fftSize = 256; an.smoothingTimeConstant = 0.6; src.connect(an);
+  meters.set(login, { an, src, buf: new Uint8Array(new ArrayBuffer(an.frequencyBinCount)) });
+}
+export function level(login: string) {
+  const m = meters.get(login); if (!m) return 0;
+  m.an.getByteFrequencyData(m.buf); let s = 0; for (let i = 2; i < 40; i++) s += m.buf[i];
+  return Math.min(1, s / 38 / 130);
+}
+
+// Settings → test microphone: the level shows under the name "~test". Returns how to stop it.
+export async function testMic(): Promise<(() => void) | null> {
+  try { const st = await getMic(); meter("~test", st.getAudioTracks()[0]); return () => { meter("~test", null); st.getTracks().forEach((x) => x.stop()); }; } catch { toast({ kind: "error", title: t("mic_denied") }); return null; }
+}
+
+// ---------- volume per person (shared with the classic app on this device) ----------
+export function volumeOf(login: string): number { try { const v = JSON.parse(localStorage.getItem("dialog_call_vol") || "{}")[login]; return v ? (v.muted ? 0 : Math.min(1, v.vol ?? 1)) : 1; } catch { return 1; } }
+export function setVolume(login: string, vol: number) {
+  let all: any = {}; try { all = JSON.parse(localStorage.getItem("dialog_call_vol") || "{}"); } catch { /* fresh */ }
+  all[login] = { vol, muted: vol === 0 }; localStorage.setItem("dialog_call_vol", JSON.stringify(all));
+  const p = peers.get(login); if (p) p.voice.volume = vol;
+}
+
+// ---------- state for the screen ----------
+const showPeers = () => set((s) => ({ rev: s.rev + 1, peers: [...peers.values()].map((p): Peer => ({ login: p.login, name: p.name, mic: s.peers.find((x) => x.login === p.login)?.mic ?? true, conn: p.told ? "failed" : p.pc.connectionState === "connected" ? "connected" : "connecting", cam: !!p.camTrack && !p.camTrack.muted && p.camTrack.readyState === "live", screen: !!screenOf(p) })) }));
+const screenOf = (p: P) => (p.screenId ? p.tracks.get(p.screenId)?.video || null : null);
+export const camOf = (login: string): MediaStreamTrack | null => (login === me() ? camTrack : peers.get(login)?.camTrack || null);
+export const screenTrackOf = (login: string): MediaStreamTrack | null => (login === me() ? screen?.getVideoTracks()[0] || null : peers.has(login) ? screenOf(peers.get(login)!) : null);
+
+// ---------- one connection per person ----------
+async function getIce(fresh = false) {
+  if (!fresh && ice && Date.now() - iceAt < 600e3) return ice;
+  try { const r = await api<{ iceServers: RTCIceServer[] }>("/api/ice"); if (r.iceServers?.length) { ice = r.iceServers; iceAt = Date.now(); } } catch { /* keep what we have */ }
+  return ice || [{ urls: "stun:stun.l.google.com:19302" }];
+}
+const cfg = (s: RTCIceServer[]): RTCConfiguration => ({ iceServers: s, iceCandidatePoolSize: 4, bundlePolicy: "max-bundle", rtcpMuxPolicy: "require" });
+const signal = (to: string, data: unknown) => emit("rtc-signal", { to, data });
+const tellAll = (data: unknown) => { for (const l of peers.keys()) signal(l, data); };
+const el = () => { const a = document.createElement("audio"); a.autoplay = true; a.hidden = true; document.body.appendChild(a); return a; };
+
+function ensure(login: string, name?: string): P | null {
+  if (get().phase !== "active" || login === me()) return null;
+  const had = peers.get(login); if (had) { if (name) had.name = name; return had; }
+  const pc = new RTCPeerConnection(cfg(ice || [{ urls: "stun:stun.l.google.com:19302" }]));
+  const p: P = { login, name: name || login, pc, polite: me() > login, making: false, ignore: false, queue: [], fails: 0, restartT: 0, stuckT: 0, told: false, tracks: new Map(), screenId: null, camTrack: null, screenSenders: [], voice: el(), screenAudio: el(), chain: Promise.resolve() };
+  peers.set(login, p);
+  p.voice.volume = volumeOf(login); p.voice.muted = p.screenAudio.muted = get().deaf; sink(p.voice); sink(p.screenAudio);
+  clearTimeout(ringT); stopLoop("ringback"); if (!get().answeredAt) set({ answeredAt: Date.now(), declinedBy: "" });
+  if (Date.now() - joinedAt > 1500) sfx.join();
+  for (const tr of local?.getTracks() || []) pc.addTrack(tr.kind === "audio" ? outMic() || tr : tr, local!);
+  if (screen) { attachScreen(p); signal(login, { screen: screen.id }); }
+  if (!get().mic) signal(login, { mic: false });
+  pc.onicecandidate = ({ candidate }) => { if (candidate) signal(login, { candidate }); };
+  pc.onnegotiationneeded = async () => { try { p.making = true; await pc.setLocalDescription(); signal(login, { description: pc.localDescription }); } catch { /* closed meanwhile */ } finally { p.making = false; } };
+  const watch = () => {
+    const s = pc.iceConnectionState, c = pc.connectionState;
+    if (s === "failed" || c === "failed") { p.fails++; void restart(p); if (p.fails >= 3) giveUp(p); }
+    else if (s === "disconnected" && !p.restartT) p.restartT = window.setTimeout(() => { p.restartT = 0; void restart(p); }, 3000);
+    else if (c === "connected") { clearTimeout(p.restartT); clearTimeout(p.stuckT); p.restartT = 0; p.fails = 0; p.told = false; }
+    showPeers();
+  };
+  pc.oniceconnectionstatechange = watch; pc.onconnectionstatechange = watch;
+  pc.ontrack = (e) => gotTrack(p, e);
+  p.stuckT = window.setTimeout(() => { if (pc.connectionState !== "connected" && pc.connectionState !== "closed") giveUp(p); }, 25000);
+  showPeers(); return p;
+}
+function giveUp(p: P) { if (p.told || !peers.has(p.login)) return; p.told = true; toast({ kind: "error", title: t("call_unreachable", { name: p.name }) }); showPeers(); }
+async function restart(p: P) {
+  clearTimeout(p.restartT); p.restartT = 0; const s = p.pc.iceConnectionState;
+  if (get().phase !== "active" || s === "connected" || s === "completed" || s === "closed") return;
+  const servers = await getIce(true);
+  try { p.pc.setConfiguration(cfg(servers)); p.pc.restartIce(); } catch { /* closed */ }
+}
+function gotTrack(p: P, e: RTCTrackEvent) {
+  const st = e.streams[0]; if (!st) return;
+  const x = p.tracks.get(st.id) || {}; p.tracks.set(st.id, x);
+  x[e.track.kind as "video" | "audio"] = e.track;
+  e.track.onended = e.track.onmute = e.track.onunmute = showPeers;
+  st.onremovetrack = (ev) => { if (x.video === ev.track) { delete x.video; if (p.camTrack === ev.track) p.camTrack = null; } showPeers(); };
+  sort(p);
+}
+// Which stream is a screen is told by a separate signal that can land before or after the track.
+function sort(p: P) {
+  p.camTrack = null;
+  for (const [id, x] of p.tracks) {
+    const scr = id === p.screenId, out = scr ? p.screenAudio : p.voice;
+    if (x.video && !scr && x.video.readyState === "live") p.camTrack = x.video;
+    if (x.audio) { const cur = (out.srcObject as MediaStream | null)?.getAudioTracks()[0]; if (cur !== x.audio) { out.srcObject = new MediaStream([x.audio]); void out.play().catch(() => {}); if (!scr) meter(p.login, x.audio); } }
+  }
+  if (!p.screenId) p.screenAudio.srcObject = null;
+  showPeers();
+}
+const print = (sdp: string) => /a=fingerprint:(\S+ \S+)/.exec(sdp)?.[1];
+async function onSignal({ from, fromName, data }: any) {
+  if (get().phase !== "active" || !from || !data) return;
+  if (iceWait) await iceWait;                                  // first connections are built with the relay available
+  // They reconnected and built a new connection: its DTLS fingerprint differs, ours can't be reused.
+  const had = peers.get(from);
+  if (had && data.description?.type === "offer" && had.pc.remoteDescription && print(data.description.sdp) !== print(had.pc.remoteDescription.sdp)) drop(from, true);
+  const p = ensure(from, fromName); if (!p) return;
+  if (data.mic !== undefined) return set((s) => ({ peers: s.peers.map((x) => (x.login === from ? { ...x, mic: !!data.mic } : x)) }));
+  if (data.screen) { p.screenId = String(data.screen); return sort(p); }
+  if (data.screenOff) { if (p.screenId) p.tracks.delete(p.screenId); p.screenId = null; return sort(p); }
+  p.chain = p.chain.then(() => negotiate(p, data)).catch(() => {});   // one at a time, in the order they came
+}
+async function negotiate(p: P, data: any) {
+  const pc = p.pc;
+  if (data.description) {
+    const clash = data.description.type === "offer" && (p.making || pc.signalingState !== "stable");
+    p.ignore = !p.polite && clash; if (p.ignore) return;
+    await pc.setRemoteDescription(data.description);
+    for (const c of p.queue.splice(0)) await pc.addIceCandidate(c).catch(() => {});
+    if (data.description.type === "offer") { await pc.setLocalDescription(); signal(p.login, { description: pc.localDescription }); }
+  } else if (data.candidate) {
+    if (!pc.remoteDescription) p.queue.push(data.candidate); else await pc.addIceCandidate(data.candidate).catch(() => {});
+  }
+}
+function drop(login: string, quiet = false) {
+  const p = peers.get(login); if (!p) return;
+  clearTimeout(p.stuckT); clearTimeout(p.restartT); peers.delete(login); p.pc.close(); p.voice.remove(); p.screenAudio.remove(); meter(login, null);
+  if (!quiet) { sfx.leave(); showPeers(); }
+}
+// The server says who is in the call; connections follow that list.
+async function reconcile(logins: string[]) {
+  if (iceWait) await iceWait;
+  if (get().phase !== "active") return;
+  const want = new Set(logins.filter((l) => l !== me())), r = useStore.getState().rooms[get().room];
+  for (const l of want) ensure(l, r?.members?.find((m) => m.login === l)?.name || (r?.login === l ? r.name : undefined) || useStore.getState().chats.find((c) => c.login === l)?.name);
+  for (const l of [...peers.keys()]) if (!want.has(l)) drop(l);
+}
+
+// ---------- join / leave ----------
+export async function joinCall(room: string, title: string, kind: "dm" | "group") {
+  const s = get(); if (s.phase === "joining" || (s.phase === "active" && s.room === room)) return set({ big: true });
+  if (s.phase === "active") endCall();
+  stopLoop("ringtone"); audioCtx();
+  set({ ...IDLE, phase: "joining", room, title, kind, ring: null });
+  iceWait = getIce().finally(() => { iceWait = null; });
+  let st: MediaStream;
+  try { st = await getMic(); } catch { set({ ...IDLE }); toast({ kind: "error", title: t("mic_denied") }); return; }
+  if (get().phase !== "joining") { st.getTracks().forEach((x) => x.stop()); return; }
+  local = st; joinedAt = Date.now(); meter(me(), st.getAudioTracks()[0]);
+  set({ phase: "active", since: joinedAt, mic: true });
+  emit("call-join", { room, title }); sfx.start();
+  if (ptt()) setMic(false, true);
+  if (noiseOn()) void noise(true);
+  if (kind === "dm") ringT = window.setTimeout(() => { if (get().phase === "active" && !peers.size) startLoop("ringback", devices().spk); }, 600);
+  void keepAwake();
+}
+export function endCall(note?: string) {
+  const was = get().phase; stopLoop("ringback"); clearTimeout(ringT);
+  if (was === "idle") return;
+  if (was === "active") emit("call-leave");
+  for (const l of [...peers.keys()]) drop(l, true);
+  for (const s of [local, screen]) s?.getTracks().forEach((x) => { x.onended = null; x.stop(); });
+  stopNoise(); meter(me(), null); local = screen = null; camTrack = null; lock?.release().catch(() => {}); lock = null;
+  set({ ...IDLE }); if (was === "active") sfx.end();
+  if (note) toast({ kind: "info", title: note });
+}
+let lock: WakeLockSentinel | null = null;
+async function keepAwake() { try { lock = await navigator.wakeLock?.request("screen"); } catch { /* not allowed */ } }
+document.addEventListener("visibilitychange", () => { if (!document.hidden && get().phase === "active") void keepAwake(); });
+
+// ---------- controls ----------
+const outMic = () => nz?.out || local?.getAudioTracks()[0] || null;
+export function setMic(onn: boolean, quiet = false) {
+  if (get().phase !== "active") return;
+  local?.getAudioTracks().forEach((x) => { x.enabled = onn; }); if (nz) nz.out.enabled = onn;
+  set({ mic: onn }); tellAll({ mic: onn }); if (!quiet) (onn ? sfx.micOn : sfx.micOff)();
+}
+export function setDeaf(d: boolean) {
+  for (const p of peers.values()) p.voice.muted = p.screenAudio.muted = d;
+  set({ deaf: d }); (d ? sfx.deafen : sfx.undeafen)();
+  if (d && get().mic) { micBefore = true; setMic(false, true); } else if (!d && micBefore) { micBefore = false; setMic(true, true); }
+}
+let micBefore = false;
+const audioSenders = () => [...peers.values()].map((p) => p.pc.getSenders().find((s) => s.track?.kind === "audio" && !p.screenSenders.includes(s))).filter((s): s is RTCRtpSender => !!s);
+async function swapMic(st: MediaStream) {
+  const tr = st.getAudioTracks()[0], old = local!.getAudioTracks()[0]; tr.enabled = get().mic;
+  stopNoise(); local!.removeTrack(old); old.stop(); local!.addTrack(tr); meter(me(), tr);
+  await Promise.all(audioSenders().map((s) => s.replaceTrack(tr))); if (noiseOn()) await noise(true);
+}
+const camAsk = (id: string, exact = false) => navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, ...(id ? { deviceId: exact ? { exact: id } : { ideal: id } } : {}) } });
+export async function toggleCam() {
+  if (get().phase !== "active" || !local) return;
+  if (camTrack) {
+    const tr = camTrack; camTrack = null; tr.onended = null;
+    for (const p of peers.values()) { const s = p.pc.getSenders().find((x) => x.track === tr); if (s) p.pc.removeTrack(s); }
+    local.removeTrack(tr); tr.stop(); sfx.camOff(); return set((s) => ({ cam: false, rev: s.rev + 1 }));
+  }
+  let st: MediaStream; try { st = await camAsk(devices().cam); } catch { return toast({ kind: "error", title: t("cam_denied") }); }
+  if (get().phase !== "active" || !local) return st.getTracks().forEach((x) => x.stop());
+  camTrack = st.getVideoTracks()[0]; camTrack.onended = () => { if (camTrack) void toggleCam(); };
+  local.addTrack(camTrack); for (const p of peers.values()) p.pc.addTrack(camTrack, local);
+  sfx.camOn(); set((s) => ({ cam: true, rev: s.rev + 1 }));
+}
+async function swapCam(id: string) {
+  let st: MediaStream; try { st = await camAsk(id, true); } catch { return; }
+  const old = camTrack!, tr = st.getVideoTracks()[0]; camTrack = tr;
+  for (const p of peers.values()) await p.pc.getSenders().find((x) => x.track === old)?.replaceTrack(tr);
+  old.onended = null; local!.removeTrack(old); old.stop(); local!.addTrack(tr); tr.onended = () => { if (camTrack) void toggleCam(); };
+  set((s) => ({ rev: s.rev + 1 }));
+}
+export async function flipCam() {
+  const cams = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "videoinput"); if (cams.length < 2 || !camTrack) return;
+  const cur = camTrack.getSettings().deviceId, next = cams[(cams.findIndex((c) => c.deviceId === cur) + 1) % cams.length];
+  localStorage.setItem("dialog_beta_devices", JSON.stringify({ ...devices(), cam: next.deviceId })); await swapCam(next.deviceId);
+}
+function attachScreen(p: P) { for (const tr of screen!.getTracks()) p.screenSenders.push(p.pc.addTrack(tr, screen!)); }
+export async function toggleScreen(sound = false) {
+  if (screen) {
+    const s = screen; screen = null;
+    for (const p of peers.values()) { for (const x of p.screenSenders) { try { p.pc.removeTrack(x); } catch { /* closed */ } } p.screenSenders = []; }
+    s.getTracks().forEach((x) => { x.onended = null; x.stop(); }); tellAll({ screenOff: true }); sfx.screenOff(); return set((x) => ({ sharing: false, rev: x.rev + 1 }));
+  }
+  let st: MediaStream;
+  try {
+    st = await navigator.mediaDevices.getDisplayMedia({
+      video: { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } },
+      audio: sound ? { echoCancellation: false, noiseSuppression: false, autoGainControl: false, suppressLocalAudioPlayback: true } as MediaTrackConstraints : false,
+      selfBrowserSurface: "exclude", systemAudio: sound ? "include" : "exclude",   // never this tab: the others' voices would loop back
+    } as DisplayMediaStreamOptions);
+  } catch { return; }                                          // picker closed
+  if (get().phase !== "active") return st.getTracks().forEach((x) => x.stop());
+  screen = st; st.getVideoTracks()[0].onended = () => { if (screen) void toggleScreen(); };
+  for (const p of peers.values()) attachScreen(p);
+  tellAll({ screen: st.id }); sfx.screenOn(); set((s) => ({ sharing: true, big: true, rev: s.rev + 1 }));
+}
+export const canShare = !!navigator.mediaDevices && "getDisplayMedia" in navigator.mediaDevices;
+
+// Noise suppression (RNNoise, self-hosted wasm). If it can't start, the plain microphone stays.
+let nz: { node: AudioNode & { destroy?: () => void }; src: AudioNode; out: MediaStreamTrack } | null = null, wasm: ArrayBuffer | null = null, worklet = false;
+export const noiseOn = () => localStorage.getItem("dialog_rnn") === "1";
+export async function noise(onn: boolean) {
+  localStorage.setItem("dialog_rnn", onn ? "1" : "0"); if (get().phase !== "active" || !local) return;
+  const raw = local.getAudioTracks()[0];
+  if (!onn) { stopNoise(); await Promise.all(audioSenders().map((s) => s.replaceTrack(raw))); return; }
+  try {
+    const c = audioCtx()!, m = await import("@sapphi-red/web-noise-suppressor");
+    wasm ||= await m.loadRnnoise({ url: "/vendor/rnnoise/rnnoise.wasm", simdUrl: "/vendor/rnnoise/rnnoise_simd.wasm" });
+    if (!worklet) { await c.audioWorklet.addModule("/vendor/rnnoise/workletProcessor.js"); worklet = true; }
+    const src = c.createMediaStreamSource(new MediaStream([raw])), node = new m.RnnoiseWorkletNode(c, { wasmBinary: wasm, maxChannels: 1 }), dest = c.createMediaStreamDestination();
+    src.connect(node).connect(dest); const out = dest.stream.getAudioTracks()[0]; out.enabled = get().mic;
+    stopNoise(); nz = { node, src, out }; await Promise.all(audioSenders().map((s) => s.replaceTrack(out)));
+  } catch { localStorage.setItem("dialog_rnn", "0"); stopNoise(); await Promise.all(audioSenders().map((s) => s.replaceTrack(raw))); toast({ kind: "error", title: t("noise_fail") }); }
+}
+function stopNoise() { if (!nz) return; nz.src.disconnect(); nz.node.disconnect(); nz.node.destroy?.(); nz = null; }
+
+// Push to talk: hold Space (when not typing).
+export const ptt = () => localStorage.getItem("dialog_ptt") === "1";
+export function setPtt(v: boolean) { localStorage.setItem("dialog_ptt", v ? "1" : "0"); if (get().phase === "active") setMic(!v, true); }
+const typing = (e: KeyboardEvent) => /^(input|textarea|select|button)$/i.test((e.target as Element)?.tagName || "") || (e.target as HTMLElement)?.isContentEditable;
+addEventListener("keydown", (e) => { if (e.code === "Space" && !e.repeat && get().phase === "active" && ptt() && !typing(e)) { e.preventDefault(); if (!get().mic) setMic(true); } });
+addEventListener("keyup", (e) => { if (e.code === "Space" && get().phase === "active" && ptt() && !typing(e) && get().mic) setMic(false); });
+
+export const mod = (action: string, target?: string) => emit("call-mod", { action, target });
+
+// ---------- ringing ----------
+export function answer(r: Ring) { set({ ring: null }); void joinCall(r.room, r.title, r.group ? "group" : "dm"); }
+export function decline(r: Ring) { set({ ring: null }); stopLoop("ringtone"); emit("call-decline", { room: r.room }); }
+const quietNow = () => useStore.getState().me?.status === "dnd";
+on("call-ring", (p) => {
+  const s = get(); if (s.phase === "active" && s.room === p.room) return;
+  if (useStore.getState().push.call === false || quietNow()) return;
+  const group = p.room.startsWith("@grp:"), c = useStore.getState().chats.find((x) => x.room === p.room);
+  set({ ring: { room: p.room, name: p.name, login: p.fromLogin, title: group ? c?.name || p.title : p.name, group, link: p.link } });
+  if (s.phase === "idle") startLoop("ringtone", devices().spk);
+});
+on("call-cancelled", ({ room }) => { if (get().ring?.room === room) { set({ ring: null }); stopLoop("ringtone"); } });
+useCall.subscribe((s, o) => { if (o.ring && !s.ring) stopLoop("ringtone"); });
+on("call-state", (s) => {
+  useStore.setState((x) => ({ chats: x.chats.map((c) => (c.room === s.room ? { ...c, call: s.count } : c)) }));
+  if (get().phase === "active" && get().room === s.room) { set({ locked: s.locked, muteOnEntry: s.muteOnEntry }); void reconcile(s.logins); }
+});
+on("rtc-signal", (x) => void onSignal(x));
+const mineEnds = (f: (d: any) => string | undefined) => (d: any) => { if (get().phase !== "idle" && (!d?.room || d.room === get().room)) endCall(f(d)); };
+on("call-auto-end", mineEnds((d) => t(d?.reason === "no_answer" ? "call_no_answer" : d?.reason === "alone" ? "call_alone_end" : "call_over")));
+on("call-replaced", mineEnds(() => t("call_replaced"))); on("call-kicked", mineEnds(() => t("call_kicked"))); on("call-locked", mineEnds(() => t("call_locked"))); on("call-refused", mineEnds(() => t("call_refused")));
+on("call-declined", ({ room, name }) => { if (get().phase === "active" && get().room === room) { stopLoop("ringback"); clearTimeout(ringT); set({ declinedBy: name }); toast({ kind: "info", title: t("call_declined", { name }) }); } });
+on("call-forced", ({ action, by }) => { if (action === "mute" && get().mic) { setMic(false); if (by !== "host") toast({ kind: "info", title: t("muted_by", { name: by }) }); } });
+// The socket dropped mid-call: media keeps flowing peer to peer; tell the server we're still in.
+onReady(() => { const s = get(); if (s.phase === "active") emit("call-join", { room: s.room, title: s.title, rejoin: true }); });
+addEventListener("dialog-signed-out", () => { set({ ring: null }); endCall(); });
+addEventListener("pagehide", () => { if (get().phase === "active") socket()?.emit("call-leave"); });

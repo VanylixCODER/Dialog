@@ -11,6 +11,9 @@ material used to build them. Nothing else belongs in the root.
 | `db.js` | MySQL: the schema (`initSchema`, idempotent) and every query. No SQL lives outside this file. |
 | `auth.js` | Passwords (scrypt), session tokens, TOTP. |
 | `cache.js` | Redis helpers (`cacheGet/Set/Del`) used for history and session caching. |
+| `links.js` | Canonical `/go/…` links: building, checking, and where they lead in each client. |
+| `v2.js` | `/api/v2` routes and server-side alerts for the `/beta` client. |
+| `errors.js` | Error pages, and their static copies in `public/errors/`. |
 | `mail.js` | Verification and password-reset email. |
 
 ## Web client (`public/` — served as static files)
@@ -23,11 +26,16 @@ material used to build them. Nothing else belongs in the root.
 | `public/js/i18n.js` | Strings, `en` + `ru`. Both must be updated together. |
 | `public/js/icons.js` | Lucide icon set exposed as `window.ICON.*`. |
 | `public/js/imgedit.js` | Image editor (rotate/flip/zoom/resize) used before every upload. |
-| `public/js/activities.js` | Call activities. Currently disabled behind an `ENABLED` flag. |
+| `public/js/activities.js`, `games-*.js` | Call activities and the games inside them. |
+| `public/beta/` | **Built output** of `beta/`. Committed; never edit by hand. |
 | `public/js/router.js` | URL ↔ open-chat mapping. |
 | `public/js/downloads-data.js` | Installer catalogue for the landing/download pages. **Holds `VERSION`.** |
 | `public/landing.html`, `download.html`, `bots.html`, `privacy.html`, … | Public marketing and docs pages. |
 | `public/sw.js` | Service worker (push notifications). |
+
+## New client (`beta/` — source, not in the image)
+
+React + TypeScript app served at `/beta`. Layout, build, tests and languages: `beta/README.md`.
 
 ## Native shells (built into installers, not served)
 

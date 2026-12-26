@@ -1,6 +1,7 @@
 // Лёгкая i18n. Английский по умолчанию.
 const I18N = {
   en: {
+    beta_try: "New Dialog (beta)", beta_try_d: "The rebuilt design. Opens in a new tab with the same account and chats", beta_try_btn: "Open",
     brand_sub: "Chat · Group calls · Screen share",
     tab_login: "Sign in", tab_register: "Sign up",
     ph_login: "Username", ph_password: "Password", ph_name: "Display name", ph_email: "Email",
@@ -424,6 +425,7 @@ const I18N = {
     err_unknown: "Error: {reason}",
   },
   ru: {
+    beta_try: "Новый Dialog (бета)", beta_try_d: "Переделанный дизайн. Откроется в новой вкладке: тот же аккаунт и те же чаты", beta_try_btn: "Открыть",
     brand_sub: "Чат · Групповые звонки · Демонстрация экрана",
     tab_login: "Войти", tab_register: "Регистрация",
     ph_login: "Логин", ph_password: "Пароль", ph_name: "Имя", ph_email: "E-mail",

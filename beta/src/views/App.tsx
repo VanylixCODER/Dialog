@@ -1,0 +1,66 @@
+import { lazy, Suspense, useEffect } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { MessageCircle, WifiOff } from "lucide-react";
+import { act, boot, leaveRoom, openPath, useStore } from "../lib/store";
+import { go, useRoute } from "../lib/router";
+import { useT } from "../lib/i18n";
+import { api } from "../lib/api";
+import { Confirm, cx, Empty, MenuHost, Sheet, Spinner, usePhone } from "../ui/ui";
+import { Toasts } from "../bencho/Toasts";
+import { Auth } from "./Auth";
+import { Dock, Sidebar } from "./Sidebar";
+import { ChatView } from "./Chat";
+import { CallIsland } from "./CallIsland";
+import { usePalette } from "./palette-open";
+import { Dialogs } from "./Dialogs";
+import { Lightbox } from "./Lightbox";
+
+// The chat screen comes first; the rest is fetched right after, before anyone clicks.
+const parts = { People: () => import("./People"), Alerts: () => import("./Alerts"), Settings: () => import("./Settings"), Palette: () => import("./Palette") };
+const People = lazy(() => parts.People().then((m) => ({ default: m.People }))), Alerts = lazy(() => parts.Alerts().then((m) => ({ default: m.Alerts }))), Settings = lazy(() => parts.Settings().then((m) => ({ default: m.Settings }))), Palette = lazy(() => parts.Palette().then((m) => ({ default: m.Palette })));
+setTimeout(() => { for (const f of Object.values(parts)) void f().catch(() => {}); void parts.Palette().then(() => usePalette.setState({ used: true })).catch(() => {}); }, 1200);   // mounted ahead, so Ctrl+K takes the very first keystroke
+
+export function App() {
+  const phase = useStore((s) => s.phase), r = useRoute(), t = useT();
+  useEffect(() => {
+    if (phase === "ready" && r.view === "auth") go(r.next || "/beta", { replace: true });
+    if (phase === "ready" && r.view === "lost") go("/beta", { replace: true });
+  }, [phase, r]);
+  return (
+    <>
+      {phase === "auth" ? <Auth /> : phase === "ready" ? <Shell /> : <div className="splash"><img src="/src/lil_dialog.webp" alt="Dialog" width={72} height={72} />{phase === "down" ? <p>{t("e_network")}</p> : <Spinner />}</div>}
+      <Toasts /><MenuHost /><Confirm />
+    </>
+  );
+}
+
+function Shell() {
+  const r = useRoute(), t = useT(), phone = usePhone(), live = useStore((s) => s.live), was = useStore((s) => s.everLive), pal = usePalette((s) => s.used);
+  const key = r.view === "chat" ? r.key : "", path = r.view === "chat" ? r.path : "";
+  useEffect(() => { if (path) void openPath(path, key); else leaveRoom(); }, [path, key]);
+  const main = r.view === "chat" ? <ChatView key={r.key} link={r.key} wantCall={r.call} /> : r.view === "people" ? <People tab={r.tab} /> : r.view === "alerts" ? <Alerts /> : r.view === "settings" ? <Settings tab={r.tab} /> : null;
+  // On a phone the list and the open screen are two layers; on a wide window they sit side by side.
+  return (
+    <div className={cx("app", phone && "phone")} data-view={r.view}>
+      <Offline show={was && !live} />
+      {(!phone || r.view === "home") && <Sidebar />}
+      {(!phone || main) && <main className="main" key={phone ? (r.view === "chat" ? key : r.view) : "main"}><Suspense fallback={<div className="page panel" />}>{main || <Blank />}</Suspense></main>}
+      {phone && r.view !== "chat" && !(r.view === "settings" && r.tab) && <Dock />}
+      <CallIsland /><Suspense fallback={null}>{pal && <Palette />}</Suspense><Dialogs /><Lightbox /><Warning />
+      <span className="sr" aria-live="polite">{was && !live ? t("offline_banner") : ""}</span>
+    </div>
+  );
+}
+function Blank() {
+  const t = useT(), any = useStore((s) => s.chats.length > 0), k = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘K" : "Ctrl K", [a, b] = t("empty_sub").split("{k}");
+  return <Empty icon={<MessageCircle size={28} />} title={any ? t("empty_title") : t("no_chats")} sub={any ? <>{a}<kbd>{k}</kbd>{b}</> : t("no_chats_sub")}>{!any && <button type="button" className="btn primary" onClick={() => go("/beta/people")}>{t("find_people")}</button>}</Empty>;
+}
+function Offline({ show }: { show: boolean }) {
+  const t = useT();
+  return <AnimatePresence>{show && <motion.div className="offline" initial={{ y: -40, opacity: 0 }} animate={{ y: 0, opacity: 1, transition: { delay: 0.8 } }} exit={{ y: -40, opacity: 0 }}><WifiOff size={15} /> {t("offline_banner")}</motion.div>}</AnimatePresence>;
+}
+// Moderator warnings must be acknowledged, as in the classic app.
+function Warning() {
+  const w = useStore((s) => s.warnings[0]), t = useT(), ok = async () => { if (await act(api(`/api/warnings/${w.id}/ack`, {}))) void boot(); };
+  return <Sheet open={!!w} onClose={() => {}} title={t("warning_title")}><p className="pre">{w?.text}</p><div className="row end"><button type="button" data-autofocus className="btn primary" onClick={ok}>{t("understood")}</button></div></Sheet>;
+}

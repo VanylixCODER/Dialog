@@ -18,6 +18,7 @@ ssh-key-*
 .vscode
 .idea
 .claude
+.agents
 
 # Dependencies are installed inside the image, not copied in
 node_modules
@@ -31,6 +32,9 @@ dist
 *.AppImage
 *.exe
 *.dmg
+
+# Source of the /beta client. What the server needs is its build output, committed in public/beta/
+beta
 
 # Dev-only material — references, design handoffs, scratch work
 dev

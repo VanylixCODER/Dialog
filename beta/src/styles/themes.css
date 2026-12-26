@@ -1,0 +1,185 @@
+/* Palettes, token for token from public/css/style.css, so each theme is the same colours in both
+   clients. Only what the new layout needs on top is added below. */
+:root {
+  --primary-rgb: 0, 255, 90;
+  --bg-0: #000000;
+  --bg-1: #000000;
+  --bg-2: #000604;
+  --bg-3: #000c08;
+  --bg-4: #00130c;
+  --accent-100: #e9ffec;
+  --accent-200: #b6ffd2;
+  --accent-300: #3df58a;
+  --accent-400: #00ff5a;
+  --accent-500: #138a4a;
+  --accent-600: #0a6e3d;
+  --accent-700: rgba(var(--primary-rgb), 0.35);
+  --accent-glow: rgba(var(--primary-rgb), 0.55);
+  --accent-soft: rgba(var(--primary-rgb), 0.16);
+  --accent-faint: rgba(var(--primary-rgb), 0.08);
+  --cyan-300: #5ac8ff;
+  --danger: #ff5252;
+  --warn: #ffb84d;
+  --surface-1: rgba(var(--primary-rgb), 0.035);
+  --surface-2: rgba(var(--primary-rgb), 0.07);
+  --surface-3: rgba(var(--primary-rgb), 0.13);
+  --border-1: rgba(var(--primary-rgb), 0.18);
+  --border-2: rgba(var(--primary-rgb), 0.32);
+  --border-3: rgba(var(--primary-rgb), 0.55);
+  --text: var(--accent-300);
+  --text-strong: var(--accent-100);
+  --text-dim: var(--accent-500);
+  --glow-sm: 0 0 6px rgba(var(--primary-rgb), 0.45);
+  --glow-md: 0 0 14px rgba(var(--primary-rgb), 0.35);
+  --glow-lg: 0 0 24px rgba(var(--primary-rgb), 0.45);
+  --shadow-sm: 0 1px 0 rgba(var(--primary-rgb), 0.04) inset, 0 4px 14px rgba(0, 0, 0, 0.45);
+  --shadow-md: 0 0 0 1px rgba(var(--primary-rgb), 0.12) inset, 0 12px 38px rgba(0, 0, 0, 0.55);
+  --shadow-lg: 0 0 0 1px rgba(var(--primary-rgb), 0.16) inset, 0 22px 64px rgba(0, 0, 0, 0.6);
+  --rk: 1;
+  --rc: min(1, calc(var(--rk) * 3));
+  --r-1: calc(4px * var(--rk));
+  --r-2: calc(6px * var(--rk));
+  --r-3: calc(10px * var(--rk));
+  --r-4: calc(14px * var(--rk));
+  --r-pill: calc(999px * var(--rc));
+  --t-fast: 120ms;
+  --t-base: 200ms;
+  --t-slow: 320ms;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-pop: cubic-bezier(0.22, 1.12, 0.36, 1);  
+  --t-pop: 0.46s;                                 
+  --font-ui: "Montserrat", "Segoe UI", "Open Sans", system-ui, -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  --display: "Montserrat", "Segoe UI", "Open Sans", system-ui, -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+}
+body[data-theme="matrix"] {
+  --primary-rgb: 0, 255, 90;                       
+  --accent-100: #ffffff; --accent-200: #d6ffe0; --accent-300: #88ffaa;
+  --accent-400: #00ff5a; --accent-500: #00cc48; --accent-600: #009938;
+  --accent-glow: rgba(var(--primary-rgb), 0.7); --accent-soft: rgba(var(--primary-rgb), 0.22);
+  --bg-0: #000000; --bg-1: #000000; --bg-2: #000604; --bg-3: #000c08; --bg-4: #00130c;
+  --cyan-300: #66ddff;
+}
+body[data-theme="flashbang"] {
+  --primary-rgb: 22, 163, 74;                     
+  --accent-100: #111827; --accent-200: #1f2937; --accent-300: #374151;
+  --accent-400: #16a34a; --accent-500: #15803d; --accent-600: #166534;
+  --accent-glow: rgba(var(--primary-rgb), 0.22); --accent-soft: rgba(var(--primary-rgb), 0.12);
+  --accent-faint: rgba(var(--primary-rgb), 0.06);
+  --bg-0: #e7eaef; --bg-1: #ffffff; --bg-2: #f4f5f7; --bg-3: #eceef2; --bg-4: #e3e7ec;
+  --surface-1: rgba(17, 24, 39, 0.03); --surface-2: rgba(17, 24, 39, 0.05);
+  --surface-3: rgba(17, 24, 39, 0.09);
+  --border-1: rgba(17, 24, 39, 0.09); --border-2: rgba(17, 24, 39, 0.15); --border-3: rgba(17, 24, 39, 0.26);
+  --text: #363c47; --text-strong: #12151b; --text-dim: #767c88;
+  --glow-strength: 0;
+  --glow-sm: none; --glow-md: none; --glow-lg: none;
+  --shadow-sm: 0 1px 2px rgba(17, 24, 39, 0.06), 0 2px 6px rgba(17, 24, 39, 0.04);
+  --shadow-md: 0 4px 12px rgba(17, 24, 39, 0.08), 0 2px 4px rgba(17, 24, 39, 0.04);
+  --shadow-lg: 0 18px 46px rgba(17, 24, 39, 0.12), 0 6px 16px rgba(17, 24, 39, 0.06);
+  --cyan-300: #0891b2;
+  --danger: #dc2626;
+  background: var(--bg-0);
+  background-image: none;
+  color: var(--text);
+  text-shadow: none;
+}
+body[data-theme="mono"] {
+  --primary-rgb: 255, 255, 255;
+  --bg-0: #000000;
+  --bg-1: #050505;
+  --bg-2: #0a0a0a;
+  --bg-3: #111111;
+  --bg-4: #181818;
+  --accent-100: #ffffff;
+  --accent-200: #f5f5f5;
+  --accent-300: #d4d4d4;
+  --accent-400: #ffffff;
+  --accent-500: #e4e4e4;
+  --accent-600: #a1a1aa;
+  --accent-700: rgba(255, 255, 255, 0.35);
+  --accent-glow: rgba(255, 255, 255, 0.5);
+  --accent-soft: rgba(255, 255, 255, 0.16);
+  --accent-faint: rgba(255, 255, 255, 0.08);
+  --cyan-300: #ffffff;
+  --danger: #ffffff;
+  --surface-1: rgba(255, 255, 255, 0.04);
+  --surface-2: rgba(255, 255, 255, 0.08);
+  --surface-3: rgba(255, 255, 255, 0.14);
+  --border-1: rgba(255, 255, 255, 0.14);
+  --border-2: rgba(255, 255, 255, 0.28);
+  --border-3: rgba(255, 255, 255, 0.55);
+  --text: #d4d4d4;
+  --text-strong: #ffffff;
+  --text-dim: #71717a;
+  --shadow-sm: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 4px 14px rgba(0, 0, 0, 0.7);
+  --shadow-md: 0 0 0 1px rgba(255, 255, 255, 0.1) inset, 0 12px 38px rgba(0, 0, 0, 0.8);
+  --shadow-lg: 0 0 0 1px rgba(255, 255, 255, 0.14) inset, 0 22px 64px rgba(0, 0, 0, 0.85);
+  --glow-sm: 0 0 6px rgba(255, 255, 255, 0.3);
+  --glow-md: 0 0 14px rgba(255, 255, 255, 0.22);
+  --glow-lg: 0 0 24px rgba(255, 255, 255, 0.3);
+  background: var(--bg-1);
+  color: var(--text);
+}
+body[data-theme="aero"] {
+  --primary-rgb: 78, 145, 40;                      
+  --accent-100: #14290c;                           
+  --accent-200: #234718;
+  --accent-300: #3f7d1f;
+  --accent-400: #4e9128;                           
+  --accent-500: #3f7d1f;
+  --accent-600: #2f6015;
+  --accent-700: rgba(var(--primary-rgb), 0.35);
+  --accent-glow: rgba(var(--primary-rgb), 0.45);
+  --accent-soft: rgba(var(--primary-rgb), 0.14);
+  --accent-faint: rgba(var(--primary-rgb), 0.07);
+  --cyan-300: #2aa79b;                             
+  --danger: #d13a2f;
+  --warn: #e08a1e;
+  --bg-0: #eef3e6;
+  --bg-1: #e9efdf;
+  --bg-2: #f4f8ee;
+  --bg-3: #ffffff;
+  --bg-4: #dde8cc;
+  --surface-1: rgba(255, 255, 255, 0.50);
+  --surface-2: rgba(255, 255, 255, 0.70);
+  --surface-3: rgba(var(--primary-rgb), 0.16);
+  --border-1: rgba(60, 110, 30, 0.22);
+  --border-2: rgba(60, 110, 30, 0.36);
+  --border-3: rgba(60, 110, 30, 0.54);
+  --text: #244018;
+  --text-strong: #14290c;
+  --text-dim: #5f7a4d;
+  --glow-sm: 0 1px 0 rgba(255, 255, 255, 0.7) inset;
+  --glow-md: 0 1px 0 rgba(255, 255, 255, 0.7) inset, 0 2px 10px rgba(30, 70, 15, 0.16);
+  --glow-lg: 0 1px 0 rgba(255, 255, 255, 0.8) inset, 0 4px 18px rgba(30, 70, 15, 0.22);
+  --shadow-sm: inset 0 1px 0 rgba(255, 255, 255, 0.65), 0 2px 8px rgba(40, 80, 20, 0.16);
+  --shadow-md: inset 0 1px 0 rgba(255, 255, 255, 0.75), 0 10px 30px rgba(40, 80, 20, 0.24);
+  --shadow-lg: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 22px 60px rgba(40, 80, 20, 0.30);
+  background:
+    url("/src/aerobg.png") center center / cover no-repeat,
+    linear-gradient(180deg, #1f8a82 0%, #12507f 60%, #0e3a6b 100%);
+  background-attachment: fixed;
+  color: var(--text);
+  text-shadow: none;
+  --font-ui: "Segoe UI", "Selawik", "Open Sans", Tahoma, Verdana, system-ui, -apple-system, sans-serif;
+  --display: "Segoe UI", "Selawik", "Open Sans", Tahoma, Verdana, system-ui, -apple-system, sans-serif;
+  font-family: var(--font-ui);
+}
+body[data-theme="aero"] {
+  --xp-title: linear-gradient(180deg, #8ecb58 0%, #62a834 6%, #4e9128 48%, #3f7d1f 92%, #367018 100%);
+  --xp-btn: linear-gradient(180deg, #b6ea7f 0%, #79c246 48%, #57a12c 50%, #46901f 100%);
+}
+body {
+  --rc: min(1, calc(var(--rk) * 3));
+  --r-s: calc(8px * var(--rk)); --r-m: calc(12px * var(--rk)); --r-l: calc(18px * var(--rk)); --r-xl: calc(24px * var(--rk)); --round: calc(999px * var(--rc));
+  --panel: var(--bg-2); --panel-blur: none; --pop: var(--bg-3); --veil: rgba(0, 0, 0, .55); --wp-o: 1;
+  --mine: rgba(var(--primary-rgb), .17); --mine-fg: var(--text-strong); --mine-dim: var(--text-dim); --theirs: var(--bg-3);
+  --head: transparent; --head-fg: var(--text-strong); --st-online: #3fb950; --st-dnd: var(--danger); --st-offline: #6e7681; --ava-r: calc(50% * var(--rc));
+  --badge-bg: var(--accent-400); --badge-fg: var(--on-accent); --ok: #3fb950;
+}
+body.ava-circle { --ava-r: 50%; } body.ava-rounded { --ava-r: 28%; } body.ava-square { --ava-r: 0; }
+body[data-theme="matrix"] { --panel: var(--bg-2); --pop: #020d08; --theirs: var(--bg-2); --theirs-b: var(--border-1); --mine: var(--bg-4); --mine-b: var(--border-2); }
+body[data-theme="mono"] { --theirs: var(--bg-3); --theirs-b: var(--border-1); --mine: #ffffff; --mine-fg: #000000; --mine-dim: rgba(0, 0, 0, .62); --st-online: #ffffff; --st-dnd: #a1a1aa; --st-offline: #52525b; --cyan-300: #ffffff; }
+body[data-theme="flashbang"] { --panel: #ffffff; --pop: #ffffff; --veil: rgba(255, 255, 255, .72); --mine: var(--accent-500); --mine-fg: #ffffff; --mine-dim: rgba(255, 255, 255, .8); --theirs: #ffffff; --badge-bg: var(--accent-500); --badge-fg: #fff; }
+body[data-theme="aero"] { --rk: 0; --rc: 0; --panel: #f4f8ee; --pop: #ffffff; --veil: linear-gradient(180deg, rgba(244, 248, 238, .78), rgba(224, 234, 208, .72)); --mine: #d9efc4; --theirs: #ffffff; --head: var(--xp-title); --head-fg: #ffffff; --badge-bg: #c8442f; --badge-fg: #fff; }
+body[data-theme="user"] { --theirs: var(--bg-3); --mine: rgba(var(--primary-rgb), .22); }

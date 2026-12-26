@@ -1,0 +1,132 @@
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { AnimatePresence, motion } from "framer-motion";
+import { Hash, Megaphone, X } from "lucide-react";
+import { useStore } from "../lib/store";
+import { useT } from "../lib/i18n";
+import { zoom } from "../lib/theme";
+import type { Status } from "../lib/types";
+import { create } from "zustand";
+
+export const cx = (...a: (string | false | null | undefined)[]) => a.filter(Boolean).join(" ");
+
+export function Avatar({ login, group, channel, name, size = 40, status }: { login?: string; group?: string; channel?: boolean; name: string; size?: number; status?: Status }) {
+  const v = useStore((s) => s.ava[group ? "g" + group : login || ""]), src = group ? `/api/group-avatar/${group}?own=1` : `/api/avatar/${login}`;
+  const [none, setNone] = useState(false);
+  useEffect(() => setNone(false), [v, src]);
+  return (
+    <span className="ava" style={{ "--s": size + "px" } as React.CSSProperties} aria-hidden="true">
+      {/* A group without a photo answers with nothing: its initials are drawn */}
+      {group && none ? <span className="ava-txt" style={{ "--h": hue(name) } as React.CSSProperties}>{channel ? <Megaphone size={size * 0.44} /> : initials(name) || <Hash size={size * 0.44} />}</span>
+        : <img src={v ? `${src}${group ? "&" : "?"}v=${v}` : src} alt="" width={size} height={size} loading="lazy" decoding="async" draggable={false} onError={() => setNone(true)} />}
+      {status && <i className="st" data-st={status === "invisible" ? "offline" : status} />}
+    </span>
+  );
+}
+const initials = (n: string) => n.trim().split(/\s+/).slice(0, 2).map((w) => [...w][0] || "").join("").toUpperCase();
+const hue = (n: string) => [...n].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 7);
+
+export function IconBtn({ label, children, className, tip = true, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { label: string; tip?: boolean }) {
+  return <button type="button" {...p} className={cx("ib", className)} aria-label={label} data-tip={tip ? label : undefined}>{children}</button>;
+}
+export const Empty = ({ icon, title, sub, children }: { icon?: ReactNode; title: string; sub?: ReactNode; children?: ReactNode }) => <div className="empty">{icon && <span className="empty-ic">{icon}</span>}<h2>{title}</h2>{sub && <p>{sub}</p>}{children}</div>;
+export const Spinner = () => { const t = useT(); return <span className="spin" role="status" aria-label={t("loading")} />; };
+
+// ---------- sheets ----------
+const FOCUSABLE = 'button:not([disabled]),a[href],input:not([disabled]),textarea,select,[tabindex]:not([tabindex="-1"])';
+export function Sheet({ open, onClose, title, children, wide, className }: { open: boolean; onClose: () => void; title: string; children: ReactNode; wide?: boolean; className?: string }) {
+  return createPortal(<AnimatePresence>{open && <SheetBody onClose={onClose} title={title} wide={wide} className={className}>{children}</SheetBody>}</AnimatePresence>, document.body);
+}
+function SheetBody({ onClose, title, children, wide, className }: { onClose: () => void; title: string; children: ReactNode; wide?: boolean; className?: string }) {
+  const t = useT(), id = useId(), box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const before = document.activeElement as HTMLElement | null, el = box.current!;
+    if (!el.contains(document.activeElement)) (el.querySelector<HTMLElement>("[data-autofocus]") || el.querySelector<HTMLElement>("input:not([type=file]),textarea") || el).focus({ preventScroll: true });
+    return () => before?.focus?.({ preventScroll: true });
+  }, []);
+  const key = (e: React.KeyboardEvent) => {
+    if (e.key === "Escape") { e.stopPropagation(); onClose(); }
+    if (e.key !== "Tab") return;
+    const f = [...box.current!.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((x) => x.offsetParent), a = f[0], z = f.at(-1);
+    if (e.shiftKey && (document.activeElement === a || document.activeElement === box.current)) { e.preventDefault(); z?.focus(); } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a?.focus(); }
+  };
+  return (
+    <motion.div className="scrim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.16 }} onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <motion.div ref={box} className={cx("sheet", wide && "wide", className)} role="dialog" aria-modal="true" aria-labelledby={id} tabIndex={-1} onKeyDown={key}
+        initial={{ y: 26, scale: 0.97, opacity: 0 }} animate={{ y: 0, scale: 1, opacity: 1 }} exit={{ y: 18, scale: 0.98, opacity: 0, transition: { duration: 0.14 } }} transition={{ type: "spring", stiffness: 420, damping: 34 }}>
+        <header className="sheet-head"><h2 id={id}>{title}</h2><IconBtn label={t("close")} tip={false} onClick={onClose}><X size={18} /></IconBtn></header>
+        <div className="sheet-body">{children}</div>
+      </motion.div>
+    </motion.div>
+  );
+}
+
+// A yes/no question from anywhere: if (await confirm("Leave?", "Leave")) …
+type Ask = { text: string; yes: string; danger: boolean; done: (v: boolean) => void };
+const useAsk = create<{ ask: Ask | null }>(() => ({ ask: null }));
+export const confirm = (text: string, yes: string, danger = true) => new Promise<boolean>((ok) => useAsk.setState({ ask: { text, yes, danger, done: (v) => { useAsk.setState({ ask: null }); ok(v); } } }));
+export function Confirm() {
+  const a = useAsk((s) => s.ask), t = useT(), keep = useRef<Ask | null>(null); if (a) keep.current = a; const x = a || keep.current;
+  return <Sheet open={!!a} onClose={() => a?.done(false)} title={x?.text || ""} className="ask"><div className="row end"><button type="button" className="btn ghost" onClick={() => a?.done(false)}>{t("cancel")}</button><button type="button" data-autofocus className={cx("btn", x?.danger ? "danger" : "primary")} onClick={() => a?.done(true)}>{x?.yes}</button></div></Sheet>;
+}
+
+// ---------- menus ----------
+export type Item = { icon?: ReactNode; label: string; run?: () => void; danger?: boolean; checked?: boolean; sub?: Item[] } | "-";
+type MenuAt = { x: number; y: number; items: Item[]; top?: ReactNode; from?: HTMLElement | null };
+const useMenu = create<{ m: MenuAt | null }>(() => ({ m: null }));
+export function openMenu(e: { clientX: number; clientY: number; currentTarget?: EventTarget | null } | HTMLElement, items: Item[], top?: ReactNode) {
+  const el = e instanceof HTMLElement ? e : null;
+  if (el) { const r = el.getBoundingClientRect(); useMenu.setState({ m: { x: r.right, y: r.bottom + 6, items, top, from: el } }); }
+  else { const p = e as { clientX: number; clientY: number }; useMenu.setState({ m: { x: p.clientX, y: p.clientY, items, top, from: document.activeElement as HTMLElement } }); }
+}
+export const closeMenu = () => useMenu.setState({ m: null });
+export function MenuHost() { const m = useMenu((s) => s.m); return createPortal(<AnimatePresence>{m && <MenuBox key={`${m.x}.${m.y}`} m={m} />}</AnimatePresence>, document.body); }
+const Close = createContext(closeMenu);
+function MenuBox({ m }: { m: MenuAt }) {
+  const box = useRef<HTMLDivElement>(null), [pos, setPos] = useState<{ left: number; top: number; o: string } | null>(null), [sub, setSub] = useState<Item[] | null>(null), items = sub || m.items;
+  useLayoutEffect(() => {
+    // Screen pixels → page pixels: "interface size" is CSS zoom on <html>.
+    const z = zoom(), el = box.current!, w = el.offsetWidth, h = el.offsetHeight, W = innerWidth / z, H = innerHeight / z, x = m.x / z, y = m.y / z;
+    const left = x + w > W - 8 ? Math.max(8, x - w) : x, top = y + h > H - 8 ? Math.max(8, Math.min(y, H - 8) - h) : y;
+    setPos({ left, top, o: `${x > left + w / 2 ? "right" : "left"} ${top < y ? "bottom" : "top"}` });
+  }, [m, sub]);
+  useEffect(() => {
+    box.current?.querySelector<HTMLElement>("[role^=menuitem]")?.focus({ preventScroll: true });
+  }, [pos === null, sub]);
+  useEffect(() => { const f = m.from; const off = () => closeMenu(); addEventListener("resize", off); addEventListener("popstate", off); return () => { removeEventListener("resize", off); removeEventListener("popstate", off); if (document.activeElement === document.body || box.current?.contains(document.activeElement)) f?.focus?.({ preventScroll: true }); }; }, [m]);
+  const key = (e: React.KeyboardEvent) => {
+    const all = [...box.current!.querySelectorAll<HTMLElement>("[role^=menuitem]")], i = all.indexOf(document.activeElement as HTMLElement);
+    if (e.key === "Escape") { e.stopPropagation(); sub ? setSub(null) : closeMenu(); } else if (e.key === "ArrowDown") { e.preventDefault(); all[(i + 1) % all.length]?.focus(); } else if (e.key === "ArrowUp") { e.preventDefault(); all[(i - 1 + all.length) % all.length]?.focus(); } else if (e.key === "Tab") { e.preventDefault(); closeMenu(); }
+  };
+  return (
+    <div className="menu-veil" onPointerDown={(e) => { if (e.target === e.currentTarget) closeMenu(); }} onContextMenu={(e) => { e.preventDefault(); closeMenu(); }}>
+      <motion.div ref={box} className="menu-wrap" style={{ left: pos?.left ?? 0, top: pos?.top ?? 0, transformOrigin: pos?.o, visibility: pos ? "visible" : "hidden" }} onKeyDown={key}
+        initial={{ opacity: 0, scale: 0.92 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.96, transition: { duration: 0.1 } }} transition={{ type: "spring", stiffness: 600, damping: 36 }}>
+        {m.top && !sub && <Close.Provider value={closeMenu}>{m.top}</Close.Provider>}
+        <div className="menu" role="menu">
+          {items.map((it, i) => it === "-" ? <hr key={i} /> : (
+            <button key={i} type="button" role={it.checked === undefined ? "menuitem" : "menuitemcheckbox"} aria-checked={it.checked} className={cx(it.danger && "danger")} onClick={() => { if (it.sub) return setSub(it.sub); closeMenu(); it.run?.(); }}>
+              <span className="menu-ic">{it.icon}</span><span>{it.label}</span>{it.checked && <i className="menu-dot" />}
+            </button>
+          ))}
+        </div>
+      </motion.div>
+    </div>
+  );
+}
+export const useCloseMenu = () => useContext(Close);
+
+// Long press on touch = right click with a mouse.
+export function useHold(open: (e: { clientX: number; clientY: number }) => void) {
+  const timer = useRef(0), at = useRef({ x: 0, y: 0 }), fired = useRef(false);
+  const off = () => clearTimeout(timer.current);
+  return {
+    onContextMenu: (e: React.MouseEvent) => { e.preventDefault(); if (!fired.current) open(e); },
+    onPointerDown: (e: React.PointerEvent) => { fired.current = false; if (e.pointerType !== "touch") return; const p = { clientX: e.clientX, clientY: e.clientY }; at.current = { x: e.clientX, y: e.clientY }; off(); timer.current = window.setTimeout(() => { fired.current = true; navigator.vibrate?.(12); open(p); }, 420); },
+    onPointerMove: (e: React.PointerEvent) => { if (Math.hypot(e.clientX - at.current.x, e.clientY - at.current.y) > 10) off(); }, onPointerUp: off, onPointerCancel: off, onPointerLeave: off,
+    onClickCapture: (e: React.MouseEvent) => { if (fired.current) { e.preventDefault(); e.stopPropagation(); fired.current = false; } },
+  };
+}
+export function useMedia(q: string) { const [m, setM] = useState(() => matchMedia(q).matches); useEffect(() => { const l = matchMedia(q), f = () => setM(l.matches); f(); l.addEventListener("change", f); return () => l.removeEventListener("change", f); }, [q]); return m; }
+export const usePhone = () => useMedia("(max-width: 760px)");
+export function useTick(ms: number, run = true) { const [, set] = useState(0); useEffect(() => { if (!run) return; const i = setInterval(() => set((n) => n + 1), ms); return () => clearInterval(i); }, [ms, run]); }

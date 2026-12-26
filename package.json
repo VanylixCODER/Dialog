@@ -17,6 +17,9 @@
     "perf": "npm run perf:lh && npm run perf:leak",
     "perf:lh": "lhci autorun --config=./lighthouserc.json",
     "perf:leak": "node scripts/perf-leak.mjs",
+    "test:v2": "node beta/test/api.mjs",
+    "test:ui": "beta/test/run-ui.sh",
+    "beta:build": "npm --prefix beta run build",
     "seed:chat": "node scripts/seed-chat.mjs",
     "seed:register": "node scripts/seed-register.mjs"
   },

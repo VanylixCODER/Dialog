@@ -1,0 +1,129 @@
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Check, CheckCheck, Clock, Copy, CornerUpLeft, Download, Ellipsis, EyeOff, FileText, Flag, Forward, Link2, Lock, Pencil, Phone, PhoneMissed, PhoneOff, Pin, PinOff, RotateCw, SmilePlus, Star, StarOff, Trash2, X } from "lucide-react";
+import { act, discard, emit, on, patchRoom, preview, retry, toast, useStore } from "../lib/store";
+import { api } from "../lib/api";
+import { go } from "../lib/router";
+import { t, useT } from "../lib/i18n";
+import { bigEmoji, clock, exact, format, size } from "../lib/format";
+import { decrypt } from "../lib/e2e";
+import type { Msg } from "../lib/types";
+import { Chips, ReactionBar } from "../bencho/Reactions";
+import { Avatar, closeMenu, confirm, cx, openMenu, useHold, type Item } from "../ui/ui";
+import { Voice } from "./Voice";
+import { openDialog } from "./Dialogs";
+import { openMedia } from "./Lightbox";
+import { openEmoji } from "./Emoji";
+import type { Mode } from "./Composer";
+
+export function SysLine({ m, k }: { m: Msg; k: string }) {
+  const t = useT(), Icon = m.type === "call_missed" ? PhoneMissed : m.type === "call_ended" ? PhoneOff : m.type === "call_started" ? Phone : null;
+  const text = m.type === "join" ? t("sys_join", { name: m.name }) : m.type === "leave" ? t("sys_leave", { name: m.name }) : m.type === "call_started" ? t("sys_call_started") : m.type === "call_missed" ? t("sys_call_missed") : t("sys_call_ended", { t: m.text });
+  return <div className="sys" data-k={k} data-id={m.id} data-bad={m.type === "call_missed" || undefined}>{Icon && <Icon size={14} />}<span>{text}</span><time>{clock(m.ts)}</time></div>;
+}
+
+type P = { k: string; m: Msg; room: string; first: boolean; last: boolean; group: boolean; mine: boolean; fav: boolean; seen: number; setMode: (m: Mode) => void };
+export function Bubble({ k, m, room, first, last, group, mine, fav, seen, setMode }: P) {
+  const t = useT(), me = useStore((s) => s.me!), row = useRef<HTMLDivElement>(null), swipe = useRef<{ x: number; y: number; on: boolean } | null>(null);
+  const [born] = useState(() => !m.id || Date.now() - m.ts < 2500);
+  const react = (e: string) => { closeMenu(); emit("msg-react", { id: m.id, emoji: e }); };
+  const star = async () => { if (await act(api("/api/fav-message", { room, id: m.id, on: !fav }))) patchRoom(room, (r) => ({ favs: fav ? r.favs.filter((x) => x !== m.id) : [...r.favs, m.id] })); };
+  const reply = () => setMode({ kind: "reply", m });
+  function menu(e: { clientX: number; clientY: number } | HTMLElement) {
+    if (!m.id) return;
+    const r = useStore.getState().rooms[room], pinned = r?.pinned?.id === m.id, sel = String(getSelection() || ""), plain = m.type === "text";
+    const items: Item[] = [
+      ...(r?.can.post ? [{ icon: <CornerUpLeft size={17} />, label: t("reply"), run: reply }] : []),
+      ...(m.text && m.type !== "e2e" ? [{ icon: <Copy size={17} />, label: t("copy_text"), run: () => copy(sel || m.text) }] : []),
+      ...(mine && plain ? [{ icon: <Pencil size={17} />, label: t("edit"), run: () => setMode({ kind: "edit", m }) }] : []),
+      ...(m.type !== "e2e" ? [{ icon: <Forward size={17} />, label: t("forward"), run: () => openDialog({ kind: "forward", id: m.id }) }] : []),
+      { icon: fav ? <StarOff size={17} /> : <Star size={17} />, label: t(fav ? "unstar" : "star"), run: star },
+      ...(r?.can.pin ? [{ icon: pinned ? <PinOff size={17} /> : <Pin size={17} />, label: t(pinned ? "unpin_msg" : "pin_msg"), run: () => act(api("/api/pin", { room, id: pinned ? null : m.id })) }] : []),
+      // A DM's address is "the other person", so it would point somewhere else for whoever gets it.
+      ...(group ? [{ icon: <Link2 size={17} />, label: t("copy_link"), run: () => copy(`${location.origin}/go/g/${room.slice(5)}?m=${m.id}`) }] : []),
+      ...(!mine ? ["-", { icon: <Flag size={17} />, label: t("report"), danger: true, run: () => openDialog({ kind: "report", login: m.fromLogin, name: m.name, room, m }) }] as Item[] : ["-", { icon: <Trash2 size={17} />, label: t("del"), danger: true, run: async () => { if (await confirm(t("del_confirm"), t("del"))) emit("msg-delete", { id: m.id }); } }] as Item[]),
+    ];
+    openMenu(e, items, <ReactionBar mine={Object.entries(m.reactions || {}).filter(([, l]) => l.includes(me.login)).map(([x]) => x)} onPick={react} onMore={() => { closeMenu(); openEmoji(row.current!, react); }} />);
+  }
+  const hold = useHold(menu);
+  // Swipe right to reply (touch).
+  const drag = (dx: number) => { const el = row.current?.querySelector<HTMLElement>(".bub-wrap"); if (el) { el.style.transition = dx ? "none" : ""; el.style.translate = dx ? dx + "px" : ""; el.toggleAttribute("data-ready", dx > 54); } };
+  const touch = {
+    onTouchStart: (e: React.TouchEvent) => { const p = e.touches[0]; swipe.current = { x: p.clientX, y: p.clientY, on: false }; },
+    onTouchMove: (e: React.TouchEvent) => { const s = swipe.current, p = e.touches[0]; if (!s || !m.id) return; const dx = p.clientX - s.x, dy = Math.abs(p.clientY - s.y); if (!s.on && dy > 10) { swipe.current = null; return; } if (dx > 14 && dx > dy * 2) s.on = true; if (s.on) drag(Math.min(76, Math.max(0, dx - 14) * 0.7)); },
+    onTouchEnd: () => { const s = swipe.current; swipe.current = null; if (!s?.on) return; const ready = row.current?.querySelector(".bub-wrap")?.hasAttribute("data-ready"); drag(0); if (ready && useStore.getState().rooms[room]?.can.post) { navigator.vibrate?.(8); reply(); } },
+    onTouchCancel: () => { swipe.current = null; drag(0); },
+  };
+  const bare = m.type === "sticker" || (m.type === "text" && !m.replyTo && !m.fwdName && bigEmoji(m.text)), media = ["image", "video", "gif"].includes(m.type);
+  return (
+    <div ref={row} className={cx("msg", mine && "mine", first && "first", last && "last", born && "born")} data-k={k} data-id={m.id || undefined} data-type={m.type}>
+      {group && !mine && <span className="msg-ava">{last && <button type="button" tabIndex={-1} aria-label={m.name} onClick={() => openDialog({ kind: "profile", login: m.fromLogin })}><Avatar login={m.fromLogin} name={m.name} size={34} /></button>}</span>}
+      <div className="bub-wrap" {...touch}>
+        <div className={cx("bub", bare && "bare", media && "media", media && !m.text && !m.replyTo && !m.fwdName && "only")} {...hold}>
+          {group && !mine && first && <button type="button" className="who" style={{ "--h": hue(m.fromLogin) } as React.CSSProperties} onClick={() => openDialog({ kind: "profile", login: m.fromLogin })}>{m.name}</button>}
+          {m.fwdName && <span className="fwd"><Forward size={13} /> {t("forwarded", { name: m.fwdName })}</span>}
+          {!!m.replyTo && <button type="button" className="quote" onClick={() => { const l = useStore.getState().rooms[room]?.link; if (l && m.replyType) go(`${l}?m=${m.replyTo}`, { replace: true }); }}><b>{m.replyName || "…"}</b><span>{m.replyType ? preview({ type: m.replyType, text: m.replyText }) : t("quote_gone")}</span></button>}
+          <Body m={m} me={me.login} room={room} big={bare} />
+          <span className="meta" title={m.id ? exact(m.ts) : undefined}>{fav && <Star size={11} fill="currentColor" aria-label={t("favourites")} />}{m.edited && <i>{t("edited")}</i>}<time>{clock(m.ts)}</time>{mine && <Ticks state={m.state} seen={seen} />}</span>
+        </div>
+        {m.id > 0 && <div className="bub-tools"><button type="button" aria-label={t("react")} onClick={(e) => openEmoji(e.currentTarget, react)}><SmilePlus size={16} /></button><button type="button" aria-label={t("reply")} onClick={reply}><CornerUpLeft size={16} /></button><button type="button" aria-label={t("more")} onClick={(e) => menu(e.currentTarget)}><Ellipsis size={16} /></button></div>}
+        <span className="swipe-ic" aria-hidden="true"><CornerUpLeft size={17} /></span>
+      </div>
+      {m.state === "failed" && <div className="failed" role="alert"><span>{m.error || t("msg_failed")}</span><button type="button" onClick={() => retry(m.localId!)}><RotateCw size={14} /> {t("retry")}</button><button type="button" onClick={() => discard(m.localId!)}><Trash2 size={14} /> {t("remove")}</button></div>}
+      {m.buttons && <Buttons m={m} />}
+      {m.reactions && <Chips reactions={m.reactions} me={me.login} names={(l) => useStore.getState().rooms[room]?.members?.find((x) => x.login === l)?.name || (l === me.login ? me.name : useStore.getState().rooms[room]?.login === l ? useStore.getState().rooms[room].name : l)} onToggle={react} />}
+    </div>
+  );
+}
+const hue = (n: string) => [...n].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 7);
+export function copy(s: string) { navigator.clipboard.writeText(s).then(() => toast({ kind: "ok", title: t("copied") }), () => toast({ kind: "error", title: t("e_server_error") })); }
+function Ticks({ state, seen }: { state?: string; seen: number }) {
+  const t = useT();
+  if (state === "failed") return <X size={14} aria-label={t("msg_failed")} />;
+  if (state === "sending" || !seen) return <Clock size={12} aria-label={t("sending")} />;
+  return seen === 1 ? <Check size={15} aria-label={t("sent")} /> : <CheckCheck size={15} className={seen === 3 ? "seen" : undefined} aria-label={t(seen === 3 ? "seen" : "delivered")} />;
+}
+
+function Body({ m, me, room, big }: { m: Msg; me: string; room: string; big: boolean }): ReactNode {
+  const t = useT(), src = m.blob || m.media || "", cap = m.text ? <div className="txt">{format(m.text, me)}</div> : null;
+  const up = m.state === "sending" && m.progress !== undefined ? <Progress p={m.progress} id={m.localId!} /> : null;
+  switch (m.type) {
+    case "e2e": return <Secret env={m.text} me={me} />;
+    case "image": case "gif": return <><div className="pic"><button type="button" aria-label={t("photo")} onClick={() => openMedia(room, m.id || 0, src)}><img src={src} alt={m.mediaName || t("photo")} loading="lazy" decoding="async" /></button>{up}</div>{cap}</>;
+    case "sticker": return <img className="stick" src={src} alt={m.mediaName || t("sticker")} loading="lazy" />;
+    case "video": return <><div className="pic"><video src={src} controls preload="metadata" playsInline />{up}</div>{cap}</>;
+    case "audio": return m.mediaName === "voice" ? <><Voice src={src} id={m.id} />{up}</> : <><div className="song"><b>{m.mediaName}</b><audio src={src} controls preload="none" />{up}</div>{cap}</>;
+    case "text": return <><div className={cx("txt", big && "big")}>{format(m.text, me)}</div>{!big && m.id > 0 && <LinkCard text={m.text} />}</>;
+    default: return <><div className="doc">{up || <a className="doc-ic" href={src} download={m.mediaName || "file"} aria-label={`${t("download")} ${m.mediaName || ""}`}><FileText size={22} className="a" /><Download size={20} className="b" /></a>}<span><b>{m.mediaName || t("file")}</b><small>{size(m.mediaSize)}</small></span></div>{cap}</>;
+  }
+}
+function Progress({ p, id }: { p: number; id: string }) {
+  const t = useT(), r = 17, c = 2 * Math.PI * r;
+  return <button type="button" className="prog" aria-label={`${t("upload_cancel")} (${Math.round(p * 100)}%)`} onClick={() => discard(id)}><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r={r} /><circle cx="20" cy="20" r={r} style={{ strokeDasharray: c, strokeDashoffset: c * (1 - Math.max(0.03, p)) }} /></svg><X size={16} /></button>;
+}
+function Secret({ env, me }: { env: string; me: string }) {
+  const t = useT(), [s, set] = useState<string | null | undefined>(undefined);
+  useEffect(() => { let on = true; decrypt(env).then((x) => on && set(x), () => on && set(null)); return () => { on = false; }; }, [env]);
+  return <div className="txt secret">{s === undefined ? <span className="dim">…</span> : s === null ? <span className="dim"><EyeOff size={14} /> {t("secret_locked")}</span> : <>{format(s, me)}<Lock size={11} className="lk" aria-label={t("encrypted")} /></>}</div>;
+}
+
+// A small card for the first outside link; the server fetches the page, not this device.
+type Card = { title?: string; description?: string; site?: string; image?: string };
+const cards = new Map<string, Promise<Card>>();
+function LinkCard({ text }: { text: string }) {
+  const url = /https?:\/\/[^\s<>"']+/.exec(text)?.[0].replace(/[.,!?;:)\]]+$/, ""), [c, set] = useState<Card | null>(null), ref = useRef<HTMLSpanElement>(null), ours = !url || url.startsWith(location.origin);
+  useEffect(() => {
+    if (ours || !ref.current) return; let live = true;
+    const o = new IntersectionObserver(([e]) => { if (!e.isIntersecting) return; o.disconnect(); let p = cards.get(url!); if (!p) cards.set(url!, (p = api<Card>("/api/link-preview?url=" + encodeURIComponent(url!)).catch(() => ({})))); void p.then((x) => { if (live && x.title) set(x); }); }, { rootMargin: "300px" });
+    o.observe(ref.current); return () => { live = false; o.disconnect(); };
+  }, [url, ours]);
+  if (ours) return null;
+  return c ? <a className="card" href={url} target="_blank" rel="noopener noreferrer"><small>{c.site}</small><b>{c.title}</b>{c.description && <span>{c.description}</span>}</a> : <span ref={ref} />;
+}
+
+// Inline keyboards from bots.
+let waiting: (() => void) | null = null;
+on("cb-answer", (a) => { waiting?.(); waiting = null; if (a?.text) toast({ kind: "info", title: String(a.text) }); });
+function Buttons({ m }: { m: Msg }) {
+  const [busy, setBusy] = useState("");
+  return <div className="kb">{m.buttons!.map((r, i) => <div key={i}>{r.map((b, j) => b.u ? <a key={j} className="btn small" href={/^https?:\/\//i.test(b.u) ? b.u : undefined} target="_blank" rel="noopener noreferrer">{b.t}</a> : <button key={j} type="button" className="btn small" disabled={busy === b.d} onClick={() => { setBusy(b.d!); waiting = () => setBusy(""); setTimeout(() => setBusy(""), 6000); emit("callback-query", { id: m.id, data: b.d }); }}>{b.t}</button>)}</div>)}</div>;
+}

@@ -1,0 +1,56 @@
+# The /beta client
+
+The new Dialog interface: Vite, React, TypeScript, zustand, framer-motion, cmdk, and components
+adapted from bencho.dev (`src/bencho/`, see its NOTICE.md). It lives at `/beta` beside the classic
+app in `public/` and uses the same server, accounts and chats.
+
+Production has no build step, so **the built files in `public/beta/` are committed**. After any change here:
+
+```bash
+npm --prefix beta ci          # once
+npm run beta:build            # language check + types + build into public/beta/
+```
+
+## Where things are
+
+| Path | What |
+|---|---|
+| `src/lib/` | API, socket, store, router, push, encryption, languages |
+| `src/call/` | Call engine (peer-to-peer WebRTC, same signalling as the classic app) |
+| `src/views/` | Screens |
+| `src/ui/`, `src/bencho/` | Shared pieces |
+| `src/styles/themes.css` | The classic themes, token for token. Change them in the classic app first |
+| `locales/` | Text, one file per language. `en.json` is the source |
+| `../links.js`, `../v2.js` | Server side: `/go/…` links, alerts, and the `/api/v2` routes |
+
+Every notification opens a `/go/…` link. The server checks who is asking, then redirects to the
+classic app or the beta, depending on the `dlg_ui` cookie.
+
+## Tests
+
+They need a local server on a **throwaway** database (the root `.env` points at a real one):
+
+```bash
+DOTENV_CONFIG_PATH=/path/to/test.env node server.js
+npm run test:v2                         # server rules
+npm run test:ui                         # real browsers, all parts at once
+node beta/test/ui.mjs calls             # one part: messages links calls mixed screens tongues
+beta/test/run-ui.sh /path/to/folder     # also saves screenshots
+```
+
+## Languages
+
+Add text to `locales/en.json` first, then to every other file. The build fails if a language lacks a
+string or a `{placeholder}`.
+
+[General Translation](https://generaltranslation.com) can fill the other files. It needs an account:
+
+```bash
+cd beta
+npx gt@12 login                 # saves the project's keys in .env.local, which git ignores
+npm run i18n:translate          # sends locales/en.json, writes the other files
+npm run build
+```
+
+Read the changes with `git diff locales/` before committing. For another language, add it to
+`gt.config.json` and to `LANGS` in `src/lib/i18n.ts`.

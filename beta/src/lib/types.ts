@@ -1,0 +1,22 @@
+export type Status = "online" | "dnd" | "invisible" | "offline";
+export type Last = { type: string; text: string; mediaName: string | null; ts?: number };
+export type Chat = { room: string; link: string; kind: "dm" | "group" | "channel"; name: string; login?: string; id?: string; bot?: boolean; status?: Status; owner?: boolean; last: Last | null; ts: number; unread: number; mention?: boolean; pinned: boolean; muted: boolean; call: number };
+export type Person = { login: string; name: string; bot?: boolean; status?: Status };
+export type Invite = { id: number; groupId: string; name: string; channel: boolean; from: string; fromName: string };
+export type People = { friends: Person[]; incoming: Person[]; sent: Person[]; blocked: Person[]; invites: Invite[] };
+export type Notif = { id: number; kind: "mention" | "reply" | "call" | "friend" | "invite"; actor: string | null; room: string | null; messageId: number | null; title: string; body: string; link: string; at: number; read: boolean };
+export type Msg = {
+  id: number; localId?: string; room: string; fromLogin: string; name: string; ts: number; type: string; text: string; media?: string | null; mediaName?: string | null; mediaSize?: number | null;
+  reactions?: Record<string, string[]>; edited?: boolean; replyTo?: number | null; replyName?: string | null; replyType?: string | null; replyText?: string | null; fwdFrom?: string | null; fwdName?: string | null;
+  buttons?: { t: string; u?: string; d?: string }[][] | null;
+  state?: "sending" | "failed"; error?: string; progress?: number; blob?: string;   // only on messages of mine not confirmed yet
+};
+export type Can = { post: boolean; why: string; call: boolean; pin: boolean; manage: boolean; invite: boolean; moderate: boolean };
+export type Pinned = { id: number; name: string; type: string; text: string; mediaName: string | null } | null;
+export type Room = {
+  room: string; link: string; kind: "dm" | "group" | "channel"; name: string; login?: string; id?: string; bot?: boolean; status?: Status; about?: string; accountStatus?: string; owner?: string; isPublic?: boolean;
+  members?: (Person & { status: Status })[]; can: Can; msgs: Msg[]; more: boolean; newer: boolean; pinned: Pinned; marks: Record<string, { delivered: number; seen: number }>; favs: number[]; autoClearMs: number; focus: number; focusTick?: number; readTo?: number; commands?: { command: string; description: string }[];
+};
+export type Push = { dm?: boolean; group?: boolean; mention?: boolean; call?: boolean; friend?: boolean; invite?: boolean; preview?: boolean; muted?: Record<string, number>; quiet?: { on: boolean; from: string; to: string; tz: number } | null };
+export type Prefs = { friendReq: "everyone" | "fof" | "nobody"; groupAdd: boolean; readReceipts: boolean; dmOpen: boolean };
+export type Me = { login: string; name: string; description: string; status: Status; activity: string; accountStatus: string; admin: boolean };

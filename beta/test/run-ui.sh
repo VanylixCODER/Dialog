@@ -1,0 +1,5 @@
+#!/bin/sh
+# Every part of ui.mjs side by side; prints each part's result, fails if any part did.
+cd "$(dirname "$0")/.." || exit 1
+t=$(mktemp -d); for p in messages links calls mixed screens tongues; do (node test/ui.mjs $p $1 > "$t/$p" 2>&1; echo $? > "$t/$p.code") & done; wait
+r=0; for p in messages links calls mixed screens tongues; do cat "$t/$p"; [ "$(cat "$t/$p.code")" = 0 ] || r=1; done; rm -r "$t"; exit $r

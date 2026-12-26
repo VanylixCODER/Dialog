@@ -1,0 +1,1 @@
+export{i as openLink}from"./router-Bf2AvR7t.js";

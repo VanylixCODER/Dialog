@@ -1447,7 +1447,10 @@ function markDeliveredSeenUpToLast() {
   if (id && !isDnd() && myRoom) {
     socket.emit("delivery", { maxId: id });
     // Respect the "read receipts" preference — if off, don't tell others we've read.
-    if (document.visibilityState === "visible" && (!profile || profile.prefReadReceipts !== false)) socket.emit("seen", { maxId: id });
+    if (document.visibilityState === "visible") {
+      if (!profile || profile.prefReadReceipts !== false) socket.emit("seen", { maxId: id });
+      else socket.emit("read", { room: myRoom, id });   // private: clears the badge on your other devices only
+    }
   }
 }
 function repairDM(c) {
@@ -4424,7 +4427,7 @@ function doForward(targetKey) {
     msgs.push({
       // Media keeps its caption (or none); a text message forwards its text.
       text: media ? (cap ? cap.textContent.trim() : "") : (plain ? plain.textContent.trim() : ""),
-      fwdFrom: el.dataset.from || "", fwdName: el.dataset.fromname || el.dataset.from || "",
+      fwdId: id,   // the server looks the original up; names sent from here aren't trusted
       media: media ? (media.getAttribute("src") || media.getAttribute("href")) : null,
       type: media ? (media.tagName === "IMG" ? "image" : media.tagName === "VIDEO" ? "video" : media.tagName === "AUDIO" ? "audio" : "file") : "text",
       mediaName: media ? (media.getAttribute("download") || "") : "",

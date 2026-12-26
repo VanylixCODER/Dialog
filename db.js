@@ -430,6 +430,28 @@ export async function initSchema() {
     PRIMARY KEY (login, media(191)),
     KEY idx_fav_login (login)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`);
+
+  // Private read cursor. seen_max is what OTHERS are shown and stops moving when someone turns
+  // read receipts off; read_max always moves, so unread counts stay right on every device.
+  try { await pool.query("ALTER TABLE watermarks ADD COLUMN read_max BIGINT NOT NULL DEFAULT 0"); } catch {}
+
+  // Stored notifications (mentions, replies, missed calls, friend requests, invitations). Plain
+  // messages aren't rows here: unread counts already cover them. `link` is always a /go/… path.
+  await pool.query(`CREATE TABLE IF NOT EXISTS notifications (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    login VARCHAR(24) NOT NULL,
+    kind VARCHAR(16) NOT NULL,
+    actor VARCHAR(24) NULL,
+    room VARCHAR(64) NULL,
+    message_id BIGINT NULL,
+    title VARCHAR(80) NOT NULL,
+    body VARCHAR(200) NOT NULL DEFAULT '',
+    link VARCHAR(190) NOT NULL,
+    created_at BIGINT NOT NULL,
+    read_at BIGINT NULL,
+    KEY idx_notif_login (login, id),
+    KEY idx_notif_unread (login, read_at)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`);
 }
 
 // ---------- Пользователи / профиль ----------
@@ -748,7 +770,7 @@ export async function getMessageMeta(id) {
 }
 // The quoted line a live reply carries with it (history rows get this from the self-join).
 export async function replySnippet(id) {
-  const r = await query("SELECT id, room, name, type, LEFT(COALESCE(text, ''), 140) AS text FROM messages WHERE id=?", [id]);
+  const r = await query("SELECT id, room, from_login AS fromLogin, name, type, LEFT(COALESCE(text, ''), 140) AS text FROM messages WHERE id=?", [id]);
   return r[0] || null;
 }
 export async function toggleReaction(id, login, emoji, room) {
@@ -802,7 +824,7 @@ export async function getGroupMembers(groupId) {
   const r = await query("SELECT login FROM group_members WHERE group_id=?", [groupId]);
   return r.map((x) => x.login);
 }
-export async function getGroup(id) { const r = await query("SELECT id, name, owner, channel, hook_secret FROM chat_groups WHERE id=?", [id]); return r[0] || null; }
+export async function getGroup(id) { const r = await query("SELECT id, name, owner, channel, hook_secret, is_public, about FROM chat_groups WHERE id=?", [id]); return r[0] || null; }
 export async function leaveGroup(id, login) { await execute("DELETE FROM group_members WHERE group_id=? AND login=?", [id, login]); }
 export async function isGroupOwner(id, login) { const r = await query("SELECT 1 FROM chat_groups WHERE id=? AND owner=?", [id, login]); return r.length > 0; }
 export async function getGroupAvatar(id) { const r = await query("SELECT avatar FROM chat_groups WHERE id=?", [id]); return r[0] ? r[0].avatar : null; }
@@ -813,7 +835,13 @@ export async function getGroupMembersDetailed(id) {
   );
 }
 export async function addGroupMembers(id, logins) {
-  for (const login of logins) { if (await getUser(login)) await execute("INSERT IGNORE INTO group_members (group_id, login) VALUES (?,?)", [id, login]); }
+  for (const login of logins) {
+    if (!(await getUser(login))) continue;
+    await execute("INSERT IGNORE INTO group_members (group_id, login) VALUES (?,?)", [id, login]);
+    // History from before you joined isn't "unread".
+    const last = await lastMessageIds(["@grp:" + id]);
+    if (last[0]) await markRead("@grp:" + id, login, last[0].id);
+  }
 }
 export async function removeGroupMember(id, login) { await execute("DELETE FROM group_members WHERE group_id=? AND login=?", [id, login]); }
 export async function renameGroup(id, name) { await execute("UPDATE chat_groups SET name=? WHERE id=?", [name, id]); }
@@ -1399,7 +1427,7 @@ export async function exportAccount(login) {
     `SELECT g.id, g.name, g.owner, g.channel FROM chat_groups g
      JOIN group_members m ON m.group_id=g.id WHERE m.login=?`, [login]
   );
-  const contacts = await query("SELECT a, b, state FROM relations WHERE a=? OR b=?", [login, login]);
+  const contacts = await query("SELECT login, target, type FROM relations WHERE login=? OR (target=? AND type<>'block')", [login, login]);
   const messages = await query(
     `SELECT id, room, from_login AS fromLogin, name, ts, type, text, media_name AS mediaName,
             CASE WHEN media LIKE 'data:%' THEN '[inline media omitted]' ELSE media END AS media
@@ -1619,8 +1647,97 @@ export async function listFavMessages(login, room, limit = 200) {
   return (await query(
     "SELECT m.id, m.room, m.from_login AS fromLogin, m.name, m.ts, m.type, m.media_name AS mediaName, " +
     "LEFT(COALESCE(m.text,''), 200) AS text, f.created_at AS favedAt " +
-    "FROM msg_favs f JOIN messages m ON m.id = f.message_id " +
+    "FROM msg_favs f JOIN messages m ON m.id = f.message_id AND m.room = f.room " +
     "WHERE " + where + " ORDER BY f.created_at DESC LIMIT " + (Math.min(500, limit | 0 || 200)),
     params
   )).map((m) => ({ ...m, id: Number(m.id), ts: Number(m.ts), favedAt: Number(m.favedAt) }));
+}
+
+// ============================ v2: chat list, unread, notifications ============================
+// Message types only the server writes. Never accepted from a client, never counted as unread.
+export const SYSTEM_TYPES = ["call_started", "call_ended", "call_missed", "join", "leave"];
+
+// Both sides of a DM get the chat in their list as soon as a message exists. It used to be the
+// recipient's own client that added it — so a first message to someone offline never showed up.
+export async function touchDm(room, a, aName, b, bName, ts) {
+  await execute(
+    "INSERT INTO user_dms (login, chat_key, target_login, name, ts) VALUES (?,?,?,?,?),(?,?,?,?,?) " +
+    "ON DUPLICATE KEY UPDATE name=VALUES(name), ts=GREATEST(ts, VALUES(ts))",
+    [a, room, b, bName, ts, b, room, a, aName, ts]
+  );
+}
+export async function hideDm(login, room) { await execute("DELETE FROM user_dms WHERE login=? AND chat_key=?", [login, room]); }
+
+export async function namesFor(logins) {
+  const list = [...new Set(logins)]; if (!list.length) return new Map();
+  const r = await query("SELECT login, name, is_bot AS bot FROM users WHERE login IN (?)", [list]);
+  return new Map(r.map((u) => [u.login, { name: u.name, bot: !!u.bot }]));
+}
+export async function groupsOf(login) {
+  return await query(
+    `SELECT g.id, g.name, g.owner, g.channel FROM chat_groups g JOIN group_members m ON m.group_id=g.id
+     WHERE m.login=? ORDER BY g.id DESC LIMIT 200`, [login]);
+}
+// { room: n } — messages from other people past your read cursor. Counting stops at 100 a room.
+export async function unreadCounts(login, rooms) {
+  const out = {}; if (!rooms.length) return out;
+  const marks = await query("SELECT room, GREATEST(seen_max, read_max) AS at FROM watermarks WHERE login=? AND room IN (?)", [login, rooms]);
+  const at = new Map(marks.map((m) => [m.room, Number(m.at)]));
+  const last = new Map((await lastMessageIds(rooms)).map((x) => [x.room, Number(x.id)]));
+  const behind = rooms.filter((r) => (last.get(r) || 0) > (at.get(r) || 0));
+  await Promise.all(behind.map(async (r) => {
+    const n = await query(
+      `SELECT COUNT(*) AS n FROM (SELECT 1 FROM messages WHERE room=? AND id>? AND (from_login IS NULL OR from_login<>?)
+       AND type NOT IN (?) LIMIT 100) x`, [r, at.get(r) || 0, login, SYSTEM_TYPES]);
+    if (Number(n[0].n)) out[r] = Number(n[0].n);
+  }));
+  return out;
+}
+// Moves the private read cursor, never past the room's newest message. Returns where it landed.
+export async function markRead(room, login, id) {
+  const last = await lastMessageIds([room]);
+  const to = Math.min(Number(id) || 0, last[0] ? Number(last[0].id) : 0);
+  if (to <= 0) return 0;
+  await execute("INSERT INTO watermarks (room, login, read_max) VALUES (?,?,?) ON DUPLICATE KEY UPDATE read_max=GREATEST(read_max, VALUES(read_max))", [room, login, to]);
+  return to;
+}
+export async function getMessage(id) {
+  const rows = await query(`SELECT m.room, ${MSG_COLS} ${MSG_FROM} WHERE m.id=?`, [Number(id) || 0]);
+  return rows[0] ? hydrateRow(rows[0]) : null;
+}
+
+const notifRow = (n) => ({ ...n, id: Number(n.id), at: Number(n.at), read: !!n.readAt, readAt: undefined });
+const NOTIF_COLS = "id, kind, actor, room, message_id AS messageId, title, body, link, created_at AS at, read_at AS readAt";
+export async function addNotification(login, n) {
+  const at = Date.now();
+  const r = await execute(
+    "INSERT INTO notifications (login, kind, actor, room, message_id, title, body, link, created_at) VALUES (?,?,?,?,?,?,?,?,?)",
+    [login, n.kind, n.actor || null, n.room || null, n.messageId || null, String(n.title).slice(0, 80), String(n.body || "").slice(0, 200), n.link, at]);
+  return { id: r.insertId, kind: n.kind, actor: n.actor || null, room: n.room || null, messageId: n.messageId || null,
+    title: String(n.title).slice(0, 80), body: String(n.body || "").slice(0, 200), link: n.link, at, read: false };
+}
+export async function listNotifications(login, before = 0, limit = 40) {
+  return (await query(`SELECT ${NOTIF_COLS} FROM notifications WHERE login=? ${before ? "AND id<?" : ""} ORDER BY id DESC LIMIT ?`,
+    before ? [login, before, limit] : [login, limit])).map(notifRow);
+}
+export async function getNotification(login, id) {
+  const r = await query(`SELECT ${NOTIF_COLS} FROM notifications WHERE login=? AND id=?`, [login, Number(id) || 0]);
+  return r[0] ? notifRow(r[0]) : null;
+}
+export async function unreadNotifications(login) {
+  const r = await query("SELECT COUNT(*) AS n FROM notifications WHERE login=? AND read_at IS NULL", [login]);
+  return Number(r[0].n);
+}
+// what: { id } one · { room, upTo } everything about a chat you just read · { kind, actor } · {} all
+export async function readNotifications(login, what = {}) {
+  const w = ["login=?", "read_at IS NULL"], p = [Date.now(), login];
+  if (what.id) { w.push("id=?"); p.push(Number(what.id) || 0); }
+  if (what.room) { w.push("room=?"); p.push(what.room); }
+  if (what.upTo) { w.push("(message_id IS NULL OR message_id<=?)"); p.push(what.upTo); }
+  if (what.kind) { w.push("kind=?"); p.push(what.kind); }
+  if (what.actor) { w.push("actor=?"); p.push(what.actor); }
+  return (await execute("UPDATE notifications SET read_at=? WHERE " + w.join(" AND "), p)).affectedRows;
+}
+export async function pruneNotifications() {
+  await execute("DELETE FROM notifications WHERE created_at < ?", [Date.now() - 60 * 86400000]);
 }

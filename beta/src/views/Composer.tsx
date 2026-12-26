@@ -1,0 +1,125 @@
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { Check, FileText, ImageIcon, Lock, Paperclip, Pencil, Reply, SendHorizontal, Smile, X } from "lucide-react";
+import { act, emit, fail, preview, reload, send, setAtBottom, toast, useStore } from "../lib/store";
+import { api, ApiError } from "../lib/api";
+import { useT, type Key } from "../lib/i18n";
+import { size } from "../lib/format";
+import { isSecret } from "../lib/e2e";
+import type { Msg, Room } from "../lib/types";
+import { Avatar, cx, IconBtn, openMenu, usePhone } from "../ui/ui";
+import { Picker } from "./Emoji";
+import { MicButton, RecBar, useRecorder } from "./Recorder";
+
+export type Mode = { kind: "reply" | "edit"; m: Msg } | null;
+type Pend = { id: number; file: File; url?: string };
+let pid = 0;
+// Unsent text survives switching chats and reloading the tab.
+const drafts = { get: (r: string) => sessionStorage.getItem("draft:" + r) || "", set: (r: string, v: string) => (v ? sessionStorage.setItem("draft:" + r, v) : sessionStorage.removeItem("draft:" + r)) };
+
+export function Composer({ room, mode, setMode }: { room: Room; mode: Mode; setMode: (m: Mode) => void }) {
+  return room.can.post ? <Box room={room} mode={mode} setMode={setMode} /> : <Cant room={room} />;
+}
+function Cant({ room }: { room: Room }) {
+  const t = useT(), w = room.can.why, v = { name: room.name }, target = room.login;
+  const friend = (action: string) => act(api("/api/friend", { target, action })).then(() => reload());
+  const text: Record<string, Key> = { channel: "why_channel", blocked: "why_blocked", unavailable: "why_unavailable", not_friends: "why_not_friends", requested: "why_requested", incoming: "why_incoming", closed: "why_closed" };
+  return (
+    <div className="cant"><p>{t(text[w] || "why_unavailable", v)}</p>
+      {w === "blocked" && <button type="button" className="btn small" onClick={() => act(api("/api/relations", { target, action: "unblock" })).then(() => reload())}>{t("unblock")}</button>}
+      {w === "not_friends" && <button type="button" className="btn primary small" onClick={() => friend("request")}>{t("add_friend")}</button>}
+      {w === "requested" && <button type="button" className="btn small" onClick={() => friend("cancel")}>{t("cancel_request")}</button>}
+      {w === "incoming" && <><button type="button" className="btn primary small" onClick={() => friend("accept")}>{t("accept")}</button><button type="button" className="btn small" onClick={() => friend("decline")}>{t("decline")}</button></>}
+    </div>
+  );
+}
+
+type Sug = { key: string; login?: string; label: string; sub: string; put: string };
+function Box({ room, mode, setMode }: { room: Room; mode: Mode; setMode: (m: Mode) => void }) {
+  const t = useT(), phone = usePhone(), me = useStore((s) => s.me!), maxFile = useStore((s) => s.maxFile), [text, setText] = useState(() => drafts.get(room.room)), [files, setFiles] = useState<Pend[]>([]), [raw, setRaw] = useState(false), [pick, setPick] = useState(false), [over, setOver] = useState(false), [caret, setCaret] = useState(0), [sel, setSel] = useState(0), [shut, setShut] = useState("");
+  const area = useRef<HTMLTextAreaElement>(null), media = useRef<HTMLInputElement>(null), any = useRef<HTMLInputElement>(null), root = useRef<HTMLDivElement>(null), typed = useRef(0), secret = room.kind === "dm" && isSecret(room.room), filesRef = useRef(files); filesRef.current = files;
+  const edit = mode?.kind === "edit" ? mode.m : null, reply = mode?.kind === "reply" ? mode.m : null;
+  const rec = useRecorder((b) => { send(room.room, { file: b, voice: true, reply }); setMode(null); });
+
+  useLayoutEffect(() => { const a = area.current; if (!a) return; a.style.height = "0"; a.style.height = Math.min(a.scrollHeight, 180) + "px"; }, [text]);
+  useEffect(() => { if (!edit) drafts.set(room.room, text); }, [text]);
+  useEffect(() => { if (edit) { setText(edit.text); area.current?.focus(); } else if (reply) area.current?.focus(); return () => { if (edit) setText(drafts.get(room.room)); }; }, [mode]);
+  useEffect(() => { if (!phone) area.current?.focus({ preventScroll: true }); return () => { filesRef.current.forEach((f) => f.url && URL.revokeObjectURL(f.url)); if (typed.current) emit("typing", false); }; }, []);
+  // Typing anywhere in the chat lands in the box.
+  useEffect(() => { const f = (e: KeyboardEvent) => { if (e.key.length !== 1 || e.metaKey || e.ctrlKey || e.altKey || e.key === " " || document.querySelector(".scrim,.menu-veil,.lb") || (e.target as Element)?.closest?.("input,textarea,select,[contenteditable],button")) return; area.current?.focus(); }; addEventListener("keydown", f); return () => removeEventListener("keydown", f); }, []);
+  // Files dropped anywhere on the chat.
+  useEffect(() => {
+    const box = root.current?.closest<HTMLElement>(".chat"); if (!box) return; let n = 0; const has = (e: DragEvent) => !!e.dataTransfer?.types.includes("Files");
+    const a = (e: DragEvent) => { if (has(e)) { e.preventDefault(); n++; setOver(true); } }, o = (e: DragEvent) => { if (has(e)) e.preventDefault(); }, l = () => { if (--n <= 0) { n = 0; setOver(false); } }, d = (e: DragEvent) => { if (!has(e)) return; e.preventDefault(); n = 0; setOver(false); add([...e.dataTransfer!.files]); };
+    box.addEventListener("dragenter", a); box.addEventListener("dragover", o); box.addEventListener("dragleave", l); box.addEventListener("drop", d);
+    return () => { box.removeEventListener("dragenter", a); box.removeEventListener("dragover", o); box.removeEventListener("dragleave", l); box.removeEventListener("drop", d); };
+  }, [secret]);
+
+  function add(l: File[], asFile = false) {
+    if (secret) return toast({ kind: "info", title: t("secret_text_only") });
+    const ok = l.filter((f) => { if (f.size > maxFile) { fail(new ApiError("file_too_big", 0, null)); return false; } if (!f.size) { fail(new ApiError("empty", 0, null)); return false; } return true; });
+    if (asFile) setRaw(true);
+    setFiles((p) => [...p, ...ok.map((file) => ({ id: ++pid, file, url: /^(image|video)\//.test(file.type) ? URL.createObjectURL(file) : undefined }))].slice(0, 20)); area.current?.focus();
+  }
+  const remove = (id: number) => setFiles((p) => p.filter((f) => { if (f.id === id && f.url) URL.revokeObjectURL(f.url); return f.id !== id; }));
+  function submit() {
+    const s = text.trim();
+    if (edit) { if (s && s !== edit.text) emit("msg-edit", { id: edit.id, text: s }); drafts.set(room.room, ""); setMode(null); return; }
+    if (!s && !files.length) return;
+    setAtBottom(true); setPick(false);
+    if (files.length) files.forEach((f, i) => { send(room.room, { file: f.file, name: f.file.name, asFile: raw, text: i === files.length - 1 ? s : "", reply: i ? null : reply }); if (f.url) URL.revokeObjectURL(f.url); });
+    else send(room.room, { text: s, reply });
+    setText(""); setFiles([]); setRaw(false); setMode(null); stop();
+  }
+  const stop = () => { if (typed.current) { typed.current = 0; emit("typing", false); } };
+  const change = (v: string, c: number) => { setText(v); setCaret(c); setSel(0); setShut(""); if (!v.trim()) return stop(); if (!edit && Date.now() - typed.current > 2500) { typed.current = Date.now(); emit("typing", "text"); } };
+  const put = (s: string) => { const a = area.current!, i = a.selectionStart ?? text.length, j = a.selectionEnd ?? i; change(text.slice(0, i) + s + text.slice(j), i + s.length); requestAnimationFrame(() => { a.setSelectionRange(i + s.length, i + s.length); if (!phone) a.focus(); }); };
+
+  // @people in groups, /commands with a bot.
+  const word = /(?:^|\s)([@/][\w]*)$/.exec(text.slice(0, caret))?.[1] || "";
+  const sugs = useMemo((): Sug[] => {
+    if (!word || word === shut) return []; const q = word.slice(1).toLowerCase();
+    if (word[0] === "/") return text.startsWith("/") && caret === word.length ? (room.commands || []).filter((c) => c.command.replace(/^\//, "").startsWith(q)).slice(0, 8).map((c) => ({ key: c.command, label: "/" + c.command.replace(/^\//, ""), sub: c.description, put: "/" + c.command.replace(/^\//, "") + " " })) : [];
+    if (room.kind !== "group") return [];
+    const people = (room.members || []).filter((m) => m.login !== me.login && (m.login.startsWith(q) || m.name.toLowerCase().includes(q))).map((m) => ({ key: m.login, login: m.login, label: m.name, sub: "@" + m.login, put: "@" + m.login + " " }));
+    return [...people, ...(["all", "online", "incall"] as const).filter((k) => k.startsWith(q)).map((k) => ({ key: k, label: "@" + k, sub: t(("mention_" + k) as Key), put: "@" + k + " " }))].slice(0, 8);
+  }, [word, shut, room, me.login, t]);
+  const take = (s: Sug) => { const i = caret - word.length; change(text.slice(0, i) + s.put + text.slice(caret), i + s.put.length); requestAnimationFrame(() => { const a = area.current!; a.focus(); a.setSelectionRange(i + s.put.length, i + s.put.length); }); };
+
+  function key(e: React.KeyboardEvent<HTMLTextAreaElement>) {
+    if (e.nativeEvent.isComposing) return;
+    if (sugs.length) {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); return setSel((sel + (e.key === "ArrowDown" ? 1 : sugs.length - 1)) % sugs.length); }
+      if (e.key === "Tab" || e.key === "Enter") { e.preventDefault(); return take(sugs[sel]); }
+      if (e.key === "Escape") { e.preventDefault(); return setShut(word); }
+    }
+    if (e.key === "Enter" && !e.shiftKey && !phone) { e.preventDefault(); return submit(); }
+    if (e.key === "Escape") { if (pick) setPick(false); else if (mode) setMode(null); }
+    if (e.key === "ArrowUp" && !text && !mode) { const m = room.msgs.findLast((x) => x.fromLogin === me.login && x.type === "text" && x.id); if (m) { e.preventDefault(); setMode({ kind: "edit", m }); } }
+  }
+  const paste = (e: React.ClipboardEvent) => { const l = [...e.clipboardData.files]; if (l.length) { e.preventDefault(); add(l); } };
+  const attach = (e: React.MouseEvent<HTMLElement>) => openMenu(e.currentTarget, [{ icon: <ImageIcon size={17} />, label: t("attach_media"), run: () => media.current?.click() }, { icon: <FileText size={17} />, label: t("attach_file"), run: () => any.current?.click() }]);
+  const full = !!text.trim() || !!files.length || !!edit, busy = !!rec.state && rec.state !== "asking";
+  return (
+    <div className="composer" ref={root}>
+      <AnimatePresence>{over && <motion.div className="drop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}><Paperclip size={26} />{t(secret ? "secret_text_only" : "drop_here")}</motion.div>}</AnimatePresence>
+      <AnimatePresence>{sugs.length > 0 && <motion.div className="sugs" role="listbox" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 8 }} transition={{ duration: 0.12 }}>{sugs.map((s, i) => <button key={s.key} type="button" role="option" aria-selected={i === sel} onPointerDown={(e) => e.preventDefault()} onPointerEnter={() => setSel(i)} onClick={() => take(s)}>{s.login && <Avatar login={s.login} name={s.label} size={28} />}<b>{s.label}</b><span>{s.sub}</span></button>)}</motion.div>}</AnimatePresence>
+      <AnimatePresence>{pick && <motion.div className="pick-pop" initial={{ opacity: 0, y: 14, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 10, scale: 0.98, transition: { duration: 0.1 } }} transition={{ type: "spring", stiffness: 480, damping: 36 }}><Picker only={secret} pick={{ emoji: put, gif: (gif) => { send(room.room, { gif, reply }); setPick(false); setMode(null); }, sticker: (sticker, stickerName) => { send(room.room, { sticker, stickerName, reply }); setPick(false); setMode(null); } }} /></motion.div>}</AnimatePresence>
+      <div className="comp-box" data-secret={secret || undefined}>
+        <AnimatePresence initial={false}>{mode && <motion.div key={mode.m.id} className="comp-mode" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.14 }}><div>{edit ? <Pencil size={17} /> : <Reply size={17} />}<span><b>{edit ? t("editing") : t("replying", { name: mode.m.name })}</b><span>{preview(mode.m)}</span></span><IconBtn label={t("cancel")} tip={false} className="small" onClick={() => setMode(null)}><X size={16} /></IconBtn></div></motion.div>}</AnimatePresence>
+        {files.length > 0 && <div className="tray"><div>{files.map((f) => <span key={f.id} className="tray-it">{f.url && !raw ? (f.file.type.startsWith("video") ? <video src={f.url} muted /> : <img src={f.url} alt="" />) : <FileText size={22} />}<small>{f.file.name}<br />{size(f.file.size)}</small><button type="button" aria-label={`${t("remove")} ${f.file.name}`} onClick={() => remove(f.id)}><X size={14} /></button></span>)}</div>{files.some((f) => f.url) && <label className="tray-raw"><input type="checkbox" checked={raw} onChange={(e) => setRaw(e.target.checked)} /> {t("as_file")}</label>}</div>}
+        <div className="comp-row">
+          {busy ? <RecBar r={rec} /> : <>
+            {!secret && !edit ? <IconBtn label={t("attach")} onClick={attach}><Paperclip size={20} /></IconBtn> : secret ? <span className="ib comp-lock" title={t("secret_on")}><Lock size={17} /></span> : null}
+            <textarea ref={area} rows={1} value={text} maxLength={4000} placeholder={t(files.length ? "caption_ph" : "message_ph")} aria-label={t("message_ph")} enterKeyHint={phone ? "enter" : "send"} onChange={(e) => change(e.target.value, e.target.selectionStart)} onSelect={(e) => setCaret(e.currentTarget.selectionStart)} onKeyDown={key} onPaste={paste} onBlur={stop} onFocus={() => phone && setPick(false)} />
+            <IconBtn label={t("emoji")} aria-expanded={pick} onClick={() => setPick(!pick)}><Smile size={20} /></IconBtn></>}
+          <span className={cx("comp-go")}>
+            {full && !busy ? <motion.button key="s" type="button" className="ib send" aria-label={t(edit ? "save" : "send")} onPointerDown={(e) => e.preventDefault()} onClick={submit} initial={{ scale: 0.5, rotate: -30 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 600, damping: 26 }}>{edit ? <Check size={20} /> : <SendHorizontal size={20} />}</motion.button>
+              : secret ? <button type="button" className="ib send" disabled aria-label={t("send")}><SendHorizontal size={20} /></button> : <MicButton r={rec} />}
+          </span>
+        </div>
+      </div>
+      <input ref={media} type="file" hidden multiple accept="image/*,video/*" onChange={(e) => { add([...(e.target.files || [])]); e.target.value = ""; }} /><input ref={any} type="file" hidden multiple onChange={(e) => { add([...(e.target.files || [])], true); e.target.value = ""; }} />
+    </div>
+  );
+}
