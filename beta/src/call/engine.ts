@@ -244,22 +244,28 @@ export async function flipCam() {
   localStorage.setItem("dialog_beta_devices", JSON.stringify({ ...devices(), cam: next.deviceId })); await swapCam(next.deviceId);
 }
 function attachScreen(p: P) { for (const tr of screen!.getTracks()) p.screenSenders.push(p.pc.addTrack(tr, screen!)); }
-export async function toggleScreen(sound = false) {
+let screenFrom: Window | null = null;
+// A blank window's capture dies with it, so say so to the others instead of freezing.
+export function stopScreenOf(w: Window) { if (screen && screenFrom === w) void toggleScreen(); }
+export async function toggleScreen(sound = false, from: Window = window) {
   if (screen) {
     const s = screen; screen = null;
     for (const p of peers.values()) { for (const x of p.screenSenders) { try { p.pc.removeTrack(x); } catch { /* closed */ } } p.screenSenders = []; }
     s.getTracks().forEach((x) => { x.onended = null; x.stop(); }); tellAll({ screenOff: true }); sfx.screenOff(); return set((x) => ({ sharing: false, rev: x.rev + 1 }));
   }
   let st: MediaStream;
+  // Browsers only open the picker for the window that was clicked. The desktop app passes the click on.
+  if (from !== window && (await window.dialogDesktop?.callWin?.("touch"))) from = window;
   try {
-    st = await navigator.mediaDevices.getDisplayMedia({
+    st = await from.navigator.mediaDevices.getDisplayMedia({
       video: { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } },
-      audio: sound ? { echoCancellation: false, noiseSuppression: false, autoGainControl: false, suppressLocalAudioPlayback: true } as MediaTrackConstraints : false,
-      selfBrowserSurface: "exclude", systemAudio: sound ? "include" : "exclude",   // never this tab: the others' voices would loop back
+      audio: sound ? { echoCancellation: false, noiseSuppression: false, autoGainControl: false, restrictOwnAudio: true } as MediaTrackConstraints : false,
+      selfBrowserSurface: "exclude", systemAudio: sound ? "include" : "exclude",   // never this tab, and never our own sound: the others would hear themselves
     } as DisplayMediaStreamOptions);
   } catch { return; }                                          // picker closed
   if (get().phase !== "active") return st.getTracks().forEach((x) => x.stop());
-  screen = st; st.getVideoTracks()[0].onended = () => { if (screen) void toggleScreen(); };
+  if (sound && !st.getAudioTracks().length) toast({ kind: "info", title: t("share_no_sound") });
+  screenFrom = from; screen = st; st.getVideoTracks()[0].onended = () => { if (screen) void toggleScreen(); };
   for (const p of peers.values()) attachScreen(p);
   tellAll({ screen: st.id }); sfx.screenOn(); set((s) => ({ sharing: true, rev: s.rev + 1 }));
 }
@@ -287,8 +293,12 @@ function stopNoise() { if (!nz) return; nz.src.disconnect(); nz.node.disconnect(
 export const ptt = () => localStorage.getItem("dialog_ptt") === "1";
 export function setPtt(v: boolean) { localStorage.setItem("dialog_ptt", v ? "1" : "0"); if (get().phase === "active") setMic(!v, true); }
 const typing = (e: KeyboardEvent) => /^(input|textarea|select|button)$/i.test((e.target as Element)?.tagName || "") || (e.target as HTMLElement)?.isContentEditable;
-addEventListener("keydown", (e) => { if (e.code === "Space" && !e.repeat && get().phase === "active" && ptt() && !typing(e)) { e.preventDefault(); if (!get().mic) setMic(true); } });
-addEventListener("keyup", (e) => { if (e.code === "Space" && get().phase === "active" && ptt() && !typing(e) && get().mic) setMic(false); });
+export function bindTalkKey(w: Window) {
+  const down = (e: KeyboardEvent) => { if (e.code === "Space" && !e.repeat && get().phase === "active" && ptt() && !typing(e)) { e.preventDefault(); if (!get().mic) setMic(true); } };
+  const up = (e: KeyboardEvent) => { if (e.code === "Space" && get().phase === "active" && ptt() && !typing(e) && get().mic) setMic(false); };
+  w.addEventListener("keydown", down); w.addEventListener("keyup", up); return () => { w.removeEventListener("keydown", down); w.removeEventListener("keyup", up); };
+}
+bindTalkKey(window);
 
 export const mod = (action: string, target?: string) => emit("call-mod", { action, target });
 

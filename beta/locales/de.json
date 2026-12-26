@@ -628,5 +628,19 @@
  "pf_no_groups": "Keine gemeinsamen Gruppen",
  "pf_commands": "Befehle",
  "e_code_short": "Codes brauchen mindestens 6 Zeichen",
- "e_code_taken": "Diesen Code gibt es schon"
+ "e_code_taken": "Diesen Code gibt es schon",
+ "snd_ui": "Bedienklänge",
+ "snd_ui_d": "Schalter, Senden, Reaktionen",
+ "call_place": "Platz des Anrufs",
+ "side_left": "Links",
+ "side_top": "Oben",
+ "side_right": "Rechts",
+ "side_window": "Eigenes Fenster",
+ "drag_call": "Ziehen, um den Anruf zu verschieben",
+ "win_pin": "Im Vordergrund halten",
+ "win_unpin": "Nicht im Vordergrund halten",
+ "win_back": "Zurück in Dialog",
+ "win_show": "Anruffenster zeigen",
+ "popup_blocked": "Der Browser hat das Fenster blockiert. Erlaube Pop-ups für Dialog und versuche es erneut.",
+ "share_no_sound": "Ohne Ton geteilt: System oder Browser hat keinen geliefert."
 }

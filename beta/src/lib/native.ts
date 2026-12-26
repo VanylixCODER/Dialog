@@ -15,6 +15,7 @@ export type ShellPrefs = { notify: boolean; startup: boolean; tray: boolean };
 export type DesktopShell = {
   version?: string; notify?: (p: Pushed) => void; clear?: (room: string) => void; clearRing?: (room: string) => void; badge?: (n: number) => void; presence?: (s: Status) => void;
   onLink?: (f: (link: string) => void) => void; onStatus?: (f: (s: Status) => void) => void; prefs?: () => Promise<ShellPrefs>; setPrefs?: (p: Partial<ShellPrefs>) => Promise<ShellPrefs>; checkUpdate?: () => void; test?: () => void;
+  callWin?: (what: "focus" | "pin" | "min" | "max" | "touch", on?: boolean) => Promise<boolean>;
 };
 export type AndroidShell = {
   getFcmToken?: () => void; incomingCall?: (room: string, name: string, login: string, title: string, group: boolean) => void; cancelIncomingCall?: () => void; callStarted?: (title: string, sub: string) => void;

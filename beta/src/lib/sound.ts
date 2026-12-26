@@ -1,9 +1,10 @@
 // Same sounds, same slots, same volumes as the classic app: files in /src/sounds named after the
 // slot, with built-in tones for slots that have none.
 import { currentCallActive } from "../call/state";
+import { schedule, SOUNDS, type SoundName } from "../bencho/sounds";
 
 const DIR = "/src/sounds/";
-const DEF = { sound: true, volMsg: 0.25, volMention: 0.35, volRing: 0.5, volRingback: 0.25, volCall: 0.4, sndOpenChat: true, sndQuietInCall: false };
+const DEF = { sound: true, volMsg: 0.25, volMention: 0.35, volRing: 0.5, volRingback: 0.25, volCall: 0.4, sndOpenChat: true, sndQuietInCall: false, sndUi: true };
 export type SoundPrefs = typeof DEF;
 export type VolKey = "volMsg" | "volMention" | "volRing" | "volRingback" | "volCall";
 export function soundPrefs(): SoundPrefs { try { return { ...DEF, ...JSON.parse(localStorage.getItem("dialog_notif") || "{}") }; } catch { return { ...DEF }; } }
@@ -50,6 +51,14 @@ export const sfx = {
   camOn: call("camera_on", null), camOff: call("camera_off", null),
   screenOn: call("screen_start", () => seq([587, 0.07], [880, 0.1])), screenOff: call("screen_stop", () => seq([880, 0.07], [587, 0.1])),
 };
+// Small sounds under your own fingers. Quieter than anything that wants attention, silent in a call.
+const UI = { on: ["glint", 1], off: ["glint", 0.72], send: ["toss", 1.35], react: ["plop", 1.25], tab: ["tick", 1.7], open: ["wisp", 0.9], error: ["buzz", 1], good: ["paid", 1.15], del: ["crinkle", 0.9], medal: ["landed", 1.1] } as const satisfies Record<string, readonly [SoundName, number]>;
+export function ui(k: keyof typeof UI) {
+  const p = soundPrefs(); if (!p.sound || !p.sndUi || currentCallActive()) return;
+  const now = performance.now(), c = audioCtx(); if (!c || now - (last.get("ui") || -1e9) < 45) return; last.set("ui", now);
+  schedule(c, SOUNDS[UI[k][0]], c.currentTime + 0.004, 0.8, UI[k][1]);
+}
+addEventListener("click", (e) => { const b = (e.target as Element | null)?.closest?.("[role=tab]"); if (b && b.getAttribute("aria-selected") !== "true") ui("tab"); }, true);
 // The rules for a message sound: the open-chat switch, "quiet during a call"; a mention always pings.
 export function messageSound(o: { mention: boolean; openChat: boolean }) {
   const p = soundPrefs();

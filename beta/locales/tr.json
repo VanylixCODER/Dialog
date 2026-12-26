@@ -628,5 +628,19 @@
  "pf_no_groups": "Ortak grup yok",
  "pf_commands": "Komutlar",
  "e_code_short": "Kod en az 6 karakter olmalı",
- "e_code_taken": "Bu kod zaten var"
+ "e_code_taken": "Bu kod zaten var",
+ "snd_ui": "Arayüz sesleri",
+ "snd_ui_d": "Anahtarlar, gönderme, tepkiler",
+ "call_place": "Aramanın yeri",
+ "side_left": "Solda",
+ "side_top": "Üstte",
+ "side_right": "Sağda",
+ "side_window": "Ayrı pencere",
+ "drag_call": "Aramayı taşımak için sürükleyin",
+ "win_pin": "Üstte tut",
+ "win_unpin": "Üstte tutma",
+ "win_back": "Dialog'a geri al",
+ "win_show": "Arama penceresini göster",
+ "popup_blocked": "Tarayıcı pencereyi engelledi. Dialog için açılır pencerelere izin verip yeniden deneyin.",
+ "share_no_sound": "Ses olmadan paylaşılıyor: sistem veya tarayıcı ses vermedi."
 }

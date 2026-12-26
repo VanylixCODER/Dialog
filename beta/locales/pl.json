@@ -628,5 +628,19 @@
  "pf_no_groups": "Brak wspólnych grup",
  "pf_commands": "Polecenia",
  "e_code_short": "Kod musi mieć co najmniej 6 znaków",
- "e_code_taken": "Taki kod już istnieje"
+ "e_code_taken": "Taki kod już istnieje",
+ "snd_ui": "Dźwięki interfejsu",
+ "snd_ui_d": "Przełączniki, wysyłanie, reakcje",
+ "call_place": "Gdzie pokazać rozmowę",
+ "side_left": "Po lewej",
+ "side_top": "U góry",
+ "side_right": "Po prawej",
+ "side_window": "Osobne okno",
+ "drag_call": "Przeciągnij, aby przenieść rozmowę",
+ "win_pin": "Zawsze na wierzchu",
+ "win_unpin": "Nie trzymaj na wierzchu",
+ "win_back": "Wróć do Dialog",
+ "win_show": "Pokaż okno rozmowy",
+ "popup_blocked": "Przeglądarka zablokowała okno. Zezwól Dialog na wyskakujące okna i spróbuj ponownie.",
+ "share_no_sound": "Udostępnianie bez dźwięku: system lub przeglądarka go nie przekazały."
 }

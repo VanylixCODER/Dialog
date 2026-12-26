@@ -628,5 +628,19 @@
  "pf_no_groups": "No groups in common",
  "pf_commands": "Commands",
  "e_code_short": "Codes need at least 6 characters",
- "e_code_taken": "That code exists already"
+ "e_code_taken": "That code exists already",
+ "snd_ui": "Interface sounds",
+ "snd_ui_d": "Switches, sending, reactions",
+ "call_place": "Where the call sits",
+ "side_left": "Left",
+ "side_top": "Top",
+ "side_right": "Right",
+ "side_window": "Own window",
+ "drag_call": "Drag to move the call",
+ "win_pin": "Keep on top",
+ "win_unpin": "Don't keep on top",
+ "win_back": "Back into Dialog",
+ "win_show": "Show the call window",
+ "popup_blocked": "The browser blocked the window. Allow pop-ups for Dialog and try again.",
+ "share_no_sound": "Sharing without sound: this system or browser didn't give any."
 }

@@ -628,5 +628,19 @@
  "pf_no_groups": "Nessun gruppo in comune",
  "pf_commands": "Comandi",
  "e_code_short": "Il codice deve avere almeno 6 caratteri",
- "e_code_taken": "Questo codice esiste già"
+ "e_code_taken": "Questo codice esiste già",
+ "snd_ui": "Suoni dell'interfaccia",
+ "snd_ui_d": "Interruttori, invio, reazioni",
+ "call_place": "Dove mostrare la chiamata",
+ "side_left": "A sinistra",
+ "side_top": "In alto",
+ "side_right": "A destra",
+ "side_window": "Finestra separata",
+ "drag_call": "Trascina per spostare la chiamata",
+ "win_pin": "Tieni in primo piano",
+ "win_unpin": "Non tenere in primo piano",
+ "win_back": "Riporta in Dialog",
+ "win_show": "Mostra la finestra della chiamata",
+ "popup_blocked": "Il browser ha bloccato la finestra. Consenti i popup per Dialog e riprova.",
+ "share_no_sound": "Condivisione senza audio: il sistema o il browser non l'ha fornito."
 }

@@ -43,7 +43,7 @@ export function Sidebar() {
       <nav className="list" aria-label={t("chats")}>
         {list.length ? list.map((c) => <Row key={c.room} c={c} />) : <Empty title={t(tab === "all" ? "no_chats" : "nothing_found")} sub={tab === "all" ? t("no_chats_sub") : undefined} />}
       </nav></>}
-      <AnimatePresence>{!phone && mode === "mini" && <CallBar />}</AnimatePresence>
+      <AnimatePresence>{!phone && (mode === "mini" || mode === "window") && <CallBar />}</AnimatePresence>
       <Dock />
     </aside>
   );

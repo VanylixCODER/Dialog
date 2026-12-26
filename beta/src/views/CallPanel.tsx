@@ -1,23 +1,28 @@
 // A call has three looks. On a computer it sits in its own column between the chats and the open
 // chat ("dock"), can fill the window ("full"), or shrink to a bar above the bottom tabs ("mini").
+// or have a window of its own ("window", see call/window.ts). The dock sits left, on top or right.
 // A phone goes straight to "full". Dock and full are one element, so video never restarts.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import { Camera, CameraOff, Ear, EarOff, Lock, Maximize2, MessageSquare, Mic, MicOff, Minimize2, Minus, MonitorUp, MonitorX, Move, Phone, PhoneOff, Scan, Settings2, SwitchCamera, UserX, VolumeX } from "lucide-react";
+import { Camera, CameraOff, Ear, EarOff, Lock, Maximize2, MessageSquare, Mic, MicOff, Minimize2, Minus, MonitorUp, MonitorX, Move, PanelLeft, PanelRight, PanelTop, Phone, PhoneOff, PictureInPicture2, Pin, PinOff, Square, Scan, Settings2, SwitchCamera, UserX, VolumeX, X } from "lucide-react";
 import { useStore } from "../lib/store";
 import { go } from "../lib/router";
 import { t as tr, useT, type Key } from "../lib/i18n";
 import { dur } from "../lib/format";
 import { answer, camOf, canShare, decline, devices, endCall, flipCam, mod, noise, noiseOn, ptt, screenTrackOf, setDeaf, setDevice, setMic, setPtt, setVolume, toggleCam, toggleScreen, volumeOf } from "../call/engine";
-import { PLACES, setPlace, useCall, usePlace, type Ring } from "../call/state";
+import { PLACES, setPlace, setSide, SIDES, useCall, usePlace, useSide, type Ring, type Side } from "../call/state";
+import { focusWin, pin, popIn, popOut, shell, useCallWin } from "../call/window";
+import { zoom } from "../lib/theme";
 import { Wave } from "../bencho/Wave";
 import { Avatar, cx, openMenu, useMedia, usePhone, useTick, useWin, type Item } from "../ui/ui";
 
+const canPop = matchMedia("(any-pointer: fine)").matches && !window.Android;
 const SPRING = { type: "spring", stiffness: 330, damping: 34, mass: 0.9 } as const;
 
-export function useCallMode(): "" | "dock" | "full" | "mini" {
+export function useCallMode(): "" | "dock" | "full" | "mini" | "window" {
   const phase = useCall((s) => s.phase), view = useCall((s) => s.view), phone = usePhone(), win = useWin();
-  return phase === "idle" ? "" : view === "mini" ? "mini" : view === "full" || phone || win.w < 980 ? "full" : "dock";
+  return phase === "idle" ? "" : view === "mini" ? "mini" : view === "window" ? "window" : view === "full" || phone || win.w < 980 ? "full" : "dock";
 }
 
 // ---------- incoming ----------
@@ -52,14 +57,15 @@ export function CallBar() {
   const t = useT(), s = useCall(), dm = peerOf(s.room);
   return (
     <motion.section className="call-bar" aria-label={t("call")} initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.2 }}><div>
-      <button type="button" className="bar-go" aria-label={t("expand")} onClick={() => useCall.setState({ view: "dock" })}><Avatar login={dm?.login} group={dm?.id} name={s.title} size={34} /><span><b>{s.title}</b><small><Clock /></small></span>{s.peers[0] && <Wave login={s.peers[0].login} />}</button>
+      <button type="button" className="bar-go" aria-label={t(s.view === "window" ? "win_show" : "expand")} onClick={() => (s.view === "window" ? focusWin() : useCall.setState({ view: "dock" }))}><Avatar login={dm?.login} group={dm?.id} name={s.title} size={34} /><span><b>{s.title}</b><small><Clock /></small></span>{s.peers[0] && <Wave login={s.peers[0].login} />}</button>
+      {s.view === "window" && <button type="button" className="call-b tiny" aria-label={t("win_back")} data-tip={t("win_back")} onClick={popIn}><PanelLeft size={17} /></button>}
       <button type="button" className="call-b tiny" data-off={!s.mic || undefined} aria-label={t(s.mic ? "mic_off" : "mic_on")} onClick={() => setMic(!s.mic)}>{s.mic ? <Mic size={17} /> : <MicOff size={17} />}</button>
       <button type="button" className="call-b tiny bad" aria-label={t("hang_up")} onClick={() => endCall()}><PhoneOff size={17} /></button>
     </div></motion.section>
   );
 }
 
-const useFull = () => { const [f, set] = useState(!!document.fullscreenElement); useEffect(() => { const x = () => set(!!document.fullscreenElement); document.addEventListener("fullscreenchange", x); return () => document.removeEventListener("fullscreenchange", x); }, []); return f; };
+const useFull = (d: Document) => { const [f, set] = useState(!!d.fullscreenElement); useEffect(() => { const x = () => set(!!d.fullscreenElement); d.addEventListener("fullscreenchange", x); return () => d.removeEventListener("fullscreenchange", x); }, [d]); return f; };
 type Tile = { key: string; login: string; name: string; screen: boolean; wait?: boolean };
 // The biggest 16:9 box that lets n of them fit.
 function fit(n: number, W: number, H: number, gap: number, ratio: number) { let best = { w: 0, h: 0, cols: 1 }; for (let c = 1; c <= n; c++) { const r = Math.ceil(n / c), w = Math.min((W - gap * (c - 1)) / c, ((H - gap * (r - 1)) / r) * ratio); if (w > best.w) best = { w, h: w / ratio, cols: c }; } return best; }
@@ -80,28 +86,54 @@ function layout(tiles: Tile[], focus: string, W: number, H: number, phone: boole
   return out;
 }
 
-export function CallPanel({ mode }: { mode: "dock" | "full" }) {
-  const t = useT(), s = useCall(), full = useFull(), dock = mode === "dock", phone = usePhone(), win = useWin(), canDock = !phone && win.w >= 980, me = useStore((x) => x.me!), touch = useMedia("(pointer: coarse)"), area = useRef<HTMLDivElement>(null), [box, setBox] = useState({ w: 0, h: 0 }), [focus, setFocus] = useState(""), link = useStore((x) => x.chats.find((c) => c.room === s.room)?.link), root = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => { const el = area.current!, f = () => setBox({ w: el.clientWidth, h: el.clientHeight }); f(); const o = new ResizeObserver(f); o.observe(el); return () => o.disconnect(); }, []);
+// The call's own window: the same panel, drawn into the other document.
+export function CallWindow() { const win = useCallWin((s) => s.win), on = useCall((s) => s.phase !== "idle" && s.view === "window"); return on && win && !win.closed ? createPortal(<CallPanel mode="window" doc={win.document} />, win.document.getElementById("call-root")!) : null; }
+
+const SIDE_IC = { left: PanelLeft, top: PanelTop, right: PanelRight };
+const placeMenu = (el: HTMLElement) => { const view = useCall.getState().view, at = useSide.getState().at; openMenu(el, [{ head: tr("call_place") }, ...SIDES.map((k): Item => { const I = SIDE_IC[k]; return { icon: <I size={17} />, label: tr(("side_" + k) as Key), radio: true, checked: view !== "window" && at === k, run: () => { setSide(k); popIn(); useCall.setState({ view: "dock" }); } }; }), { icon: <PictureInPicture2 size={17} />, label: tr("side_window"), radio: true, checked: view === "window", run: popOut }]); };
+
+// Drag the panel by its header: to an edge of the chat, or out of the window.
+function dragCall(e: React.PointerEvent<HTMLElement>) {
+  if (e.button || e.pointerType === "touch" || (e.target as Element).closest("button")) return;
+  const el = e.currentTarget, x0 = e.clientX, y0 = e.clientY; let live = false; el.setPointerCapture(e.pointerId);
+  const over = (x: number, y: number): Side | "window" | "" => {
+    if (x < -8 || y < -8 || x > innerWidth + 8 || y > innerHeight + 8) return "window";
+    const l = document.querySelector(".app > .side")?.getBoundingClientRect().right || 0, rx = (x - l) / (innerWidth - l), ry = y / innerHeight, m = Math.min(rx, 1 - rx, ry);
+    return m > 0.36 ? "" : m === ry ? "top" : m === rx ? "left" : "right";
+  };
+  const move = (m: PointerEvent) => { if (!live && Math.hypot(m.clientX - x0, m.clientY - y0) < 7) return; live = true; document.body.classList.add("moving"); useSide.setState({ drag: { x: m.clientX / zoom(), y: m.clientY / zoom() }, over: over(m.clientX, m.clientY) }); };
+  const end = (drop: boolean) => { el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up); el.removeEventListener("lostpointercapture", lost); removeEventListener("keydown", esc, true); document.body.classList.remove("moving"); const to = useSide.getState().over; useSide.setState({ drag: null, over: "" }); if (live && drop && to) to === "window" ? popOut() : setSide(to); };
+  const up = () => end(true), lost = () => end(false), esc = (k: KeyboardEvent) => { if (k.key === "Escape") { k.stopPropagation(); end(false); } };
+  el.addEventListener("pointermove", move); el.addEventListener("pointerup", up); el.addEventListener("lostpointercapture", lost); addEventListener("keydown", esc, true);
+}
+export function DropZones() {
+  const t = useT(), drag = useSide((s) => s.drag), over = useSide((s) => s.over), title = useCall((s) => s.title); if (!drag) return null;
+  return <div className="zones" aria-hidden="true">{SIDES.map((k) => { const I = SIDE_IC[k]; return <div key={k} className="zone" data-k={k} data-on={over === k || undefined}><I size={22} /><span>{t(("side_" + k) as Key)}</span></div>; })}<div className="zone-chip" style={{ left: drag.x, top: drag.y }}>{over === "window" ? <PictureInPicture2 size={16} /> : <Move size={16} />}{over ? t(("side_" + over) as Key) : title}</div></div>;
+}
+
+export function CallPanel({ mode, doc = document }: { mode: "dock" | "full" | "window"; doc?: Document }) {
+  const t = useT(), s = useCall(), full = useFull(doc), dock = mode === "dock", own = mode === "window", small = usePhone(), phone = small && !own, win = useWin(), canDock = !small && win.w >= 980, side = useSide((x) => x.at), pinned = useCallWin((x) => x.pinned), sh = own ? shell() : null, mac = /Mac/.test(navigator.platform), me = useStore((x) => x.me!), touch = useMedia("(pointer: coarse)"), area = useRef<HTMLDivElement>(null), [box, setBox] = useState({ w: 0, h: 0 }), [focus, setFocus] = useState(""), link = useStore((x) => x.chats.find((c) => c.room === s.room)?.link), root = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => { const el = area.current!, f = () => setBox({ w: el.clientWidth, h: el.clientHeight }); f(); const o = new (doc.defaultView as typeof window || window).ResizeObserver(f); o.observe(el); return () => o.disconnect(); }, [doc]);
   useEffect(() => { if (!dock) root.current?.focus({ preventScroll: true }); }, [dock]);
-  useEffect(() => () => { if (document.fullscreenElement) void document.exitFullscreen(); }, []);
+  useEffect(() => () => { if (doc.fullscreenElement) void doc.exitFullscreen(); }, [doc]);
   const callee = s.kind === "dm" && !s.answeredAt && !s.peers.length && !s.declinedBy ? peerOf(s.room) : undefined;
   const tiles = useMemo((): Tile[] => [{ key: me.login, login: me.login, name: t("you"), screen: false }, ...s.peers.map((p) => ({ key: p.login, login: p.login, name: p.name, screen: false })), ...(callee?.login ? [{ key: callee.login, login: callee.login, name: callee.name, screen: false, wait: true }] : []), ...(s.sharing ? [{ key: "s:" + me.login, login: me.login, name: t("your_screen"), screen: true }] : []), ...s.peers.filter((p) => p.screen).map((p) => ({ key: "s:" + p.login, login: p.login, name: t("screen_of", { name: p.name }), screen: true }))], [s.peers, s.sharing, me.login, callee, t]);
   // A newly shared screen takes the big spot; choosing another tile by hand wins after that.
   const screens = tiles.filter((x) => x.screen).map((x) => x.key).join(), seen = useRef("");
   useEffect(() => { const now = screens.split(",").filter(Boolean), fresh = now.find((k) => !seen.current.split(",").includes(k) && k !== "s:" + me.login); if (fresh) setFocus(fresh); seen.current = screens; }, [screens, me.login]);
   const on = tiles.some((x) => x.key === focus) ? focus : "", at = layout(tiles, on, box.w, box.h, phone), pip = phone && !on && tiles.length === 2;
-  const shrink = () => { if (document.fullscreenElement) void document.exitFullscreen(); useCall.setState({ view: canDock && !dock ? "dock" : "mini" }); };
+  const shrink = () => { if (doc.fullscreenElement) void doc.exitFullscreen(); if (own) return popIn(); useCall.setState({ view: canDock && !dock ? "dock" : "mini" }); };
   return (
-    <section className="call-panel" data-mode={mode} aria-label={t("call")}><div className="stage" ref={root} tabIndex={-1} onKeyDown={(e) => { if (e.key === "Escape" && !dock) shrink(); }}>
-      <header className="stage-head"><span><b>{s.locked && <Lock size={14} />}{s.title}</b><small><Clock />{s.declinedBy ? " · " + t("call_declined", { name: s.declinedBy }) : ""}</small></span>
-        {link && !dock && <CB label={t("message")} onClick={() => { shrink(); go(link); }}><MessageSquare size={18} /></CB>}{dock && <CB label={t("enlarge")} onClick={() => useCall.setState({ view: "full" })}><Maximize2 size={17} /></CB>}{!dock && !phone && document.fullscreenEnabled && <CB label={t("fullscreen")} onClick={() => (full ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}))}>{full ? <Scan size={18} /> : <Maximize2 size={18} />}</CB>}<CB label={t("shrink")} onClick={shrink}>{dock ? <Minus size={18} /> : <Minimize2 size={18} />}</CB></header>
-      <div className="tiles" ref={area} data-pip={pip || undefined}><AnimatePresence>{tiles.map((x, i) => at[x.key] && <TileView key={x.key} x={x} r={at[x.key]} pip={pip && i === 0} focused={on === x.key} onFocus={() => setFocus(on === x.key ? "" : x.key)} />)}</AnimatePresence></div>
+    <section className="call-panel" data-mode={mode} data-side={dock ? side : undefined} aria-label={t("call")}><div className="stage" ref={root} tabIndex={-1} onKeyDown={(e) => { if (e.key === "Escape" && mode === "full") shrink(); }}>
+      <header className="stage-head" data-mac={(own && mac && !!sh) || undefined} data-drag={dock || undefined} onPointerDown={dock ? dragCall : undefined}><span><b>{s.locked && <Lock size={14} />}{s.title}</b><small><Clock />{s.declinedBy ? " · " + t("call_declined", { name: s.declinedBy }) : ""}</small></span>
+        {link && mode === "full" && <CB label={t("message")} onClick={() => { shrink(); go(link); }}><MessageSquare size={18} /></CB>}{!small && canPop && <CB label={t("call_place")} onClick={(e) => placeMenu(e.currentTarget)}><Move size={17} /></CB>}{dock && <CB label={t("enlarge")} onClick={() => useCall.setState({ view: "full" })}><Maximize2 size={17} /></CB>}{!dock && !phone && doc.fullscreenEnabled && <CB label={t("fullscreen")} onClick={() => (full ? doc.exitFullscreen() : doc.documentElement.requestFullscreen().catch(() => {}))}>{full ? <Scan size={18} /> : <Maximize2 size={18} />}</CB>}{sh && <CB label={t(pinned ? "win_unpin" : "win_pin")} on={pinned} onClick={() => void pin()}>{pinned ? <PinOff size={17} /> : <Pin size={17} />}</CB>}
+        {!own ? <CB label={t("shrink")} onClick={shrink}>{dock ? <Minus size={18} /> : <Minimize2 size={18} />}</CB> : sh && !mac ? <span className="win-bs"><CB label={t("shrink")} onClick={() => void sh("min")}><Minus size={17} /></CB><CB label={t("enlarge")} onClick={() => void sh("max")}><Square size={14} /></CB><CB label={t("win_back")} onClick={shrink}><X size={18} /></CB></span> : null}</header>
+      <div className="tiles" ref={area} data-pip={pip || undefined}>{tiles.map((x, i) => at[x.key] && <TileView key={x.key} x={x} r={at[x.key]} pip={pip && i === 0} focused={on === x.key} onFocus={() => setFocus(on === x.key ? "" : x.key)} />)}</div>
       <footer className="stage-bar">
         <CB label={t(s.mic ? "mic_off" : "mic_on")} off={!s.mic} onClick={() => setMic(!s.mic)}>{s.mic ? <Mic size={21} /> : <MicOff size={21} />}</CB>
         <CB label={t(s.cam ? "cam_off" : "cam_on")} on={s.cam} onClick={() => void toggleCam()}>{s.cam ? <Camera size={21} /> : <CameraOff size={21} />}</CB>
         {s.cam && touch && <CB label={t("flip_cam")} onClick={() => void flipCam()}><SwitchCamera size={21} /></CB>}
-        {canShare && <CB label={t(s.sharing ? "share_stop" : "share")} on={s.sharing} onClick={(e) => (s.sharing ? void toggleScreen() : openMenu(e.currentTarget, [{ icon: <MonitorUp size={17} />, label: t("share"), run: () => void toggleScreen(false) }, { icon: <Ear size={17} />, label: t("share_sound"), run: () => void toggleScreen(true) }]))}>{s.sharing ? <MonitorX size={21} /> : <MonitorUp size={21} />}</CB>}
+        {canShare && <CB label={t(s.sharing ? "share_stop" : "share")} on={s.sharing} onClick={(e) => (s.sharing ? void toggleScreen() : openMenu(e.currentTarget, [{ icon: <MonitorUp size={17} />, label: t("share"), run: () => void toggleScreen(false, doc.defaultView || window) }, { icon: <Ear size={17} />, label: t("share_sound"), run: () => void toggleScreen(true, doc.defaultView || window) }]))}>{s.sharing ? <MonitorX size={21} /> : <MonitorUp size={21} />}</CB>}
         <CB label={t(s.deaf ? "undeafen" : "deafen")} off={s.deaf} onClick={() => setDeaf(!s.deaf)}>{s.deaf ? <EarOff size={21} /> : <Ear size={21} />}</CB>
         <CB label={t("call_settings")} onClick={(e) => void settings(e.currentTarget)}><Settings2 size={21} /></CB>
         <CB label={t("hang_up")} className="bad wide" onClick={() => endCall()}><PhoneOff size={22} /></CB>
@@ -128,12 +160,12 @@ function TileView({ x, r, pip, focused, onFocus }: { x: Tile; r: Rect; pip: bool
     openMenu(e, [{ icon: <MessageSquare size={17} />, label: t("message"), run: () => { useCall.setState((c) => ({ view: c.view === "full" || matchMedia("(max-width: 760px)").matches ? "mini" : c.view })); go("/beta/dm/" + x.login); } }, ...(owner ? [{ icon: <MicOff size={17} />, label: t("mute_person", { name: x.name }), run: () => mod("mute", x.login) }, { icon: <UserX size={17} />, label: t("kick_call"), danger: true, run: () => mod("kick", x.login) }] as Item[] : [])], <Vol login={x.login} name={x.name} />);
   };
   return (
-    <motion.div className="tile" data-rev={rev} data-screen={x.screen || undefined} data-pip={pip || undefined} data-video={!!show || undefined} data-focus={focused || undefined} data-wait={x.wait || undefined} initial={{ opacity: 0, scale: 0.85, x: r.x, y: r.y, width: r.w, height: r.h }} animate={{ opacity: 1, scale: 1, x: r.x, y: r.y, width: r.w, height: r.h }} exit={{ opacity: 0, scale: 0.8 }} transition={SPRING} onContextMenu={menu}>
+    <div className="tile" data-rev={rev} data-screen={x.screen || undefined} data-pip={pip || undefined} data-video={!!show || undefined} data-focus={focused || undefined} data-wait={x.wait || undefined} style={{ translate: `${r.x}px ${r.y}px`, width: r.w, height: r.h }} onContextMenu={menu}>
       <button type="button" className="tile-go" aria-label={x.name} aria-pressed={focused} onClick={onFocus} />
       {show ? <Video track={show} mirror={self && !x.screen} /> : <span className="tile-ava"><Avatar login={x.login} name={x.name} size={Math.max(36, Math.min(120, Math.min(r.w, r.h) * 0.42))} /></span>}
       <span className="tile-name">{muted && !x.screen && <MicOff size={13} aria-label={t("mic_off")} />}{!x.screen && !x.wait && !muted && <Wave login={x.login} />}{!small && <span>{x.name}</span>}</span>
       {x.wait && <span className="tile-wait">{t("calling")}</span>}{p && p.conn !== "connected" && <span className="tile-wait">{t(p.conn === "failed" ? "e_network" : "connecting")}</span>}
-    </motion.div>
+    </div>
   );
 }
 function Video({ track, mirror }: { track: MediaStreamTrack; mirror: boolean }) {

@@ -11,7 +11,8 @@ import { Toasts } from "../bencho/Toasts";
 import { Auth } from "./Auth";
 import { Dock, Sidebar } from "./Sidebar";
 import { ChatView } from "./Chat";
-import { CallBar, CallPanel, Incoming, useCallMode } from "./CallPanel";
+import { CallBar, CallPanel, CallWindow, DropZones, Incoming, useCallMode } from "./CallPanel";
+import { useSide } from "../call/state";
 import { Grip, useWidth } from "./Grip";
 import { usePalette } from "./palette-open";
 import { Dialogs } from "./Dialogs";
@@ -37,7 +38,7 @@ export function App() {
 }
 
 function Shell() {
-  const now = useRoute(), below = useUnder(), t = useT(), phone = usePhone(), over = !phone && now.view === "settings", r = over ? below : now, live = useStore((s) => s.live), was = useStore((s) => s.everLive), pal = usePalette((s) => s.used), mode = useCallMode(), win = useWin(), [side, setSide] = useWidth("side", Math.min(372, Math.max(290, win.w * 0.26)), 250, Math.min(520, win.w * 0.4)), [call, setCall] = useWidth("call", Math.min(460, win.w * 0.27), 330, Math.max(330, win.w - side - 380));
+  const now = useRoute(), below = useUnder(), t = useT(), phone = usePhone(), over = !phone && now.view === "settings", r = over ? below : now, live = useStore((s) => s.live), was = useStore((s) => s.everLive), pal = usePalette((s) => s.used), mode = useCallMode(), win = useWin(), [side, setSide] = useWidth("side", Math.min(372, Math.max(290, win.w * 0.26)), 250, Math.min(520, win.w * 0.4)), [call, setCall] = useWidth("call", Math.min(460, win.w * 0.27), 330, Math.max(330, win.w - side - 380)), [tall, setTall] = useWidth("calltop", Math.min(400, win.h * 0.42), 230, Math.max(230, win.h - 320)), at = useSide((s) => s.at), dock = mode === "dock", top = dock && at === "top";
   const key = r.view === "chat" ? r.key : "", path = r.view === "chat" ? r.path : "";
   useEffect(() => { if (path) void openPath(path, key); else leaveRoom(); }, [path, key]);
   useEffect(() => { if (!over) maybeRead(); }, [over]);   // messages that came while settings covered the chat
@@ -45,12 +46,12 @@ function Shell() {
   const main = r.view === "chat" ? <ChatView key={r.key} link={r.key} wantCall={r.call} /> : r.view === "people" ? <People tab={r.tab} /> : r.view === "alerts" ? <Alerts /> : r.view === "settings" ? <Settings tab={r.tab} /> : r.view === "admin" ? <Admin tab={r.tab} /> : null;
   // On a phone the list and the open screen are two layers; on a wide window they sit side by side.
   return (
-    <div className={cx("app", phone && "phone")} data-view={r.view} data-call={mode || undefined} style={{ "--side": side + "px", "--call": (mode === "dock" ? call : 0) + "px" } as React.CSSProperties}>
-      <AnimatePresence>{phone && mode === "mini" && <CallBar />}</AnimatePresence>
+    <div className={cx("app", phone && "phone")} data-view={r.view} data-call={mode || undefined} data-at={dock ? at : undefined} style={{ "--side": side + "px", "--call": call + "px", "--tall": tall + "px" } as React.CSSProperties}>
+      <AnimatePresence>{phone && (mode === "mini" || mode === "window") && <CallBar />}</AnimatePresence>
       <Offline show={was && !live} />
       {(!phone || r.view === "home") && <Sidebar />}
       {!phone && <Grip col={1} w={side} set={setSide} />}
-      {(mode === "dock" || mode === "full") && <CallPanel mode={mode} />}{mode === "dock" && <Grip col={2} w={call} set={setCall} />}
+      {(mode === "dock" || mode === "full") && <CallPanel mode={mode} />}{dock && (top ? <Grip col="2 / 5" side="top" w={tall} set={setTall} /> : <Grip col={at === "right" ? 4 : 2} side={at} w={call} set={setCall} />)}<CallWindow /><DropZones />
       {(!phone || main) && <main className="main" key={phone ? (r.view === "chat" ? key : r.view) : "main"}><Suspense fallback={<SkPage />}>{main || <Blank />}</Suspense></main>}
       {phone && r.view !== "chat" && !(r.view === "settings" && r.tab) && <Dock />}
       <Incoming />{!phone && <Suspense fallback={null}><SettingsWindow open={over} tab={now.view === "settings" ? now.tab : ""} /></Suspense>}<Suspense fallback={null}>{pal && <Palette />}</Suspense><Dialogs /><Lightbox /><Warning />

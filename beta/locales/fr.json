@@ -628,5 +628,19 @@
  "pf_no_groups": "Aucun groupe en commun",
  "pf_commands": "Commandes",
  "e_code_short": "Le code doit avoir au moins 6 caractères",
- "e_code_taken": "Ce code existe déjà"
+ "e_code_taken": "Ce code existe déjà",
+ "snd_ui": "Sons de l'interface",
+ "snd_ui_d": "Interrupteurs, envoi, réactions",
+ "call_place": "Où placer l'appel",
+ "side_left": "À gauche",
+ "side_top": "En haut",
+ "side_right": "À droite",
+ "side_window": "Fenêtre séparée",
+ "drag_call": "Faites glisser pour déplacer l'appel",
+ "win_pin": "Garder au premier plan",
+ "win_unpin": "Ne plus garder au premier plan",
+ "win_back": "Remettre dans Dialog",
+ "win_show": "Afficher la fenêtre d'appel",
+ "popup_blocked": "Le navigateur a bloqué la fenêtre. Autorisez les pop-ups pour Dialog et réessayez.",
+ "share_no_sound": "Partage sans le son : le système ou le navigateur ne l'a pas fourni."
 }

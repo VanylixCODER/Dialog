@@ -628,5 +628,19 @@
  "pf_no_groups": "Sin grupos en común",
  "pf_commands": "Comandos",
  "e_code_short": "El código necesita al menos 6 caracteres",
- "e_code_taken": "Ese código ya existe"
+ "e_code_taken": "Ese código ya existe",
+ "snd_ui": "Sonidos de la interfaz",
+ "snd_ui_d": "Interruptores, envíos, reacciones",
+ "call_place": "Dónde se ve la llamada",
+ "side_left": "Izquierda",
+ "side_top": "Arriba",
+ "side_right": "Derecha",
+ "side_window": "Ventana propia",
+ "drag_call": "Arrastra para mover la llamada",
+ "win_pin": "Mantener encima",
+ "win_unpin": "No mantener encima",
+ "win_back": "Volver a Dialog",
+ "win_show": "Mostrar la ventana de la llamada",
+ "popup_blocked": "El navegador bloqueó la ventana. Permite las ventanas emergentes de Dialog e inténtalo de nuevo.",
+ "share_no_sound": "Se comparte sin sonido: el sistema o el navegador no lo ha dado."
 }

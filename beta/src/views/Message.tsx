@@ -6,6 +6,7 @@ import { go } from "../lib/router";
 import { t, useT } from "../lib/i18n";
 import { bigEmoji, clock, exact, format, size } from "../lib/format";
 import { decrypt } from "../lib/e2e";
+import { ui } from "../lib/sound";
 import type { Msg } from "../lib/types";
 import { Chips, ReactionBar } from "../bencho/Reactions";
 import { Avatar, closeMenu, confirm, cx, openMenu, useHold, type Item } from "../ui/ui";
@@ -25,7 +26,7 @@ type P = { k: string; m: Msg; room: string; first: boolean; last: boolean; group
 export function Bubble({ k, m, room, first, last, group, mine, fav, seen, setMode }: P) {
   const t = useT(), me = useStore((s) => s.me!), row = useRef<HTMLDivElement>(null), swipe = useRef<{ x: number; y: number; on: boolean } | null>(null);
   const [born] = useState(() => !m.id || Date.now() - m.ts < 2500);
-  const react = (e: string) => { closeMenu(); emit("msg-react", { id: m.id, emoji: e }); };
+  const react = (e: string) => { closeMenu(); ui("react"); emit("msg-react", { id: m.id, emoji: e }); };
   const star = async () => { if (await act(api("/api/fav-message", { room, id: m.id, on: !fav }))) patchRoom(room, (r) => ({ favs: fav ? r.favs.filter((x) => x !== m.id) : [...r.favs, m.id] })); };
   const reply = () => setMode({ kind: "reply", m });
   function menu(e: { clientX: number; clientY: number } | HTMLElement) {
@@ -40,7 +41,7 @@ export function Bubble({ k, m, room, first, last, group, mine, fav, seen, setMod
       ...(r?.can.pin ? [{ icon: pinned ? <PinOff size={17} /> : <Pin size={17} />, label: t(pinned ? "unpin_msg" : "pin_msg"), run: () => act(api("/api/pin", { room, id: pinned ? null : m.id })) }] : []),
       // A DM's address is "the other person", so it would point somewhere else for whoever gets it.
       ...(group ? [{ icon: <Link2 size={17} />, label: t("copy_link"), run: () => copy(`${location.origin}/go/g/${room.slice(5)}?m=${m.id}`) }] : []),
-      ...(!mine ? ["-", { icon: <Flag size={17} />, label: t("report"), danger: true, run: () => openDialog({ kind: "report", login: m.fromLogin, name: m.name, room, m }) }] as Item[] : ["-", { icon: <Trash2 size={17} />, label: t("del"), danger: true, run: async () => { if (await confirm(t("del_confirm"), t("del"))) emit("msg-delete", { id: m.id }); } }] as Item[]),
+      ...(!mine ? ["-", { icon: <Flag size={17} />, label: t("report"), danger: true, run: () => openDialog({ kind: "report", login: m.fromLogin, name: m.name, room, m }) }] as Item[] : ["-", { icon: <Trash2 size={17} />, label: t("del"), danger: true, run: async () => { if (await confirm(t("del_confirm"), t("del"))) { ui("del"); emit("msg-delete", { id: m.id }); } } }] as Item[]),
     ];
     openMenu(e, items, <ReactionBar mine={Object.entries(m.reactions || {}).filter(([, l]) => l.includes(me.login)).map(([x]) => x)} onPick={react} onMore={() => { closeMenu(); openEmoji(row.current!, react); }} />);
   }

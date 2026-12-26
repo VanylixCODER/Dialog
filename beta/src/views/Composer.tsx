@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Check, FileText, ImageIcon, Lock, Paperclip, Pencil, Reply, SendHorizontal, Smile, X } from "lucide-react";
+import { ui } from "../lib/sound";
 import { act, emit, fail, preview, reload, send, setAtBottom, toast, useStore } from "../lib/store";
 import { api, ApiError } from "../lib/api";
 import { useT, type Key } from "../lib/i18n";
@@ -67,6 +68,7 @@ function Box({ room, mode, setMode }: { room: Room; mode: Mode; setMode: (m: Mod
     if (edit) { if (s && s !== edit.text) emit("msg-edit", { id: edit.id, text: s }); drafts.set(room.room, ""); setMode(null); return; }
     if (!s && !files.length) return;
     setAtBottom(true); setPick(false);
+    ui("send");
     if (files.length) files.forEach((f, i) => { send(room.room, { file: f.file, name: f.file.name, asFile: raw, text: i === files.length - 1 ? s : "", reply: i ? null : reply }); if (f.url) URL.revokeObjectURL(f.url); });
     else send(room.room, { text: s, reply });
     setText(""); setFiles([]); setRaw(false); setMode(null); stop();

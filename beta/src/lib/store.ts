@@ -5,7 +5,7 @@ import { io, type Socket } from "socket.io-client";
 import { api, ApiError, getBearer, setBearer, upload, whenSignedOut, type Uploaded } from "./api";
 import { errText, t, type Key } from "./i18n";
 import { getRoute, getUnder, go } from "./router";
-import { messageSound } from "./sound";
+import { messageSound, ui } from "./sound";
 import { encrypt, isSecret, remember as rememberText } from "./e2e";
 import type { Chat, Me, Msg, Notif, People, Prefs, Push, Room, Status } from "./types";
 
@@ -27,7 +27,7 @@ const get = useStore.getState, set = useStore.setState;
 // ---------- toasts ----------
 let toastId = 0;
 export function toast(x: Omit<Toast, "id">, ms = x.kind === "error" ? 6000 : 4500) {
-  const id = ++toastId;
+  const id = ++toastId; if (x.kind === "error") ui("error"); else if (x.kind === "ok") ui("good");
   set((s) => ({ toasts: [{ ...x, id }, ...s.toasts.filter((o) => o.title !== x.title || o.body !== x.body)].slice(0, 4) }));
   setTimeout(() => dismiss(id), ms);
 }
@@ -325,7 +325,7 @@ for (const ev of ["new-report", "admin-news"]) on(ev, () => { refresh(); dispatc
 on("warning", () => refresh()); on("user-warning", () => refresh());
 on("force-logout", () => { signedOut(); void boot(true); });
 on("auth-error", (m) => { if (m === "Session expired") void boot(); });
-on("award", (a) => { toast({ kind: "ok", title: `${a.icon} ${t("md_got", { name: a.auto ? t(("ma_" + a.code) as Key) : a.name })}`, body: a.auto ? t(("ma_" + a.code + "_d") as Key) : a.description, link: "/beta/settings/medals" }); dispatchEvent(new Event("dialog-medal")); });
+on("award", (a) => { ui("medal"); toast({ kind: "ok", title: `${a.icon} ${t("md_got", { name: a.auto ? t(("ma_" + a.code) as Key) : a.name })}`, body: a.auto ? t(("ma_" + a.code + "_d") as Key) : a.description, link: "/beta/settings/medals" }); dispatchEvent(new Event("dialog-medal")); });
 
 export function preview(l: { type: string; text?: string | null; mediaName?: string | null } | null): string {
   if (!l) return "";

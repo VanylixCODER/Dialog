@@ -35,22 +35,11 @@ Deafening also mutes your mic, but only the deafen sound plays, not both.
 
 ## The sound set
 
-Every sound shares the ringtone's voice: an NES-style 4-bit staircase triangle (like the original
-`public/ringtone.mp3`), sample-and-hold at 22 kHz, a darkening echo, and the mix crushed to 8 bits.
-The notes come from the ringtone melody in `ultrabox/ringtone.mid` (A, C, D, G).
+`ringtone` and `ringback` are Dialog's own NES-style melody (source: `ultrabox/ringtone.mid`). All the
+short ones are rendered from [Bencho](https://bencho.dev/sounds)'s free sounds (MIT, see
+`beta/src/bencho/NOTICE.md`): which recipe goes to which slot, its pitch and its loudness are the table
+in `dev/sounds/render.mjs`. Change it there and run `node dev/sounds/render.mjs`.
 
-| Sound | Notes | Echo / length |
-|---|---|---|
-| `ringtone` | the .mid note for note: phrase · 8 beats · phrase · 8 beats (13.7 s loop) | 0.75 s, wraps over the loop point |
-| `ringback` | the melody's "A A" pickup, then quiet (3.4 s loop) | 0.75 s, wraps |
-| `message` / `mention` | A→C / A A C (the melody's opening) | 0.12 s, ~0.5–0.65 s total |
-| `call_start` / `call_end` | A C D rising / D C A G (the phrase ending) | 0.12 s, ~0.65–0.7 s total |
-| `user_join` / `user_leave` | A→D / D→A | 0.12 s, ~0.55 s total |
-| `mic_on` / `mic_off` | D / A | 0.12 s, ~0.45 s total |
-| `deafen_on` / `deafen_off` | D→G / G→D | 0.12 s, ~0.55 s total |
-| `camera_on` / `camera_off` | C D / D C | 0.12 s, ~0.55 s total |
-| `screen_start` / `screen_stop` | G A C D / D C A G | 0.12 s, ~0.65 s total |
-
-The short sounds use quick notes (65 ms, last one 110 ms) and a little 0.12 s echo with a couple
-of fading repeats, so they're over well inside a second. `ultrabox/` holds the older UltraBox projects and the
-ringtone's source .mid.
+The beta also plays a few quiet interface sounds live (switches, sending, reactions) from the same
+recipes; those are in `beta/src/lib/sound.ts` (`ui`) and have their own switch in Settings.
+`ultrabox/` keeps the older projects.
