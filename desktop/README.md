@@ -1,104 +1,68 @@
-# Dialog Desktop
+# Dialog for Windows, macOS and Linux
 
-Cross-platform desktop client (Linux · Windows · macOS) for **Dialog**. It is a
-thin Electron shell that loads the hosted web app at **https://dialogmsg.xyz**
-and adds native superpowers the browser can't:
+A small Electron program that opens https://dialogmsg.xyz and adds what a browser tab can't: its own title bar, a tray icon, system notifications, sharing sound without the call in it, a separate window for calls, and updates. Nothing from `public/` or `beta/` is copied into it, so website changes reach it without a release.
 
-- **No permission prompts** — microphone, camera, screen share and notifications
-  are auto-granted (see caveats for macOS).
-- **Native OS notifications**, one per chat, taken down when the chat is read on any device. The
-  server decides what is worth one; clicking opens that chat.
-- **Its own title bar** (Windows, Linux) in the colours of the current theme, with an update button
-  when a new version is ready. macOS keeps the native frame.
-- **Links open in your browser.** Only the messenger's own pages stay in the window.
-- **Custom system tray** — status (Online / DND / Invisible), mute, start-at-login,
-  check-for-updates, show/hide, quit. Closing the window hides to tray.
-- **Hacker-movie boot loader** — a frameless 3:4 window with a fake secure-shell
-  boot sequence and a **live status line under the logo** (`Connecting…` →
-  `Authenticating` → `Online`, or **`No Internet Access`** in red when offline).
-- **Auto-update** via GitHub Releases (electron-updater).
-
-## Run (dev)
+## Run it
 
 ```bash
 cd desktop
 npm install
-npm start            # launches the loader, then the app
+npm start
+DIALOG_URL=https://localhost:3000 npm start      # another server
 ```
 
-> The `electron` postinstall must be allowed to download the runtime. If
-> `npm start` says Electron failed to install, run `npm install` again and allow
-> the install script, or unzip the cached runtime into
-> `node_modules/electron/dist`.
+If `ELECTRON_RUN_AS_NODE` is set in your terminal (VS Code does this), start it with `env -u ELECTRON_RUN_AS_NODE npm start`.
 
-Point at a different backend without editing code:
+## Files
 
-```bash
-DIALOG_URL=https://staging.dialogmsg.xyz npm start
-```
-
-## Build installers
-
-```bash
-npm run dist:linux   # AppImage + deb
-npm run dist:win     # NSIS .exe
-npm run dist:mac     # dmg + zip
-npm run dist         # current platform
-```
-
-Output lands in `desktop/dist/`. Each OS must be built on (or cross-built for)
-its own platform — notably macOS builds require macOS.
-
-## Auto-update / release
-
-`build.publish` in `package.json` points at the GitHub repo `Vanylix/Dialog`.
-To cut a release:
-
-```bash
-GH_TOKEN=<token> npm run publish
-```
-
-This uploads installers + update metadata (`latest.yml`, etc.) to GitHub
-Releases. Installed apps check on launch and every 6 hours, download in the
-background, and install on quit.
-
-## How it works
-
-| File | Role |
-|------|------|
-| `src/main.js` | The window (title bar page + a `WebContentsView` with the site), permissions, screen share, connectivity, IPC, lifecycle |
-| `src/preload.js` | `window.dialogDesktop` for the page; reports theme colours and "ready" |
-| `src/titlebar/` | The title bar: drag area, minimise / maximise / close, "restart to update" |
+| File | What it does |
+|---|---|
+| `src/main.js` | The windows: title bar page plus a `WebContentsView` with the site, the call window, permissions, screen sharing |
+| `src/preload.js` | `window.dialogDesktop`, the bridge for the page |
+| `src/loader/` | The start screen: rotating logo, "Starting Dialog", and the update |
+| `src/updater.js` | Updates, see below |
+| `src/sound.js` | Shared sound on Linux, see below |
 | `src/notify.js` | Every notification |
-| `src/links.js` | What stays in the window and what goes to the browser |
-| `src/store.js` | Settings (`shell.json`): notifications, close-to-tray, start with the computer, window position, last colours |
-| `src/text.js` | The shell's own words, in the ten languages of the beta |
-| `src/loader/` | Frameless 3:4 boot loader (`loader.html/.css/.js`) + its preload |
-| `src/tray.js` | Tray icon variants + context menu |
-| `src/updater.js` | electron-updater wiring |
-| `src/config.js` | `APP_URL`, window sizes, IDs |
-| `assets/` | App icons (`icon.png/.ico/.icns`) + tray variants |
+| `src/links.js` | What stays in the window and what opens in the browser |
+| `src/titlebar/` | The title bar on Windows and Linux |
+| `src/tray.js` | Tray icon and menu |
+| `src/store.js` | Settings on this computer (`shell.json`) |
+| `src/text.js` | The program's own words, in ten languages |
+| `src/config.js` | Address, sizes, names |
+| `scripts/after-pack.js` | Linux launcher and the free macOS signature |
 
-Permissions are granted at the session level
-(`setPermissionRequestHandler`, `setPermissionCheckHandler`) and screen sharing
-is fulfilled via `setDisplayMediaRequestHandler` + `desktopCapturer` (auto-selects
-the primary screen; a system picker is offered when available). PipeWire capture
-is enabled for Wayland on Linux.
+The page's side of the bridge is `beta/src/lib/native.ts` and the `SHELL` block in `public/app.js`. A change to `preload.js` needs a release.
 
-## Caveats
+## Updates
 
-- **macOS**: the OS-level TCC prompts for mic/camera/screen recording are
-  enforced by macOS and cannot be suppressed — they appear once and are then
-  remembered. The in-app web prompts are gone. Usage descriptions are declared
-  in the packaged `Info.plist`.
-- **Code signing**: unsigned builds trigger SmartScreen (Windows) / Gatekeeper
-  (macOS) warnings. Configure signing certs in `electron-builder` for store-grade
-  distribution.
+At the start Dialog looks for a new version on GitHub, shows it, downloads it, installs it and starts again. Nobody has to press anything, and *Not now* skips it. If there is no answer within 6 seconds, the app opens anyway. While it runs it looks every 3 hours and offers a restart in the title bar.
+
+| Installed as | What happens |
+|---|---|
+| Windows installer, AppImage | Replaces itself |
+| `.deb`, `.pacman` | The system asks for your password |
+| macOS, portable `.exe` | Opens the download page. macOS allows more only with a paid certificate, see [signing](../docs/signing.md) |
+| Flatpak | Flatpak does it |
+
+The program reads `latest.yml`, `latest-linux.yml` or `latest-mac.yml` from the newest release. Without those files nobody gets an update.
+
+## Shared sound without the call
+
+If you share your screen with sound, your friends must not hear themselves back.
+
+- **Windows, macOS:** the system records all sound except Dialog's own (`restrictOwnAudio`, Electron 44 or newer).
+- **Linux:** there is no such switch, so `sound.js` makes a virtual microphone and connects every program to it except Dialog. This needs PipeWire or PulseAudio tools.
+
+Systems can leave out a whole program, not one sound inside it. So a video you play inside Dialog isn't shared either.
 
 ## Notifications
 
-Electron has no push service, so the page forwards the server's `push` socket event
-(`sendPush` in `server.js`; mutes, quiet hours, previews and do-not-disturb are already applied) to
-`dialogDesktop.notify`. Nothing is shown while the window is in front. `read` and `call-cancelled`
-events take notifications down. The page's side is `beta/src/lib/native.ts` and the `SHELL` block in
-`public/app.js`. Keep icons small: Linux receives the pixels over D-Bus, on the main thread.
+Electron has no push service. The page passes on the server's `push` event to `dialogDesktop.notify`, one notification per chat. The server has already applied mutes, quiet hours and do-not-disturb. They disappear when the chat is read on any device. Keep the icons small: on Linux the pixels travel over D-Bus on the main thread.
+
+## Linux and Wayland
+
+The start file is a small script that runs Dialog through XWayland. On native Wayland a program can't keep a window on top, remember its place, or come forward when you click a notification. `dialog-desktop --ozone-platform=wayland` uses native Wayland anyway.
+
+## Build
+
+[RELEASE.md](../RELEASE.md) has the commands. Linux and Windows files are made on Linux (Windows needs Wine), macOS on GitHub. macOS 13 is the oldest that works.

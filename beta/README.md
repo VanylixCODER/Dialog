@@ -17,7 +17,7 @@ npm run beta:build            # language check + types + build into public/beta/
 |---|---|
 | `src/lib/` | API, socket, store, router, push, encryption, languages |
 | `src/call/` | Call engine (peer-to-peer WebRTC, same signalling as the classic app) |
-| `src/views/` | Screens |
+| `src/views/` | Screens. `CallPanel.tsx` is the call: left, on top, right or in its own window |
 | `src/ui/`, `src/bencho/` | Shared pieces |
 | `src/styles/themes.css` | The classic themes, token for token. Change them in the classic app first |
 | `src/views/{Settings,Look,Admin}.tsx` | Settings window, themes and theme studio, admin pages |

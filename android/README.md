@@ -1,69 +1,46 @@
-# Dialog Android
+# Dialog for Android
 
-Native Android **WebView** wrapper for **Dialog**. It loads the hosted web app
-at **https://dialogmsg.xyz** and adds:
-
-- **No in-app permission prompts** — the WebView auto-grants mic/camera/screen
-  requests (`onPermissionRequest`). OS runtime permissions are requested once up
-  front (see caveats).
-- **Native notifications** — the web `Notification` API is bridged to
-  `NotificationCompat`; tapping reopens the app.
-- **Hacker-movie boot loader** — a 3:4 framed terminal overlay with a fake
-  secure-shell boot sequence and a **live status line under the logo**
-  (`Connecting…` → `Authenticating` → `Online`, or **`No Internet Access`** when
-  offline), fading out once the page is ready.
-- File uploads, deep links (`https://dialogmsg.xyz/...`), back-navigation.
+A native app around https://dialogmsg.xyz, in Kotlin. It shows the website in a WebView and adds notifications while it is closed, ringing for calls on the lock screen, calls that continue in the background, and its own updates. Android 7 (API 24) or newer.
 
 ## Build
 
-Requires the **Android SDK** (API 34) and JDK 17. Easiest path is to open the
-`android/` folder in **Android Studio**, which provisions the SDK automatically.
-
-From the command line:
+You need JDK 17 and the Android SDK, API 35. Android Studio installs both when you open this folder.
 
 ```bash
 cd android
-echo "sdk.dir=$ANDROID_HOME" > local.properties   # path to your Android SDK
-./gradlew assembleDebug        # debug APK
-./gradlew assembleRelease      # release APK (configure signing first)
+echo "sdk.dir=$ANDROID_HOME" > local.properties
+# put your app/google-services.json in place first, see Notifications
+./gradlew assembleDebug         # app/build/outputs/apk/debug/
 ```
 
-APKs are produced under `app/build/outputs/apk/`.
+Another server: change `APP_URL` in `app/build.gradle.kts`.
 
-Change the backend URL via `buildConfigField("String", "APP_URL", ...)` in
-`app/build.gradle.kts`.
+The published version is built by GitHub (`.github/workflows/build-android.yml`) with the key from the repository's secrets. See [RELEASE.md](../RELEASE.md).
 
-> The Gradle wrapper jar/scripts are committed. If your environment lacks them,
-> run `gradle wrapper --gradle-version 8.7` once, or open the project in Android
-> Studio.
+> The key must stay the same forever. A version signed with another key can't be installed over the old one.
 
-## Signing (release)
+## Files
 
-Add a `signingConfigs` block to `app/build.gradle.kts` referencing your keystore
-and wire it into `buildTypes.release`, then `./gradlew assembleRelease` (or
-`bundleRelease` for an `.aab` for Play).
+In `app/src/main/java/xyz/dialogmsg/app/`:
 
-## Structure
+| File | What it does |
+|---|---|
+| `MainActivity.kt` | The WebView, permissions, links into the app |
+| `BootLoader.kt` | Start screen with the rotating logo |
+| `WebAppInterface.kt` | `window.Android`, the bridge for the page |
+| `FcmService.kt`, `NotificationHelper.kt` | Notifications through Firebase, also while the app is closed |
+| `IncomingCallActivity.kt`, `CallActionReceiver.kt` | A ringing call: full screen, answer, decline |
+| `CallService.kt`, `ConnectionService.kt` | Keep a call, or the connection, alive in the background |
+| `Links.kt` | What opens in the app and what in the browser |
+| `Updater.kt` | Updates |
+| `Api.kt` | Small requests to the server without the page |
 
-| File | Role |
-|------|------|
-| `MainActivity.kt` | Hosts the WebView, requests permissions, watches connectivity, drives the loader |
-| `DialogWebChromeClient.kt` | Auto-grants web permissions + file chooser |
-| `DialogWebViewClient.kt` | Same-origin navigation + page/error events |
-| `WebAppInterface.kt` | JS bridge (`Android.ready()`, `Android.notify()`) |
-| `NotificationHelper.kt` | Native notification channels + rendering |
-| `BootLoader.kt` | Terminal boot animation + status line |
-| `res/layout/{activity_main,loader}.xml` | WebView + loader overlay |
+The page's side is `beta/src/lib/native.ts` and `public/app.js`. The words are in `res/values*/strings.xml`.
 
-## Caveats
+## Updates
 
-- **Runtime permissions**: Android requires the user to grant `RECORD_AUDIO` /
-  `CAMERA` at the OS level once (requested on first launch). This cannot be
-  bypassed; only the in-page web prompt is eliminated.
-- **Screen share** (`getDisplayMedia`): Android's system "Start recording?"
-  consent dialog is mandatory and OS-enforced. Mobile screenshare can be wired
-  through `MediaProjection` if needed; otherwise it is desktop-first.
-- **Background push**: a bare WebView does not receive Web Push when the app is
-  closed. The current bridge shows native notifications while the app runs. For
-  true background delivery, integrate Firebase Cloud Messaging (server changes
-  required) — out of scope here.
+Dialog isn't in a store, so it looks at GitHub's releases itself and says when there is a new version. The first time, Android asks for permission to install apps from Dialog. From Android 12 on, later versions then install without questions a few minutes after you leave the app, never while you look at it or are in a call. Older phones ask every time.
+
+## Notifications
+
+They need a Firebase project: [docs/fcm-setup.md](../docs/fcm-setup.md). The build needs its `app/google-services.json`, which stays out of git.

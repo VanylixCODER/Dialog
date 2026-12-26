@@ -1,107 +1,57 @@
-# Releasing Dialog apps
+# Publishing a version
 
-Installers + auto-update are served from this **public** repo's GitHub
-Releases: [`VanylixCODER/Dialog`](https://github.com/VanylixCODER/Dialog).
-Download links on the site and `electron-updater` both read them.
+The apps, the links on the download page and the built-in updaters all use this repository's [GitHub releases](https://github.com/VanylixCODER/Dialog/releases). Website changes need no release: the apps load the site.
 
----
+Release when something in `desktop/` or `android/` changed.
 
-## Cutting a release `vX.Y.Z`
+## 1. Raise the version in three places
 
-### 1. Bump the version in all three places (must match!)
 | File | Field |
-|------|-------|
-| `desktop/package.json` | `"version": "X.Y.Z"` |
-| `public/js/downloads-data.js` | `const VERSION = "X.Y.Z"` |
-| `android/app/build.gradle.kts` | `versionName = "X.Y.Z"` (and bump `versionCode`) |
+|---|---|
+| `desktop/package.json` | `version` |
+| `public/js/downloads-data.js` | `VERSION` |
+| `android/app/build.gradle.kts` | `versionName`, and `versionCode` plus one |
 
-Commit + push these to `main` (deploys the updated download page).
+The download page links to the version in `downloads-data.js` as soon as it is live. Push that file **after** the release exists, or the links break in between.
 
-### 2. Build the installers into `desktop/dist/`
-- **Linux** (local): `cd desktop && npm run dist` → AppImage + deb + pacman + `latest-linux.yml`.
-- **Windows**: `npm run dist:win` (needs Wine or a Windows box) → the `Dialog-Setup-X.Y.Z.exe`
-  installer, the `Dialog-Portable-X.Y.Z.exe` portable build, and `latest.yml`.
-- **Flatpak** (local): electron-builder's flatpak target needs a native
-  `flatpak-builder`. Where there isn't one, build the bundle from the Flathub
-  manifest instead — same manifest, so this doubles as a check that it still
-  builds:
+## 2. Build Linux and Windows (on Linux, with Wine)
 
-  ```bash
-  cd desktop/flatpak
-  B=../.fpbuild && rm -rf $B && mkdir -p $B
-  flatpak run org.flatpak.Builder --force-clean --user \
-    --state-dir=$B/state --repo=$B/repo $B/build xyz.dialogmsg.app.yml
-  flatpak build-bundle $B/repo ../dist/Dialog-X.Y.Z.flatpak xyz.dialogmsg.app
-  rm -rf $B
-  ```
-  The manifest pulls the payload tarball from the release, so publish that first
-  (see `desktop/flatpak/README.md`).
-- **macOS** (CI): push tag `mac-X.Y.Z` → the `Build macOS` workflow builds the
-  universal `.dmg`/`.zip` + `latest-mac.yml`. Download the `dialog-macos`
-  artifact and drop its files into `desktop/dist/`.
-- **Android** (CI): push tag `apk-X.Y.Z` → the `Build Android` workflow builds
-  `Dialog-X.Y.Z.apk`. Download the `dialog-android` artifact into `desktop/dist/`.
-
-  ```bash
-  git tag mac-X.Y.Z && git push origin mac-X.Y.Z
-  git tag apk-X.Y.Z && git push origin apk-X.Y.Z
-  # when the runs finish:
-  gh run download <run-id> -n dialog-macos   -D desktop/dist
-  gh run download <run-id> -n dialog-android -D desktop/dist
-  ```
-
-### 3. Publish to the dist repo
 ```bash
-cd desktop && ./publish-dist.sh
+cd desktop
+env -u ELECTRON_RUN_AS_NODE CSC_IDENTITY_AUTO_DISCOVERY=false \
+  ./node_modules/.bin/electron-builder --linux AppImage deb pacman --publish never
+env -u ELECTRON_RUN_AS_NODE CSC_IDENTITY_AUTO_DISCOVERY=false WINEDEBUG=-all \
+  ./node_modules/.bin/electron-builder --win --publish never
 ```
-Creates release `vX.Y.Z` on the public Dialog repo and uploads every installer +
-`latest-*.yml`. (Tag is derived from `desktop/package.json`.)
 
-### 4. Verify
-- Download page: <https://dialogmsg.xyz/download> — each platform link resolves.
-- Auto-update: an installed older build prompts to update within a few minutes
-  (or via tray → **Check for updates**).
+Empty `desktop/dist/` of older versions first: the next step uploads what is in it. Try the AppImage before going on.
 
-> **Never re-upload `latest*.yml` from a partial build.** Building a single
-> target (say `--win portable`) regenerates the feed listing only that artifact,
-> which would point every installed Windows client at the portable build.
-> Upload the `.yml` files only from a full `dist:win` / `dist` run.
->
-> The portable and Flatpak builds do not self-update — `updater.js` disables
-> itself when `PORTABLE_EXECUTABLE_DIR` or `FLATPAK_ID` is set — so neither
-> belongs in a `latest*.yml` feed anyway.
+## 3. Publish, then let GitHub build macOS and Android
 
----
-
-## Windows code signing
-Builds are signed when `CSC_LINK` (path to the `.pfx`) is set; otherwise they're
-unsigned. We use the **system** `osslsigncode` (electron-builder's bundled one is
-linked against OpenSSL 1.1 and crashes on modern distros) via `scripts/win-sign.js`.
-
-One-time:
 ```bash
-sudo pacman -S osslsigncode            # Arch/EndeavourOS (Debian: apt install osslsigncode)
-cd desktop && ./scripts/gen-win-cert.sh   # self-signed cert -> dialog-selfsign.pfx
+./publish-dist.sh                                   # makes release vX.Y.Z and uploads dist/
+gh workflow run build-mac.yml     -f tag=vX.Y.Z     # adds the .dmg, .zip and latest-mac.yml
+gh workflow run build-android.yml -f tag=vX.Y.Z     # adds the .apk
 ```
-Build signed:
-```bash
-CSC_LINK="$PWD/dialog-selfsign.pfx" CSC_KEY_PASSWORD=dialog npm run dist:win
-```
-- **Self-signed signs the binary but is NOT trusted** — Windows SmartScreen still
-  shows "Unknown publisher". To remove the warning, replace the `.pfx` with a
-  CA-issued Authenticode cert (keep CN = `Dialog Messanger App` to match
-  `win.publisherName`). The `.pfx` is git-ignored — never commit it.
 
-## Notes / gotchas
-- **Keep every platform at the same `X.Y.Z`** — the download links and updater
-  feeds are version-pinned, so a missing platform build = 404 for that link.
-- **Linux auto-update** only covers the **AppImage** (electron-updater can't
-  update `.deb`/`.pacman`/`.flatpak`). Windows `.exe` + macOS `.zip` update fine.
-- **Code signing**: builds are unsigned — Windows SmartScreen / macOS Gatekeeper
-  show a one-time warning, and macOS silent auto-update really wants a signed +
-  notarized build. Add certs later if you want a clean install.
-- **Filenames**: GitHub turns spaces into dots, so the Windows installer is
-  published as `Dialog.Setup.X.Y.Z.exe` (matches `downloads-data.js`).
-- **CI cross-repo**: the build workflows currently attach to the *private* repo
-  for storage; publishing to the public the public Dialog repo is done by
-  `publish-dist.sh` with your local `gh` auth (no PAT-in-CI needed).
+## 4. Check
+
+```bash
+gh release view vX.Y.Z --json assets --jq '.assets[].name'      # 7 app files, 3 latest*.yml
+gh api repos/VanylixCODER/Dialog/releases/latest --jq .tag_name # vX.Y.Z
+for f in latest.yml latest-linux.yml latest-mac.yml; do
+  curl -sLo /dev/null -w "$f %{http_code}\n" \
+    "https://github.com/VanylixCODER/Dialog/releases/download/vX.Y.Z/$f"; done
+```
+
+Then start an older installed version. It should offer the new one.
+
+## Rules that prevent broken updates
+
+- **Every system at the same version.** One missing file is a dead link on the download page.
+- **Upload `latest*.yml` only from a full build.** A build of the portable `.exe` alone writes a file that would send every Windows user to it.
+- **No spaces in file names.** GitHub turns them into dots, and the updater then looks for a file that isn't there.
+- **Android: always the same key**, kept in the repository's secrets.
+- `desktop/flatpak/` is kept for a Flathub submission. It isn't part of a release.
+
+How the updaters behave: [desktop/README.md](desktop/README.md#updates) and [android/README.md](android/README.md#updates). Certificates: [docs/signing.md](docs/signing.md).
