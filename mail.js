@@ -6,12 +6,12 @@ const FROM = process.env.MAIL_FROM || "Dialog <noreply@dialogmsg.xyz>";
 
 export const mailEnabled = () => !!KEY;
 
-async function send(to, subject, html) {
+async function send(to, { subject, html, text }) {
   if (!KEY) { console.warn("[mail] RESEND_API_KEY unset — skipping email to", to); return { skipped: true }; }
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: "Bearer " + KEY, "Content-Type": "application/json" },
-    body: JSON.stringify({ from: FROM, to: [to], subject, html })
+    body: JSON.stringify({ from: FROM, to: [to], subject, html, text })
   });
   if (!res.ok) {
     const body = await res.text().catch(() => "");
@@ -20,85 +20,66 @@ async function send(to, subject, html) {
   return res.json();
 }
 
-// Minimal branded, dark-themed email shell (inline styles — email clients ignore <style>).
-function shell(heading, intro, ctaText, ctaUrl, footer) {
-  return `<div style="background:#050b06;padding:32px 0;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif">
-  <div style="max-width:480px;margin:0 auto;background:#0b140d;border:1px solid #1c3324;border-radius:16px;overflow:hidden">
-    <div style="padding:26px 28px 8px">
-      <div style="color:#2ec96b;font-weight:800;font-size:20px;letter-spacing:.5px">Dialog</div>
-    </div>
-    <div style="padding:8px 28px 24px;color:#d6e6dc">
-      <h1 style="font-size:19px;margin:12px 0 6px;color:#fff">${heading}</h1>
-      <p style="font-size:14px;line-height:1.5;color:#a9c2b3;margin:0 0 20px">${intro}</p>
-      <a href="${ctaUrl}" style="display:inline-block;background:#2ec96b;color:#04180c;text-decoration:none;font-weight:700;font-size:14px;padding:12px 22px;border-radius:10px">${ctaText}</a>
-      <p style="font-size:12px;line-height:1.5;color:#6f8a7b;margin:22px 0 0">Or paste this link into your browser:<br><span style="color:#8fb3a0;word-break:break-all">${ctaUrl}</span></p>
-      <p style="font-size:12px;color:#6f8a7b;margin:18px 0 0">${footer}</p>
-    </div>
-  </div>
-  <p style="text-align:center;color:#4c6355;font-size:11px;margin:16px 0 0">dialogmsg.xyz</p>
-</div>`;
+// The letters. Tables and inline styles, because mail programs ignore most CSS.
+const C = { page: "#060a08", card: "#0d1410", line: "#1f2d25", text: "#ecf4ef", muted: "#a9bbb0", dim: "#84978c", accent: "#00ff5a", onAccent: "#00240d", link: "#3df58a" };
+const FONT = "Geist,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+const SITE = "https://dialogmsg.xyz";
+const IMG = SITE + "/src/mail";   // PNG and JPEG on purpose: some mail programs can't show WebP
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+const p = (html, style = "") => `<p style="margin:0 0 24px;font-size:16px;line-height:1.55;color:${C.muted};${style}">${html}</p>`;
+const button = (text, url) => `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="${C.accent}" style="border-radius:999px;background:${C.accent}"><a href="${url}" style="display:inline-block;padding:15px 30px;font-family:${FONT};font-size:16px;line-height:20px;font-weight:700;color:${C.onAccent};text-decoration:none;border-radius:999px;white-space:nowrap">${text}</a></td></tr></table>`;
+const row = (title, text) => `<tr><td style="padding:0 0 18px;font-size:15px;line-height:1.5;color:${C.muted}"><strong style="display:block;font-size:16px;color:${C.text}">${title}</strong>${text}</td></tr>`;
+
+function letter({ preview, title, body, foot }) {
+  return `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark"><title>${title}</title>
+<style>:root{color-scheme:dark}body{margin:0}a{color:${C.link}}@media(max-width:520px){.pad{padding:28px 22px 26px!important}.h{font-size:25px!important}.side{padding-left:18px!important;padding-right:18px!important}}</style></head>
+<body style="margin:0;padding:0;background:${C.page}">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:${C.page}">${preview}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${C.page}" style="background:${C.page};font-family:${FONT}"><tr><td align="center" style="padding:32px 12px 40px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;text-align:left">
+<tr><td class="side" style="padding:0 32px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+<td valign="middle"><a href="${SITE}" style="text-decoration:none;color:${C.link};font-size:22px;font-weight:700"><img src="${IMG}/logo.png" width="132" height="57" alt="Dialog" style="display:block;border:0"></a></td>
+<td valign="bottom" align="right"><img src="${IMG}/buddy.png" width="88" alt="" style="display:block;border:0"></td></tr></table></td></tr>
+<tr><td class="pad" bgcolor="${C.card}" style="padding:36px 32px 32px;background:${C.card};border:1px solid ${C.line};border-radius:18px">
+<h1 class="h" style="margin:0 0 12px;font-size:28px;line-height:1.2;letter-spacing:-.02em;font-weight:700;color:${C.text}">${title}</h1>
+${body}
+</td></tr>
+<tr><td class="side" style="padding:22px 32px 0;font-size:13px;line-height:1.55;color:${C.dim}">${foot}<br><br><a href="${SITE}" style="color:${C.dim}">dialogmsg.xyz</a> &nbsp; <a href="${SITE}/help" style="color:${C.dim}">Help</a> &nbsp; <a href="${SITE}/privacy" style="color:${C.dim}">Privacy</a></td></tr>
+</table></td></tr></table></body></html>`;
 }
 
-export function sendVerifyEmail(to, name, link) {
-  return send(
-    to,
-    "Verify your Dialog account",
-    shell(
-      "Confirm your email",
-      `Hi ${escapeHtml(name)}, confirm this address to secure your Dialog account and enable password recovery.`,
-      "Verify email",
-      link,
-      "This link expires in 24 hours. If you didn't create a Dialog account, you can ignore this email."
-    )
-  );
-}
+const linkBelow = (link) => `<p style="margin:26px 0 0;font-size:13px;line-height:1.5;color:${C.dim}">Button not working? Open this link:<br><a href="${link}" style="color:${C.link};word-break:break-all">${link}</a></p>`;
 
-export function sendWelcomeEmail(to, name) {
-  const feat = (title, body) =>
-    `<tr><td style="padding:10px 0;border-bottom:1px solid #10241a;">
-       <div style="color:#57e08d;font-weight:700;font-size:14px;">${title}</div>
-       <div style="color:#a9c2b3;font-size:13px;line-height:1.5;margin-top:2px;">${body}</div>
-     </td></tr>`;
-  const html = `<div style="background:#050b06;padding:32px 0;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
-    <div style="max-width:480px;margin:0 auto;background:#0b140d;border:1px solid #1c3324;border-radius:16px;overflow:hidden">
-      <div style="padding:26px 28px 6px"><div style="color:#2ec96b;font-weight:800;font-size:20px">◈ Dialog</div></div>
-      <div style="padding:6px 28px 26px;color:#d6e6dc">
-        <h1 style="font-size:20px;margin:12px 0 6px;color:#fff">Welcome, ${escapeHtml(name)} 👋</h1>
-        <p style="font-size:14px;line-height:1.6;color:#a9c2b3;margin:0 0 16px">
-          Your Dialog account is ready. Here's what you can do:
-        </p>
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-          ${feat("💬 Chat", "Direct messages and group chats with reactions, edits, replies, voice notes, GIFs and file sharing.")}
-          ${feat("📞 Group calls", "Crystal-clear group voice &amp; video calls — jump in with one tap.")}
-          ${feat("🖥 Screen sharing", "Share your screen in a call to present, pair or game together.")}
-          ${feat("🧑‍🤝‍🧑 Friends &amp; groups", "Add friends, create groups and invite people with a link.")}
-          ${feat("🖥 Everywhere", "Use it in your browser, or install the desktop &amp; Android apps — everything stays in sync.")}
-        </table>
-        <div style="margin-top:22px">
-          <a href="https://dialogmsg.xyz/login" style="display:inline-block;background:#2ec96b;color:#04180c;text-decoration:none;font-weight:700;font-size:14px;padding:12px 24px;border-radius:10px">Open Dialog</a>
-        </div>
-        <p style="font-size:12px;color:#6f8a7b;margin:22px 0 0">Tip: verify your email (check for our verification message) so you can always recover your account.</p>
-      </div>
-    </div>
-    <p style="text-align:center;color:#4c6355;font-size:11px;margin:16px 0 0">dialogmsg.xyz</p>
-  </div>`;
-  return send(to, "Welcome to Dialog 🎉", html);
-}
+export const verifyLetter = (name, link) => ({
+  subject: "Confirm your email for Dialog",
+  text: `Hi ${name}, open this link to confirm your email address:\n${link}\n\nThe link works for 24 hours. If you didn't create a Dialog account, you can ignore this email.`,
+  html: letter({ title: "Confirm your email", preview: "One tap and your address is confirmed.",
+    body: p(`Hi ${esc(name)}, press the button to confirm this address. If you ever forget your password, this is where we'll send the reset link.`) + button("Confirm email", link) + linkBelow(link),
+    foot: "The link works for 24 hours. If you didn't create a Dialog account, you can ignore this email." })
+});
+export const resetLetter = (name, link) => ({
+  subject: "Reset your Dialog password",
+  text: `Hi ${name}, someone asked to reset the password of your Dialog account. If that was you, choose a new one here:\n${link}\n\nThe link works for 1 hour. If you didn't ask for this, ignore this email and your password stays the same.`,
+  html: letter({ title: "Choose a new password", preview: "The link works for 1 hour.",
+    body: p(`Hi ${esc(name)}, someone asked to reset the password of your Dialog account. If that was you, choose a new one here.`) + button("Reset password", link) + linkBelow(link),
+    foot: "The link works for 1 hour. If you didn't ask for this, ignore this email and your password stays the same." })
+});
+export const welcomeLetter = (name) => ({
+  subject: "Welcome to Dialog",
+  text: `Welcome, ${name}. Your Dialog account is ready.\n\nOpen Dialog: ${SITE}/app\nGet the app: ${SITE}/download\n\nYou got this email because someone signed up for Dialog with this address.`,
+  html: letter({ title: `Welcome, ${esc(name)}`, preview: "Your account is ready.",
+    body: p("Your account is ready. Find your friends by their username, or send them an invite link.") + button("Open Dialog", SITE + "/app") +
+      `<img src="${IMG}/call.jpg" width="494" alt="A group call in Dialog with a shared screen" style="display:block;width:100%;height:auto;border:0;border-radius:12px;margin:30px 0 26px">` +
+      `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">` +
+      row("Call the whole group", "Voice, video and screen sharing, right from the chat.") +
+      row("Send big files", "Anything over 75 MB goes from your device to theirs and is never stored on our server.") +
+      row("Take it with you", `Works in the browser, or <a href="${SITE}/download" style="color:${C.link}">get the app</a> for Windows, macOS, Linux and Android.`) + `</table>` +
+      `<p style="margin:6px 0 0;font-size:15px;line-height:1.5;color:${C.muted}">Stuck? Press <strong style="color:${C.text}">Ctrl+B</strong> in Dialog and ask Buddy, the green one up there.</p>`,
+    foot: "You got this email because someone signed up for Dialog with this address." })
+});
 
-export function sendResetEmail(to, name, link) {
-  return send(
-    to,
-    "Reset your Dialog password",
-    shell(
-      "Reset your password",
-      `Hi ${escapeHtml(name)}, we received a request to reset your Dialog password.`,
-      "Reset password",
-      link,
-      "This link expires in 1 hour. If you didn't request this, ignore this email — your password stays unchanged."
-    )
-  );
-}
-
-function escapeHtml(s) {
-  return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-}
+export const sendVerifyEmail = (to, name, link) => send(to, verifyLetter(name, link));
+export const sendResetEmail = (to, name, link) => send(to, resetLetter(name, link));
+export const sendWelcomeEmail = (to, name) => send(to, welcomeLetter(name));
