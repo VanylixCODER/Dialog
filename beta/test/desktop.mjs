@@ -1,12 +1,13 @@
 // The desktop app's files and torrents, in the real app (Electron) against a local server on a throwaway database.
 //   BASE_URL=https://localhost:3999 node beta/test/desktop.mjs [folder for screenshots]
+//   APP=desktop/dist/linux-unpacked/dialog-desktop.bin tests a packaged one
 import { _electron, chromium } from "playwright";
 import { createHash, randomBytes } from "crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import path from "path";
 process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0"; process.removeAllListeners("warning"); process.on("warning", () => {});
-const BASE = process.env.BASE_URL || "https://localhost:3999", OUT = process.argv[2], ROOT = path.resolve(import.meta.dirname, "../.."), D = ROOT + "/desktop";
+const BASE = process.env.BASE_URL || "https://localhost:3999", OUT = process.argv[2], ROOT = path.resolve(import.meta.dirname, "../.."), D = ROOT + "/desktop", APP = process.env.APP;
 if (!/localhost|127\.0\.0\.1/.test(BASE)) { console.error("Refusing to run against", BASE); process.exit(2); }
 const run = Date.now().toString(36).slice(-5), ip = "10." + process.pid % 250 + ".77." + (Date.now() & 255); let pass = 0, fail = 0;
 const check = (n, ok, i) => { ok ? pass++ : fail++; console.log((ok ? "  ok   " : "  FAIL ") + n + (ok || i === undefined ? "" : "  → " + JSON.stringify(i)?.slice(0, 500))); };
@@ -22,7 +23,7 @@ const tr = new Server({ udp: false, ws: false, stats: false }); await new Promis
 const seeder = new WebTorrent(quiet), seed = await new Promise((r) => seeder.seed(tmp + "/seed/Holiday", { announce }, r)); writeFileSync(tmp + "/holiday.torrent", seed.torrentFile);
 
 const start = async () => {
-  const app = await _electron.launch({ executablePath: D + "/node_modules/electron/dist/electron", args: [D, "--dev", "--user-data-dir=" + data, "--no-sandbox", "--ozone-platform=headless"], env: { ...process.env, DIALOG_URL: BASE, ELECTRON_RUN_AS_NODE: undefined }, timeout: 30000 });
+  const app = await _electron.launch({ executablePath: APP || D + "/node_modules/electron/dist/electron", args: [...(APP ? ["--ignore-certificate-errors"] : [D, "--dev"]), "--user-data-dir=" + data, "--no-sandbox", "--ozone-platform=headless"], env: { ...process.env, DIALOG_URL: BASE, ELECTRON_RUN_AS_NODE: undefined }, timeout: 30000 });
   let p; for (let i = 0; i < 100 && !p; i++) { p = app.windows().find((w) => w.url().startsWith(BASE)); if (!p) await new Promise((r) => setTimeout(r, 200)); } p.setDefaultTimeout(12000); return { app, p };
 };
 let { app, p } = await start(); const via = (url, range) => app.evaluate(async ({ net }, [u, r]) => { const x = await net.fetch(u, { headers: r ? { Range: r } : {} }); return [x.status, Buffer.from(await x.arrayBuffer()).toString("base64")]; }, [url, range]);
