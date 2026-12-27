@@ -1,0 +1,132 @@
+{
+ "groups": {
+  "start": "Başlangıç",
+  "talk": "Mesajlar",
+  "calls": "Aramalar",
+  "look": "Görünüm ve bildirimler",
+  "safe": "Gizlilik ve hesap",
+  "more": "Geri kalan her şey"
+ },
+ "q": {
+  "friends": {
+   "q": "Birini nasıl bulurum?",
+   "a": "Kullanıcı adını sohbetlerinin üstündeki aramaya yaz ya da Kişiler bölümüne bak. İstek gönder. Kabul edilince yazışıp konuşabilirsiniz.",
+   "k": "arkadaş ekle kişi bul ara istek"
+  },
+  "group": {
+   "q": "Nasıl grup veya kanal oluştururum?",
+   "a": "Sohbetlerinin üstündeki artıya bas ve Yeni grup ya da Yeni kanal seç. Kanalda yalnızca sahibi yazar.",
+   "k": "oluştur yeni grup kanal"
+  },
+  "invite": {
+   "q": "İnsanları gruba nasıl davet ederim?",
+   "a": "Grubu aç ve üstteki adına bas. Orada arkadaş ekleyebilir ya da bağlantı oluşturabilirsin. Bağlantıya sahip olan herkes katılabilir. Yalnızca bir kez gösterilir, o yüzden kopyala.",
+   "k": "bağlantı davet katıl üye link"
+  },
+  "apps": {
+   "q": "Uygulamalar nerede?",
+   "a": "İndirme sayfasında: Windows, macOS, Linux ve Android için. iPhone'da Dialog'u Safari'de aç ve paylaş menüsünden Ana Ekran'a ekle.",
+   "k": "indir yükle kur uygulama telefon bilgisayar güncelle"
+  },
+  "cost": {
+   "q": "Dialog kaç para?",
+   "a": "Ücretsiz. Ücretli plan da ücretli özellik de yok.",
+   "k": "fiyat bedava para öde abonelik"
+  },
+  "edit": {
+   "q": "Bir mesajı düzenleyebilir veya silebilir miyim?",
+   "a": "Evet. Mesajına sağ tıkla, telefonda ise basılı tut. Boş kutuda yukarı ok son mesajını düzenlemek için açar. Silinen mesaj herkesten kaybolur.",
+   "k": "değiştir sil düzelt hata"
+  },
+  "files": {
+   "q": "Bir dosya ne kadar büyük olabilir?",
+   "a": "Her biri en fazla 75 MB. Sohbete sürükle, yapıştır ya da ataca bas.",
+   "k": "dosya fotoğraf video resim gönder ekle boyut sınır"
+  },
+  "search": {
+   "q": "Eski bir mesajı nasıl bulurum?",
+   "a": "Sohbeti aç ve üstteki büyütece bas. Ctrl+K seni istediğin sohbete, kişiye ya da ayara götürür.",
+   "k": "ara geçmiş eski kısayol klavye"
+  },
+  "call": {
+   "q": "Nasıl arama başlatırım?",
+   "a": "Bir sohbet aç ve üstteki telefona bas. Kamera ve ekran paylaşımı arama çubuğunda.",
+   "k": "ara görüntülü ses kamera grup konuş"
+  },
+  "screen": {
+   "q": "Arkadaşlarım ekranımın sesini duyar mı?",
+   "a": "Evet, “Sesi de paylaş” seçeneğini aç. Masaüstü uygulaması arkadaşlarının sesini dışarıda bırakır, böylece kimse yankı duymaz. Tarayıcıda bu, tarayıcıya ve sisteme bağlıdır.",
+   "k": "ekran paylaş ses müzik oyun yankı"
+  },
+  "mic": {
+   "q": "Mikrofonum veya sesim çalışmıyor",
+   "a": "Ayarlar, Ses ve aramalar bölümünü aç. Orada mikrofonu ve hoparlörü seç, konuşurken seviyeye bak. Kıpırdamıyorsa tarayıcının veya sistemin Dialog'a mikrofon izni verdiğini kontrol et.",
+   "k": "mikrofon kulaklık hoparlör duymuyor sessiz ses"
+  },
+  "connect": {
+   "q": "Arama bağlanmıyor",
+   "a": "Aramalar doğrudan kişiler arasında gider ve bazı ağlar bunu engeller. Başka bir ağ dene, örneğin mobil veri, ya da VPN'i kapat.",
+   "k": "bağlantı bağlanıyor kopuyor ağ yavaş"
+  },
+  "theme": {
+   "q": "Renkleri nasıl değiştiririm?",
+   "a": "Ayarlar, Görünüm bölümünde hazır temalar ve arka planlar var. Tema Stüdyosu ile kendi temanı yapabilirsin.",
+   "k": "tema renk koyu açık tasarım arka plan"
+  },
+  "language": {
+   "q": "Dili nasıl değiştiririm?",
+   "a": "Ayarlar, Genel bölümünden. Dialog on dil konuşur.",
+   "k": "dil çeviri türkçe"
+  },
+  "notif": {
+   "q": "Bildirim almıyorum",
+   "a": "Ayarlar, Bildirimler bölümüne bak. Bu cihazda “Anlık bildirimler” açık olmalı. “Sessiz saatler” ve sessize alınmış sohbetler bildirim vermez. En güveniliri uygulamalardır.",
+   "k": "bildirim ses mesaj gelmiyor sessiz"
+  },
+  "secret": {
+   "q": "Mesajlarım şifreli mi?",
+   "a": "Tek kişiyle olan sohbette “Uçtan uca şifreleme” özelliğini açabilirsin: üstteki ada bas. O zaman anahtarlar yalnızca sizin cihazlarınızda olur. Aramalar, katılanlar arasında şifrelidir. Diğer sohbetler yolda korunur ve sunucuda okunabilir halde saklanır.",
+   "k": "şifreleme gizli özel güvenlik"
+  },
+  "block": {
+   "q": "Biri beni rahatsız ediyor",
+   "a": "Profilini aç ve “Engelle” seç. Artık sana yazamaz ve seni arayamaz. “Şikâyet et” moderatörlere haber verir. Sana kimlerin ulaşabileceğini Ayarlar, Gizlilik bölümünde seçersin.",
+   "k": "engelle şikâyet spam taciz gizlilik"
+  },
+  "password": {
+   "q": "Parolamı nasıl değiştirir veya sıfırlarım?",
+   "a": "Ayarlar, Hesap bölümünden değiştir. İki adımlı giriş de orada. Unuttuysan giriş yaparken “Parolanı mı unuttun?” yazısına bas. Bağlantı doğrulanmış e-postana gelir.",
+   "k": "parola şifre unuttum giriş e-posta kod"
+  },
+  "data": {
+   "q": "Verilerimi nasıl alır veya hesabımı nasıl silerim?",
+   "a": "Ayarlar, Hesap bölümünde “Verilerimi indir” var. Hesabın silinmesi için bize yaz: Ayarlar, Geri bildirim.",
+   "k": "hesap sil veri indir"
+  },
+  "old": {
+   "q": "Eski tasarım ve oyunlar nerede?",
+   "a": "Eski tasarım Ayarlar, Genel bölümünde. Aramalardaki golf, Uno ve poker gibi oyunlar yalnızca orada. İstediğin zaman geri dönebilirsin.",
+   "k": "klasik eski tasarım oyun beta geri"
+  },
+  "broken": {
+   "q": "Bir şey çalışmıyor",
+   "a": "Bize yaz: Ayarlar, Geri bildirim. Mümkünse ekran görüntüsü ekle. Yanıt aynı yerde görünür.",
+   "k": "hata sorun bozuk destek yardım iletişim"
+  },
+  "server": {
+   "q": "Dialog'u kendi sunucumda çalıştırabilir miyim?",
+   "a": "Evet. Kod AGPL-3.0 lisansıyla GitHub'da, kurulum talimatlarıyla birlikte.",
+   "k": "sunucu kendi barındır kaynak kod"
+  },
+  "buddy": {
+   "q": "Buddy kim?",
+   "a": "Üç gözlü olan. Ctrl+B onu çağırır ve gönderir. Onu tutup fırlatabilirsin, aldırmaz.",
+   "k": "buddy göz fırlat kimsin merhaba"
+  }
+ },
+ "title": "Yardım",
+ "sub": "Sohbetler, aramalar ve hesabın hakkında kısa yanıtlar. Uygulamada Buddy'ye sor: Ctrl+B, telefonda ise ayarlardan.",
+ "find": "Yanıtlarda ara",
+ "none": "Buna uyan bir yanıt yok. Başka bir kelime dene ya da bize sor: Ayarlar, Geri bildirim.",
+ "show": "Göster"
+}

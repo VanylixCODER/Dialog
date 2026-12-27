@@ -27,7 +27,7 @@ function sendLook() {
   const b = document.body; if (!b) return;
   const p = document.createElement("i"); p.style.display = "none"; b.appendChild(p);
   const val = (...names) => { for (const n of names) if (getComputedStyle(b).getPropertyValue(n).trim()) { p.style.color = `var(${n})`; return rgb(getComputedStyle(p).color); } return rgb(getComputedStyle(b).color); };
-  const theme = b.dataset.theme || "", l = { bg: val("--bg-0"), fg: val("--text-strong", "--accent-100", "--text"), accent: val("--accent-300", "--accent-400"), xp: theme === "aero" && location.pathname.startsWith("/beta"), lang: document.documentElement.lang || navigator.language };
+  const theme = b.dataset.theme || "", l = { bg: val("--bg-0"), fg: val("--text-strong", "--accent-100", "--text"), accent: val("--accent-300", "--accent-400"), xp: theme === "aero" && !!document.getElementById("root"), lang: document.documentElement.lang || navigator.language };
   p.remove();
   const s = JSON.stringify(l); if (s !== last) { last = s; ipcRenderer.send("look", l); }
 }

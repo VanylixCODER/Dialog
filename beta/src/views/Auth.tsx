@@ -13,7 +13,7 @@ const FIELD: Record<string, string> = { bad_login: "login", login_taken: "login"
 export function Auth() {
   const t = useT(), r = useRoute(), mode = r.view === "auth" ? r.mode : "login", next = r.view === "auth" ? r.next : "";
   const [f, setF] = useState<Record<string, string>>({}), [err, setErr] = useState<{ code: string; at?: string } | null>(null), [busy, setBusy] = useState(false), [code, setCode] = useState(0), [sent, setSent] = useState(false), [accs, setAccs] = useState(accounts);
-  const to = (m: string) => { setErr(null); setSent(false); setCode(0); go(`/beta/${m}${next ? "?next=" + encodeURIComponent(next) : ""}`, { replace: true }); };
+  const to = (m: string) => { setErr(null); setSent(false); setCode(0); go(`/app/${m}${next ? "?next=" + encodeURIComponent(next) : ""}`, { replace: true }); };
   const field = (k: string, label: Key, p: object = {}) => <Field label={t(label)} name={k} value={f[k] || ""} required onChange={(e) => { setF({ ...f, [k]: e.target.value }); if (err?.at === k) setErr(null); }} error={err?.at === k ? text(err.code) : undefined} {...p} />;
   const text = (c: string) => { const [k, v] = c.split(/:(.*)/s); const s = k === "password_mismatch" ? t("password_mismatch") : errText(k); return v && k === "account_banned" ? `${s}: ${v}` : v && k === "report_banned" ? `${s} (${new Date(Number(v)).toLocaleString()})` : s; };
 

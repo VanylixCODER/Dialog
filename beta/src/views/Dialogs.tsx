@@ -30,7 +30,7 @@ function Friends({ picked, set, skip }: { picked: string[]; set: (l: string[]) =
 }
 function Create({ channel }: { channel: boolean }) {
   const t = useT(), [name, setName] = useState(""), [who, setWho] = useState<string[]>([]), [busy, setBusy] = useState(false);
-  const submit = async (e: FormEvent) => { e.preventDefault(); if (!name.trim() || busy) return; setBusy(true); try { const r = await api<{ id: number }>("/api/groups", { name: name.trim(), channel }); if (who.length) await act(api(`/api/groups/${r.id}/members`, { add: who }), t("invite_sent")); shut(); go("/beta/g/" + r.id); } catch (x) { fail(x); } finally { setBusy(false); } };
+  const submit = async (e: FormEvent) => { e.preventDefault(); if (!name.trim() || busy) return; setBusy(true); try { const r = await api<{ id: number }>("/api/groups", { name: name.trim(), channel }); if (who.length) await act(api(`/api/groups/${r.id}/members`, { add: who }), t("invite_sent")); shut(); go("/app/g/" + r.id); } catch (x) { fail(x); } finally { setBusy(false); } };
   return <form onSubmit={submit}><Field label={t("group_name")} value={name} maxLength={64} required onChange={(e) => setName(e.target.value)} /><h4>{t("add_people")}</h4><Friends picked={who} set={setWho} /><div className="row end"><button type="button" className="btn ghost" onClick={shut}>{t("cancel")}</button><button className="btn primary" disabled={!name.trim() || busy}>{t("create")}</button></div></form>;
 }
 function Add({ room }: { room: Room }) {

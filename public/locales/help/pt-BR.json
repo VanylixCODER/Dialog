@@ -1,0 +1,132 @@
+{
+ "groups": {
+  "start": "Primeiros passos",
+  "talk": "Mensagens",
+  "calls": "Chamadas",
+  "look": "Aparência e notificações",
+  "safe": "Privacidade e conta",
+  "more": "Todo o resto"
+ },
+ "q": {
+  "friends": {
+   "q": "Como encontro alguém?",
+   "a": "Digite o nome de usuário na busca acima das suas conversas ou olhe em Pessoas. Envie um pedido. Quando a pessoa aceitar, vocês podem escrever e ligar.",
+   "k": "amigo adicionar contato buscar pessoa pedido"
+  },
+  "group": {
+   "q": "Como crio um grupo ou um canal?",
+   "a": "Aperte o mais acima das suas conversas e escolha Novo grupo ou Novo canal. Em um canal, só quem criou publica.",
+   "k": "criar novo grupo canal"
+  },
+  "invite": {
+   "q": "Como convido pessoas para um grupo?",
+   "a": "Abra o grupo e aperte o nome dele no topo. Adicione amigos ali ou crie um link. Qualquer pessoa com o link pode entrar. Ele aparece só uma vez, então copie.",
+   "k": "link convidar convite entrar membro"
+  },
+  "apps": {
+   "q": "Onde estão os aplicativos?",
+   "a": "Na página de download, para Windows, macOS, Linux e Android. No iPhone, abra o Dialog no Safari e adicione à Tela de Início pelo menu de compartilhar.",
+   "k": "baixar instalar aplicativo celular telefone computador atualizar"
+  },
+  "cost": {
+   "q": "Quanto custa o Dialog?",
+   "a": "Nada. Não existe plano pago nem recurso reservado.",
+   "k": "preço grátis dinheiro pagar assinatura"
+  },
+  "edit": {
+   "q": "Posso editar ou apagar uma mensagem?",
+   "a": "Sim. Clique com o botão direito na sua mensagem ou segure o dedo nela no celular. A seta para cima no campo vazio abre sua última mensagem para edição. Uma mensagem apagada some para todos.",
+   "k": "mudar excluir corrigir erro"
+  },
+  "files": {
+   "q": "Qual o tamanho máximo de um arquivo?",
+   "a": "Até 75 MB cada um. Solte na conversa, cole ou aperte o clipe.",
+   "k": "arquivo foto vídeo imagem enviar anexar limite"
+  },
+  "search": {
+   "q": "Como encontro uma mensagem antiga?",
+   "a": "Abra a conversa e aperte a lupa no topo. Ctrl+K leva você a qualquer conversa, pessoa ou configuração.",
+   "k": "buscar histórico antiga atalho teclado"
+  },
+  "call": {
+   "q": "Como faço uma chamada?",
+   "a": "Abra uma conversa e aperte o telefone no topo. A câmera e o compartilhamento de tela ficam na barra da chamada.",
+   "k": "ligar vídeo voz câmera grupo"
+  },
+  "screen": {
+   "q": "Meus amigos ouvem o som da minha tela?",
+   "a": "Sim, ative “Compartilhar o som também”. O app de computador deixa de fora as vozes dos seus amigos, então ninguém ouve eco. No navegador, depende do navegador e do sistema.",
+   "k": "compartilhar tela áudio música jogo eco"
+  },
+  "mic": {
+   "q": "Meu microfone ou o som não funciona",
+   "a": "Abra Configurações, Som e chamadas. Escolha ali o microfone e o alto-falante e veja o nível enquanto fala. Se ele não se mexer, confira se o navegador ou o sistema permite que o Dialog use o microfone.",
+   "k": "microfone fone alto-falante ouvir mudo volume"
+  },
+  "connect": {
+   "q": "A chamada não conecta",
+   "a": "As chamadas vão direto de uma pessoa para outra, e algumas redes bloqueiam isso. Tente outra rede, por exemplo os dados móveis, ou desligue a VPN.",
+   "k": "conectando cai rede lento"
+  },
+  "theme": {
+   "q": "Como mudo as cores?",
+   "a": "Configurações, Aparência tem temas e fundos prontos. No Estúdio de temas você pode criar o seu.",
+   "k": "tema cor escuro claro design fundo"
+  },
+  "language": {
+   "q": "Como mudo o idioma?",
+   "a": "Em Configurações, Geral. O Dialog fala dez idiomas.",
+   "k": "idioma língua traduzir português"
+  },
+  "notif": {
+   "q": "Não recebo notificações",
+   "a": "Olhe em Configurações, Notificações. “Notificações push” precisa estar ligado neste aparelho, e “Horário de silêncio” ou uma conversa silenciada não avisam. Os aplicativos são os mais confiáveis.",
+   "k": "aviso som mensagem não chega silêncio"
+  },
+  "secret": {
+   "q": "Minhas mensagens são criptografadas?",
+   "a": "Em uma conversa a dois você pode ativar “Criptografia de ponta a ponta”: aperte o nome no topo. Aí só os aparelhos de vocês têm as chaves. As chamadas são criptografadas entre quem participa. As outras conversas são protegidas no caminho e ficam legíveis no servidor.",
+   "k": "criptografia secreto privado seguro segurança"
+  },
+  "block": {
+   "q": "Alguém está me incomodando",
+   "a": "Abra o perfil da pessoa e escolha “Bloquear”. Ela não poderá mais escrever nem ligar para você. “Denunciar” avisa os moderadores. Quem pode falar com você se escolhe em Configurações, Privacidade.",
+   "k": "bloquear denunciar spam assédio privacidade"
+  },
+  "password": {
+   "q": "Como mudo ou recupero minha senha?",
+   "a": "Mude em Configurações, Conta. O login em duas etapas também fica ali. Se esqueceu, aperte “Esqueceu a senha?” ao entrar. O link vai para o seu e-mail verificado.",
+   "k": "senha esqueci entrar email código"
+  },
+  "data": {
+   "q": "Como pego meus dados ou excluo minha conta?",
+   "a": "Configurações, Conta tem “Baixar meus dados”. Para excluirmos a conta, escreva para nós em Configurações, Feedback.",
+   "k": "excluir apagar conta dados exportar"
+  },
+  "old": {
+   "q": "Onde estão o design antigo e os jogos?",
+   "a": "O design antigo está em Configurações, Geral. Os jogos das chamadas, como golfe, Uno e pôquer, só existem nele. Você pode voltar quando quiser.",
+   "k": "clássico antigo design jogos beta voltar"
+  },
+  "broken": {
+   "q": "Algo está quebrado",
+   "a": "Conte para nós em Configurações, Feedback, com uma captura de tela se puder. A resposta aparece no mesmo lugar.",
+   "k": "erro problema bug falha suporte ajuda contato"
+  },
+  "server": {
+   "q": "Posso rodar o Dialog no meu próprio servidor?",
+   "a": "Sim. O código está no GitHub com licença AGPL-3.0, com instruções de instalação.",
+   "k": "servidor próprio hospedar código aberto"
+  },
+  "buddy": {
+   "q": "Quem é o Buddy?",
+   "a": "O de três olhos. Ctrl+B chama e dispensa o Buddy. Você pode pegar e arremessar, ele não liga.",
+   "k": "buddy olhos jogar quem é você oi"
+  }
+ },
+ "title": "Ajuda",
+ "sub": "Respostas curtas sobre conversas, chamadas e sua conta. No app, pergunte ao Buddy: Ctrl+B, ou nas configurações pelo celular.",
+ "find": "Buscar nas respostas",
+ "none": "Nenhuma resposta combina com isso. Tente outra palavra ou pergunte em Configurações, Feedback.",
+ "show": "Me mostre"
+}

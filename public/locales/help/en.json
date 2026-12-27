@@ -1,0 +1,132 @@
+{
+ "groups": {
+  "start": "Getting started",
+  "talk": "Messages",
+  "calls": "Calls",
+  "look": "Look and notifications",
+  "safe": "Privacy and account",
+  "more": "Everything else"
+ },
+ "q": {
+  "friends": {
+   "q": "How do I find someone?",
+   "a": "Type their username in the search box above your chats, or look around in People. Send a request. Once they accept, you can write and call.",
+   "k": "friend add contact search person username request discover"
+  },
+  "group": {
+   "q": "How do I make a group or a channel?",
+   "a": "Press the plus above your chats and choose New group or New channel. In a channel only the owner posts.",
+   "k": "create new room chat together"
+  },
+  "invite": {
+   "q": "How do I invite people to a group?",
+   "a": "Open the group and press its name at the top. Add friends there, or create an invite link. Anyone with the link can join. You see it only once, so copy it.",
+   "k": "link join add member"
+  },
+  "apps": {
+   "q": "Where are the apps?",
+   "a": "On the download page, for Windows, macOS, Linux and Android. On an iPhone, open Dialog in Safari and add it to the Home Screen from the share menu.",
+   "k": "download install desktop phone mobile iphone ios android windows mac linux update"
+  },
+  "cost": {
+   "q": "What does Dialog cost?",
+   "a": "Nothing. There is no paid plan and no feature behind one.",
+   "k": "price free money pay premium subscription"
+  },
+  "edit": {
+   "q": "Can I edit or delete a message?",
+   "a": "Yes. Right-click your message, or hold it on a phone. The up arrow in an empty box opens your last message for editing. A deleted message disappears for everyone.",
+   "k": "change remove undo typo wrong"
+  },
+  "files": {
+   "q": "How big can a file be?",
+   "a": "Up to 75 MB each. Drop it on the chat, paste it, or press the paper clip.",
+   "k": "send photo video picture image document attach upload size limit"
+  },
+  "search": {
+   "q": "How do I find an old message?",
+   "a": "Open the chat and press the magnifier at the top. Ctrl+K takes you to any chat, person or setting.",
+   "k": "search history lost keyboard shortcut"
+  },
+  "call": {
+   "q": "How do I start a call?",
+   "a": "Open a chat and press the phone at the top. The camera and screen sharing are in the bar of the call.",
+   "k": "video voice ring talk camera group"
+  },
+  "screen": {
+   "q": "Can friends hear the sound of my screen?",
+   "a": "Yes, turn on “Share sound too”. The desktop app leaves your friends' voices out of it, so nobody hears an echo. In a browser it depends on the browser and the system.",
+   "k": "share screenshare stream audio music game echo"
+  },
+  "mic": {
+   "q": "My microphone or sound doesn't work",
+   "a": "Open Settings, Sound & calls. Choose your microphone and speaker there and watch the level while you talk. If it doesn't move, check that the browser or system lets Dialog use the microphone.",
+   "k": "mic speaker headphones hear quiet silent device volume mute"
+  },
+  "connect": {
+   "q": "A call never connects",
+   "a": "Calls go straight between people, and some networks block that. Try another network, for example mobile data, or turn your VPN off.",
+   "k": "connecting stuck drop lag vpn network bad"
+  },
+  "theme": {
+   "q": "How do I change the colours?",
+   "a": "Settings, Appearance has ready themes and backgrounds. In Theme Studio you can make your own.",
+   "k": "theme color dark light design wallpaper background style 2003"
+  },
+  "language": {
+   "q": "How do I change the language?",
+   "a": "In Settings, General. Dialog speaks ten languages.",
+   "k": "translate english language"
+  },
+  "notif": {
+   "q": "I don't get notifications",
+   "a": "Look in Settings, Notifications. “Push notifications” must be on for this device, and “Quiet hours” or a muted chat keep it silent. The apps are the most reliable.",
+   "k": "push alert sound message missed quiet bell"
+  },
+  "secret": {
+   "q": "Are my messages encrypted?",
+   "a": "In a chat with one person you can turn on “End-to-end encryption”: press their name at the top. Then only your devices hold the keys. Calls are encrypted between the people in them. Other chats are protected on the way and stored readable on the server.",
+   "k": "encryption e2e secret private safe security"
+  },
+  "block": {
+   "q": "Somebody bothers me",
+   "a": "Open their profile and choose “Block”. They can't write to you or call you any more. “Report” tells the moderators. Who may contact you at all is in Settings, Privacy.",
+   "k": "block report spam abuse harass privacy stop"
+  },
+  "password": {
+   "q": "How do I change or reset my password?",
+   "a": "Change it in Settings, Account. You can turn on two-step sign-in there too. If you forgot it, press “Forgot password?” when you sign in. The link goes to your verified email.",
+   "k": "password forgot login sign in 2fa email code"
+  },
+  "data": {
+   "q": "How do I get my data or delete my account?",
+   "a": "Settings, Account has “Download my data”. To have the account deleted, write to us in Settings, Feedback.",
+   "k": "delete account remove export data gdpr leave"
+  },
+  "old": {
+   "q": "Where are the old design and the games?",
+   "a": "The old design is in Settings, General. The games in calls, such as golf, Uno and poker, are only there. You can switch back at any time.",
+   "k": "classic old design previous games uno golf poker beta back"
+  },
+  "broken": {
+   "q": "Something is broken",
+   "a": "Tell us in Settings, Feedback, with a screenshot if you can. The answer appears in the same place.",
+   "k": "bug error problem crash support help contact"
+  },
+  "server": {
+   "q": "Can I run Dialog on my own server?",
+   "a": "Yes. The code is on GitHub under AGPL-3.0, with instructions for hosting it.",
+   "k": "self host open source github code docker"
+  },
+  "buddy": {
+   "q": "Who is Buddy?",
+   "a": "The one with three eyes. Ctrl+B calls him and sends him away. You can pick him up and throw him, he doesn't mind.",
+   "k": "buddy clippy eyes throw who are you hello hi"
+  }
+ },
+ "title": "Help",
+ "sub": "Short answers about chats, calls and your account. In the app, ask Buddy: Ctrl+B, or Settings on a phone.",
+ "find": "Search the answers",
+ "none": "No answer matches that. Try another word, or ask us in Settings, Feedback.",
+ "show": "Show me"
+}

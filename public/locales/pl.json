@@ -4,6 +4,7 @@
   "nSec": "Bezpieczeństwo",
   "nDl": "Pobierz",
   "nBots": "Boty",
+  "nHelp": "Pomoc",
   "nOpen": "Otwórz Dialog",
   "fH": "Strona główna",
   "fP": "Prywatność",
@@ -73,6 +74,7 @@
   "a4": "Nic. Nie ma płatnego planu ani funkcji za opłatą. Kod jest otwarty na licencji AGPL-3.0.",
   "q5": "Czy jest aplikacja na iPhone'a?",
   "a5": "Jeszcze nie. Dialog działa na iPhonie w Safari, a z menu udostępniania dodasz go do ekranu początkowego.",
+  "qMore": "Więcej odpowiedzi",
   "zT": "Wpadnij się przywitać."
  },
  "download": {

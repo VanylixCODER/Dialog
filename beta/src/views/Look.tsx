@@ -23,7 +23,7 @@ const TABS = [["", "themes", Paintbrush], ["studio", "studio", SlidersHorizontal
 const DRAFT = "dialog_beta_draft";
 const draft = (): Draft | null => { try { const d = JSON.parse(localStorage.getItem(DRAFT) || "null"); return d && d.t ? d : null; } catch { return null; } };
 const keep = (d: Draft) => localStorage.setItem(DRAFT, JSON.stringify(d));
-const tab = (k: string) => go("/beta/settings/look" + (k ? "-" + k : ""), { replace: true });
+const tab = (k: string) => go("/app/settings/look" + (k ? "-" + k : ""), { replace: true });
 const edit = (d: Draft) => { keep(d); tab("studio"); };
 
 export function Look() {

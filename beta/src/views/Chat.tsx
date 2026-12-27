@@ -51,7 +51,7 @@ function Closed({ err }: { err: { code: string; data: any } }) {
     <section className="chat panel">
       <header className="chat-head"><Back /></header>
       {err.code === "join" ? <Empty icon={<Avatar group={d.id} channel={d.channel} name={d.name} size={72} />} title={d.name} sub={d.about || t("join_title", { name: d.name })}><button type="button" className="btn primary" disabled={busy} onClick={join}>{t(d.channel ? "join_channel" : "join_group")}</button></Empty>
-        : <Empty icon={<SearchX size={28} />} title={t("not_found_title")} sub={t("not_found_sub")}><button type="button" className="btn" onClick={() => go("/beta", { replace: true })}>{t("chats")}</button></Empty>}
+        : <Empty icon={<SearchX size={28} />} title={t("not_found_title")} sub={t("not_found_sub")}><button type="button" className="btn" onClick={() => go("/app", { replace: true })}>{t("chats")}</button></Empty>}
     </section>
   );
 }

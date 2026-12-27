@@ -1,0 +1,132 @@
+{
+ "groups": {
+  "start": "Pour commencer",
+  "talk": "Messages",
+  "calls": "Appels",
+  "look": "Apparence et notifications",
+  "safe": "Confidentialité et compte",
+  "more": "Tout le reste"
+ },
+ "q": {
+  "friends": {
+   "q": "Comment trouver quelqu'un ?",
+   "a": "Tapez son nom d'utilisateur dans la recherche au-dessus de vos discussions, ou regardez dans Contacts. Envoyez une demande. Une fois acceptée, vous pouvez vous écrire et vous appeler.",
+   "k": "ami ajouter contact chercher personne demande"
+  },
+  "group": {
+   "q": "Comment créer un groupe ou un canal ?",
+   "a": "Appuyez sur le plus au-dessus de vos discussions et choisissez Nouveau groupe ou Nouveau canal. Dans un canal, seul le propriétaire publie.",
+   "k": "créer nouveau groupe canal"
+  },
+  "invite": {
+   "q": "Comment inviter des gens dans un groupe ?",
+   "a": "Ouvrez le groupe et appuyez sur son nom en haut. Ajoutez-y des amis ou créez un lien. Toute personne qui a le lien peut entrer. Il ne s'affiche qu'une fois, alors copiez-le.",
+   "k": "lien inviter invitation rejoindre membre"
+  },
+  "apps": {
+   "q": "Où sont les applications ?",
+   "a": "Sur la page de téléchargement, pour Windows, macOS, Linux et Android. Sur iPhone, ouvrez Dialog dans Safari et ajoutez-le à l'écran d'accueil depuis le menu de partage.",
+   "k": "télécharger installer application téléphone ordinateur mise à jour"
+  },
+  "cost": {
+   "q": "Combien coûte Dialog ?",
+   "a": "Rien. Il n'y a pas d'offre payante ni de fonction réservée.",
+   "k": "prix gratuit argent payer abonnement"
+  },
+  "edit": {
+   "q": "Puis-je modifier ou supprimer un message ?",
+   "a": "Oui. Faites un clic droit sur votre message, ou gardez le doigt dessus sur un téléphone. La flèche vers le haut dans un champ vide ouvre votre dernier message. Un message supprimé disparaît pour tout le monde.",
+   "k": "modifier supprimer effacer corriger erreur"
+  },
+  "files": {
+   "q": "Quelle taille peut faire un fichier ?",
+   "a": "Jusqu'à 75 Mo chacun. Déposez-le sur la discussion, collez-le ou appuyez sur le trombone.",
+   "k": "fichier photo vidéo image envoyer joindre taille limite"
+  },
+  "search": {
+   "q": "Comment retrouver un ancien message ?",
+   "a": "Ouvrez la discussion et appuyez sur la loupe en haut. Ctrl+K vous mène à toute discussion, personne ou réglage.",
+   "k": "chercher recherche historique ancien raccourci clavier"
+  },
+  "call": {
+   "q": "Comment lancer un appel ?",
+   "a": "Ouvrez une discussion et appuyez sur le téléphone en haut. La caméra et le partage d'écran sont dans la barre de l'appel.",
+   "k": "appeler vidéo voix caméra groupe"
+  },
+  "screen": {
+   "q": "Mes amis entendent-ils le son de mon écran ?",
+   "a": "Oui, activez « Partager aussi le son ». L'application de bureau laisse de côté la voix de vos amis, donc pas d'écho. Dans un navigateur, cela dépend du navigateur et du système.",
+   "k": "partage écran audio musique jeu écho"
+  },
+  "mic": {
+   "q": "Mon micro ou le son ne marche pas",
+   "a": "Ouvrez Réglages, Son et appels. Choisissez-y le micro et le haut-parleur et regardez le niveau pendant que vous parlez. S'il ne bouge pas, vérifiez que le navigateur ou le système autorise Dialog à utiliser le micro.",
+   "k": "micro casque haut-parleur entendre muet volume"
+  },
+  "connect": {
+   "q": "Un appel ne se connecte pas",
+   "a": "Les appels vont directement d'une personne à l'autre, et certains réseaux le bloquent. Essayez un autre réseau, par exemple les données mobiles, ou coupez votre VPN.",
+   "k": "connexion coupe réseau lent"
+  },
+  "theme": {
+   "q": "Comment changer les couleurs ?",
+   "a": "Réglages, Apparence propose des thèmes et des fonds tout prêts. Dans Studio de thèmes, vous pouvez créer le vôtre.",
+   "k": "thème couleur sombre clair design fond"
+  },
+  "language": {
+   "q": "Comment changer la langue ?",
+   "a": "Dans Réglages, Général. Dialog parle dix langues.",
+   "k": "langue traduire français"
+  },
+  "notif": {
+   "q": "Je ne reçois pas de notifications",
+   "a": "Regardez dans Réglages, Notifications. « Notifications push » doit être activé sur cet appareil, et « Heures calmes » ou une discussion en sourdine restent silencieux. Les applications sont les plus fiables.",
+   "k": "notification alerte son message silencieux"
+  },
+  "secret": {
+   "q": "Mes messages sont-ils chiffrés ?",
+   "a": "Dans une discussion à deux, vous pouvez activer « Chiffrement de bout en bout » : appuyez sur le nom en haut. Seuls vos appareils ont alors les clés. Les appels sont chiffrés entre les participants. Les autres discussions sont protégées en route et gardées lisibles sur le serveur.",
+   "k": "chiffrement secret privé sécurité"
+  },
+  "block": {
+   "q": "Quelqu'un m'embête",
+   "a": "Ouvrez son profil et choisissez « Bloquer ». Cette personne ne pourra plus vous écrire ni vous appeler. « Signaler » prévient les modérateurs. Qui peut vous contacter se règle dans Réglages, Confidentialité.",
+   "k": "bloquer signaler spam harcèlement"
+  },
+  "password": {
+   "q": "Comment changer ou récupérer mon mot de passe ?",
+   "a": "Changez-le dans Réglages, Compte. La connexion en deux étapes s'y trouve aussi. Si vous l'avez oublié, appuyez sur « Mot de passe oublié ? » en vous connectant. Le lien arrive à votre adresse vérifiée.",
+   "k": "mot de passe oublié connexion email code"
+  },
+  "data": {
+   "q": "Comment obtenir mes données ou supprimer mon compte ?",
+   "a": "Réglages, Compte contient « Télécharger mes données ». Pour faire supprimer le compte, écrivez-nous dans Réglages, Avis.",
+   "k": "supprimer compte données exporter"
+  },
+  "old": {
+   "q": "Où sont l'ancien design et les jeux ?",
+   "a": "L'ancien design se trouve dans Réglages, Général. Les jeux des appels, comme le golf, Uno et le poker, ne sont que là. Vous pouvez revenir quand vous voulez.",
+   "k": "classique ancien design jeux bêta retour"
+  },
+  "broken": {
+   "q": "Quelque chose ne marche pas",
+   "a": "Dites-le-nous dans Réglages, Avis, avec une capture d'écran si possible. La réponse apparaît au même endroit.",
+   "k": "bug erreur problème panne assistance aide contact"
+  },
+  "server": {
+   "q": "Puis-je héberger Dialog sur mon serveur ?",
+   "a": "Oui. Le code est sur GitHub sous licence AGPL-3.0, avec les instructions d'installation.",
+   "k": "serveur héberger code source ouvert"
+  },
+  "buddy": {
+   "q": "Qui est Buddy ?",
+   "a": "Celui qui a trois yeux. Ctrl+B l'appelle et le renvoie. Vous pouvez l'attraper et le lancer, ça ne le dérange pas.",
+   "k": "buddy yeux lancer qui es-tu bonjour"
+  }
+ },
+ "title": "Aide",
+ "sub": "Des réponses courtes sur les discussions, les appels et votre compte. Dans l'app, demandez à Buddy : Ctrl+B, ou les réglages sur téléphone.",
+ "find": "Chercher dans les réponses",
+ "none": "Aucune réponse ne correspond. Essayez un autre mot, ou demandez-nous dans Réglages, Avis.",
+ "show": "Me montrer"
+}

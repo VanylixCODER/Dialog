@@ -1,0 +1,132 @@
+{
+ "groups": {
+  "start": "Na początek",
+  "talk": "Wiadomości",
+  "calls": "Rozmowy",
+  "look": "Wygląd i powiadomienia",
+  "safe": "Prywatność i konto",
+  "more": "Cała reszta"
+ },
+ "q": {
+  "friends": {
+   "q": "Jak kogoś znaleźć?",
+   "a": "Wpisz nazwę użytkownika w wyszukiwarce nad czatami albo zajrzyj do sekcji Osoby. Wyślij zaproszenie. Gdy zostanie przyjęte, możecie pisać i dzwonić.",
+   "k": "znajomy dodać kontakt szukać osoba zaproszenie"
+  },
+  "group": {
+   "q": "Jak utworzyć grupę lub kanał?",
+   "a": "Naciśnij plus nad czatami i wybierz Nowa grupa albo Nowy kanał. Na kanale pisze tylko właściciel.",
+   "k": "utworzyć nowa grupa kanał"
+  },
+  "invite": {
+   "q": "Jak zaprosić ludzi do grupy?",
+   "a": "Otwórz grupę i naciśnij jej nazwę u góry. Możesz tam dodać znajomych albo utworzyć link. Dołączy każdy, kto ma link. Widać go tylko raz, więc go skopiuj.",
+   "k": "link zaprosić zaproszenie dołączyć członek"
+  },
+  "apps": {
+   "q": "Gdzie są aplikacje?",
+   "a": "Na stronie pobierania, dla Windows, macOS, Linuksa i Androida. Na iPhonie otwórz Dialog w Safari i dodaj go do ekranu początkowego z menu udostępniania.",
+   "k": "pobrać zainstalować aplikacja telefon komputer aktualizacja"
+  },
+  "cost": {
+   "q": "Ile kosztuje Dialog?",
+   "a": "Nic. Nie ma płatnego planu ani płatnych funkcji.",
+   "k": "cena darmowy pieniądze płacić abonament"
+  },
+  "edit": {
+   "q": "Czy mogę zmienić lub usunąć wiadomość?",
+   "a": "Tak. Kliknij swoją wiadomość prawym przyciskiem, a na telefonie ją przytrzymaj. Strzałka w górę w pustym polu otwiera ostatnią wiadomość do edycji. Usunięta wiadomość znika u wszystkich.",
+   "k": "edytować usunąć poprawić błąd literówka"
+  },
+  "files": {
+   "q": "Jak duży może być plik?",
+   "a": "Do 75 MB każdy. Upuść go na czat, wklej albo naciśnij spinacz.",
+   "k": "plik zdjęcie wideo obraz wysłać załączyć rozmiar limit"
+  },
+  "search": {
+   "q": "Jak znaleźć starą wiadomość?",
+   "a": "Otwórz czat i naciśnij lupę u góry. Ctrl+K prowadzi do każdego czatu, osoby i ustawienia.",
+   "k": "szukać historia stara skrót klawiatura"
+  },
+  "call": {
+   "q": "Jak zacząć rozmowę?",
+   "a": "Otwórz czat i naciśnij słuchawkę u góry. Kamera i udostępnianie ekranu są na pasku rozmowy.",
+   "k": "zadzwonić dzwonić wideo głos kamera grupa"
+  },
+  "screen": {
+   "q": "Czy znajomi słyszą dźwięk mojego ekranu?",
+   "a": "Tak, włącz „Udostępnij też dźwięk”. Aplikacja na komputer pomija głosy znajomych, więc nikt nie słyszy echa. W przeglądarce zależy to od przeglądarki i systemu.",
+   "k": "udostępnić ekran audio muzyka gra echo"
+  },
+  "mic": {
+   "q": "Mikrofon lub dźwięk nie działa",
+   "a": "Otwórz Ustawienia, Dźwięk i rozmowy. Wybierz tam mikrofon i głośnik i patrz na poziom, gdy mówisz. Jeśli się nie rusza, sprawdź, czy przeglądarka lub system pozwala Dialogowi używać mikrofonu.",
+   "k": "mikrofon słuchawki głośnik słyszeć cisza głośność"
+  },
+  "connect": {
+   "q": "Rozmowa się nie łączy",
+   "a": "Rozmowy idą prosto między ludźmi, a niektóre sieci to blokują. Spróbuj innej sieci, na przykład danych komórkowych, albo wyłącz VPN.",
+   "k": "łączenie połączenie zrywa sieć wolno"
+  },
+  "theme": {
+   "q": "Jak zmienić kolory?",
+   "a": "W sekcji Ustawienia, Wygląd są gotowe motywy i tła. Studio motywów pozwala zrobić własny.",
+   "k": "motyw kolor ciemny jasny wygląd tło"
+  },
+  "language": {
+   "q": "Jak zmienić język?",
+   "a": "W sekcji Ustawienia, Ogólne. Dialog zna dziesięć języków.",
+   "k": "język tłumaczenie polski"
+  },
+  "notif": {
+   "q": "Nie dostaję powiadomień",
+   "a": "Zajrzyj do sekcji Ustawienia, Powiadomienia. Na tym urządzeniu muszą być włączone „Powiadomienia push”. „Godziny ciszy” i wyciszony czat nie dają znać. Najpewniejsze są aplikacje.",
+   "k": "powiadomienie dźwięk wiadomość cisza wyciszony"
+  },
+  "secret": {
+   "q": "Czy moje wiadomości są szyfrowane?",
+   "a": "W czacie z jedną osobą możesz włączyć „Szyfrowanie end-to-end”: naciśnij jej imię u góry. Wtedy klucze mają tylko wasze urządzenia. Rozmowy są szyfrowane między uczestnikami. Inne czaty są chronione po drodze i zapisane na serwerze w czytelnej postaci.",
+   "k": "szyfrowanie tajny prywatny bezpieczeństwo"
+  },
+  "block": {
+   "q": "Ktoś mi przeszkadza",
+   "a": "Otwórz profil tej osoby i wybierz „Zablokuj”. Nie będzie mogła do ciebie pisać ani dzwonić. „Zgłoś” powiadamia moderatorów. Kto może się z tobą kontaktować, ustawisz w sekcji Ustawienia, Prywatność.",
+   "k": "zablokować zgłosić spam nękanie prywatność"
+  },
+  "password": {
+   "q": "Jak zmienić lub odzyskać hasło?",
+   "a": "Zmień je w sekcji Ustawienia, Konto. Jest tam też logowanie dwuetapowe. Jeśli nie pamiętasz hasła, naciśnij „Nie pamiętasz hasła?” przy logowaniu. Link przyjdzie na potwierdzony e-mail.",
+   "k": "hasło zapomniałem logowanie email kod"
+  },
+  "data": {
+   "q": "Jak pobrać dane albo usunąć konto?",
+   "a": "W sekcji Ustawienia, Konto jest „Pobierz moje dane”. Aby usunąć konto, napisz do nas: Ustawienia, Opinie.",
+   "k": "usunąć konto dane eksport"
+  },
+  "old": {
+   "q": "Gdzie są stary wygląd i gry?",
+   "a": "Stary wygląd jest w sekcji Ustawienia, Ogólne. Gry w rozmowach, takie jak golf, Uno i poker, są tylko tam. Możesz wrócić w każdej chwili.",
+   "k": "klasyczny stary wygląd gry beta wrócić"
+  },
+  "broken": {
+   "q": "Coś nie działa",
+   "a": "Napisz do nas: Ustawienia, Opinie, najlepiej ze zrzutem ekranu. Odpowiedź pojawi się w tym samym miejscu.",
+   "k": "błąd problem awaria pomoc wsparcie kontakt"
+  },
+  "server": {
+   "q": "Czy mogę uruchomić Dialog na własnym serwerze?",
+   "a": "Tak. Kod jest na GitHubie na licencji AGPL-3.0, razem z instrukcją.",
+   "k": "serwer własny hosting kod źródłowy"
+  },
+  "buddy": {
+   "q": "Kim jest Buddy?",
+   "a": "To ten z trzema oczami. Ctrl+B go przywołuje i odsyła. Możesz go podnieść i rzucić, nie ma nic przeciwko.",
+   "k": "buddy oczy rzucić kim jesteś cześć"
+  }
+ },
+ "title": "Pomoc",
+ "sub": "Krótkie odpowiedzi o czatach, rozmowach i koncie. W aplikacji pomoże Buddy: Ctrl+B, a na telefonie w ustawieniach.",
+ "find": "Szukaj w odpowiedziach",
+ "none": "Nie ma takiej odpowiedzi. Spróbuj innego słowa albo zapytaj nas: Ustawienia, Opinie.",
+ "show": "Pokaż mi"
+}

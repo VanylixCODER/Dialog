@@ -14,7 +14,7 @@ export function Alerts() {
   useEffect(() => { if (live || !list) void loadNotifs(); }, [live]);
   const days = useMemo(() => { const m = new Map<number, Notif[]>(); for (const x of list || []) { const k = dayKey(x.at); m.set(k, [...(m.get(k) || []), x]); } return [...m.values()]; }, [list]);
   const text = (x: Notif) => (x.kind === "feedback" ? t("n_feedback") : x.kind === "medal" ? t("n_medal", { name: x.title }) : x.kind === "mention" ? t("n_mention", { name: x.title }) : x.kind === "reply" ? t("n_reply", { name: x.title }) : x.kind === "call" ? t("n_call", { name: x.title }) : x.kind === "invite" ? t("n_invite", { name: x.title }) : t(x.link.startsWith("/go/dm/") ? "n_friend_ok" : "n_friend", { name: x.title }));
-  const hide = async () => { if (await showAlerts(false)) { go("/beta"); toast({ kind: "info", title: t("alerts_are_off"), body: t("alerts_are_off_d"), action: { label: t("turn_on"), run: () => void showAlerts(true) } }, 7000); } };
+  const hide = async () => { if (await showAlerts(false)) { go("/app"); toast({ kind: "info", title: t("alerts_are_off"), body: t("alerts_are_off_d"), action: { label: t("turn_on"), run: () => void showAlerts(true) } }, 7000); } };
   if (off) return <section className="page panel"><header className="page-head"><h1>{t("alerts")}</h1></header><Empty icon={<BellOff size={28} />} title={t("alerts_are_off")} sub={t("alerts_are_off_d")}><button type="button" className="btn primary" onClick={() => showAlerts(true)}>{t("turn_on")}</button></Empty></section>;
   return (
     <section className="page panel">

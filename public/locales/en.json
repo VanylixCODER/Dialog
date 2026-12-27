@@ -4,6 +4,7 @@
   "nSec": "Security",
   "nDl": "Download",
   "nBots": "Bots",
+  "nHelp": "Help",
   "nOpen": "Open Dialog",
   "fH": "Home",
   "fP": "Privacy",
@@ -73,6 +74,7 @@
   "a4": "Nothing. There is no paid plan and no feature behind one. The code is open under AGPL-3.0.",
   "q5": "Is there an iPhone app?",
   "a5": "Not yet. Dialog works in Safari on an iPhone, and you can add it to the Home Screen from the share menu.",
+  "qMore": "More answers",
   "zT": "Come say hi."
  },
  "download": {

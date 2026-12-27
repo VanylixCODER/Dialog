@@ -58,7 +58,7 @@ The tables are created on the first start. To run it for other people, on a serv
 
 ## How it is built
 
-A Node server (Express and Socket.IO) with MySQL and Redis behind it. Two web clients share it: the classic one in `public/`, plain JavaScript with no build step, and the new one in `beta/`, React and TypeScript. The desktop app (Electron) and the Android app load the same website and add notifications, a tray icon and updates.
+A Node server (Express and Socket.IO) with MySQL and Redis behind it. The app is in `beta/`, React and TypeScript, served at `/app`. The old design, plain JavaScript in `public/`, is still there for those who choose it in Settings. The desktop app (Electron) and the Android app load the same website and add notifications, a tray icon and updates.
 
 | Read | About |
 |---|---|
@@ -67,7 +67,7 @@ A Node server (Express and Socket.IO) with MySQL and Redis behind it. Two web cl
 | [docs/bots.md](docs/bots.md) | The Bot API |
 | [docs/signing.md](docs/signing.md) | Certificates and install warnings |
 | [docs/fcm-setup.md](docs/fcm-setup.md) | Push notifications on Android |
-| [beta/README.md](beta/README.md) | The new client, tests, languages |
+| [beta/README.md](beta/README.md) | The app, tests, languages |
 | [desktop/README.md](desktop/README.md), [android/README.md](android/README.md) | The apps |
 | [RELEASE.md](RELEASE.md) | Publishing a version |
 

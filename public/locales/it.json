@@ -4,6 +4,7 @@
   "nSec": "Sicurezza",
   "nDl": "Scarica",
   "nBots": "Bot",
+  "nHelp": "Aiuto",
   "nOpen": "Apri Dialog",
   "fH": "Home",
   "fP": "Privacy",
@@ -73,6 +74,7 @@
   "a4": "Niente. Non c'è un piano a pagamento né funzioni riservate. Il codice è aperto con licenza AGPL-3.0.",
   "q5": "C'è un'app per iPhone?",
   "a5": "Non ancora. Dialog funziona in Safari su iPhone e puoi aggiungerlo alla schermata Home dal menu di condivisione.",
+  "qMore": "Altre risposte",
   "zT": "Vieni a salutare."
  },
  "download": {

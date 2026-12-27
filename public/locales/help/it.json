@@ -1,0 +1,132 @@
+{
+ "groups": {
+  "start": "Per iniziare",
+  "talk": "Messaggi",
+  "calls": "Chiamate",
+  "look": "Aspetto e notifiche",
+  "safe": "Privacy e account",
+  "more": "Tutto il resto"
+ },
+ "q": {
+  "friends": {
+   "q": "Come trovo qualcuno?",
+   "a": "Scrivi il nome utente nella ricerca sopra le tue chat, oppure guarda in Persone. Invia una richiesta. Quando viene accettata potete scrivervi e chiamarvi.",
+   "k": "amico aggiungere contatto cercare persona richiesta"
+  },
+  "group": {
+   "q": "Come creo un gruppo o un canale?",
+   "a": "Premi il più sopra le tue chat e scegli Nuovo gruppo o Nuovo canale. In un canale scrive solo chi lo possiede.",
+   "k": "creare nuovo gruppo canale"
+  },
+  "invite": {
+   "q": "Come invito persone in un gruppo?",
+   "a": "Apri il gruppo e premi il suo nome in alto. Lì puoi aggiungere amici o creare un link. Chiunque abbia il link può entrare. Si vede una volta sola, quindi copialo.",
+   "k": "link invitare invito entrare membro"
+  },
+  "apps": {
+   "q": "Dove sono le app?",
+   "a": "Nella pagina di download, per Windows, macOS, Linux e Android. Su iPhone apri Dialog in Safari e aggiungilo alla schermata Home dal menu di condivisione.",
+   "k": "scaricare installare applicazione telefono computer aggiornare"
+  },
+  "cost": {
+   "q": "Quanto costa Dialog?",
+   "a": "Niente. Non c'è un piano a pagamento né funzioni riservate.",
+   "k": "prezzo gratis soldi pagare abbonamento"
+  },
+  "edit": {
+   "q": "Posso modificare o eliminare un messaggio?",
+   "a": "Sì. Fai clic destro sul tuo messaggio, o tienilo premuto sul telefono. La freccia su in un campo vuoto apre il tuo ultimo messaggio per modificarlo. Un messaggio eliminato sparisce per tutti.",
+   "k": "cambiare cancellare correggere errore"
+  },
+  "files": {
+   "q": "Quanto può essere grande un file?",
+   "a": "Fino a 75 MB ciascuno. Trascinalo nella chat, incollalo o premi la graffetta.",
+   "k": "foto video immagine inviare allegare dimensione limite"
+  },
+  "search": {
+   "q": "Come trovo un vecchio messaggio?",
+   "a": "Apri la chat e premi la lente in alto. Ctrl+K ti porta a qualsiasi chat, persona o impostazione.",
+   "k": "cercare cronologia vecchio scorciatoia tastiera"
+  },
+  "call": {
+   "q": "Come avvio una chiamata?",
+   "a": "Apri una chat e premi il telefono in alto. Videocamera e condivisione dello schermo sono nella barra della chiamata.",
+   "k": "chiamare video voce videocamera gruppo"
+  },
+  "screen": {
+   "q": "Gli amici sentono l'audio del mio schermo?",
+   "a": "Sì, attiva «Condividi anche l'audio». L'app per computer lascia fuori le voci dei tuoi amici, quindi nessuno sente l'eco. Nel browser dipende dal browser e dal sistema.",
+   "k": "condividere schermo audio musica gioco eco"
+  },
+  "mic": {
+   "q": "Il microfono o l'audio non funziona",
+   "a": "Apri Impostazioni, Audio e chiamate. Scegli lì microfono e altoparlante e guarda il livello mentre parli. Se non si muove, controlla che il browser o il sistema permetta a Dialog di usare il microfono.",
+   "k": "microfono cuffie altoparlante sentire muto volume"
+  },
+  "connect": {
+   "q": "Una chiamata non si collega",
+   "a": "Le chiamate vanno dirette da una persona all'altra e alcune reti lo bloccano. Prova un'altra rete, per esempio i dati mobili, o spegni la VPN.",
+   "k": "connessione cade rete lento"
+  },
+  "theme": {
+   "q": "Come cambio i colori?",
+   "a": "In Impostazioni, Aspetto ci sono temi e sfondi pronti. Nello Studio temi puoi creare il tuo.",
+   "k": "tema colore scuro chiaro design sfondo"
+  },
+  "language": {
+   "q": "Come cambio la lingua?",
+   "a": "In Impostazioni, Generale. Dialog parla dieci lingue.",
+   "k": "lingua tradurre italiano"
+  },
+  "notif": {
+   "q": "Non ricevo notifiche",
+   "a": "Guarda in Impostazioni, Notifiche. «Notifiche push» deve essere attivo su questo dispositivo, mentre «Ore di silenzio» o una chat silenziata non avvisano. Le app sono le più affidabili.",
+   "k": "notifica avviso suono messaggio silenzio"
+  },
+  "secret": {
+   "q": "I miei messaggi sono cifrati?",
+   "a": "In una chat con una persona puoi attivare «Crittografia end-to-end»: premi il nome in alto. Così solo i vostri dispositivi hanno le chiavi. Le chiamate sono cifrate tra chi partecipa. Le altre chat sono protette durante il viaggio e salvate in forma leggibile sul server.",
+   "k": "crittografia segreto privato sicuro sicurezza"
+  },
+  "block": {
+   "q": "Qualcuno mi dà fastidio",
+   "a": "Apri il suo profilo e scegli «Blocca». Non potrà più scriverti né chiamarti. «Segnala» avvisa i moderatori. Chi può contattarti si sceglie in Impostazioni, Privacy.",
+   "k": "bloccare segnalare spam molestie privacy"
+  },
+  "password": {
+   "q": "Come cambio o recupero la password?",
+   "a": "Cambiala in Impostazioni, Account. Lì trovi anche l'accesso in due passaggi. Se l'hai dimenticata, premi «Password dimenticata?» quando accedi. Il link arriva alla tua email verificata.",
+   "k": "password dimenticata accesso email codice"
+  },
+  "data": {
+   "q": "Come ottengo i miei dati o elimino l'account?",
+   "a": "In Impostazioni, Account c'è «Scarica i miei dati». Per far eliminare l'account, scrivici in Impostazioni, Feedback.",
+   "k": "eliminare cancellare account dati esportare"
+  },
+  "old": {
+   "q": "Dove sono il vecchio design e i giochi?",
+   "a": "Il vecchio design è in Impostazioni, Generale. I giochi nelle chiamate, come golf, Uno e poker, sono solo lì. Puoi tornare quando vuoi.",
+   "k": "classico vecchio design giochi beta tornare"
+  },
+  "broken": {
+   "q": "Qualcosa non funziona",
+   "a": "Diccelo in Impostazioni, Feedback, con uno screenshot se puoi. La risposta appare nello stesso posto.",
+   "k": "errore problema bug guasto supporto aiuto contatto"
+  },
+  "server": {
+   "q": "Posso usare Dialog sul mio server?",
+   "a": "Sì. Il codice è su GitHub con licenza AGPL-3.0, con le istruzioni per installarlo.",
+   "k": "server proprio ospitare codice aperto"
+  },
+  "buddy": {
+   "q": "Chi è Buddy?",
+   "a": "Quello con tre occhi. Ctrl+B lo chiama e lo manda via. Puoi prenderlo e lanciarlo, non gli dispiace.",
+   "k": "buddy occhi lanciare chi sei ciao"
+  }
+ },
+ "title": "Aiuto",
+ "sub": "Risposte brevi su chat, chiamate e account. Nell'app chiedi a Buddy: Ctrl+B, o dalle impostazioni sul telefono.",
+ "find": "Cerca nelle risposte",
+ "none": "Nessuna risposta corrisponde. Prova un'altra parola o chiedi a noi in Impostazioni, Feedback.",
+ "show": "Mostrami"
+}

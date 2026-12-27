@@ -8460,6 +8460,9 @@ socket.on("call-declined", ({ room, name } = {}) => {
   notify(t("call_declined", { name: name || "" }));
 });
 
+// Preferences → back to the new client (/app without the "classic" cookie, see v2.js).
+document.getElementById("newUiBtn")?.addEventListener("click", async () => { const { ok } = await api("/api/v2/ui", { classic: false }); if (ok) location.href = "/app"; });
+
 // ---------- Push ----------
 let swReg = null;
 async function initPush() {
@@ -8467,6 +8470,7 @@ async function initPush() {
   try {
     swReg = await navigator.serviceWorker.register("/sw.js");
     navigator.serviceWorker.addEventListener("message", (e) => { if (e.data?.type === "open-room" && e.data.room) { openRoomByKey(e.data.room); if (e.data.autojoin) setTimeout(() => { if (!call.active) joinCall(); }, 1200); } });
+    navigator.serviceWorker.addEventListener("message", (e) => { const l = e.data?.type === "open-link" && !e.data.room && e.data.link; if (l && !call.active) location.href = l; });   // an alert that isn't about a chat
     if (Notification.permission === "granted") subscribePush();
     else if (Notification.permission === "default") { const ask = () => { document.removeEventListener("click", ask); Notification.requestPermission().then((p) => { if (p === "granted") subscribePush(); }); }; document.addEventListener("click", ask, { once: true }); }
   } catch (e) { console.log("SW", e.message); }

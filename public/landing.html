@@ -70,6 +70,7 @@
   .host > *, .safe > *, .desk > * { min-width: 0; } .host { display: grid; grid-template-columns: 1fr 1.15fr; gap: 56px; align-items: center; } .cmd { position: relative; } .cmd pre { overflow-wrap: anywhere; margin: 0; padding: 30px 28px; font-size: 14.5px; line-height: 2; white-space: pre-wrap; } .cmd button { position: absolute; right: 14px; top: 14px; min-height: 38px; padding: 0 16px; border-radius: var(--pill); background: var(--card-2); font: 600 14px var(--sans); }
 
   .faq { width: min(780px, calc(100% - 64px)); margin-inline: auto; } .faq details { border-bottom: 1px solid var(--line); } .faq summary { display: flex; justify-content: space-between; gap: 20px; padding: 24px 0; font: 600 20px/1.35 var(--sans); cursor: pointer; list-style: none; } .faq summary::-webkit-details-marker { display: none; } .faq summary::after { content: ""; flex: none; width: 13px; height: 13px; margin-top: 4px; border: solid var(--accent-text); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .4s var(--spring); } .faq details[open] summary::after { transform: rotate(-135deg) translate(-4px, -4px); } .faq p { padding: 0 40px 26px 0; color: var(--muted); }
+  .faq-more { width: min(780px, calc(100% - 64px)); margin: 26px auto 0; } .faq-more a { font-weight: 600; text-decoration: underline; text-underline-offset: 5px; }
   .faq details::details-content { block-size: 0; overflow: clip; transition: block-size .4s var(--out), content-visibility .4s allow-discrete; } .faq details[open]::details-content { block-size: auto; } .faq { interpolate-size: allow-keywords; margin-top: 30px; }
 
   .bye { display: flex; flex-direction: column; align-items: center; text-align: center; } .bye h2 { font: 700 clamp(48px, 9vw, 128px)/.94 var(--sans); letter-spacing: -.06em; } .crew { display: flex; align-items: flex-end; margin-bottom: 8px; } .crew .buddy { width: clamp(100px, 15vw, 190px); } .crew .buddy:nth-child(2) { width: clamp(130px, 20vw, 260px); margin-inline: -3.5%; z-index: 1; }
@@ -179,12 +180,13 @@ docker compose -f docker-compose.prod.yml up -d</pre><button id="copy" data-t="c
     <details name="q"><summary data-t="q4">What does it cost?</summary><p data-t="a4"></p></details>
     <details name="q"><summary data-t="q5">Is there an iPhone app?</summary><p data-t="a5"></p></details>
   </div>
+  <p class="faq-more"><a href="/help" data-t="qMore">More answers</a></p>
 </section>
 
 <section class="section wrap bye"><div class="crew" id="crew"><button type="button" aria-label="Wave"></button><button type="button" aria-label="Wave"></button><button type="button" aria-label="Wave"></button></div><h2 data-aos="fade-up" data-t="zT">Come say hi.</h2><div class="btn-row"><a class="btn btn-accent" href="/download" id="dl2" data-t="bDl">Download</a></div></section>
 </main>
 
-<footer class="footer"><div class="wrap"><span>© <span id="yr"></span> Dialog, AGPL-3.0</span><div class="links"><a href="/download" data-t="nDl">Download</a><a href="/bots" data-t="nBots">Bots</a><a href="/privacy" data-t="fP">Privacy</a><a href="/guidelines" data-t="fG">Guidelines</a><a href="https://github.com/VanylixCODER/Dialog" target="_blank" rel="noopener">GitHub</a></div>
+<footer class="footer"><div class="wrap"><span>© <span id="yr"></span> Dialog, AGPL-3.0</span><div class="links"><a href="/download" data-t="nDl">Download</a><a href="/bots" data-t="nBots">Bots</a><a href="/help" data-t="nHelp">Help</a><a href="/privacy" data-t="fP">Privacy</a><a href="/guidelines" data-t="fG">Guidelines</a><a href="https://github.com/VanylixCODER/Dialog" target="_blank" rel="noopener">GitHub</a></div>
   <a class="dial-egg" href="/dialos" aria-label="Dial OS" title="Dial 0"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="2.6"/><circle cx="12" cy="3.6" r="1.7"/><circle cx="17.9" cy="6.1" r="1.7"/><circle cx="20.4" cy="12" r="1.7"/><circle cx="17.9" cy="17.9" r="1.7"/><circle cx="12" cy="20.4" r="1.7"/><circle cx="6.1" cy="17.9" r="1.7"/><circle cx="3.6" cy="12" r="1.7"/><circle cx="6.1" cy="6.1" r="1.7"/></svg></a></div></footer>
 
 <script src="/js/aos.js"></script><script src="/js/icons.js"></script><script src="/js/downloads-data.js"></script><script src="/js/site-play.js"></script>

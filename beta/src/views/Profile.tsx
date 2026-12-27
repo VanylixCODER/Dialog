@@ -25,7 +25,7 @@ export function Profile({ login, shut, side }: { login: string; shut: () => void
   const t = useT(), phone = usePhone(), [p, setP] = useState<Card | null>(() => last.get(login) || null), [ban, setBan] = useState(false), [tab, setTab] = useState<"about" | "friends" | "groups">("about"), [all, setAll] = useState(false), [text, setText] = useState(""), rel = useStore((s) => s.people), live = useStore((s) => s.chats.find((c) => c.login === login)?.status), v = useStore((s) => s.ava[login]);
   useEffect(() => { let on = true; api<Card>("/api/v2/profile/" + login).then((x) => { last.set(login, x); if (on) setP(x); }, (e) => { if (on && !last.has(login)) { fail(e); shut(); } }); return () => { on = false; }; }, [login, rel]);
   if (!p) return <SkProfile />;
-  const r = p.relation, me = useStore.getState().me!.login, room = "@dm:" + [me, login].sort().join("~"), chat = "/beta/dm/" + login, h = seed(login), st = live || p.status;
+  const r = p.relation, me = useStore.getState().me!.login, room = "@dm:" + [me, login].sort().join("~"), chat = "/app/dm/" + login, h = seed(login), st = live || p.status;
   const leave = (to: string) => { shut(); go(to); }, friend = (action: string, ok?: Key) => act(api("/api/friend", { target: login, action }), ok && t(ok));
   const top = p.shown.map((id) => p.medals.find((m) => m.id === id)).filter((m) => !!m), main = top[0];
   const more: Item[] = [
@@ -44,7 +44,7 @@ export function Profile({ login, shut, side }: { login: string; shut: () => void
           {r === "none" && <button type="button" className="btn primary small" onClick={() => friend("request", "request_sent")}><UserPlus size={15} />{t("add_friend")}</button>}
           {r === "sent" && <button type="button" className="btn small" onClick={() => friend("cancel")}>{t("cancel_request")}</button>}
           {r === "incoming" && <><button type="button" className="btn primary small" onClick={() => friend("accept")}><Check size={15} />{t("accept")}</button><IconBtn label={t("decline")} onClick={() => friend("decline")}><X size={18} /></IconBtn></>}
-          {r === "me" && <button type="button" className="btn small" onClick={() => leave("/beta/settings/profile")}><Pencil size={15} />{t("edit_profile")}</button>}
+          {r === "me" && <button type="button" className="btn small" onClick={() => leave("/app/settings/profile")}><Pencil size={15} />{t("edit_profile")}</button>}
           {!side && r !== "me" && r !== "blocked" && <IconBtn label={t("message")} onClick={() => leave(chat)}><MessageCircle size={18} /></IconBtn>}
           {!side && r === "friend" && !p.bot && <IconBtn label={t("call")} onClick={() => { leave(chat); void joinCall(room, p.name, "dm"); }}><Phone size={18} /></IconBtn>}
           <IconBtn label={t("more")} tip={false} onClick={(e) => openMenu(e.currentTarget, more)}><EllipsisVertical size={18} /></IconBtn>
@@ -57,7 +57,7 @@ export function Profile({ login, shut, side }: { login: string; shut: () => void
           <button type="button" className="medal more" aria-expanded={all} onClick={() => setAll(!all)}>{t("md_all")} · {p.medals.length}<ChevronDown size={14} /></button>
           <AnimatePresence initial={false}>{all && <motion.div className="pf-all" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}><ul>
             {p.medals.map((m) => <li key={m.id}><Coin m={m} size={40} /><span><b>{medalName(m)}</b><small>{medalText(m)}</small></span><span><em data-tier={m.tier}>{tierName(m.tier)}</em><small>{owned(m.owners)}</small></span></li>)}
-          </ul>{r === "me" && <button type="button" className="btn small" onClick={() => leave("/beta/settings/medals")}><Medal size={15} />{t("tab_medals")}</button>}</motion.div>}</AnimatePresence>
+          </ul>{r === "me" && <button type="button" className="btn small" onClick={() => leave("/app/settings/medals")}><Medal size={15} />{t("tab_medals")}</button>}</motion.div>}</AnimatePresence>
         </div>}
         {tabs.length > 1 && <div className="pf-tabs" role="tablist">{tabs.map(([k, l, n]) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{l}{k !== "about" && ` · ${n}`}{tab === k && <motion.i layoutId={"pf-tab" + (side ? "-s" : "")} transition={{ type: "spring", stiffness: 500, damping: 40 }} />}</button>)}</div>}
         <div className="pf-pane" key={tab} role="tabpanel">
@@ -66,7 +66,7 @@ export function Profile({ login, shut, side }: { login: string; shut: () => void
             {p.commands.length > 0 && <Sec title={t("pf_commands")}>{p.commands.slice(0, 20).map((c, i) => <p key={i}><b>/{(c.command || c.name || "").replace(/^\//, "")}</b> {c.description}</p>)}</Sec>}
             {p.since > 0 && <Sec title={t("pf_since")}><p>{fullDate(p.since)}</p></Sec>}</>
             : tab === "friends" ? (p.friends.length ? p.friends.map((f) => <button key={f.login} type="button" className="person" onClick={() => openDialog({ kind: "profile", login: f.login })}><Avatar login={f.login} name={f.name} size={36} status={f.status} /><span><b>{f.name}</b><small>@{f.login}</small></span></button>) : <p className="none">{t("pf_no_friends")}</p>)
-            : p.groups.length ? p.groups.map((g) => <button key={g.id} type="button" className="person" onClick={() => leave("/beta/g/" + g.id)}><Avatar group={String(g.id)} channel={!!g.channel} name={g.name} size={36} /><span><b>{g.name}</b><small>{t(g.channel ? "channel" : "group")}</small></span></button>) : <p className="none">{t("pf_no_groups")}</p>}
+            : p.groups.length ? p.groups.map((g) => <button key={g.id} type="button" className="person" onClick={() => leave("/app/g/" + g.id)}><Avatar group={String(g.id)} channel={!!g.channel} name={g.name} size={36} /><span><b>{g.name}</b><small>{t(g.channel ? "channel" : "group")}</small></span></button>) : <p className="none">{t("pf_no_groups")}</p>}
         </div>
         {!side && r !== "me" && r !== "blocked" && <form className="pf-say" onSubmit={say}><input value={text} maxLength={4000} placeholder={t("pf_msg", { name: p.name })} aria-label={t("pf_msg", { name: p.name })} onChange={(e) => setText(e.target.value)} /><button className="ib" aria-label={t("send")} disabled={!text.trim()}><SendHorizontal size={18} /></button></form>}
       </div>

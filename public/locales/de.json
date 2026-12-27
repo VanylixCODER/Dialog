@@ -4,6 +4,7 @@
   "nSec": "Sicherheit",
   "nDl": "Herunterladen",
   "nBots": "Bots",
+  "nHelp": "Hilfe",
   "nOpen": "Dialog öffnen",
   "fH": "Startseite",
   "fP": "Datenschutz",
@@ -73,6 +74,7 @@
   "a4": "Nichts. Es gibt kein Abo und keine Funktion, die Geld kostet. Der Code ist unter AGPL-3.0 offen.",
   "q5": "Gibt es eine iPhone-App?",
   "a5": "Noch nicht. Dialog läuft auf dem iPhone in Safari, und über das Teilen-Menü kannst du es zum Home-Bildschirm hinzufügen.",
+  "qMore": "Mehr Antworten",
   "zT": "Komm und sag hallo."
  },
  "download": {

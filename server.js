@@ -315,14 +315,10 @@ app.get("/src/sounds/manifest.json", async (req, res) => {
   res.json({ files });
 });
 
-// The rebuilt client (source in beta/, built into public/beta/). Its assets have hashed names, so
-// they are cached forever; the page itself is always revalidated.
-app.get(/^\/beta(?:\/(?!assets\/).*)?$/, (req, res, next) => {
-  const page = join(__dirname, "public", "beta", "index.html");
-  if (!existsSync(page)) return next();
-  res.set({ "Content-Security-Policy": BETA_CSP, "Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "X-Frame-Options": "DENY", "Strict-Transport-Security": "max-age=31536000; includeSubDomains" });
-  res.sendFile(page);
-});
+// The app (source in beta/, built into public/beta/). Its assets have hashed names, so they are
+// cached forever; the page is served at /app further down. It used to live at /beta: those
+// addresses still work.
+app.get(/^\/beta(?:\/(?!assets\/).*)?$/, (req, res) => res.redirect(302, "/app" + req.originalUrl.slice(5)));
 app.use("/beta/assets", express.static(join(__dirname, "public", "beta", "assets"), { immutable: true, maxAge: "1y", fallthrough: false }));
 
 // index:false so "/" is not auto-served as the SPA — the marketing landing
@@ -463,6 +459,9 @@ app.get("/", (_req, res) =>
 );
 app.get(["/download", "/downloads"], (_req, res) =>
   res.sendFile(join(__dirname, "public", "download.html"))
+);
+app.get(["/help", "/faq"], (_req, res) =>
+  res.sendFile(join(__dirname, "public", "help.html"))
 );
 app.get(["/privacy", "/privacy-policy"], (_req, res) =>
   res.sendFile(join(__dirname, "public", "privacy.html"))
@@ -3705,22 +3704,31 @@ const APP_CSP = [
   "manifest-src 'self'",
 ].join("; ");
 
-// The beta needs less: no third-party scripts at all.
-const BETA_CSP = APP_CSP.replace(/script-src [^;]+/, "script-src 'self' 'wasm-unsafe-eval'").replace(/connect-src [^;]+/, "connect-src 'self' blob: data:").replace(/frame-src [^;]+/, "frame-src 'none'");
+// The new client needs less: no third-party scripts at all.
+const NEW_CSP = APP_CSP.replace(/script-src [^;]+/, "script-src 'self' 'wasm-unsafe-eval'").replace(/connect-src [^;]+/, "connect-src 'self' blob: data:").replace(/frame-src [^;]+/, "frame-src 'none'");
+const NEW_PAGE = join(__dirname, "public", "beta", "index.html");
 
-// The messenger SPA owns exactly these paths: /login, /app (+ /signup, /register), and the
-// language-prefixed chat URLs /en/…, /ru/… (/en/@login, /ru/group/12). Everything else that
-// isn't a page or a file above is a real 404 — it used to silently load the app instead.
+// The messenger owns exactly these paths. Everything else that isn't a page or a file above is a
+// real 404. /app/… is the app; /login, /signup, /register and /en/…, /ru/… (/en/@login,
+// /ru/group/12) are the old design's addresses, and still what older apps and links open.
+// Which design: the new one, unless the person chose the old one (cookie dlg_ui=classic, v2.js).
 const SPA_PATH = /^\/(?:(?:login|app|signup|register)(?:\/.*)?|(?:en|ru)(?:\/.*)?)$/;
-app.get(SPA_PATH, (req, res) => {
-  // "Open the beta by default" is on for this browser → old bookmarks and pushes land there too.
-  if (/^\/app\/?$/.test(req.path) && parseCookies(req).dlg_ui === "beta" && !/DialogApp|Electron/i.test(req.headers["user-agent"] || "")) {
-    const r = parseRoom(String(req.query.room || ""));
-    if (!r) return res.redirect(302, "/beta");
-    return authUser(req).then((me) => res.redirect(302, me ? linkTo(String(req.query.room), me.login, { call: !!req.query.autojoin }) : "/beta")).catch(() => res.redirect(302, "/beta"));
+app.get(SPA_PATH, async (req, res) => {
+  const [, first, second = "", third = ""] = req.path.split("/"), query = req.originalUrl.replace(/^[^?]*/, "");
+  if (parseCookies(req).dlg_ui === "classic" || !existsSync(NEW_PAGE)) {
+    if (first === "app" && second) return res.redirect(302, /^(login|signup|forgot)$/.test(second) ? "/login" + query : "/go/" + req.originalUrl.slice(5));
+    res.setHeader("Content-Security-Policy", APP_CSP);
+    return res.sendFile(join(__dirname, "public", "index.html"));
   }
-  res.setHeader("Content-Security-Policy", APP_CSP);
-  res.sendFile(join(__dirname, "public", "index.html"));
+  if (first === "signup" || first === "register") return res.redirect(302, "/app/signup" + query);
+  if (first === "login") return res.redirect(302, "/app/login" + query);
+  if (first !== "app") return res.redirect(302, second[0] === "@" ? "/app/dm/" + encodeURIComponent(second.slice(1).toLowerCase()) : second === "group" && /^\d+$/.test(third) ? "/app/g/" + third : "/app");
+  if (!second && parseRoom(String(req.query.room || ""))) {   // the old design's way to name a chat
+    const me = await authUser(req).catch(() => null);
+    return res.redirect(302, me ? linkTo(String(req.query.room), me.login, { call: !!req.query.autojoin }) : "/app/login");
+  }
+  res.set({ "Content-Security-Policy": NEW_CSP, "Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "X-Frame-Options": "DENY", "Strict-Transport-Security": "max-age=31536000; includeSubDomains" });
+  res.sendFile(NEW_PAGE);
 });
 
 // ---------- Errors ----------

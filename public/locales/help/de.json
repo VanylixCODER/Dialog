@@ -1,0 +1,132 @@
+{
+ "groups": {
+  "start": "Erste Schritte",
+  "talk": "Nachrichten",
+  "calls": "Anrufe",
+  "look": "Aussehen und Benachrichtigungen",
+  "safe": "Privatsphäre und Konto",
+  "more": "Alles andere"
+ },
+ "q": {
+  "friends": {
+   "q": "Wie finde ich jemanden?",
+   "a": "Gib den Benutzernamen in die Suche über deinen Chats ein oder schau unter Personen nach. Schick eine Anfrage. Sobald sie angenommen ist, könnt ihr schreiben und telefonieren.",
+   "k": "freund hinzufügen kontakt suchen person anfrage"
+  },
+  "group": {
+   "q": "Wie erstelle ich eine Gruppe oder einen Kanal?",
+   "a": "Drück auf das Plus über deinen Chats und wähle Neue Gruppe oder Neuer Kanal. In einem Kanal schreibt nur, wem er gehört.",
+   "k": "erstellen neu gruppe kanal"
+  },
+  "invite": {
+   "q": "Wie lade ich Leute in eine Gruppe ein?",
+   "a": "Öffne die Gruppe und drück oben auf ihren Namen. Dort kannst du Freunde hinzufügen oder einen Link erstellen. Jeder mit dem Link kann beitreten. Er wird nur einmal angezeigt, also kopier ihn gleich.",
+   "k": "link einladen einladung beitreten mitglied"
+  },
+  "apps": {
+   "q": "Wo gibt es die Apps?",
+   "a": "Auf der Download-Seite, für Windows, macOS, Linux und Android. Auf dem iPhone öffnest du Dialog in Safari und fügst es über das Teilen-Menü zum Home-Bildschirm hinzu.",
+   "k": "herunterladen installieren handy telefon computer update aktualisieren"
+  },
+  "cost": {
+   "q": "Was kostet Dialog?",
+   "a": "Nichts. Es gibt keinen Bezahltarif und keine Funktion, die Geld kostet.",
+   "k": "preis kostenlos geld bezahlen abo"
+  },
+  "edit": {
+   "q": "Kann ich eine Nachricht ändern oder löschen?",
+   "a": "Ja. Klick mit rechts auf deine Nachricht oder halte sie auf dem Handy gedrückt. Pfeil nach oben im leeren Feld öffnet deine letzte Nachricht zum Bearbeiten. Eine gelöschte Nachricht verschwindet bei allen.",
+   "k": "bearbeiten entfernen korrigieren fehler tippfehler"
+  },
+  "files": {
+   "q": "Wie groß darf eine Datei sein?",
+   "a": "Bis zu 75 MB pro Datei. Zieh sie in den Chat, füg sie ein oder drück auf die Büroklammer.",
+   "k": "datei foto video bild senden anhängen größe"
+  },
+  "search": {
+   "q": "Wie finde ich eine alte Nachricht?",
+   "a": "Öffne den Chat und drück oben auf die Lupe. Strg+K bringt dich zu jedem Chat, jeder Person und jeder Einstellung.",
+   "k": "suchen verlauf alt tastatur kürzel"
+  },
+  "call": {
+   "q": "Wie starte ich einen Anruf?",
+   "a": "Öffne einen Chat und drück oben auf den Hörer. Kamera und Bildschirm teilen findest du in der Leiste des Anrufs.",
+   "k": "anrufen telefonieren video kamera gruppe"
+  },
+  "screen": {
+   "q": "Hören Freunde den Ton meines Bildschirms?",
+   "a": "Ja, schalte „Auch den Ton teilen“ ein. Die Desktop-App lässt die Stimmen deiner Freunde weg, also hört niemand ein Echo. Im Browser hängt es vom Browser und vom System ab.",
+   "k": "bildschirm teilen audio musik spiel echo"
+  },
+  "mic": {
+   "q": "Mein Mikrofon oder Ton geht nicht",
+   "a": "Öffne Einstellungen, Ton & Anrufe. Wähle dort Mikrofon und Lautsprecher und achte beim Sprechen auf den Pegel. Bewegt er sich nicht, prüfe, ob Browser oder System Dialog das Mikrofon erlauben.",
+   "k": "mikro kopfhörer lautsprecher hören stumm lautstärke"
+  },
+  "connect": {
+   "q": "Ein Anruf kommt nicht zustande",
+   "a": "Anrufe gehen direkt von Person zu Person, und manche Netze blockieren das. Versuch ein anderes Netz, zum Beispiel mobile Daten, oder schalte dein VPN aus.",
+   "k": "verbindung verbinden bricht ab netz langsam"
+  },
+  "theme": {
+   "q": "Wie ändere ich die Farben?",
+   "a": "Unter Einstellungen, Darstellung gibt es fertige Designs und Hintergründe. Im Design-Studio machst du dein eigenes.",
+   "k": "design farbe dunkel hell hintergrund thema"
+  },
+  "language": {
+   "q": "Wie ändere ich die Sprache?",
+   "a": "Unter Einstellungen, Allgemein. Dialog spricht zehn Sprachen.",
+   "k": "sprache übersetzen deutsch"
+  },
+  "notif": {
+   "q": "Ich bekomme keine Benachrichtigungen",
+   "a": "Schau unter Einstellungen, Benachrichtigungen nach. „Push-Benachrichtigungen“ muss auf diesem Gerät an sein. „Ruhezeiten“ und stummgeschaltete Chats melden sich nicht. Am zuverlässigsten sind die Apps.",
+   "k": "benachrichtigung hinweis ton nachricht stumm ruhe"
+  },
+  "secret": {
+   "q": "Sind meine Nachrichten verschlüsselt?",
+   "a": "Im Chat mit einer Person kannst du „Ende-zu-Ende-Verschlüsselung“ einschalten: Drück oben auf den Namen. Dann haben nur eure Geräte die Schlüssel. Anrufe sind zwischen den Teilnehmern verschlüsselt. Andere Chats sind unterwegs geschützt und liegen lesbar auf dem Server.",
+   "k": "verschlüsselung geheim privat sicherheit"
+  },
+  "block": {
+   "q": "Jemand belästigt mich",
+   "a": "Öffne das Profil und wähle „Blockieren“. Die Person kann dir dann nicht mehr schreiben und dich nicht mehr anrufen. „Melden“ informiert die Moderation. Wer dich überhaupt erreichen darf, steht unter Einstellungen, Privatsphäre.",
+   "k": "blockieren melden spam nervt privatsphäre"
+  },
+  "password": {
+   "q": "Wie ändere ich mein Passwort oder setze es zurück?",
+   "a": "Ändere es unter Einstellungen, Konto. Dort gibt es auch die Anmeldung in zwei Schritten. Vergessen? Drück beim Anmelden auf „Passwort vergessen?“. Der Link kommt an deine bestätigte E-Mail-Adresse.",
+   "k": "passwort vergessen anmelden email code"
+  },
+  "data": {
+   "q": "Wie bekomme ich meine Daten oder lösche mein Konto?",
+   "a": "Unter Einstellungen, Konto steht „Meine Daten herunterladen“. Damit wir das Konto löschen, schreib uns unter Einstellungen, Feedback.",
+   "k": "konto löschen daten exportieren"
+  },
+  "old": {
+   "q": "Wo sind das alte Design und die Spiele?",
+   "a": "Das alte Design ist unter Einstellungen, Allgemein. Die Spiele in Anrufen, zum Beispiel Golf, Uno und Poker, gibt es nur dort. Du kannst jederzeit zurück.",
+   "k": "klassisch alt design spiele beta zurück"
+  },
+  "broken": {
+   "q": "Etwas ist kaputt",
+   "a": "Sag es uns unter Einstellungen, Feedback, am besten mit einem Screenshot. Die Antwort erscheint an derselben Stelle.",
+   "k": "fehler problem bug absturz hilfe support kontakt"
+  },
+  "server": {
+   "q": "Kann ich Dialog auf meinem eigenen Server betreiben?",
+   "a": "Ja. Der Code liegt unter AGPL-3.0 auf GitHub, mit einer Anleitung.",
+   "k": "server selbst hosten quellcode"
+  },
+  "buddy": {
+   "q": "Wer ist Buddy?",
+   "a": "Der mit den drei Augen. Strg+B ruft ihn und schickt ihn wieder weg. Du kannst ihn hochheben und werfen, das stört ihn nicht.",
+   "k": "buddy augen werfen wer bist du hallo"
+  }
+ },
+ "title": "Hilfe",
+ "sub": "Kurze Antworten zu Chats, Anrufen und deinem Konto. In der App hilft Buddy: Strg+B, auf dem Handy über die Einstellungen.",
+ "find": "Antworten durchsuchen",
+ "none": "Dazu gibt es keine Antwort. Versuch ein anderes Wort oder frag uns unter Einstellungen, Feedback.",
+ "show": "Zeig es mir"
+}

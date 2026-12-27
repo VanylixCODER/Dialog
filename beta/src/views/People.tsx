@@ -18,7 +18,7 @@ export function People({ tab }: { tab: string }) {
     <section className="page panel">
       <header className="page-head"><h1>{t("people")}</h1><label className="find-in"><Search size={17} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("find_people")} aria-label={t("find_people")} autoCapitalize="none" spellCheck={false} /></label></header>
       {q.trim().length > 1 ? <Found q={q.trim()} /> : <>
-        <div className="tabs wide" role="tablist">{tabs.map(([k, l, c]) => <button key={k} type="button" role="tab" aria-selected={cur === k} onClick={() => go("/beta/people" + (k ? "/" + k : ""), { replace: true })}>{cur === k && <motion.i layoutId="people-tab" className="tab-ind" transition={{ type: "spring", stiffness: 500, damping: 38 }} />}<span>{t(l)}{c > 0 && <b className="badge">{c}</b>}</span></button>)}</div>
+        <div className="tabs wide" role="tablist">{tabs.map(([k, l, c]) => <button key={k} type="button" role="tab" aria-selected={cur === k} onClick={() => go("/app/people" + (k ? "/" + k : ""), { replace: true })}>{cur === k && <motion.i layoutId="people-tab" className="tab-ind" transition={{ type: "spring", stiffness: 500, damping: 38 }} />}<span>{t(l)}{c > 0 && <b className="badge">{c}</b>}</span></button>)}</div>
         <div className="page-body">{cur === "requests" ? <Requests /> : cur === "blocked" ? <Blocked /> : cur === "discover" ? <Discover /> : <Friends />}</div></>}
     </section>
   );
@@ -26,18 +26,18 @@ export function People({ tab }: { tab: string }) {
 function Line({ p, sub, children }: { p: Person; sub?: string; children?: React.ReactNode }) {
   return <div className="person"><button type="button" className="person-go" onClick={() => openDialog({ kind: "profile", login: p.login })}><Avatar login={p.login} name={p.name} size={44} status={p.bot ? undefined : p.status} /><span><b>{p.name}</b><small>{sub || "@" + p.login}</small></span></button>{children}</div>;
 }
-export const callTo = (p: Person) => { const me = useStore.getState().me!.login; go("/beta/dm/" + p.login); void joinCall("@dm:" + [me, p.login].sort().join("~"), p.name, "dm"); };
+export const callTo = (p: Person) => { const me = useStore.getState().me!.login; go("/app/dm/" + p.login); void joinCall("@dm:" + [me, p.login].sort().join("~"), p.name, "dm"); };
 function Friends() {
   const t = useT(), l = useStore((s) => s.people.friends), order = { online: 0, dnd: 1, invisible: 2, offline: 3 }, list = [...l].sort((a, b) => order[a.status || "offline"] - order[b.status || "offline"] || a.name.localeCompare(b.name));
   if (!list.length) return <Empty icon={<Users size={28} />} title={t("no_friends")} sub={t("no_chats_sub")} />;
-  return <>{list.map((p) => <Line key={p.login} p={p} sub={p.bot ? t("bot") : t((p.status || "offline") as Key)}><IconBtn label={t("message")} onClick={() => go("/beta/dm/" + p.login)}><MessageCircle size={19} /></IconBtn>{!p.bot && <IconBtn label={t("call")} onClick={() => callTo(p)}><Phone size={18} /></IconBtn>}</Line>)}</>;
+  return <>{list.map((p) => <Line key={p.login} p={p} sub={p.bot ? t("bot") : t((p.status || "offline") as Key)}><IconBtn label={t("message")} onClick={() => go("/app/dm/" + p.login)}><MessageCircle size={19} /></IconBtn>{!p.bot && <IconBtn label={t("call")} onClick={() => callTo(p)}><Phone size={18} /></IconBtn>}</Line>)}</>;
 }
 function Requests() {
   const t = useT(), p = useStore((s) => s.people);
   if (!p.incoming.length && !p.sent.length && !p.invites.length) return <Empty icon={<UserPlus size={28} />} title={t("no_requests")} />;
   return (
     <>
-      {p.invites.length > 0 && <><h4>{t("invites")}</h4>{p.invites.map((i) => <div key={i.id} className="person"><Avatar group={i.groupId} channel={i.channel} name={i.name} size={44} /><span><b>{i.name}</b><small>{t("invited_by", { name: i.fromName })}</small></span><button type="button" className="btn primary small" onClick={async () => { if (await act(api(`/api/group-invites/${i.id}/accept`, {}))) go("/beta/g/" + i.groupId); }}>{t("join")}</button><IconBtn label={t("decline")} onClick={() => act(api(`/api/group-invites/${i.id}/decline`, {})).then(() => useStore.setState((s) => ({ people: { ...s.people, invites: s.people.invites.filter((x) => x.id !== i.id) } })))}><X size={19} /></IconBtn></div>)}</>}
+      {p.invites.length > 0 && <><h4>{t("invites")}</h4>{p.invites.map((i) => <div key={i.id} className="person"><Avatar group={i.groupId} channel={i.channel} name={i.name} size={44} /><span><b>{i.name}</b><small>{t("invited_by", { name: i.fromName })}</small></span><button type="button" className="btn primary small" onClick={async () => { if (await act(api(`/api/group-invites/${i.id}/accept`, {}))) go("/app/g/" + i.groupId); }}>{t("join")}</button><IconBtn label={t("decline")} onClick={() => act(api(`/api/group-invites/${i.id}/decline`, {})).then(() => useStore.setState((s) => ({ people: { ...s.people, invites: s.people.invites.filter((x) => x.id !== i.id) } })))}><X size={19} /></IconBtn></div>)}</>}
       {p.incoming.length > 0 && <><h4>{t("incoming")}</h4>{p.incoming.map((x) => <Line key={x.login} p={x}><IconBtn label={t("accept")} className="good" onClick={() => friend(x.login, "accept")}><Check size={20} /></IconBtn><IconBtn label={t("decline")} onClick={() => friend(x.login, "decline")}><X size={20} /></IconBtn></Line>)}</>}
       {p.sent.length > 0 && <><h4>{t("outgoing")}</h4>{p.sent.map((x) => <Line key={x.login} p={x}><button type="button" className="btn small" onClick={() => friend(x.login, "cancel")}>{t("cancel_request")}</button></Line>)}</>}
     </>
@@ -55,8 +55,8 @@ function Discover() {
   if (!d.groups.length && !d.bots.length) return <Empty icon={<Compass size={28} />} title={t("discover_empty")} />;
   return (
     <div className="cards">
-      {d.groups.map((g) => { const has = mine.some((c) => c.id === String(g.id)); return <article key={"g" + g.id}><Avatar group={String(g.id)} channel={!!g.channel} name={g.name} size={52} /><b>{!!g.channel && <Megaphone size={14} />}{g.name}</b><small>{plural(Number(g.members), "members_one", "members_few", "members_many")}</small><p>{g.about}</p><button type="button" className={has ? "btn small" : "btn primary small"} onClick={async () => { if (has || await act(api(`/api/groups/${g.id}/join`, {}))) go("/beta/g/" + g.id); }}>{t(has ? "open" : "join")}</button></article>; })}
-      {d.bots.map((b) => <article key={"b" + b.login}><Avatar login={b.login} name={b.name} size={52} /><b>{b.name}</b><small>{t("bot")}</small><p>{b.description}</p><button type="button" className="btn small" onClick={() => go("/beta/dm/" + b.login)}>{t("open")}</button></article>)}
+      {d.groups.map((g) => { const has = mine.some((c) => c.id === String(g.id)); return <article key={"g" + g.id}><Avatar group={String(g.id)} channel={!!g.channel} name={g.name} size={52} /><b>{!!g.channel && <Megaphone size={14} />}{g.name}</b><small>{plural(Number(g.members), "members_one", "members_few", "members_many")}</small><p>{g.about}</p><button type="button" className={has ? "btn small" : "btn primary small"} onClick={async () => { if (has || await act(api(`/api/groups/${g.id}/join`, {}))) go("/app/g/" + g.id); }}>{t(has ? "open" : "join")}</button></article>; })}
+      {d.bots.map((b) => <article key={"b" + b.login}><Avatar login={b.login} name={b.name} size={52} /><b>{b.name}</b><small>{t("bot")}</small><p>{b.description}</p><button type="button" className="btn small" onClick={() => go("/app/dm/" + b.login)}>{t("open")}</button></article>)}
     </div>
   );
 }
@@ -66,5 +66,5 @@ function Found({ q }: { q: string }) {
   if (!l) return <SkRows n={6} size={44} />;
   if (!l.length) return <Empty icon={<Search size={28} />} title={t("nothing_found")} />;
   const is = (k: "friends" | "sent" | "incoming" | "blocked", x: string) => rel[k].some((p) => p.login === x);
-  return <div className="page-body">{l.map((p) => <Line key={p.login} p={p}><IconBtn label={t("message")} onClick={() => go("/beta/dm/" + p.login)}><MessageCircle size={19} /></IconBtn>{is("incoming", p.login) ? <IconBtn label={t("accept")} onClick={() => friend(p.login, "accept")}><Check size={19} /></IconBtn> : !is("friends", p.login) && !is("blocked", p.login) && (is("sent", p.login) ? <span className="dim small">{t("request_sent")}</span> : <IconBtn label={t("add_friend")} onClick={() => friend(p.login, "request", t("request_sent"))}><UserPlus size={19} /></IconBtn>)}</Line>)}</div>;
+  return <div className="page-body">{l.map((p) => <Line key={p.login} p={p}><IconBtn label={t("message")} onClick={() => go("/app/dm/" + p.login)}><MessageCircle size={19} /></IconBtn>{is("incoming", p.login) ? <IconBtn label={t("accept")} onClick={() => friend(p.login, "accept")}><Check size={19} /></IconBtn> : !is("friends", p.login) && !is("blocked", p.login) && (is("sent", p.login) ? <span className="dim small">{t("request_sent")}</span> : <IconBtn label={t("add_friend")} onClick={() => friend(p.login, "request", t("request_sent"))}><UserPlus size={19} /></IconBtn>)}</Line>)}</div>;
 }

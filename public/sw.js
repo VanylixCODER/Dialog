@@ -24,15 +24,16 @@ self.addEventListener("notificationclick", (event) => {
   const d = event.notification.data || {}, autojoin = d.kind === "call";
   if (event.action === "decline") { event.waitUntil(fetch("/api/call/decline", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ room: d.room }) }).catch(() => {})); return; }
   event.waitUntil((async () => {
-    // Every push carries a /go/… link and the server decides what it opens (see links.js). An open
-    // beta tab follows the link in place; the classic app is still told by room key.
+    // Every push carries a /go/… link and the server decides what it opens (see links.js). Both
+    // designs live at the same addresses, so an open tab is told both ways: the app follows the
+    // link, the old design opens the room.
     const all = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-    const at = (c) => new URL(c.url).pathname;
-    const beta = all.find((c) => at(c).startsWith("/beta"));
-    if (beta && d.link) { beta.postMessage({ type: "open-link", link: d.link }); return beta.focus(); }
-    const classic = all.filter((c) => /^\/(app|login|signup|register|en|ru)(\/|$)/.test(at(c)));
-    if (d.link && !(classic.length && d.room)) return self.clients.openWindow(d.link);
-    for (const c of classic) if ("focus" in c) { c.postMessage({ type: "open-room", room: d.room, autojoin }); return c.focus(); }
-    if (self.clients.openWindow) return self.clients.openWindow("/app?room=" + encodeURIComponent(d.room || "") + (autojoin ? "&autojoin=1" : ""));
+    const tab = all.find((c) => /^\/(app|beta|login|signup|register|en|ru)(\/|$)/.test(new URL(c.url).pathname) && "focus" in c);
+    if (tab) {
+      if (d.link) tab.postMessage({ type: "open-link", link: d.link, room: d.room });
+      if (d.room) tab.postMessage({ type: "open-room", room: d.room, autojoin });
+      return tab.focus();
+    }
+    if (self.clients.openWindow) return self.clients.openWindow(d.link || "/app?room=" + encodeURIComponent(d.room || "") + (autojoin ? "&autojoin=1" : ""));
   })());
 });

@@ -1,4 +1,4 @@
-// End-to-end check of the /beta API and the rules it relies on. Needs a server on a THROWAWAY DB:
+// End-to-end check of the /app API and the rules it relies on. Needs a server on a THROWAWAY DB:
 //   DOTENV_CONFIG_PATH=<test.env> node server.js   then   BASE_URL=https://localhost:3999 node beta/test/api.mjs
 // It creates users t_<run>a…d on every run. Exits 1 if anything fails.
 import { io } from "socket.io-client";
@@ -65,9 +65,9 @@ check("message is stored and answered", r.ok && r.msg.id > 0 && r.msg.room === A
 const again = await a.send(AB, { text: "first <b>hello</b>" }, lid);
 check("repeating it after a reconnect doesn't duplicate", again.ok && again.msg.id === r.msg.id, again);
 let boot = (await b.api("/api/v2/boot")).data;
-check("first message to someone offline is in their list, unread", boot.chats.length === 1 && boot.chats[0].unread === 1 && boot.chats[0].link === "/beta/dm/" + a.login, boot.chats);
+check("first message to someone offline is in their list, unread", boot.chats.length === 1 && boot.chats[0].unread === 1 && boot.chats[0].link === "/app/dm/" + a.login, boot.chats);
 await b.connect();
-let o = (await b.api("/api/v2/open?path=" + encodeURIComponent("/beta/dm/" + a.login))).data;
+let o = (await b.api("/api/v2/open?path=" + encodeURIComponent("/app/dm/" + a.login))).data;
 check("opening by link gives history and rights", o.room === AB && o.msgs.length === 1 && o.can.post && o.can.call, o);
 b.clear(); await b.join(AB); b.sock.emit("read", { room: AB, id: 9e15 }); await wait(250);
 check("read cursor can't pass the last message", b.got("read")[0]?.id === r.msg.id, b.got("read"));
@@ -120,7 +120,7 @@ check("starring a message from a chat you're not in is refused", (await c.api("/
 
 console.log("groups");
 const g = (await a.api("/api/groups", { name: "Team" })).data.id, G = "@grp:" + g;
-check("outsider can't tell the group exists", (await c.api("/api/v2/open?path=/beta/g/" + g)).status === 404 && (await c.api("/api/groups/" + g)).status === 404);
+check("outsider can't tell the group exists", (await c.api("/api/v2/open?path=/app/g/" + g)).status === 404 && (await c.api("/api/groups/" + g)).status === 404);
 await a.api(`/api/groups/${g}/members`, { add: [b.login, c.login] });
 await wait(200);
 const inv = (await c.api("/api/v2/boot")).data;
@@ -130,11 +130,20 @@ c.clear(); r = await a.send(G, { text: "hey @" + c.login }); await wait(200);
 const men = c.got("notif")[0];
 check("mention is an alert that links to the message", men?.kind === "mention" && men.link === `/go/g/${g}?m=${r.msg.id}`, men);
 let go = await c.api(`/go/n/${men?.id}`);
-check("/go/n opens the classic app by default", go.status === 302 && go.to === "/app?room=" + encodeURIComponent(G), go.to);
-const viaBeta = await fetch(BASE + men.link, { redirect: "manual", headers: { Authorization: "Bearer " + c.token, Cookie: "dlg_ui=beta" } });
-check("…and the beta for people who chose it", viaBeta.headers.get("location") === `/beta/g/${g}?m=${r.msg.id}`, viaBeta.headers.get("location"));
+check("/go/n opens the chat in the app", go.status === 302 && go.to === `/app/g/${g}?m=${r.msg.id}`, go.to);
+const viaOld = await fetch(BASE + men.link, { redirect: "manual", headers: { Authorization: "Bearer " + c.token, Cookie: "dlg_ui=classic" } });
+check("…and in the old design for people who chose it", viaOld.headers.get("location") === "/app?room=" + encodeURIComponent(G), viaOld.headers.get("location"));
+{
+  const at = async (path, ui, tk = c.token) => { const x = await fetch(BASE + path, { redirect: "manual", headers: { Cookie: ui ? "dlg_ui=" + ui : "x=1", ...(tk ? { Authorization: "Bearer " + tk } : {}) } }); return x.status === 200 ? ((await x.text()).includes('id="root"') ? "new" : "old") : x.headers.get("location"); };
+  const want = [["/app", , "new"], ["/app/g/1", , "new"], ["/app/login", , "new"], ["/app", "beta", "new"], ["/login?invite=abc", , "/app/login?invite=abc"], ["/register", , "/app/signup"], ["/en/@anna", , "/app/dm/anna"], ["/ru/group/12", , "/app/g/12"], ["/beta/dm/anna?m=3", , "/app/dm/anna?m=3"], ["/beta", , "/app"], [`/app?room=${encodeURIComponent(G)}&autojoin=1`, , `/go/g/${g}/call`],
+    ["/app", "classic", "old"], ["/login", "classic", "old"], ["/en/@anna", "classic", "old"], ["/app/g/12", "classic", "/go/g/12"], ["/app/login?invite=abc", "classic", "/login?invite=abc"]];
+  const bad = []; for (const [p, ui, x] of want) { const y = await at(p, ui); if (y !== x) bad.push([p, ui, y]); } check("every address leads to the right design", !bad.length, bad);
+  const set = (body) => fetch(BASE + "/api/v2/ui", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + c.token }, body: JSON.stringify(body) }).then((x) => x.headers.get("set-cookie") || "");
+  check("choosing a design is remembered, choosing the new one forgets it", (await set({ classic: true })).startsWith("dlg_ui=classic;") && /^dlg_ui=;.*Max-Age=0/.test(await set({ classic: false })));
+  check("the help page and its answers are there", (await fetch(BASE + "/help")).ok && (await (await fetch(BASE + "/help.json")).json()).start.length > 0 && !!(await (await fetch(BASE + "/locales/help/pt-BR.json")).json()).q.friends);
+}
 check("following it marked it read", (await c.api("/api/v2/notifs")).data.unread === 0, (await c.api("/api/v2/notifs")).data);
-check("someone else's notification leads nowhere", (await b.api(`/api/v2/resolve?path=/go/n/${men.id}`)).data.path === "/beta/alerts");
+check("someone else's notification leads nowhere", (await b.api(`/api/v2/resolve?path=/go/n/${men.id}`)).data.path === "/app/alerts");
 console.log("alerts: delete, turn off");
 {
   const list = async () => (await c.api("/api/v2/notifs")).data, had = (await list()).items; c.clear();
@@ -148,7 +157,7 @@ console.log("alerts: delete, turn off");
   await c.api("/api/push/prefs", { dm: true }); check("the classic app's settings keep it off", (await c.api("/api/v2/boot")).data.push.alerts === false);
   await c.api("/api/v2/push", { alerts: true }); check("and on again", (await c.api("/api/v2/boot")).data.push.alerts === true);
 }
-check("signed out, a link asks you to sign in and remembers where", (await fetch(BASE + men.link, { redirect: "manual", headers: { Cookie: "dlg_ui=beta" } })).headers.get("location").startsWith("/beta/login?next=%2Fgo%2Fg"));
+check("signed out, a link asks you to sign in and remembers where", (await fetch(BASE + men.link, { redirect: "manual" })).headers.get("location").startsWith("/app/login?next=%2Fgo%2Fg"));
 await c.join(G); c.clear();
 await a.api(`/api/groups/${g}/members`, { remove: c.login }); await wait(200);
 await a.send(G, { text: "after removal" }); await wait(200);
@@ -164,10 +173,10 @@ d.sock.emit("call-join", { room: dm(d, a), title: "x" }); await wait(250);
 check("a stranger can't ring you", !a.got("call-ring").length && d.got("call-refused").length === 1);
 a.sock.emit("call-join", { room: AB, title: "x" }); await wait(250);
 check("ring carries the caller and a link", b.got("call-ring")[0]?.fromLogin === a.login && b.got("call-ring")[0]?.link === `/go/dm/${a.login}/call`, b.got("call-ring"));
-check("the call link is live while it rings", (await b.api(`/api/v2/resolve?path=/go/dm/${a.login}/call`)).data.path === `/beta/dm/${a.login}/call`);
+check("the call link is live while it rings", (await b.api(`/api/v2/resolve?path=/go/dm/${a.login}/call`)).data.path === `/app/dm/${a.login}/call`);
 a.sock.emit("call-leave"); await wait(300);
 check("missed call becomes an alert", b.got("notif", (x) => x.kind === "call").length === 1, b.got("notif"));
-check("a stale call link just opens the chat", (await b.api(`/api/v2/resolve?path=/go/dm/${a.login}/call`)).data.path === `/beta/dm/${a.login}`);
+check("a stale call link just opens the chat", (await b.api(`/api/v2/resolve?path=/go/dm/${a.login}/call`)).data.path === `/app/dm/${a.login}`);
 a.sock.emit("call-join", { room: AB }); await wait(100); b.sock.emit("call-join", { room: AB }); await wait(200);
 b.clear(); a.sock.emit("rtc-signal", { to: b.login, data: { mic: false } }); c.sock.emit("rtc-signal", { to: b.login, data: { mic: true } }); await wait(150);
 check("signalling only between people in the call", b.got("rtc-signal").length === 1 && b.got("rtc-signal")[0].from === a.login);

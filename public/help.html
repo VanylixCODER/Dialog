@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Help | Dialog</title>
+<meta name="description" content="Short answers about chats, calls, notifications, privacy and your account in Dialog." />
+<meta name="theme-color" content="#060a08" />
+<link rel="icon" href="/src/lil_dialog.webp" />
+<link rel="canonical" href="https://dialogmsg.xyz/help" />
+<meta property="og:title" content="Dialog help" /><meta property="og:image" content="https://dialogmsg.xyz/src/site/og.jpg" />
+<script src="/js/site-i18n.js"></script>
+<script>try{document.documentElement.dataset.theme=localStorage.dialog_site_theme||"matrix"}catch{}</script>
+<link rel="preload" href="/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="stylesheet" href="/css/site.css" />
+<link rel="stylesheet" href="/css/site-2003.css" />
+<style>
+  .helpw { display: grid; grid-template-columns: minmax(300px, .8fr) 1.5fr; gap: clamp(36px, 6vw, 96px); align-items: start; padding-top: clamp(20px, 4vw, 52px); min-height: 80dvh; }
+  .ask { position: sticky; top: 100px; } .ask h1 { font: 700 clamp(48px, 6vw, 84px)/1 var(--sans); letter-spacing: -.05em; } .ask .sub { margin-top: 16px; max-width: 36ch; font-size: 18px; line-height: 1.5; color: var(--muted); }
+  .ask label { display: block; margin: 30px 0 8px; font-weight: 600; } .ask input { width: 100%; min-height: 54px; padding: 0 18px; font: 400 17px var(--sans); color: var(--text); background: var(--card); border: 1px solid var(--line-2); border-radius: var(--r-s); }
+  .stand { position: relative; height: 190px; margin-top: 8px; } #bud { position: absolute; left: 0; top: 0; width: 116px; padding: 0; border: 0; touch-action: none; cursor: grab; z-index: 3; } #bud.hop { animation: none; } #bud:active { cursor: grabbing; } #bud img { display: block; }
+  .group + .group { margin-top: 52px; } .group h2 { font: 600 26px/1.2 var(--sans); letter-spacing: -.03em; margin-bottom: 14px; }
+  .group details { border-radius: var(--r-s); background: var(--card); interpolate-size: allow-keywords; } .group details + details { margin-top: 8px; }
+  .group summary { display: flex; justify-content: space-between; align-items: center; gap: 20px; padding: 17px 20px; font: 600 17.5px/1.35 var(--sans); cursor: pointer; list-style: none; } .group summary::-webkit-details-marker { display: none; }
+  .group summary::after { content: ""; flex: none; width: 10px; height: 10px; margin-top: -4px; border: solid var(--accent-text); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .3s var(--out); } .group details[open] summary::after { transform: translateY(5px) rotate(225deg); }
+  .group details::details-content { block-size: 0; overflow: clip; transition: block-size .35s var(--out), content-visibility .35s allow-discrete; } .group details[open]::details-content { block-size: auto; }
+  .group p { padding: 0 20px 18px; max-width: 65ch; line-height: 1.6; color: var(--muted); } .group p a { display: inline-block; margin-top: 10px; font-weight: 600; color: var(--accent-text); text-decoration: underline; text-underline-offset: 4px; }
+  #none { font-size: 18px; color: var(--muted); max-width: 46ch; }
+  @media (max-width: 900px) { .helpw { grid-template-columns: 1fr; gap: 30px; } .ask { position: relative; top: 0; } .stand { height: 128px; } #bud { width: 92px; } .asking .stand { display: none; } }
+  @media (prefers-reduced-motion: reduce) { .group details::details-content, .group summary::after { transition: none; } }
+  /* 2003: Help and Support, on a sheet of paper */
+  html[data-theme="aero"] .helpw { width: min(1080px, calc(100% - 40px)); margin: 24px auto; padding: 26px 30px 34px; border: var(--frame); border-top-width: 30px; border-image: var(--title) 30 3 3; background: #fff; }
+  html[data-theme="aero"] .helpw { position: relative; } html[data-theme="aero"] .helpw::before { content: attr(data-title); position: absolute; left: 8px; top: -25px; color: #fff; font-weight: 700; text-shadow: 1px 1px 1px #0f1089; } html[data-theme="aero"] .helpw::after { content: ""; position: absolute; right: 2px; top: -27px; width: 75px; height: 23px; background: var(--boxes) no-repeat; }
+  html[data-theme="aero"] .ask { top: 20px; } html[data-theme="aero"] .ask h1 { font-size: 40px; color: #003399; } html[data-theme="aero"] .ask input { min-height: 34px; padding: 0 9px; font-size: 15px; background: #fff; }
+  html[data-theme="aero"] .group h2 { font-size: 19px; color: #003399; } html[data-theme="aero"] .group details { background: none; } html[data-theme="aero"] .group details + details { margin: 0; } html[data-theme="aero"] .group summary { padding: 6px 0; font: 400 15.5px/1.35 var(--sans); color: #0b46c4; } html[data-theme="aero"] .group summary:hover { text-decoration: underline; } html[data-theme="aero"] .group p { padding: 2px 0 12px 12px; border-left: 2px solid #ece9d8; } html[data-theme="aero"] .group + .group { margin-top: 26px; }
+</style>
+</head>
+<body>
+<nav class="nav"><div class="wrap">
+  <a class="brand-row" href="/" aria-label="Dialog"><img src="/src/landing/logo.webp" alt="Dialog" width="120" height="52" /></a>
+  <div class="nav-links" id="navLinks"><a href="/#app" data-t="nFeat">Features</a><a href="/#security" data-t="nSec">Security</a><a href="/download" data-t="nDl">Download</a><a href="/bots" data-t="nBots">Bots</a><a href="/help" class="on" aria-current="page" data-t="nHelp">Help</a></div>
+  <div class="nav-right"><span class="lang-pick" id="langPick"></span><a class="btn btn-accent" href="/login" data-t="nOpen">Open Dialog</a><button class="nav-burger" id="burger" aria-label="Menu"><i></i><i></i></button></div>
+</div></nav>
+
+<main class="wrap helpw">
+  <div class="ask"><h1 id="h">Help</h1><p class="sub" id="sub"></p>
+    <label for="q" id="ql">Search the answers</label><input id="q" type="search" autocomplete="off" spellcheck="false" />
+    <div class="stand" id="stand"><button type="button" id="bud" aria-label="Buddy"></button></div>
+  </div>
+  <div><p id="none" class="hidden" role="status"></p><div id="list"></div></div>
+</main>
+
+<footer class="footer"><div class="wrap"><span>© <span id="yr"></span> Dialog, AGPL-3.0</span><div class="links"><a href="/" data-t="fH">Home</a><a href="/privacy" data-t="fP">Privacy</a><a href="/guidelines" data-t="fG">Guidelines</a><a href="https://github.com/VanylixCODER/Dialog" target="_blank" rel="noopener">GitHub</a></div></div></footer>
+
+<script src="/js/icons.js"></script><script src="/js/site-play.js"></script>
+<script type="module">
+  import { search, throwable } from "/js/buddy.js";
+  const { $, $$, still } = Play, q = $("#q"), list = $("#list"), order = fetch("/help.json").then((r) => r.json()), text = (l) => fetch(`/locales/help/${l}.json`).then((r) => { if (!r.ok) throw r.status; return r.json(); });
+  const el = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+  let T = null, turn = 0;
+
+  function filter() {
+    const ask = q.value.trim(), hits = ask ? search(T.q, ask) : null;
+    for (const d of $$("details", list)) { d.classList.toggle("hidden", !!hits && !hits.includes(d.id)); if (hits) d.open = d.id === hits[0]; }
+    for (const g of $$(".group", list)) g.classList.toggle("hidden", !g.querySelector("details:not(.hidden)"));
+    $("#none").classList.toggle("hidden", !hits || hits.length > 0);
+    const best = hits?.[0] && document.getElementById(hits[0])?.closest(".group"); list.prepend(...(best ? [best] : [])); if (!hits) list.append(...$$(".group", list).sort((a, b) => a.dataset.n - b.dataset.n));
+  }
+  const jump = () => { const d = document.getElementById(decodeURIComponent(location.hash.slice(1))); if (d?.matches("details")) { d.open = true; d.scrollIntoView({ block: "center" }); d.querySelector("summary").focus({ preventScroll: true }); } };
+  async function draw(l) {
+    const me = ++turn, [groups, t] = await Promise.all([order, text(l).catch(() => text("en"))]); if (me !== turn) return;
+    const open = $$("details[open]", list).map((d) => d.id); T = t;
+    document.title = t.title + " | Dialog"; $("#h").textContent = $(".helpw").dataset.title = t.title; $("#sub").textContent = t.sub; $("#ql").textContent = t.find; $("#none").textContent = t.none;
+    list.replaceChildren(...Object.entries(groups).map(([g, ids], n) => {
+      const s = el("section", { className: "group" }, el("h2", { textContent: t.groups[g] }), ...ids.map(([id, to]) => {
+        const p = el("p", {}, t.q[id].a); if (to) p.append(el("br"), el("a", { href: to, textContent: t.show, ...(to[0] === "/" ? {} : { target: "_blank", rel: "noopener" }) }));
+        return el("details", { id, open: open.includes(id) }, el("summary", { textContent: t.q[id].q }), p);
+      })); s.dataset.n = n; return s;
+    }));
+    filter(); if (!open.length) jump();
+  }
+  q.oninput = () => { document.body.classList.toggle("asking", !!q.value.trim()); filter(); if (innerWidth > 900) scrollTo({ top: 0 }); }; addEventListener("hashchange", jump); DialogI18n.init("help", draw);
+
+  // Buddy stands under the search box; throw him, he comes down again.
+  const b = Play.buddy($("#bud")), stand = $("#stand"); b.style.top = "0";
+  const th = throwable(b, { still, room: () => ({ w: stand.clientWidth, h: stand.clientHeight, top: -stand.offsetTop, floor: () => stand.clientHeight }), onTap: () => th.hop(), onHit: (v) => Play.tick(130 + v / 9, 0.12, 0.05) });
+  b.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") th.hop(); }; new ResizeObserver(() => th.wake()).observe(stand); th.place(20, 0);
+</script>
+</body>
+</html>

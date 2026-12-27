@@ -2,5 +2,5 @@
   "$schema": "https://assets.gtx.dev/config-schema.json",
   "defaultLocale": "en",
   "locales": ["ru", "es", "pt-BR", "de", "fr", "it", "pl", "tr", "hy"],
-  "files": { "json": { "include": ["public/locales/[locale].json"] } }
+  "files": { "json": { "include": ["public/locales/[locale].json", "public/locales/help/[locale].json"] } }
 }

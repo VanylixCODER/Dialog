@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowLeft, Bell, Bug, Camera, ChevronRight, CircleHelp, Copy, Download, Flag, FlaskConical, Gauge, ImageIcon, ImagePlus, KeyRound, LayoutGrid, Lightbulb, LogOut, Medal, MessageSquareHeart, Mic, MonitorSmartphone, Paintbrush, Palette, Play, Plus, Search, Shield, Smartphone, Trash2, UserRound, UserRoundPlus, UsersRound, Volume2, X } from "lucide-react";
+import { ArrowLeft, Bell, Bug, Camera, ChevronRight, CircleHelp, Copy, Download, Flag, Gauge, ImageIcon, ImagePlus, KeyRound, LayoutGrid, Lightbulb, LogOut, Medal, MessageSquareHeart, Mic, MonitorSmartphone, Paintbrush, Palette, Play, Plus, Search, Shield, Smartphone, Trash2, UserRound, UserRoundPlus, UsersRound, Volume2, X } from "lucide-react";
 import { PLACES, setPlace, usePlace, type Place } from "../call/state";
 import { accounts, loadAccounts, MAX_ACCOUNTS, act, boot, dropAccount, fail, setStatus, showAlerts, signedOut, signOut, switchAccount, toast, useStore } from "../lib/store";
 import { api, ApiError, upload } from "../lib/api";
@@ -21,14 +21,15 @@ import { REASONS } from "./Dialogs";
 import { Look, Scale } from "./Look";
 import { Medals } from "./Medals";
 import { copy } from "./Message";
+import { callBuddy } from "./buddy-open";
 
 type Tab = "general" | "profile" | "medals" | "account" | "look" | "sound" | "notifications" | "privacy" | "devices" | "feedback";
 const TABS: [Tab, Key, typeof Bell, number][] = [["general", "tab_general", LayoutGrid, 210], ["profile", "tab_profile", UserRound, 160], ["medals", "tab_medals", Medal, 60], ["account", "tab_account", KeyRound, 40], ["look", "tab_look", Palette, 285], ["sound", "tab_sound", Volume2, 330], ["notifications", "tab_notifications", Bell, 4], ["privacy", "tab_privacy", Shield, 130], ["devices", "tab_devices", MonitorSmartphone, 235], ["feedback", "tab_feedback", MessageSquareHeart, 350]];
 // What the search box knows: a setting's name and the page it is on.
-const FIND: [Tab, Key[]][] = [["general", ["language", "ui_scale", "shortcuts", "beta_default"]], ["profile", ["change_photo", "change_banner", "display_name", "about", "activity"]], ["medals", ["md_shown", "md_inv", "md_code", "md_locked"]], ["account", ["accounts", "add_account", "change_password", "change_email", "twofa", "export"]], ["look", ["theme", "studio", "workshop", "wallpaper", "ui_scale", "text_size", "dense", "ava_shape", "motion"]],
+const FIND: [Tab, Key[]][] = [["general", ["language", "ui_scale", "shortcuts", "k_buddy", "old_ui"]], ["profile", ["change_photo", "change_banner", "display_name", "about", "activity"]], ["medals", ["md_shown", "md_inv", "md_code", "md_locked"]], ["account", ["accounts", "add_account", "change_password", "change_email", "twofa", "export"]], ["look", ["theme", "studio", "workshop", "wallpaper", "ui_scale", "text_size", "dense", "ava_shape", "motion"]],
   ["sound", ["snd_all", "snd_ui", "snd_msg", "snd_mention", "snd_ring", "snd_call", "microphone", "speaker", "camera", "ring_place", "noise", "ptt"]], ["notifications", ["nt_push", "nt_dm", "nt_group", "nt_mention", "nt_call", "nt_preview", "nt_quiet", "alerts_show"]], ["privacy", ["pv_friend", "pv_group", "pv_dm", "pv_receipts", "blocked"]], ["devices", ["devices_others"]], ["feedback", ["fb_idea", "fb_problem", "fb_question", "fb_person"]]];
 const PANES = { general: General, profile: Profile, medals: Medals, account: Account, look: Look, sound: Sound, notifications: Notifications, privacy: Privacy, devices: Devices, feedback: Feedback };
-const open = (tab: string, replace = false) => go("/beta/settings/" + tab, { replace });
+const open = (tab: string, replace = false) => go("/app/settings/" + tab, { replace });
 const leave = async () => { if (await confirm(t0("sign_out_q"), t0("sign_out"))) void signOut(); };
 
 // On a computer: a window over the chats. On a phone: a page, sections first.
@@ -42,14 +43,14 @@ export function Settings({ tab, onClose }: { tab: string; onClose?: () => void }
   if (!phone) return <div className="set-wrap">{nav}<div className="set-main"><header><h3>{t(known ? known[1] : "tab_general")}</h3></header>{pane}</div></div>;
   return (
     <section className="page panel settings">
-      <header className="page-head">{known && <IconBtn label={t("back")} tip={false} onClick={() => back("/beta/settings")}><ArrowLeft size={21} /></IconBtn>}<h1>{known ? t(known[1]) : t("settings")}</h1></header>
+      <header className="page-head">{known && <IconBtn label={t("back")} tip={false} onClick={() => back("/app/settings")}><ArrowLeft size={21} /></IconBtn>}<h1>{known ? t(known[1]) : t("settings")}</h1></header>
       <div className="set-wrap">{known ? pane : <><Who />{nav}</>}</div>
     </section>
   );
 }
 export function SettingsWindow({ tab, open: on }: { tab: string; open: boolean }) {
   const t = useT(), keep = useRef(tab); if (on) keep.current = tab;
-  return <Sheet open={on} onClose={() => back("/beta")} title={t("settings")} className="setwin"><Settings tab={keep.current} onClose={() => back("/beta")} /></Sheet>;
+  return <Sheet open={on} onClose={() => back("/app")} title={t("settings")} className="setwin"><Settings tab={keep.current} onClose={() => back("/app")} /></Sheet>;
 }
 function Nav({ cur, phone, onHit }: { cur: string; phone: boolean; onHit: (s: string) => void }) {
   const t = useT(), [q, setQ] = useState(""), admin = useStore((s) => s.me!.admin), todo = useStore((s) => s.todo), x = q.trim().toLowerCase();
@@ -59,8 +60,8 @@ function Nav({ cur, phone, onHit }: { cur: string; phone: boolean; onHit: (s: st
     <nav className="set-nav" aria-label={t("settings")}>
       <label className="find-in"><Search size={16} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("set_find")} aria-label={t("set_find")} onKeyDown={(e) => { if (e.key === "Enter" && hits[0]) pick(...hits[0]); if (e.key === "Escape" && q) { e.stopPropagation(); setQ(""); } }} />{q && <IconBtn label={t("close")} tip={false} className="small" onClick={() => setQ("")}><X size={15} /></IconBtn>}</label>
       {x ? (hits.length ? hits.map(([tab, k]) => { const [, l, Icon, h] = TABS.find((y) => y[0] === tab)!; return <button type="button" key={tab + k} onClick={() => pick(tab, k)}><Tile h={h}><Icon size={16} /></Tile><span>{t(k)}<small>{t(l)}</small></span></button>; }) : <p className="dim">{t("nothing_found")}</p>) : <>
-        {TABS.map(([k, l, Icon, h]) => <a key={k} href={"/beta/settings/" + k} aria-current={cur === k ? "page" : undefined} data-autofocus={cur === k || undefined} onClick={(e) => { e.preventDefault(); open(k, !phone); }}><Tile h={h}><Icon size={16} /></Tile><span>{t(l)}</span>{phone && <ChevronRight size={17} />}</a>)}
-        {admin && <a href="/beta/admin" onClick={(e) => { e.preventDefault(); go("/beta/admin", { replace: !phone }); }}><Tile h={265}><Gauge size={16} /></Tile><span>{t("admin")}</span>{todo > 0 && <b className="badge">{todo}</b>}</a>}
+        {TABS.map(([k, l, Icon, h]) => <a key={k} href={"/app/settings/" + k} aria-current={cur === k ? "page" : undefined} data-autofocus={cur === k || undefined} onClick={(e) => { e.preventDefault(); open(k, !phone); }}><Tile h={h}><Icon size={16} /></Tile><span>{t(l)}</span>{phone && <ChevronRight size={17} />}</a>)}
+        {admin && <a href="/app/admin" onClick={(e) => { e.preventDefault(); go("/app/admin", { replace: !phone }); }}><Tile h={265}><Gauge size={16} /></Tile><span>{t("admin")}</span>{todo > 0 && <b className="badge">{todo}</b>}</a>}
         <button type="button" className="bad" onClick={leave}><Tile h={0}><LogOut size={16} /></Tile><span>{t("sign_out")}</span></button></>}
     </nav>
   );
@@ -77,8 +78,8 @@ function Who() {
 
 const APPS = "/download";
 function General() {
-  const t = useT(), phone = usePhone(), me = useStore((s) => s.me!), beta = useStore((s) => s.betaDefault), [ban, setBan] = useState(true), [snd, setSnd] = useState(() => soundPrefs().sound), [lang, setL] = useState(getLang), up = useUpdate();
-  const tiles: [Key, typeof Bell, number, () => void][] = [["studio", Paintbrush, 285, () => open("look-studio", !phone)], ["test_mic", Mic, 330, () => open("sound", !phone)], ["tab_notifications", Bell, 4, () => open("notifications", !phone)], ["switch_account", UsersRound, 40, () => open("account", !phone)], ["tab_devices", MonitorSmartphone, 235, () => open("devices", !phone)], ["tab_feedback", MessageSquareHeart, 350, () => open("feedback", !phone)], ["find_people", UserRoundPlus, 160, () => go("/beta/people")], ...(appVersion ? [] : [["sc_apps", Download, 210, () => window.open(APPS, "_blank", "noopener")] as [Key, typeof Bell, number, () => void]])];
+  const t = useT(), phone = usePhone(), me = useStore((s) => s.me!), [ban, setBan] = useState(true), [snd, setSnd] = useState(() => soundPrefs().sound), [lang, setL] = useState(getLang), up = useUpdate();
+  const tiles: [Key, typeof Bell, number, () => void][] = [["studio", Paintbrush, 285, () => open("look-studio", !phone)], ["test_mic", Mic, 330, () => open("sound", !phone)], ["tab_notifications", Bell, 4, () => open("notifications", !phone)], ["switch_account", UsersRound, 40, () => open("account", !phone)], ["tab_devices", MonitorSmartphone, 235, () => open("devices", !phone)], ["tab_feedback", MessageSquareHeart, 350, () => open("feedback", !phone)], ["find_people", UserRoundPlus, 160, () => go("/app/people")], ["k_buddy", CircleHelp, 100, () => { if (!phone) back("/app"); callBuddy(); }], ...(appVersion ? [] : [["sc_apps", Download, 210, () => window.open(APPS, "_blank", "noopener")] as [Key, typeof Bell, number, () => void]])];
   const mod = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl";
   return (
     <>
@@ -87,9 +88,9 @@ function General() {
       <Card title={t("status")}><div className="seg" role="radiogroup" aria-label={t("status")}>{(["online", "dnd", "invisible"] as const).map((s) => <button key={s} type="button" role="radio" aria-checked={me.status === s} onClick={() => setStatus(s)}><i className="st in" data-st={s === "invisible" ? "offline" : s} />{t(s)}</button>)}</div></Card>
       <Card title={t("shortcuts")}><div className="tiles-g">{tiles.map(([k, Icon, h, run]) => <button key={k} type="button" onClick={run}><Tile h={h}><Icon size={19} /></Tile><span>{t(k)}</span></button>)}</div></Card>
       <Card title={t("language")}><div className="langs" role="radiogroup" aria-label={t("language")}>{(Object.entries(LANGS) as [Lang, string][]).map(([k, n]) => <button key={k} type="button" role="radio" lang={k} aria-checked={lang === k} onClick={() => { setL(k); void setLang(k); }}><small>{k.slice(0, 2).toUpperCase()}</small><span>{n}</span></button>)}</div></Card>
-      <Card title={t("quick")}><Scale /><Row title={t("snd_all")}><Switch on={snd} label={t("snd_all")} onChange={(sound) => { setSoundPrefs({ sound }); setSnd(sound); }} /></Row><Row title={t("beta_default")} sub={t("beta_default_d")}><Switch on={beta} label={t("beta_default")} onChange={async (v) => { if (await act(api("/api/v2/ui", { beta: v }))) useStore.setState({ betaDefault: v }); }} /></Row></Card>
-      {!phone && <Card title={t("keys")}>{([["k_search", mod + " K"], ["settings", mod + " ,"], ["k_edit", "↑"], ["k_close", "Esc"]] as [Key, string][]).map(([k, x]) => <Row key={k} title={t(k)}><span className="row">{x.split(" ").map((y) => <kbd key={y}>{y}</kbd>)}</span></Row>)}</Card>}
-      <Card title="Dialog">{appVersion && <Row title={t("version", { v: appVersion })} sub={autoUpdates() ? t("up_auto") : undefined}><button type="button" className="btn small" onClick={() => void checkUpdate(true)}>{t("check_update")}</button></Row>}<button type="button" className="set-btn" onClick={async () => { await act(api("/api/v2/ui", { beta: false })); location.href = "/app"; }}><FlaskConical size={18} />{t("beta_back")}</button></Card>
+      <Card title={t("quick")}><Scale /><Row title={t("snd_all")}><Switch on={snd} label={t("snd_all")} onChange={(sound) => { setSoundPrefs({ sound }); setSnd(sound); }} /></Row><Row title={t("old_ui")} sub={t("old_ui_d")}><button type="button" className="btn small" onClick={async () => { if (await act(api("/api/v2/ui", { classic: true }))) location.href = "/app"; }}>{t("old_ui_go")}</button></Row></Card>
+      {!phone && <Card title={t("keys")}>{([["k_search", mod + " K"], ["settings", mod + " ,"], ["k_buddy", mod + " B"], ["k_edit", "↑"], ["k_close", "Esc"]] as [Key, string][]).map(([k, x]) => <Row key={k} title={t(k)}><span className="row">{x.split(" ").map((y) => <kbd key={y}>{y}</kbd>)}</span></Row>)}</Card>}
+      <Card title="Dialog">{appVersion && <Row title={t("version", { v: appVersion })} sub={autoUpdates() ? t("up_auto") : undefined}><button type="button" className="btn small" onClick={() => void checkUpdate(true)}>{t("check_update")}</button></Row>}<a className="set-btn" href="/help" target="_blank" rel="noopener"><CircleHelp size={18} />{t("buddy_more")}</a></Card>
     </>
   );
 }
@@ -206,7 +207,7 @@ function Privacy() {
   return (
     <>
       <Card><Row title={t("pv_friend")}><select value={p.friendReq} aria-label={t("pv_friend")} onChange={(e) => put({ friendReq: e.target.value as Prefs["friendReq"] })}><option value="everyone">{t("pv_everyone")}</option><option value="fof">{t("pv_fof")}</option><option value="nobody">{t("pv_nobody")}</option></select></Row><Row title={t("pv_group")}><Switch on={p.groupAdd} label={t("pv_group")} onChange={(groupAdd) => put({ groupAdd })} /></Row><Row title={t("pv_dm")}><Switch on={p.dmOpen} label={t("pv_dm")} onChange={(dmOpen) => put({ dmOpen })} /></Row><Row title={t("pv_receipts")} sub={t("pv_receipts_d")}><Switch on={p.readReceipts} label={t("pv_receipts")} onChange={(readReceipts) => put({ readReceipts })} /></Row></Card>
-      <Card><button type="button" className="set-btn" onClick={() => go("/beta/people/blocked")}>{t("blocked")}<ChevronRight size={17} /></button></Card>
+      <Card><button type="button" className="set-btn" onClick={() => go("/app/people/blocked")}>{t("blocked")}<ChevronRight size={17} /></button></Card>
     </>
   );
 }

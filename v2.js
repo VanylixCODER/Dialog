@@ -1,4 +1,4 @@
-// API for the rebuilt client (/beta). The rule here: the client says what the person WANTS (open
+// API for the new client (/app, source in beta/). The rule here: the client says what the person WANTS (open
 // this link, send this, read up to here) and the server works out everything else — which room a
 // link means, whether they may be there, what they may do in it, what a file is, what's unread.
 //
@@ -15,7 +15,7 @@ import {
   addFeedback, feedbackSince, feedbackOf, getFeedback, setFeedback, adminFeedback, adminReports, adminUsers, adminTrends, adminStats, reportMediaSummary, countPendingReports,
   listAwards, createAward, updateAward, deleteAward, grantAward, revokeAward, userAwards, awardOwners, shownAwards, setShownAwards, listAwardCodes, addAwardCode, dropAwardCode, redeemAwardCode, mutualFriends,
 } from "./db.js";
-import { parseLink, parseRoom, partnerOf, linkTo, toBeta, toClassic } from "./links.js";
+import { parseLink, parseRoom, partnerOf, linkTo, toNew, toClassic } from "./links.js";
 
 const PAGE = 40;
 
@@ -35,20 +35,20 @@ export function mountV2(app, io, d) {
   });
 
   // ---------- links ----------
-  const wantsBeta = (req) => d.parseCookies(req).dlg_ui === "beta";
+  const wantsNew = (req) => d.parseCookies(req).dlg_ui !== "classic";
   // One address for everything, in either client. Notifications, pushes and copied links all use it.
   app.get(/^\/go(?:\/.*)?$/, async (req, res) => {
     res.set({ "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" });
-    const beta = wantsBeta(req), to = beta ? toBeta : toClassic;
+    const isNew = wantsNew(req), to = isNew ? toNew : toClassic;
     try {
       const me = await authUser(req);
-      if (!me) return res.redirect(302, beta ? "/beta/login?next=" + encodeURIComponent(req.originalUrl.slice(0, 300)) : "/login");
+      if (!me) return res.redirect(302, isNew ? "/app/login?next=" + encodeURIComponent(req.originalUrl.slice(0, 300)) : "/login");
       res.redirect(302, to(await liveTarget(me, await followNotif(me, req.originalUrl))));
     } catch (e) { console.error("go", e.message); res.redirect(302, to(null)); }
   });
   // /go/n/<id> → mark that notification read (it's yours or it doesn't exist) and use its link.
   async function followNotif(me, path) {
-    const m = /^\/(?:go|beta)\/n\/(\d{1,18})(?:\?.*)?$/.exec(path);
+    const m = /^\/(?:go|app|beta)\/n\/(\d{1,18})(?:\?.*)?$/.exec(path);
     if (!m) return path;
     const n = await getNotification(me.login, m[1]);
     if (!n) return "/go/alerts";
@@ -63,12 +63,12 @@ export function mountV2(app, io, d) {
   }
   route("get", "/api/v2/resolve", async (req, res, me) => {
     const t = await liveTarget(me, await followNotif(me, String(req.query.path || "")));
-    res.json({ path: toBeta(t), known: !!t });
+    res.json({ path: toNew(t), known: !!t });
   });
   app.post("/api/v2/ui", (req, res) => {
-    const beta = !!(req.body && req.body.beta);
-    d.appendCookie(res, `dlg_ui=${beta ? "beta" : ""}; Secure; SameSite=Lax; Path=/; Max-Age=${beta ? 400 * 86400 : 0}`);
-    res.json({ ok: true, beta });
+    const classic = !!(req.body && (req.body.classic ?? !req.body.beta));   // {beta} = pages opened before the change
+    d.appendCookie(res, `dlg_ui=${classic ? "classic" : ""}; Secure; SameSite=Lax; Path=/; Max-Age=${classic ? 400 * 86400 : 0}`);
+    res.json({ ok: true, classic });
   });
 
   // ---------- the whole starting state, in one request ----------
@@ -81,7 +81,7 @@ export function mountV2(app, io, d) {
     const pinned = new Set(pins), muted = push.muted || {};
     const common = (room) => {
       const until = muted[room], l = last.get(room) || null;
-      return { room, link: toBeta(parseLink(linkTo(room, me.login), me.login)), last: l, ts: l ? l.ts : 0, unread: unread[room] || 0, pinned: pinned.has(room),
+      return { room, link: toNew(parseLink(linkTo(room, me.login), me.login)), last: l, ts: l ? l.ts : 0, unread: unread[room] || 0, pinned: pinned.has(room),
         muted: until !== undefined && (until === 0 || until > Date.now()), call: d.callStatePayload(room).count };
     };
     return [
@@ -107,7 +107,7 @@ export function mountV2(app, io, d) {
     const [chats, people, card, prefs, push, alerts, warnings] = await Promise.all([
       chatsOf(me), peopleOf(me), getProfileCard(me.login), getPrefs(me.login), d.prefsFor(me.login), unreadNotifications(me.login), pendingWarnings(me.login)]);
     res.json({ me: { login: me.login, name: card.name, description: card.description || "", status: card.status, activity: card.activity, accountStatus: card.accountStatus, admin: d.isAdmin(me.login) },
-      chats, people, prefs, push, alerts, warnings, todo: d.isAdmin(me.login) ? await adminTodo() : 0, pushKey: d.vapidPublic, maxFile: d.MAX_FILE_BYTES, beta: wantsBeta(req) });
+      chats, people, prefs, push, alerts, warnings, todo: d.isAdmin(me.login) ? await adminTodo() : 0, pushKey: d.vapidPublic, maxFile: d.MAX_FILE_BYTES });
   });
 
   // ---------- opening a chat ----------
@@ -141,7 +141,7 @@ export function mountV2(app, io, d) {
     if (keep) { const n = msgs.length; msgs = msgs.filter((m) => m.ts >= Date.now() - keep); if (msgs.length < n) more = false; }
     return { msgs: msgs.map((m) => clean(m, room)), more, newer };
   }
-  // ?path=/beta/dm/anna?m=12 → everything the chat screen needs, or why it can't be opened.
+  // ?path=/app/dm/anna?m=12 → everything the chat screen needs, or why it can't be opened.
   route("get", "/api/v2/open", async (req, res, me) => {
     const t = parseLink(String(req.query.path || ""), me.login);
     if (!t || !t.room) return res.status(404).json({ error: "not_found" });
@@ -154,7 +154,7 @@ export function mountV2(app, io, d) {
     const room = t.room;
     const [head, can, hist, pinned, marks, favs, settings] = await Promise.all([
       header(me, t), rights(me, room), page(me, room, t.msg ? { around: t.msg } : {}), getPinned(room), d.getRoomWatermarkSnapshot(room), favMessageIds(me.login, room), getDmSettings(me.login, room)]);
-    res.json({ room, link: toBeta({ ...t, call: false, msg: 0 }), ...head, can, ...hist, pinned, marks, favs, autoClearMs: settings.autoClearMs, call: d.callStatePayload(room),
+    res.json({ room, link: toNew({ ...t, call: false, msg: 0 }), ...head, can, ...hist, pinned, marks, favs, autoClearMs: settings.autoClearMs, call: d.callStatePayload(room),
       focus: t.msg && hist.msgs.some((m) => m.id === t.msg) ? t.msg : 0 });
   });
   async function header(me, t) {

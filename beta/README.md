@@ -1,8 +1,9 @@
-# The /beta client
+# The Dialog app
 
-The new Dialog interface: Vite, React, TypeScript, zustand, framer-motion, cmdk, and components
-adapted from bencho.dev (`src/bencho/`, see its NOTICE.md). It lives at `/beta` beside the classic
-app in `public/` and uses the same server, accounts and chats.
+The interface everybody gets: Vite, React, TypeScript, zustand, framer-motion, cmdk, and components
+adapted from bencho.dev (`src/bencho/`, see its NOTICE.md). It lives at `/app` (the folder and
+`/beta/assets` keep the name from before it was official; old `/beta/…` links redirect). The old design in
+`public/` uses the same server, accounts and chats: Settings, General switches to it, and its Preferences switch back.
 
 Production has no build step, so **the built files in `public/beta/` are committed**. After any change here:
 
@@ -22,12 +23,13 @@ npm run beta:build            # language check + types + build into public/beta/
 | `src/styles/themes.css` | The classic themes, token for token. Change them in the classic app first |
 | `src/views/{Settings,Look,Admin}.tsx` | Settings window, themes and theme studio, admin pages |
 | `src/lib/native.ts` | The bridge to the desktop and Android apps |
-| `src/styles/xp.css` | "Dialog 2003", the `aero` theme of the beta only |
+| `src/styles/xp.css` | "Dialog 2003", the `aero` theme of this client only |
+| `src/views/Buddy.tsx` | The helper behind Ctrl+B. Answers: `../public/locales/help/`, order and links: `../public/help.json`, falling and search: `../public/js/buddy.js` |
 | `locales/` | Text, one file per language. `en.json` is the source |
 | `../links.js`, `../v2.js` | Server side: `/go/…` links, alerts, and the `/api/v2` routes |
 
 Every notification opens a `/go/…` link. The server checks who is asking, then redirects to the
-classic app or the beta, depending on the `dlg_ui` cookie.
+app, or to the old design for people with the cookie `dlg_ui=classic`.
 
 ## Tests
 

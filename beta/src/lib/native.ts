@@ -40,6 +40,15 @@ if (desktop) {
   });
 }
 
+// The desktop app before 1.2 listens to the old design's page only. Here it gets the same things from us.
+if (!desktop && /Electron/.test(navigator.userAgent)) {
+  const tell = (name: string, detail: object) => dispatchEvent(new CustomEvent(name, { detail }));
+  on("push", (p: Pushed) => { if (document.hasFocus()) return; const n = new Notification(p.title, { body: p.body, icon: p.icon, tag: p.room }); n.onclick = () => { focus(); tell("dialog-notif-click", { room: null }); if (p.link) void openLink(p.link); }; });
+  W.__dialogSetStatus = (s: Status) => { useStore.setState((x) => (x.me ? { me: { ...x.me, status: s } } : {})); emit("set-status", s); };
+  let n = -1, st = "";
+  useStore.subscribe((s) => { const c = s.chats.reduce((a, x) => a + (x.muted ? 0 : x.unread), 0); if (c !== n) tell("dialog-unread", { count: (n = c) }); if (s.me && s.me.status !== st) tell("dialog-presence", { status: (st = s.me.status) }); });
+}
+
 // ---------- Android ----------
 export const useUpdate = create<{ version: string; apk: string; state: "" | "downloading" | "installing" | "needperm" | "error"; pct: number; ask: boolean }>(() => ({ version: "", apk: "", state: "", pct: 0, ask: false }));
 export const autoUpdates = () => { try { return !!android?.autoUpdates?.(); } catch { return false; } };
@@ -84,7 +93,7 @@ W.__dialogCall = {
 };
 // Android's Back button: close what's on top, else go back a screen; false = leave the app.
 W.dialogOnBack = () => {
-  const top = [...document.querySelectorAll<HTMLElement>(".menu-wrap, .lb, .sheet")].at(-1);
+  const top = [...document.querySelectorAll<HTMLElement>(".menu-wrap, .lb, .sheet, .buddy-say")].at(-1);
   if (top) { (top.contains(document.activeElement) ? document.activeElement! : top).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); return true; }
   if (useCall.getState().phase !== "idle" && useCall.getState().view === "full") { useCall.setState({ view: "mini" }); return true; }
   if (getRoute().view === "home" || getRoute().view === "auth") return false;

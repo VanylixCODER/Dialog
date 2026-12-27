@@ -29,7 +29,7 @@ export function Sidebar() {
   };
   const list = all.filter((c) => (tab === "unread" ? c.unread > 0 : tab === "groups" ? c.kind !== "dm" : true));
   const add = (e: React.MouseEvent<HTMLElement>) => openMenu(e.currentTarget, [
-    { icon: <UserRoundPlus size={17} />, label: t("new_chat"), run: () => go("/beta/people") }, { icon: <UsersRound size={17} />, label: t("new_group"), run: () => openDialog({ kind: "create", channel: false }) }, { icon: <Megaphone size={17} />, label: t("new_channel"), run: () => openDialog({ kind: "create", channel: true }) }]);
+    { icon: <UserRoundPlus size={17} />, label: t("new_chat"), run: () => go("/app/people") }, { icon: <UsersRound size={17} />, label: t("new_group"), run: () => openDialog({ kind: "create", channel: false }) }, { icon: <Megaphone size={17} />, label: t("new_channel"), run: () => openDialog({ kind: "create", channel: true }) }]);
   return (
     <aside className="side panel">
       <header className="side-head">
@@ -54,7 +54,7 @@ function Hits({ q, at, setCount, done }: { q: string; at: number; setCount: (n: 
   useEffect(() => { if (q.length < 2) return; let on = true; const i = setTimeout(() => api<{ users: Person[] }>("/api/users/search?q=" + encodeURIComponent(q)).then((r) => on && setFound({ q, l: r.users }), () => on && setFound({ q, l: [] })), 160); return () => { on = false; clearTimeout(i); }; }, [q]);
   const mine = chats.filter((c) => has(c.name, c.login)), dm = new Set(chats.map((c) => c.login)), known = people.friends.filter((f) => !dm.has(f.login) && has(f.name, f.login)), skip = new Set([...dm, ...people.friends.map((f) => f.login), useStore.getState().me?.login]), more = (found?.l || []).filter((p) => !skip.has(p.login) && (found!.q === q || has(p.name, p.login))), wait = q.length > 1 && found?.q !== q;
   const n = mine.length + known.length + more.length; setCount(n); useEffect(() => { box.current?.querySelector("[data-hit]")?.scrollIntoView({ block: "nearest" }); }, [at]);
-  const Man = ({ p, i }: { p: Person; i: number }) => <div className="chat-row hit" data-hit={i === at || undefined} role="option" aria-selected={i === at} onClick={() => { go("/beta/dm/" + p.login); done(); }}><Avatar login={p.login} name={p.name} size={42} status={p.bot ? undefined : p.status} /><span className="row-main"><span className="row-top"><b>{p.name}</b></span><span className="row-sub"><span>@{p.login}{p.bot ? " · " + t("bot") : ""}</span></span></span>{!skip.has(p.login) && !p.bot && (people.sent.some((s) => s.login === p.login) ? <small className="dim">{t("request_sent")}</small> : <IconBtn label={t("add_friend")} onClick={(e) => { e.stopPropagation(); void act(api("/api/friend", { target: p.login, action: "request" }), t("request_sent")); }}><UserRoundPlus size={18} /></IconBtn>)}</div>;
+  const Man = ({ p, i }: { p: Person; i: number }) => <div className="chat-row hit" data-hit={i === at || undefined} role="option" aria-selected={i === at} onClick={() => { go("/app/dm/" + p.login); done(); }}><Avatar login={p.login} name={p.name} size={42} status={p.bot ? undefined : p.status} /><span className="row-main"><span className="row-top"><b>{p.name}</b></span><span className="row-sub"><span>@{p.login}{p.bot ? " · " + t("bot") : ""}</span></span></span>{!skip.has(p.login) && !p.bot && (people.sent.some((s) => s.login === p.login) ? <small className="dim">{t("request_sent")}</small> : <IconBtn label={t("add_friend")} onClick={(e) => { e.stopPropagation(); void act(api("/api/friend", { target: p.login, action: "request" }), t("request_sent")); }}><UserRoundPlus size={18} /></IconBtn>)}</div>;
   return (
     <nav className="list hits" id="side-hits" role="listbox" aria-label={t("search")} ref={box}>
       {mine.length > 0 && <h4>{t("chats")}</h4>}{mine.map((c, i) => <div key={c.room} data-hit={i === at || undefined} className="hit-wrap" onClick={done}><Row c={c} /></div>)}
@@ -70,12 +70,12 @@ async function meMenu(el: HTMLElement) {
   const show = (list: Acc[]) => {
     const { me: m, todo } = useStore.getState(), me = m!, full = list.length >= MAX_ACCOUNTS;
     openMenu(el, [
-      { icon: <UserRound size={17} />, label: t("tab_profile"), run: () => go("/beta/settings/profile") }, "-", { head: t("status") },
+      { icon: <UserRound size={17} />, label: t("tab_profile"), run: () => go("/app/settings/profile") }, "-", { head: t("status") },
       ...(["online", "dnd", "invisible"] as const).map((s): Item => ({ icon: <i className="st in" data-st={s === "invisible" ? "offline" : s} />, label: t(s), radio: true, checked: me.status === s, run: () => setStatus(s) })), ...(phone ? [] : ["-", { head: `${t("accounts")} ${list.length}/${MAX_ACCOUNTS}` },
       ...list.map((a): Item => ({ icon: <Avatar login={a.login} name={a.name} size={28} />, label: a.name, note: "@" + a.login, radio: true, checked: a.login === me.login, run: async () => { if (a.login !== me.login && !(await switchAccount(a.login))) fail(new ApiError("unauth", 401, null)); } })),
       { icon: <Plus size={17} />, label: t(full ? "accounts_full" : "add_account"), off: full, run: () => signedOut() }] as Item[]), "-",
-      ...(me.admin ? [{ icon: <Gauge size={17} />, label: t("admin"), note: todo ? t("admin_wait", { n: todo }) : undefined, run: () => go("/beta/admin") }] : []),
-      { icon: <Cog size={17} />, label: t("settings"), run: () => go("/beta/settings") },
+      ...(me.admin ? [{ icon: <Gauge size={17} />, label: t("admin"), note: todo ? t("admin_wait", { n: todo }) : undefined, run: () => go("/app/admin") }] : []),
+      { icon: <Cog size={17} />, label: t("settings"), run: () => go("/app/settings") },
       { icon: <LogOut size={17} />, label: t("sign_out"), danger: true, run: async () => { if (await confirm(t("sign_out_q"), t("sign_out"))) void signOut(); } }]);
   };
   show(phone ? [] : await Promise.race([loadAccounts(), new Promise<Acc[]>((ok) => setTimeout(() => ok(accounts()), 400))]));
@@ -110,7 +110,7 @@ export const Dots = () => <span className="dots" aria-hidden="true"><i /><i /><i
 export function Dock() {
   const t = useT(), r = useRoute(), todo = useStore((s) => s.todo), alerts = useStore((s) => s.alerts), hasAlerts = useStore((s) => s.push.alerts !== false), unread = useStore((s) => s.chats.reduce((n, c) => n + (c.unread && !c.muted ? 1 : 0), 0)), reqs = useStore((s) => s.people.incoming.length + s.people.invites.length);
   const at = r.view === "people" ? "people" : r.view === "alerts" ? "alerts" : r.view === "settings" || r.view === "admin" ? "dock_settings" : "dock_chats";
-  const items = [["/beta", "dock_chats", MessageCircle, unread], ["/beta/people", "people", Users, reqs], ...(hasAlerts ? [["/beta/alerts", "alerts", Bell, alerts] as const] : []), ["/beta/settings", "dock_settings", Cog, todo]] as const;
+  const items = [["/app", "dock_chats", MessageCircle, unread], ["/app/people", "people", Users, reqs], ...(hasAlerts ? [["/app/alerts", "alerts", Bell, alerts] as const] : []), ["/app/settings", "dock_settings", Cog, todo]] as const;
   return (
     <nav className="dock" aria-label={t("menu")}>
       {items.map(([to, k, Icon, n]) => (

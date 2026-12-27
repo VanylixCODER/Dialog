@@ -17,7 +17,7 @@ One repository holds a server, two web clients, two apps and the public website.
 
 ## Web clients
 
-**Classic**, in `public/`, served as it is, no build step:
+**The old design**, in `public/`, served as it is, no build step. People choose it in Settings, General (cookie `dlg_ui=classic`):
 
 | Path | What it is |
 |---|---|
@@ -28,7 +28,7 @@ One repository holds a server, two web clients, two apps and the public website.
 | `js/activities.js`, `js/games-*.js` | Things to do in a call |
 | `js/imgedit.js`, `js/router.js`, `sw.js` | Picture editor, addresses, browser notifications |
 
-**New**, in `beta/` (React, TypeScript), served at `/beta`. Its built files are committed in `public/beta/`: never edit those by hand. See [beta/README.md](../beta/README.md).
+**The app**, in `beta/` (React, TypeScript), served at `/app`. The folder keeps its first name; old `/beta/…` links still work. Its built files are committed in `public/beta/`: never edit those by hand. See [beta/README.md](../beta/README.md).
 
 ## Public website
 
@@ -37,10 +37,12 @@ Plain pages in `public/`, no framework, nothing loaded from other sites.
 | Path | What it is |
 |---|---|
 | `landing.html`, `download.html`, `bots.html`, `privacy.html`, `guidelines.html`, `invite.html`, `reset.html` | The pages |
+| `help.html`, `help.json`, `locales/help/` | The help page at `/help`: order and links, and the answers in ten languages. Buddy in the app (Ctrl+B) answers from the same files |
+| `js/buddy.js` | How Buddy falls, looks and searches the answers. Used by the help page and the app |
 | `dialos.html` | Dial OS, the Easter egg. Dial 0 |
 | `css/site.css` | Shared look and the four themes. Run `node errors.js --build` after a change |
 | `js/site-play.js` | Shared moving parts: the slingshot, Buddy, theme switch, sounds, copy buttons |
-| `css/site-2003.css` | The landing page as a 2003 desktop, only in the `aero` theme |
+| `css/site-2003.css` | The landing and help pages as a 2003 desktop, only in the `aero` theme |
 | `js/site-i18n.js` | Picks the language: the saved choice, else the browser's. Dial OS keeps its own English and Russian texts |
 | `locales/` | Texts of the landing, download, invite and reset pages in ten languages. Checked by `npm run i18n:check` in `beta/` |
 | `js/downloads-data.js` | Version and files for the download page |

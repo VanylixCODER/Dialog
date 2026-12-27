@@ -11,7 +11,7 @@
 //               /go/n/<id>              a stored notification: marks it read, then redirects
 //
 // /go/… is what notifications, pushes and copied links carry. It redirects to whichever client
-// the person uses: the beta (/beta/…, same tail) or the classic app (/app?room=…).
+// the person uses: the app (/app/…, same tail) or the old design (/app?room=…).
 // Pure functions only — access is always checked by the caller (see v2.js).
 
 export const LOGIN_RE = /^[a-z0-9_]{3,24}$/;
@@ -48,12 +48,12 @@ export function linkTo(room, viewer, { msg, call } = {}) {
   return base + (call ? "/call" : "") + (Number(msg) > 0 ? "?m=" + Number(msg) : "");
 }
 
-// Any in-app path ("/go/…" or "/beta/…") → what it points at, for `viewer`. null = no such page.
+// Any in-app path ("/go/…", "/app/…", or "/beta/…" from before it was official) → what it points at, for `viewer`. null = no such page.
 export function parseLink(path, viewer) {
   let u; try { u = new URL(String(path || ""), "https://x.invalid"); } catch { return null; }
   if (u.host !== "x.invalid") return null;                     // absolute links elsewhere are not ours
   const seg = u.pathname.split("/").filter(Boolean);
-  if (seg[0] !== "go" && seg[0] !== "beta") return null;
+  if (!["go", "app", "beta"].includes(seg[0])) return null;
   const [kind, id, sub, extra] = seg.slice(1);
   const msg = Number(u.searchParams.get("m")) || 0;
   if (!kind) return { kind: "home" };
@@ -70,17 +70,17 @@ export function parseLink(path, viewer) {
 }
 
 // parsed link → a URL in a concrete client.
-export function toBeta(t) {
-  if (!t) return "/beta";
+export function toNew(t) {
+  if (!t) return "/app";
   const q = t.msg ? "?m=" + t.msg : "";
   switch (t.kind) {
-    case "dm": return "/beta/dm/" + t.login + (t.call ? "/call" : "") + q;
-    case "group": return "/beta/g/" + t.id + (t.call ? "/call" : "") + q;
-    case "people": return "/beta/people" + (t.tab ? "/" + t.tab : "");
-    case "alerts": return "/beta/alerts";
-    case "admin": return "/beta/admin" + (t.tab ? "/" + t.tab : "");
-    case "settings": return "/beta/settings" + (t.tab ? "/" + t.tab : "");
-    default: return "/beta";
+    case "dm": return "/app/dm/" + t.login + (t.call ? "/call" : "") + q;
+    case "group": return "/app/g/" + t.id + (t.call ? "/call" : "") + q;
+    case "people": return "/app/people" + (t.tab ? "/" + t.tab : "");
+    case "alerts": return "/app/alerts";
+    case "admin": return "/app/admin" + (t.tab ? "/" + t.tab : "");
+    case "settings": return "/app/settings" + (t.tab ? "/" + t.tab : "");
+    default: return "/app";
   }
 }
 export function toClassic(t) {

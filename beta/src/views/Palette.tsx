@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Command } from "cmdk";
-import { Bell, Megaphone, Moon, Palette as Pal, Search, Settings as Cog, UserRound, Users, UsersRound } from "lucide-react";
+import { CircleHelp, Bell, Megaphone, Moon, Palette as Pal, Search, Settings as Cog, UserRound, Users, UsersRound } from "lucide-react";
+import { callBuddy } from "./buddy-open";
 import { setStatus, useStore } from "../lib/store";
 import { api } from "../lib/api";
 import { go } from "../lib/router";
@@ -24,10 +25,11 @@ function Body() {
       <Command.List>
         <Command.Empty>{t("nothing_found")}</Command.Empty>
         <Command.Group heading={t("chats")}>{chats.map((c) => <Command.Item key={c.room} value={`${c.name} ${c.login || ""} ${c.room}`} onSelect={run(() => go(c.link))}><Avatar login={c.login} group={c.id} channel={c.kind === "channel"} name={c.name} size={28} /><span>{c.name}</span>{c.unread > 0 && <b className="badge">{c.unread}</b>}</Command.Item>)}</Command.Group>
-        {(extra.length > 0 || found.some((p) => !known.has(p.login))) && <Command.Group heading={t("people")}>{[...extra, ...found.filter((p) => !known.has(p.login))].map((p) => <Command.Item key={p.login} value={`${p.name} ${p.login}`} onSelect={run(() => go("/beta/dm/" + p.login))}><Avatar login={p.login} name={p.name} size={28} /><span>{p.name}</span><small>@{p.login}</small></Command.Item>)}</Command.Group>}
+        {(extra.length > 0 || found.some((p) => !known.has(p.login))) && <Command.Group heading={t("people")}>{[...extra, ...found.filter((p) => !known.has(p.login))].map((p) => <Command.Item key={p.login} value={`${p.name} ${p.login}`} onSelect={run(() => go("/app/dm/" + p.login))}><Avatar login={p.login} name={p.name} size={28} /><span>{p.name}</span><small>@{p.login}</small></Command.Item>)}</Command.Group>}
         <Command.Group heading={t("settings")}>
-          {pages.map(([to, k, Icon]) => <Command.Item key={to} value={`${t(k)} ${to}`} onSelect={run(() => go("/beta/" + to))}><Icon size={17} /><span>{t(k)}</span></Command.Item>)}
+          {pages.map(([to, k, Icon]) => <Command.Item key={to} value={`${t(k)} ${to}`} onSelect={run(() => go("/app/" + to))}><Icon size={17} /><span>{t(k)}</span></Command.Item>)}
           <Command.Item value={t("new_group")} onSelect={run(() => openDialog({ kind: "create", channel: false }))}><UsersRound size={17} /><span>{t("new_group")}</span></Command.Item><Command.Item value={t("new_channel")} onSelect={run(() => openDialog({ kind: "create", channel: true }))}><Megaphone size={17} /><span>{t("new_channel")}</span></Command.Item>
+          <Command.Item value={t("k_buddy") + " help"} onSelect={run(callBuddy)}><CircleHelp size={17} /><span>{t("k_buddy")}</span></Command.Item>
           <Command.Item value={t("dnd")} onSelect={run(() => { setStatus(useStore.getState().me!.status === "dnd" ? "online" : "dnd"); })}><Moon size={17} /><span>{t("dnd")}</span></Command.Item>
           {THEMES.map((x) => <Command.Item key={x.key} value={`${t("theme")} ${t(x.name)}`} onSelect={run(() => applyTheme(x.key, null, true))}><i className="sw3" style={{ background: `linear-gradient(135deg, ${x.swatch[0]} 50%, ${x.swatch[1]} 50%)` }} /><span>{t("theme")}: {t(x.name)}</span></Command.Item>)}
         </Command.Group>

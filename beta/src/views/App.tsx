@@ -15,20 +15,21 @@ import { CallBar, CallPanel, CallWindow, DropZones, Incoming, useCallMode } from
 import { useSide } from "../call/state";
 import { Grip, useWidth } from "./Grip";
 import { usePalette } from "./palette-open";
+import { useBuddy } from "./buddy-open";
 import { Dialogs } from "./Dialogs";
 import { Lightbox } from "./Lightbox";
 import { UpdateAsk } from "./Update";
 
 // The chat screen comes first; the rest is fetched right after, before anyone clicks.
-const parts = { People: () => import("./People"), Alerts: () => import("./Alerts"), Settings: () => import("./Settings"), Palette: () => import("./Palette"), Admin: () => import("./Admin") };
-const People = lazy(() => parts.People().then((m) => ({ default: m.People }))), Alerts = lazy(() => parts.Alerts().then((m) => ({ default: m.Alerts }))), Settings = lazy(() => parts.Settings().then((m) => ({ default: m.Settings }))), SettingsWindow = lazy(() => parts.Settings().then((m) => ({ default: m.SettingsWindow }))), Admin = lazy(() => parts.Admin().then((m) => ({ default: m.Admin }))), Palette = lazy(() => parts.Palette().then((m) => ({ default: m.Palette })));
-setTimeout(() => { for (const [k, f] of Object.entries(parts)) if (k !== "Admin") void f().catch(() => {}); void parts.Palette().then(() => usePalette.setState({ used: true })).catch(() => {}); }, 1200);   // mounted ahead, so Ctrl+K takes the very first keystroke
+const parts = { People: () => import("./People"), Alerts: () => import("./Alerts"), Settings: () => import("./Settings"), Palette: () => import("./Palette"), Buddy: () => import("./Buddy"), Admin: () => import("./Admin") };
+const People = lazy(() => parts.People().then((m) => ({ default: m.People }))), Alerts = lazy(() => parts.Alerts().then((m) => ({ default: m.Alerts }))), Settings = lazy(() => parts.Settings().then((m) => ({ default: m.Settings }))), SettingsWindow = lazy(() => parts.Settings().then((m) => ({ default: m.SettingsWindow }))), Buddy = lazy(() => parts.Buddy().then((m) => ({ default: m.Buddy }))), Admin = lazy(() => parts.Admin().then((m) => ({ default: m.Admin }))), Palette = lazy(() => parts.Palette().then((m) => ({ default: m.Palette })));
+setTimeout(() => { for (const [k, f] of Object.entries(parts)) if (k !== "Admin" && k !== "Buddy") void f().catch(() => {}); void parts.Palette().then(() => usePalette.setState({ used: true })).catch(() => {}); }, 1200);   // mounted ahead, so Ctrl+K takes the very first keystroke
 
 export function App() {
   const phase = useStore((s) => s.phase), r = useRoute(), t = useT(), phone = usePhone();
   useEffect(() => {
-    if (phase === "ready" && r.view === "auth") go(r.next || "/beta", { replace: true });
-    if (phase === "ready" && r.view === "lost") go("/beta", { replace: true });
+    if (phase === "ready" && r.view === "auth") go(r.next || "/app", { replace: true });
+    if (phase === "ready" && r.view === "lost") go("/app", { replace: true });
   }, [phase, r]);
   return (
     <>
@@ -39,11 +40,11 @@ export function App() {
 }
 
 function Shell() {
-  const now = useRoute(), below = useUnder(), t = useT(), phone = usePhone(), over = !phone && now.view === "settings", r = over ? below : now, live = useStore((s) => s.live), was = useStore((s) => s.everLive), pal = usePalette((s) => s.used), mode = useCallMode(), win = useWin(), [side, setSide] = useWidth("side", Math.min(372, Math.max(290, win.w * 0.26)), 250, Math.min(520, win.w * 0.4)), [call, setCall] = useWidth("call", Math.min(460, win.w * 0.27), 330, Math.max(330, win.w - side - 380)), [tall, setTall] = useWidth("calltop", Math.min(400, win.h * 0.42), 230, Math.max(230, win.h - 320)), at = useSide((s) => s.at), dock = mode === "dock", top = dock && at === "top";
+  const now = useRoute(), below = useUnder(), t = useT(), phone = usePhone(), over = !phone && now.view === "settings", r = over ? below : now, live = useStore((s) => s.live), was = useStore((s) => s.everLive), pal = usePalette((s) => s.used), buddy = useBuddy((s) => s.here), mode = useCallMode(), win = useWin(), [side, setSide] = useWidth("side", Math.min(372, Math.max(290, win.w * 0.26)), 250, Math.min(520, win.w * 0.4)), [call, setCall] = useWidth("call", Math.min(460, win.w * 0.27), 330, Math.max(330, win.w - side - 380)), [tall, setTall] = useWidth("calltop", Math.min(400, win.h * 0.42), 230, Math.max(230, win.h - 320)), at = useSide((s) => s.at), dock = mode === "dock", top = dock && at === "top";
   const key = r.view === "chat" ? r.key : "", path = r.view === "chat" ? r.path : "";
   useEffect(() => { if (path) void openPath(path, key); else leaveRoom(); }, [path, key]);
   useEffect(() => { if (!over) maybeRead(); }, [over]);   // messages that came while settings covered the chat
-  useEffect(() => { const f = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key === ",") { e.preventDefault(); go("/beta/settings"); } }; addEventListener("keydown", f); return () => removeEventListener("keydown", f); }, []);
+  useEffect(() => { const f = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key === ",") { e.preventDefault(); go("/app/settings"); } }; addEventListener("keydown", f); return () => removeEventListener("keydown", f); }, []);
   const main = r.view === "chat" ? <ChatView key={r.key} link={r.key} wantCall={r.call} /> : r.view === "people" ? <People tab={r.tab} /> : r.view === "alerts" ? <Alerts /> : r.view === "settings" ? <Settings tab={r.tab} /> : r.view === "admin" ? <Admin tab={r.tab} /> : null;
   // On a phone the list and the open screen are two layers; on a wide window they sit side by side.
   return (
@@ -55,14 +56,14 @@ function Shell() {
       {(mode === "dock" || mode === "full") && <CallPanel mode={mode} />}{dock && (top ? <Grip col="2 / 5" side="top" w={tall} set={setTall} /> : <Grip col={at === "right" ? 4 : 2} side={at} w={call} set={setCall} />)}<CallWindow /><DropZones />
       {(!phone || main) && <main className="main" key={phone ? (r.view === "chat" ? key : r.view) : "main"}><Suspense fallback={<SkPage />}>{main || <Blank />}</Suspense></main>}
       {phone && r.view !== "chat" && !(r.view === "settings" && r.tab) && <Dock />}
-      <Incoming />{!phone && <Suspense fallback={null}><SettingsWindow open={over} tab={now.view === "settings" ? now.tab : ""} /></Suspense>}<Suspense fallback={null}>{pal && <Palette />}</Suspense><Dialogs /><Lightbox /><Warning /><UpdateAsk />
+      <Incoming />{!phone && <Suspense fallback={null}><SettingsWindow open={over} tab={now.view === "settings" ? now.tab : ""} /></Suspense>}<Suspense fallback={null}>{pal && <Palette />}</Suspense><Suspense fallback={null}>{buddy && <Buddy />}</Suspense><Dialogs /><Lightbox /><Warning /><UpdateAsk />
       <span className="sr" aria-live="polite">{was && !live ? t("offline_banner") : ""}</span>
     </div>
   );
 }
 function Blank() {
   const t = useT(), any = useStore((s) => s.chats.length > 0), k = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘K" : "Ctrl K", [a, b] = t("empty_sub").split("{k}");
-  return <Empty icon={<MessageCircle size={28} />} title={any ? t("empty_title") : t("no_chats")} sub={any ? <>{a}<kbd>{k}</kbd>{b}</> : t("no_chats_sub")}>{!any && <button type="button" className="btn primary" onClick={() => go("/beta/people")}>{t("find_people")}</button>}</Empty>;
+  return <Empty icon={<MessageCircle size={28} />} title={any ? t("empty_title") : t("no_chats")} sub={any ? <>{a}<kbd>{k}</kbd>{b}</> : t("no_chats_sub")}>{!any && <button type="button" className="btn primary" onClick={() => go("/app/people")}>{t("find_people")}</button>}</Empty>;
 }
 function Offline({ show }: { show: boolean }) {
   const t = useT();

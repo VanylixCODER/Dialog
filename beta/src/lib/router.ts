@@ -1,5 +1,5 @@
 // The address bar is the state: every screen, chat, message and settings tab has a URL under
-// /beta, and going "back" is the browser's back. What an address MEANS (which room, may you see
+// /app, and going "back" is the browser's back. What an address MEANS (which room, may you see
 // it) is the server's answer, not decided here.
 import { useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
@@ -13,7 +13,7 @@ export type Route =
 export function parse(loc: string): Route {
   const u = new URL(loc, location.origin), [, , a, b, c] = u.pathname.split("/");
   if (!a) return { view: "home" };
-  if ((a === "dm" || a === "g") && b) return { view: "chat", key: `/beta/${a}/${b}`, path: u.pathname + u.search, msg: Number(u.searchParams.get("m")) || 0, call: c === "call" };
+  if ((a === "dm" || a === "g") && b) return { view: "chat", key: `/app/${a}/${b}`, path: u.pathname + u.search, msg: Number(u.searchParams.get("m")) || 0, call: c === "call" };
   if (a === "people") return { view: "people", tab: b || "" };
   if (a === "alerts") return { view: "alerts" };
   if (a === "settings") return { view: "settings", tab: b || "" };
@@ -22,7 +22,7 @@ export function parse(loc: string): Route {
   return { view: "lost" };
 }
 // Only our own addresses may be a "continue to" target.
-export const safeNext = (n: string | null) => (n && /^\/(go|beta)(\/|\?|$)/.test(n) && !n.includes("\\") ? n : "");
+export const safeNext = (n: string | null) => (n && /^\/(go|app|beta)(\/|\?|$)/.test(n) && !n.includes("\\") ? n.replace(/^\/beta/, "/app") : "");
 
 const subs = new Set<() => void>();
 let depth = 0;   // how many of our own entries are behind the current one
@@ -62,7 +62,7 @@ export function go(path: string, o: { replace?: boolean } = {}) {
   if (o.replace) history.replaceState({ d: depth }, "", path); else history.pushState({ d: ++depth }, "", path);
   sync();
 }
-export function back(fallback = "/beta") { if (depth > 0) history.back(); else go(fallback, { replace: true }); }
+export function back(fallback = "/app") { if (depth > 0) history.back(); else go(fallback, { replace: true }); }
 export const getRoute = () => route, getUnder = () => under;
 const listen = (f: () => void) => (subs.add(f), () => { subs.delete(f); });
 export const useRoute = () => useSyncExternalStore(listen, () => drawn), useUnder = () => useSyncExternalStore(listen, () => drawnUnder);
@@ -70,14 +70,16 @@ export const useRoute = () => useSyncExternalStore(listen, () => drawn), useUnde
 // Follow any Dialog link (/go/…, from a notification, a push or a message). The server resolves
 // it: marks the notification read, drops a stale "join call", answers with the page to show.
 export async function openLink(link: string) {
-  if (link.startsWith("/beta")) return go(link);
+  const room = new URL(link, location.origin).searchParams.get("room");   // the old design's addresses: /app?room=@grp:12
+  if (room) { const me = (await import("./store")).useStore.getState().me?.login; link = room.startsWith("@grp:") ? "/go/g/" + room.slice(5) : "/go/dm/" + room.slice(4).split("~").find((x) => x !== me); }
+  if (link.startsWith("/app")) return go(link);
   try { const r = await api<{ path: string }>("/api/v2/resolve?path=" + encodeURIComponent(link)); go(r.path); }
-  catch { go("/beta/alerts"); }
+  catch { go("/app/alerts"); }
 }
 // Links to Dialog inside messages open in place instead of reloading the app.
 document.addEventListener("click", (e) => {
   if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey) return;
   const a = (e.target as Element).closest?.("a[href]") as HTMLAnchorElement | null;
-  if (!a || a.origin !== location.origin || a.hasAttribute("download") || !/^\/(go|beta)(\/|$)/.test(a.pathname)) return;
+  if (!a || a.origin !== location.origin || a.hasAttribute("download") || !/^\/(go|app|beta)(\/|$)/.test(a.pathname)) return;
   e.preventDefault(); void openLink(a.pathname + a.search);
 });

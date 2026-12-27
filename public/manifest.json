@@ -2,7 +2,7 @@
   "name": "Dialog",
   "short_name": "Dialog",
   "description": "Chat · Group calls · Screen share",
-  "start_url": "/login",
+  "start_url": "/app",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",

@@ -11,7 +11,7 @@ import type { Chat, Me, Msg, Notif, People, Prefs, Push, Room, Status } from "./
 
 export type Toast = { id: number; kind: "info" | "error" | "ok" | "message"; title: string; body?: string; link?: string; login?: string; action?: { label: string; run: () => void } };
 type State = {
-  phase: "loading" | "auth" | "ready" | "down"; me: Me | null; chats: Chat[]; people: People; prefs: Prefs; push: Push; pushKey: string; maxFile: number; betaDefault: boolean;
+  phase: "loading" | "auth" | "ready" | "down"; me: Me | null; chats: Chat[]; people: People; prefs: Prefs; push: Push; pushKey: string; maxFile: number;
   alerts: number; notifs: Notif[] | null; notifsMore: boolean; warnings: { id: number; text: string }[];
   live: boolean; everLive: boolean; todo: number;   // todo: open reports and new feedback, admins only
   room: string; rooms: Record<string, Room>; roomError: { key: string; code: string; data: any } | null;
@@ -19,7 +19,7 @@ type State = {
 };
 const EMPTY: People = { friends: [], incoming: [], sent: [], blocked: [], invites: [] };
 export const useStore = create<State>(() => ({
-  phase: "loading", me: null, chats: [], people: EMPTY, prefs: { friendReq: "everyone", groupAdd: true, readReceipts: true, dmOpen: false }, push: {}, pushKey: "", maxFile: 75 * 1048576, betaDefault: false,
+  phase: "loading", me: null, chats: [], people: EMPTY, prefs: { friendReq: "everyone", groupAdd: true, readReceipts: true, dmOpen: false }, push: {}, pushKey: "", maxFile: 75 * 1048576,
   alerts: 0, notifs: null, notifsMore: false, warnings: [], live: false, everLive: false, todo: 0, room: "", rooms: {}, roomError: null, typing: {}, toasts: [], ava: {},
 }));
 const get = useStore.getState, set = useStore.setState;
@@ -44,7 +44,7 @@ export async function boot(first = false) {
   try {
     const b = await api("/api/v2/boot");
     set((s) => ({
-      phase: "ready", me: b.me, people: b.people, prefs: b.prefs, push: b.push, pushKey: b.pushKey, maxFile: b.maxFile, betaDefault: b.beta, alerts: b.alerts, todo: b.todo || 0, warnings: b.warnings,
+      phase: "ready", me: b.me, people: b.people, prefs: b.prefs, push: b.push, pushKey: b.pushKey, maxFile: b.maxFile, alerts: b.alerts, todo: b.todo || 0, warnings: b.warnings,
       chats: b.chats.map((c: Chat) => ({ ...c, mention: s.chats.find((o) => o.room === c.room)?.mention && c.unread > 0 })),
     }));
     if (first) { connect(); remember(b.me); void import("./push").then((p) => p.pushRefresh()); }
@@ -61,12 +61,12 @@ export function signedOut() {
   dispatchEvent(new Event("dialog-signed-out"));
   set({ phase: "auth", me: null, chats: [], rooms: {}, room: "", people: EMPTY, notifs: null, alerts: 0, live: false, everLive: false, warnings: [] });
   const r = getRoute(), here = location.pathname + location.search;
-  if (r.view !== "auth") go("/beta/login" + (r.view === "home" ? "" : "?next=" + encodeURIComponent(here)), { replace: true });
+  if (r.view !== "auth") go("/app/login" + (r.view === "home" ? "" : "?next=" + encodeURIComponent(here)), { replace: true });
 }
 whenSignedOut(signedOut);
 export async function signedIn(token: string, next: string) {
   setBearer(token); set({ phase: "loading" });
-  go(next.startsWith("/beta") ? next : "/beta", { replace: true });
+  go(next.startsWith("/app") ? next : "/app", { replace: true });
   await boot(true);
   if (next.startsWith("/go/")) { const { openLink } = await import("./router"); void openLink(next); }
 }
@@ -80,7 +80,7 @@ const keepAccounts = (l: Acc[]) => localStorage.setItem("dialog_accounts", JSON.
 function remember(me: Me) { const tk = getBearer(); keepAccounts([{ login: me.login, name: me.name, ...(tk ? { token: tk } : {}) }, ...accounts().filter((a) => a.login !== me.login)]); }
 export async function switchAccount(login: string) {
   const a = accounts().find((x) => x.login === login);
-  try { await api("/api/session/activate", { login }); if (a?.token) setBearer(a.token); location.href = "/beta"; return true; } catch { keepAccounts(accounts().filter((x) => x.login !== login)); return false; }
+  try { await api("/api/session/activate", { login }); if (a?.token) setBearer(a.token); location.href = "/app"; return true; } catch { keepAccounts(accounts().filter((x) => x.login !== login)); return false; }
 }
 // The server says which accounts are really signed in here; a native shell may hold more by token.
 export async function loadAccounts(): Promise<Acc[]> {
@@ -295,7 +295,7 @@ on("msg-reaction", ({ id, reactions }) => patchMsg(id, { reactions }));
 on("pinned", ({ room, pinned }) => patchRoom(room, () => ({ pinned })));
 on("watermark", ({ room, updates }) => patchRoom(room, (r) => { const marks = { ...r.marks }; for (const u of updates) marks[u.login] = { delivered: u.delivered, seen: u.seen }; return { marks }; }));
 on("room-cleared", ({ room }) => { patchRoom(room, () => ({ msgs: [], more: false, pinned: null })); refresh(); });
-on("room-closed", ({ room }) => { set((s) => { const rooms = { ...s.rooms }; delete rooms[room]; return { rooms }; }); if (get().room === room) go("/beta", { replace: true }); refresh(); });
+on("room-closed", ({ room }) => { set((s) => { const rooms = { ...s.rooms }; delete rooms[room]; return { rooms }; }); if (get().room === room) go("/app", { replace: true }); refresh(); });
 
 const clearTyping = (room: string, login: string) => set((s) => { if (!s.typing[room]?.[login]) return {}; const x = { ...s.typing[room] }; delete x[login]; return { typing: { ...s.typing, [room]: x } }; });
 on("typing", (p) => {
@@ -310,7 +310,7 @@ on("presence", ({ login, status }: { login: string; status: Status }) => set((s)
 })));
 on("profile-updated", ({ login }) => { set((s) => ({ ava: { ...s.ava, [login]: Date.now() } })); refresh(); });
 on("call-live", ({ room, count }) => patchChat(room, { call: count }));
-on("relations-changed", () => { refresh(); const r = getUnder(); if (r.view === "chat" && r.key.startsWith("/beta/dm/")) reload(); });
+on("relations-changed", () => { refresh(); const r = getUnder(); if (r.view === "chat" && r.key.startsWith("/app/dm/")) reload(); });
 for (const ev of ["group-updated", "groups-changed", "group-deleted", "chats-changed", "group-invite", "pending-new", "pending-resolved"]) on(ev, () => refresh());
 on("group-updated", ({ id }) => { if (get().room === "@grp:" + id) reload(); set((s) => ({ ava: { ...s.ava, ["g" + id]: Date.now() } })); });
 on("notif", (n: Notif) => {
@@ -326,7 +326,7 @@ for (const ev of ["new-report", "admin-news"]) on(ev, () => { refresh(); dispatc
 on("warning", () => refresh()); on("user-warning", () => refresh());
 on("force-logout", () => { signedOut(); void boot(true); });
 on("auth-error", (m) => { if (m === "Session expired") void boot(); });
-on("award", (a) => { ui("medal"); toast({ kind: "ok", title: `${a.icon} ${t("md_got", { name: a.auto ? t(("ma_" + a.code) as Key) : a.name })}`, body: a.auto ? t(("ma_" + a.code + "_d") as Key) : a.description, link: "/beta/settings/medals" }); dispatchEvent(new Event("dialog-medal")); });
+on("award", (a) => { ui("medal"); toast({ kind: "ok", title: `${a.icon} ${t("md_got", { name: a.auto ? t(("ma_" + a.code) as Key) : a.name })}`, body: a.auto ? t(("ma_" + a.code + "_d") as Key) : a.description, link: "/app/settings/medals" }); dispatchEvent(new Event("dialog-medal")); });
 
 export function preview(l: { type: string; text?: string | null; mediaName?: string | null } | null): string {
   if (!l) return "";

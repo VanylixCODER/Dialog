@@ -4,6 +4,7 @@
   "nSec": "Segurança",
   "nDl": "Baixar",
   "nBots": "Bots",
+  "nHelp": "Ajuda",
   "nOpen": "Abrir o Dialog",
   "fH": "Início",
   "fP": "Privacidade",
@@ -73,6 +74,7 @@
   "a4": "Nada. Não existe plano pago nem recurso bloqueado. O código é aberto sob a AGPL-3.0.",
   "q5": "Tem app para iPhone?",
   "a5": "Ainda não. O Dialog funciona no Safari do iPhone e você pode adicioná-lo à Tela de Início pelo menu de compartilhar.",
+  "qMore": "Mais respostas",
   "zT": "Venha dar um oi."
  },
  "download": {
