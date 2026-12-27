@@ -1,4 +1,5 @@
 // Hold to record, slide left to cancel, slide up (or just tap) to keep recording hands-free.
+import { micError, openMic } from "../call/mic";
 import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { ChevronLeft, ChevronUp, Lock, Mic, SendHorizontal, Trash2 } from "lucide-react";
@@ -24,8 +25,8 @@ export function useRecorder(onDone: (b: Blob, ms: number) => void) {
   async function begin(locked: boolean) {
     if (st.current) return; const id = ++run.current; setState("asking"); start.current.held = !locked;
     let s: MediaStream; const mic = devices().mic;
-    try { s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, ...(mic ? { deviceId: { ideal: mic } } : {}) } }); }
-    catch { if (id === run.current) setState(""); toast({ kind: "error", title: t("mic_denied") }); return; }
+    try { s = await openMic(mic, { noiseSuppression: true }); }
+    catch (e) { if (id === run.current) setState(""); toast({ kind: "error", title: t(micError(e)) }); return; }
     if (id !== run.current) return s.getTracks().forEach((x) => x.stop());
     const type = TYPE(), mr = new MediaRecorder(s, { ...(type ? { mimeType: type } : {}), audioBitsPerSecond: 64000 }), r: Rec = { mr, st: s, parts: [], at: Date.now() };
     mr.ondataavailable = (e) => { if (e.data.size) r.parts.push(e.data); };

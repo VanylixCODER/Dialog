@@ -4,7 +4,7 @@
 // our title bar (src/titlebar, themed by the page) and, under it, a view with the site itself.
 // Notifications: src/notify.js. Which links stay inside: src/links.js.
 
-const { app, BrowserWindow, WebContentsView, Menu, clipboard, session, desktopCapturer, ipcMain, net, nativeImage, screen } = require("electron");
+const { app, BrowserWindow, WebContentsView, Menu, clipboard, session, desktopCapturer, ipcMain, net, nativeImage, screen, systemPreferences } = require("electron");
 const path = require("path");
 const config = require("./config");
 const store = require("./store");
@@ -362,7 +362,14 @@ function showMainWindow() {
 const ours = (url) => { try { return new URL(url).origin === config.APP_ORIGIN; } catch { return false; } };
 function setupPermissions() {
   const ses = session.defaultSession;
-  ses.setPermissionRequestHandler((wc, permission, callback, d) => callback(ours((d && d.requestingUrl) || wc.getURL()) || permission === "fullscreen"));
+  ses.setPermissionRequestHandler(async (wc, permission, callback, d) => {
+    const ok = ours((d && d.requestingUrl) || wc.getURL()) || permission === "fullscreen";
+    // macOS has a permission of its own. Unless we ask for it, the microphone opens and stays silent.
+    if (ok && permission === "media" && process.platform === "darwin") {
+      try { for (const t of (d && d.mediaTypes) || []) if (!(await systemPreferences.askForMediaAccess(t === "video" ? "camera" : "microphone"))) return callback(false); } catch { /* let the system decide */ }
+    }
+    callback(ok);
+  });
   ses.setPermissionCheckHandler((_wc, permission, origin) => ours(origin) || permission === "fullscreen");
 
   // getDisplayMedia (screen share): Electron needs a source from us. The system's picker where there

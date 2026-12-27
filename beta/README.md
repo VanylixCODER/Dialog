@@ -41,7 +41,7 @@ They need a local server on a **throwaway** database (the root `.env` points at 
 DOTENV_CONFIG_PATH=/path/to/test.env node server.js
 npm run test:v2                         # server rules
 npm run test:ui                         # real browsers, all parts at once
-node beta/test/ui.mjs calls             # one part: messages links calls mixed screens desk files doing tongues leaving
+node beta/test/ui.mjs calls             # one part: messages links calls mic mixed screens desk files doing tongues leaving; ONLY="busy|muted" picks steps by name
 node beta/test/activity.mjs             # which game and which song (no server needed)
 node beta/test/landing.mjs              # the main page: its window, the logo, ten languages
 beta/test/run-ui.sh /path/to/folder     # also saves screenshots

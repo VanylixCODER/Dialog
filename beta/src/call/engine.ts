@@ -4,6 +4,7 @@ import { api } from "../lib/api";
 import { emit, on, onReady, socket, toast, useStore } from "../lib/store";
 import { t } from "../lib/i18n";
 import { audioCtx, sfx, startLoop, stopLoop } from "../lib/sound";
+import { micError, micName, openMic, setMode, wanted, watchMic } from "./mic";
 import { IDLE, useCall, type Peer, type Ring } from "./state";
 
 const get = useCall.getState, set = useCall.setState;
@@ -20,15 +21,39 @@ let ice: RTCIceServer[] | null = null, iceAt = 0, iceWait: Promise<unknown> | nu
 // ---------- devices ----------
 export type Devices = { mic: string; spk: string; cam: string };
 export const devices = (): Devices => { try { return { mic: "", spk: "", cam: "", ...JSON.parse(localStorage.getItem("dialog_beta_devices") || "{}") }; } catch { return { mic: "", spk: "", cam: "" }; } };
+const remember = (k: keyof Devices, id: string) => localStorage.setItem("dialog_beta_devices", JSON.stringify({ ...devices(), [k]: id }));
 export async function setDevice(k: keyof Devices, id: string) {
-  localStorage.setItem("dialog_beta_devices", JSON.stringify({ ...devices(), [k]: id }));
+  remember(k, id); if (k === "mic") setMode(id, "usual");
   if (get().phase !== "active") return;
   if (k === "spk") for (const p of peers.values()) { sink(p.voice); sink(p.screenAudio); }
-  if (k === "mic") { try { await swapMic(await getMic()); } catch { toast({ kind: "error", title: t("mic_denied") }); } }
+  if (k === "mic") { await newMic(); }
   if (k === "cam" && camTrack) await swapCam(id);
 }
 const sink = (a: HTMLAudioElement) => { const id = devices().spk; if ("setSinkId" in a) void (a as any).setSinkId(id).catch(() => {}); };
-const getMic = () => navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: true, ...(devices().mic ? { deviceId: { ideal: devices().mic } } : {}) } });
+const noMic = (e: unknown) => toast({ kind: "error", title: t(micError(e)), link: "/app/settings/sound" }, 9000);
+
+// The microphone in use: replaced when it is unplugged, when the system's default moves, or when it gives no sound.
+let unwatch = () => {}, micGroup: string | undefined, micAsk = 0;
+function mind(tr: MediaStreamTrack) {
+  unwatch(); micGroup = tr.getSettings().groupId; tr.onended = () => setTimeout(() => void followMic(), 600);
+  unwatch = listen(tr, (st) => void swapMic(st));
+}
+function listen(tr: MediaStreamTrack, use: (st: MediaStream) => void) {
+  return watchMic(tr, devices().mic, {
+    found(st, id, other) { if (other) { remember("mic", id); toast({ kind: "info", title: t("mic_switched", { name: micName(st.getAudioTracks()[0]) }), link: "/app/settings/sound" }, 9000); } use(st); },
+    silent() { toast({ kind: "info", title: t("mic_silent", { name: micName(tr) || t("microphone") }), body: t("mic_silent_d"), link: "/app/settings/sound" }, 12000); },
+  });
+}
+async function newMic() {
+  const n = ++micAsk; let st: MediaStream; try { st = await openMic(devices().mic); } catch (e) { if (n === micAsk && get().phase === "active") noMic(e); return; }
+  if (n !== micAsk || get().phase !== "active" || !local) return st.getTracks().forEach((x) => x.stop());
+  await swapMic(st);
+}
+async function followMic() {
+  const tr = local?.getAudioTracks()[0]; if (get().phase !== "active" || !tr) return;
+  const d = await wanted(devices().mic); if (tr.readyState === "ended" || (d?.groupId && micGroup && d.groupId !== micGroup)) await newMic();
+}
+let devT = 0; navigator.mediaDevices?.addEventListener?.("devicechange", () => { clearTimeout(devT); devT = window.setTimeout(() => void followMic(), 900); });
 
 // ---------- levels: who's talking ----------
 // Read by the avatars on animation frames; never goes through React.
@@ -46,8 +71,11 @@ export function level(login: string) {
 }
 
 // Settings → test microphone: the level shows under the name "~test". Returns how to stop it.
-export async function testMic(): Promise<(() => void) | null> {
-  try { const st = await getMic(); meter("~test", st.getAudioTracks()[0]); return () => { meter("~test", null); st.getTracks().forEach((x) => x.stop()); }; } catch { toast({ kind: "error", title: t("mic_denied") }); return null; }
+export async function testMic(moved: () => void): Promise<(() => void) | null> {
+  let st: MediaStream, off = () => {}; const use = (s: MediaStream) => { st?.getTracks().forEach((x) => x.stop()); st = s; meter("~test", s.getAudioTracks()[0]); };
+  try { use(await openMic(devices().mic)); } catch (e) { noMic(e); return null; }
+  off = listen(st!.getAudioTracks()[0], (s) => { use(s); moved(); });
+  return () => { off(); meter("~test", null); st.getTracks().forEach((x) => x.stop()); };
 }
 
 // ---------- volume per person (shared with the classic app on this device) ----------
@@ -174,12 +202,13 @@ export async function joinCall(room: string, title: string, kind: "dm" | "group"
   set({ ...IDLE, phase: "joining", room, title, kind, ring: null });
   iceWait = getIce().finally(() => { iceWait = null; });
   let st: MediaStream;
-  try { st = await getMic(); } catch { set({ ...IDLE }); toast({ kind: "error", title: t("mic_denied") }); return; }
+  try { st = await openMic(devices().mic); } catch (e) { set({ ...IDLE }); noMic(e); return; }
   if (get().phase !== "joining") { st.getTracks().forEach((x) => x.stop()); return; }
   local = st; joinedAt = Date.now(); meter(me(), st.getAudioTracks()[0]);
   set({ phase: "active", since: joinedAt, mic: true });
   emit("call-join", { room, title }); sfx.start();
   if (ptt()) setMic(false, true);
+  mind(st.getAudioTracks()[0]);
   if (noiseOn()) void noise(true);
   if (kind === "dm") ringT = window.setTimeout(() => { if (get().phase === "active" && !peers.size) startLoop("ringback", devices().spk); }, 600);
   void keepAwake();
@@ -190,7 +219,7 @@ export function endCall(note?: string) {
   if (was === "active") emit("call-leave");
   for (const l of [...peers.keys()]) drop(l, true);
   for (const s of [local, screen]) s?.getTracks().forEach((x) => { x.onended = null; x.stop(); });
-  stopNoise(); meter(me(), null); local = screen = null; camTrack = null; lock?.release().catch(() => {}); lock = null;
+  unwatch(); micAsk++; stopNoise(); meter(me(), null); local = screen = null; camTrack = null; lock?.release().catch(() => {}); lock = null;
   set({ ...IDLE }); if (was === "active") sfx.end();
   if (note) toast({ kind: "info", title: note });
 }
@@ -214,7 +243,7 @@ let micBefore = false;
 const audioSenders = () => [...peers.values()].map((p) => p.pc.getSenders().find((s) => s.track?.kind === "audio" && !p.screenSenders.includes(s))).filter((s): s is RTCRtpSender => !!s);
 async function swapMic(st: MediaStream) {
   const tr = st.getAudioTracks()[0], old = local!.getAudioTracks()[0]; tr.enabled = get().mic;
-  stopNoise(); local!.removeTrack(old); old.stop(); local!.addTrack(tr); meter(me(), tr);
+  old.onended = null; stopNoise(); local!.removeTrack(old); old.stop(); local!.addTrack(tr); meter(me(), tr); mind(tr);
   await Promise.all(audioSenders().map((s) => s.replaceTrack(tr))); if (noiseOn()) await noise(true);
 }
 const camAsk = (id: string, exact = false) => navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, ...(id ? { deviceId: exact ? { exact: id } : { ideal: id } } : {}) } });
