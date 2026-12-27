@@ -40,8 +40,13 @@
   },
   "files": {
    "q": "Bir dosya ne kadar büyük olabilir?",
-   "a": "Her biri en fazla 75 MB. Sohbete sürükle, yapıştır ya da ataca bas.",
+   "a": "75 MB'a kadar olan dosya sunucuda kalır ve istediğin zaman indirilir. Daha büyüklerde sınır yok, doğrudan senin cihazından gider. Sohbete sürükle, yapıştır ya da ataca bas.",
    "k": "dosya fotoğraf video resim gönder ekle boyut sınır"
+  },
+  "big": {
+   "k": "büyük dev sınır indir doğrudan kullanılamıyor çevrimdışı gigabayt",
+   "q": "75 MB üzeri dosyalar nasıl çalışıyor?",
+   "a": "Cihazından doğrudan karşı tarafa gider. Çevrimdışıysan veya Dialog kapalıysa indirme bekler. Dosyayı alan herkes onu paylaşmaya başlar. İndirdiğin ve paylaştığın her şey İndirilenler sayfasında."
   },
   "search": {
    "q": "Eski bir mesajı nasıl bulurum?",

@@ -40,8 +40,13 @@
   },
   "files": {
    "q": "Jak duży może być plik?",
-   "a": "Do 75 MB każdy. Upuść go na czat, wklej albo naciśnij spinacz.",
+   "a": "Do 75 MB plik leży na serwerze i można go pobrać w każdej chwili. Większe nie mają limitu i idą prosto z twojego urządzenia. Upuść plik na czat, wklej albo naciśnij spinacz.",
    "k": "plik zdjęcie wideo obraz wysłać załączyć rozmiar limit"
+  },
+  "big": {
+   "k": "duży ogromny limit pobrać bezpośrednio niedostępny offline gigabajt",
+   "q": "Jak działają pliki powyżej 75 MB?",
+   "a": "Idą z twojego urządzenia prosto do drugiej osoby. Gdy jesteś offline albo Dialog jest zamknięty, pobieranie czeka. Kto ma już plik, też go udostępnia. Wszystko znajdziesz na stronie Pobrane."
   },
   "search": {
    "q": "Jak znaleźć starą wiadomość?",

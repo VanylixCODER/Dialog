@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Bell, BellOff, ChevronDown, EyeOff, Gauge, LogOut, Megaphone, MessageCircle, Phone, Pin, PinOff, Plus, Search, Settings as Cog, UserRound, UserRoundPlus, Users, UsersRound, Volume2, X } from "lucide-react";
+import { Bell, BellOff, ChevronDown, Download, EyeOff, Gauge, LogOut, Megaphone, MessageCircle, Phone, Pin, PinOff, Plus, Search, Settings as Cog, UserRound, UserRoundPlus, Users, UsersRound, Volume2, X } from "lucide-react";
 import { accounts, act, fail, loadAccounts, MAX_ACCOUNTS, preview, setStatus, signedOut, signOut, switchAccount, useStore, type Acc } from "../lib/store";
 import { api, ApiError } from "../lib/api";
 import { go, useRoute, useUnder } from "../lib/router";
 import { t, useT, type Key } from "../lib/i18n";
 import { when } from "../lib/format";
+import { useFiles } from "../files/library";
 import { useCall } from "../call/state";
 import type { Chat, Person } from "../lib/types";
 import { Avatar, confirm, cx, Empty, IconBtn, openMenu, useHold, usePhone, type Item } from "../ui/ui";
@@ -109,9 +110,9 @@ function Row({ c }: { c: Chat }) {
 export const Dots = () => <span className="dots" aria-hidden="true"><i /><i /><i /></span>;
 
 export function Dock() {
-  const t = useT(), r = useRoute(), todo = useStore((s) => s.todo), alerts = useStore((s) => s.alerts), hasAlerts = useStore((s) => s.push.alerts !== false), unread = useStore((s) => s.chats.reduce((n, c) => n + (c.unread && !c.muted ? 1 : 0), 0)), reqs = useStore((s) => s.people.incoming.length + s.people.invites.length);
-  const at = r.view === "people" ? "people" : r.view === "alerts" ? "alerts" : r.view === "settings" || r.view === "admin" ? "dock_settings" : "dock_chats";
-  const items = [["/app", "dock_chats", MessageCircle, unread], ["/app/people", "people", Users, reqs], ...(hasAlerts ? [["/app/alerts", "alerts", Bell, alerts] as const] : []), ["/app/settings", "dock_settings", Cog, todo]] as const;
+  const t = useT(), r = useRoute(), loading = useFiles((s) => Object.values(s.items).reduce((n, x) => n + ((x.dir === "in" || x.dir === "torrent") && x.state === "on" ? 1 : 0), 0)), todo = useStore((s) => s.todo), alerts = useStore((s) => s.alerts), hasAlerts = useStore((s) => s.push.alerts !== false), unread = useStore((s) => s.chats.reduce((n, c) => n + (c.unread && !c.muted ? 1 : 0), 0)), reqs = useStore((s) => s.people.incoming.length + s.people.invites.length);
+  const at = r.view === "people" ? "people" : r.view === "alerts" ? "alerts" : r.view === "downloads" ? "downloads" : r.view === "settings" || r.view === "admin" ? "dock_settings" : "dock_chats";
+  const items = [["/app", "dock_chats", MessageCircle, unread], ["/app/people", "people", Users, reqs], ...(hasAlerts ? [["/app/alerts", "alerts", Bell, alerts] as const] : []), ["/app/downloads", "downloads", Download, loading], ["/app/settings", "dock_settings", Cog, todo]] as const;
   return (
     <nav className="dock" aria-label={t("menu")}>
       {items.map(([to, k, Icon, n]) => (

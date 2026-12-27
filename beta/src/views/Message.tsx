@@ -10,6 +10,8 @@ import { ui } from "../lib/sound";
 import type { Msg } from "../lib/types";
 import { Chips, ReactionBar } from "../bencho/Reactions";
 import { Avatar, closeMenu, confirm, cx, openMenu, useHold, type Item } from "../ui/ui";
+import { ShareCard } from "./ShareCard";
+import { note } from "../files/swarm";
 import { Voice } from "./Voice";
 import { openDialog } from "./Dialogs";
 import { openMedia } from "./Lightbox";
@@ -94,7 +96,8 @@ function Body({ m, me, room, big }: { m: Msg; me: string; room: string; big: boo
     case "video": return <><div className="pic"><video src={src} controls preload="metadata" playsInline />{up}</div>{cap}</>;
     case "audio": return m.mediaName === "voice" ? <><Voice src={src} id={m.id} />{up}</> : <><div className="song"><b>{m.mediaName}</b><audio src={src} controls preload="none" />{up}</div>{cap}</>;
     case "text": return <><div className={cx("txt", big && "big")}>{format(m.text, me)}</div>{!big && m.id > 0 && <LinkCard text={m.text} />}</>;
-    default: return <><div className="doc">{up || <a className="doc-ic" href={src} download={m.mediaName || "file"} aria-label={`${t("download")} ${m.mediaName || ""}`}><FileText size={22} className="a" /><Download size={20} className="b" /></a>}<span><b>{m.mediaName || t("file")}</b><small>{size(m.mediaSize)}</small></span></div>{cap}</>;
+    default: if (src.startsWith("share:")) return <><ShareCard m={m} room={room} mine={m.fromLogin === me} />{cap}</>;
+      return <><div className="doc">{up || <a className="doc-ic" href={src} onClick={() => note(m, useStore.getState().rooms[room]?.link || "")} download={m.mediaName || "file"} aria-label={`${t("download")} ${m.mediaName || ""}`}><FileText size={22} className="a" /><Download size={20} className="b" /></a>}<span><b>{m.mediaName || t("file")}</b><small>{size(m.mediaSize)}{up && (m.mediaSize || 0) > useStore.getState().maxFile && ` · ${t("big_prep")} ${Math.round((m.progress || 0) * 100)}%`}</small></span></div>{cap}</>;
   }
 }
 function Progress({ p, id }: { p: number; id: string }) {

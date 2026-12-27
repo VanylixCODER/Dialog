@@ -6,6 +6,7 @@
 //               /go/dm/<login>/call     join / answer the call  (also /go/g/<id>/call)
 //               /go/people[/requests]   friends, requests
 //               /go/alerts              the notification list
+//               /go/downloads           files saved on this device
 //               /go/settings[/<tab>]
 //               /go/admin[/<tab>]       admins only; the pages behind it check again
 //               /go/n/<id>              a stored notification: marks it read, then redirects
@@ -64,6 +65,7 @@ export function parseLink(path, viewer) {
     return { kind: "group", id, room: groupRoom(id), msg, call: sub === "call" };
   if (kind === "people" && !sub && (!id || id === "requests")) return { kind: "people", tab: id || "" };
   if (kind === "alerts" && !id) return { kind: "alerts" };
+  if (kind === "downloads" && !id) return { kind: "downloads" };
   if (kind === "settings" && !sub && (!id || SETTINGS_TABS.includes(id))) return { kind: "settings", tab: id || "" };
   if (kind === "admin" && !sub && (!id || ADMIN_TABS.includes(id))) return { kind: "admin", tab: id || "" };
   return null;
@@ -78,6 +80,7 @@ export function toNew(t) {
     case "group": return "/app/g/" + t.id + (t.call ? "/call" : "") + q;
     case "people": return "/app/people" + (t.tab ? "/" + t.tab : "");
     case "alerts": return "/app/alerts";
+    case "downloads": return "/app/downloads";
     case "admin": return "/app/admin" + (t.tab ? "/" + t.tab : "");
     case "settings": return "/app/settings" + (t.tab ? "/" + t.tab : "");
     default: return "/app";

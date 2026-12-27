@@ -25,6 +25,7 @@ npm run beta:build            # language check + types + build into public/beta/
 | `src/lib/native.ts` | The bridge to the desktop and Android apps |
 | `src/styles/xp.css` | "Dialog 2003", the `aero` theme of this client only |
 | `src/views/Buddy.tsx` | The helper behind Ctrl+B. Answers: `../public/locales/help/`, order and links: `../public/help.json`, falling and search: `../public/js/buddy.js` |
+| `src/files/` | Files over the upload limit, from device to device: `swarm.ts` who sends what, `link.ts` the connection (direct, else through `../shares.js`), `disk.ts` where the bytes are, `library.ts` the Downloads list. `localStorage.dialog_files_relay = 1` skips the direct way |
 | `locales/` | Text, one file per language. `en.json` is the source |
 | `../links.js`, `../v2.js` | Server side: `/go/…` links, alerts, and the `/api/v2` routes |
 
@@ -36,10 +37,11 @@ app, or to the old design for people with the cookie `dlg_ui=classic`.
 They need a local server on a **throwaway** database (the root `.env` points at a real one):
 
 ```bash
+# test.env also needs ADMIN_LOGINS=admin,boss_test and CALL_ALONE_MS=4000
 DOTENV_CONFIG_PATH=/path/to/test.env node server.js
 npm run test:v2                         # server rules
 npm run test:ui                         # real browsers, all parts at once
-node beta/test/ui.mjs calls             # one part: messages links calls mixed screens tongues
+node beta/test/ui.mjs calls             # one part: messages links calls mixed screens desk files tongues
 beta/test/run-ui.sh /path/to/folder     # also saves screenshots
 ```
 

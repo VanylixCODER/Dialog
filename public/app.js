@@ -4176,6 +4176,9 @@ function renderMessage(m, scroll = true, ping = false, instant = false) {
     else if (m.type === "image" || m.type === "gif") inner += `<div class="bubble media${m.text ? " has-cap" : ""}"><img src="${m.media}" alt="" loading="lazy" decoding="async"><div class="media-ov"><button class="media-btn media-dl" data-name="${escapeHtml(m.mediaName || "image.png")}" title="${t("download")}">${window.ICON.download || "⬇"}</button></div>${m.text ? `<div class="media-cap">${formatMessage(m.text)}</div>` : ""}</div>`;
     else if (m.type === "video") inner += `<div class="bubble media${m.text ? " has-cap" : ""}"><video src="${m.media}" controls preload="none"></video><div class="media-ov"><button class="media-btn media-expand" data-name="${escapeHtml(m.mediaName || "video.mp4")}" title="${t("fullscreen")}">${window.ICON.maximize || "⛶"}</button><button class="media-btn media-dl" data-name="${escapeHtml(m.mediaName || "video.mp4")}" title="${t("download")}">${window.ICON.download || "⬇"}</button></div>${m.text ? `<div class="media-cap">${formatMessage(m.text)}</div>` : ""}</div>`;
     else if (m.type === "audio") inner += voiceBubbleHTML(m);
+    else if (m.type === "file" && String(m.media).startsWith("share:")) {   // comes from a person's device: only the new app can fetch it
+      inner += `<div class="bubble file"><span class="file-icon">📎</span><span class="file-meta"><span class="file-name">${escapeHtml(m.mediaName || t("file_untitled"))}</span><span class="file-size">${m.mediaSize ? formatFileSize(m.mediaSize) + " · " : ""}${t("file_new_only")}</span></span></div>`;
+    }
     else if (m.type === "file") {
       const safeName = escapeHtml(m.mediaName || t("file_untitled"));
       const sizeBytes = m.mediaSize || mediaBytesFromDataUrl(m.media);

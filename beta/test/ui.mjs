@@ -1,9 +1,11 @@
 // The app in real browsers: messages, files, voice, links and calls (new↔new, new↔old design,
 // group, screen share). Same rules as api.mjs: a local server on a THROWAWAY database.
-//   BASE_URL=https://localhost:3999 node beta/test/ui.mjs [messages|links|calls|mixed|screens|desk|tongues|all] [folder for screenshots]
+//   BASE_URL=https://localhost:3999 node beta/test/ui.mjs [messages|links|calls|mixed|screens|desk|files|tongues|all] [folder for screenshots]
 // Each part stands alone, so `npm run test:ui` runs them side by side.
 import { chromium } from "playwright";
-import { mkdirSync } from "fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "fs";
+import { createHash, randomBytes } from "crypto";
+import { tmpdir } from "os";
 process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0"; process.removeAllListeners("warning"); process.on("warning", () => {});
 const BASE = process.env.BASE_URL || "https://localhost:3999", PART = process.argv[2] || "all", OUT = process.argv[3], part = (n) => PART === "all" || PART === n;
 if (!/localhost|127\.0\.0\.1/.test(BASE)) { console.error("Refusing to run against", BASE); process.exit(2); }
@@ -24,7 +26,7 @@ async function open(u, path = "/app", { extraCookies, ...o } = {}) {
   const ctx = await br.newContext({ ignoreHTTPSErrors: true, viewport: { width: 1280, height: 800 }, locale: "en-GB", permissions: ["microphone", "camera", "clipboard-read", "clipboard-write"], ...o });
   // One browser window on a desk has focus; in a test several do.
   await ctx.addInitScript(() => { Document.prototype.hasFocus = () => !window.__blur; });
-  await ctx.addInitScript(() => { const O = RTCPeerConnection; window.__pcs = []; window.RTCPeerConnection = class extends O { constructor(...a) { super(...a); window.__pcs.push(this); } }; });
+  await ctx.addInitScript(() => { const O = RTCPeerConnection; window.__pcs = []; window.RTCPeerConnection = class extends O { constructor(...a) { super(...a); window.__pcs.push(this); this.addEventListener("connectionstatechange", () => { if (this.connectionState === "connected") window.__direct = true; }); } }; });
   if (u) await ctx.addCookies([{ name: "dlg_sess_" + u.login, value: u.token, url: BASE, httpOnly: true, secure: true }, { name: "dlg_active", value: u.login, url: BASE, httpOnly: true, secure: true }]);
   if (extraCookies) await ctx.addCookies(extraCookies);
   const p = await ctx.newPage(); p.setDefaultTimeout(9000);
@@ -60,7 +62,7 @@ const png = Buffer.from(await a.evaluate(() => { const c = document.createElemen
 await step("photo with a caption", async () => { await a.locator('.composer input[accept^="image"]').setInputFiles({ name: "sunset.png", mimeType: "image/png", buffer: png }); await a.locator(".tray-it").waitFor(); await say(a, "the place"); await b.locator(".media img").waitFor(); return b.locator(".media img").evaluate(async (i) => { await i.decode(); return i.naturalWidth === 900; }); });
 await step("photo opens full size", async () => { await b.locator(".pic button").click(); await b.locator(".lb > img").waitFor(); await b.keyboard.press("Escape"); await b.locator(".lb").waitFor({ state: "detached" }); });
 await step("a 20 MB file arrives byte for byte", async () => { const f = Buffer.alloc(20e6, 7); f.write("start"); await a.locator('.composer input[type=file]:not([accept])').setInputFiles({ name: "archive.zip", mimeType: "application/zip", buffer: f }); await a.click(".ib.send"); await b.locator(".doc", { hasText: "archive.zip" }).waitFor({ timeout: 20000 }); const n = await b.evaluate(async () => { const r = await (await fetch(document.querySelector(".doc a").href)).arrayBuffer(); return [r.byteLength, String.fromCharCode(...new Uint8Array(r, 0, 5))]; }); return n[0] === 20e6 && n[1] === "start" ? true : n; });
-await step("an over-limit file is refused with a reason", async () => { await a.evaluate(() => { const t = new DataTransfer(); t.items.add(new File([new Uint8Array(76 * 1048576)], "huge.bin")); const i = document.querySelector('.composer input[type=file]:not([accept])'); i.files = t.files; i.dispatchEvent(new Event("change", { bubbles: true })); }); await a.locator(".toast", { hasText: "too big" }).waitFor(); return (await a.locator(".tray-it").count()) === 0; });
+await step("a file over the limit says beforehand where it will come from", async () => { await a.evaluate(() => { const t = new DataTransfer(); t.items.add(new File([new Uint8Array(76 * 1048576)], "huge.bin")); const i = document.querySelector('.composer input[type=file]:not([accept])'); i.files = t.files; i.dispatchEvent(new Event("change", { bubbles: true })); }); await a.locator(".tray-big").waitFor(); await a.keyboard.press("Enter"); await a.locator(".big-warn").waitFor(); await shot(a, "big-warning"); await a.locator(".big-warn .ghost").click(); await a.locator(".tray-it button").click(); return (await a.locator(".tray-it").count()) === 0; });
 const mic = async (p) => { const r = await p.locator(".ib.mic").boundingBox(); return [r.x + r.width / 2, r.y + r.height / 2]; };
 const voices = (p) => p.locator(".voice").count();
 await step("voice: hold and release sends", async () => { const [x, y] = await mic(a); await a.mouse.move(x, y); await a.mouse.down(); await a.locator(".rec").waitFor(); await b.locator(".chat-who", { hasText: "recording" }).waitFor(); await a.waitForTimeout(1300); await a.mouse.up(); await b.locator(".voice").waitFor(); });
@@ -87,7 +89,7 @@ await step("an alert can be deleted, all of them too", async () => {
   await a.keyboard.press("Escape"); await a.locator(".composer textarea").pressSequentially("again @" + B.login.slice(0, 7)); await a.locator(".sugs [role=option]").first().waitFor(); await a.keyboard.press("Enter"); await a.waitForTimeout(60); await a.keyboard.press("Enter"); await row.first().waitFor();
   await b.locator('.page-head [aria-label="More"]').click(); await b.locator("[role=menuitem]", { hasText: "Delete all" }).click(); await b.locator("[role=alertdialog] button, dialog button, .ask button", { hasText: "Delete" }).last().click(); await b.locator(".empty", { hasText: "All quiet" }).waitFor(); });
 await step("Alerts turned off: the button is gone, and back from Settings", async () => {
-  const btn = b.locator('.dock a[href="/app/alerts"]'); await b.locator('.page-head [aria-label="More"]').click(); await b.locator("[role=menuitem]", { hasText: "Turn off Alerts" }).click(); await btn.waitFor({ state: "detached" }); await shot(b, "alerts-off"); if ((await b.locator(".dock a").count()) !== 3) return "dock";
+  const btn = b.locator('.dock a[href="/app/alerts"]'); await b.locator('.page-head [aria-label="More"]').click(); await b.locator("[role=menuitem]", { hasText: "Turn off Alerts" }).click(); await btn.waitFor({ state: "detached" }); await shot(b, "alerts-off"); if ((await b.locator(".dock a").count()) !== 4) return "dock";
   await b.goto(BASE + "/app/alerts"); await b.locator(".empty", { hasText: "Alerts are off" }).waitFor(); await b.goto(BASE + "/app/settings/notifications"); await b.locator('[role=switch][aria-label="Show Alerts"]').click(); await btn.waitFor({ state: "attached" }); });
 await step("Settings: to the old design and back", async () => {
   await b.goto(BASE + "/app/settings/general"); await b.locator(".set-row", { hasText: "Old design" }).locator("button").click(); await b.waitForFunction(() => typeof joinCall === "function" && !document.getElementById("root")); await b.goto(BASE + "/go/g/" + G.id); if (!b.url().includes("/app?room=") && (await b.locator("#root").count())) return b.url();
@@ -183,7 +185,7 @@ for (const [p, x] of [[a, "Hey! Are we still on for Saturday?"], [b, "Of course 
 await a.locator(".ib.mic").click(); await a.locator(".rec[data-locked]").waitFor(); await a.waitForTimeout(1500); await a.click(".ib.send"); await b.locator(".voice").waitFor(); await b.locator(".composer textarea").waitFor(); await b.context().close();
 
 console.log("everything opens");
-for (const s of ["people", "people/requests", "people/discover", "alerts", "settings/general", "settings/profile", "settings/account", "settings/look", "settings/look-studio", "settings/look-workshop", "settings/look-display", "settings/sound", "settings/notifications", "settings/privacy", "settings/devices", "settings/feedback"]) await step(s, async () => { await a.goto(BASE + "/app/" + s); await a.locator(/^settings/.test(s) ? ".setwin .set-body > *" : ".page h1").first().waitFor(); await a.waitForTimeout(350); await shot(a, s.replace("/", "-")); });
+for (const s of ["people", "people/requests", "people/discover", "alerts", "downloads", "settings/general", "settings/profile", "settings/account", "settings/look", "settings/look-studio", "settings/look-workshop", "settings/look-display", "settings/sound", "settings/notifications", "settings/privacy", "settings/devices", "settings/feedback"]) await step(s, async () => { await a.goto(BASE + "/app/" + s); await a.locator(/^settings/.test(s) ? ".setwin .set-body > *" : ".page h1").first().waitFor(); await a.waitForTimeout(350); await shot(a, s.replace("/", "-")); });
 await step("info panel, group", async () => { await a.goto(BASE + "/app/g/" + G.id); await a.click(".chat-who"); await a.locator(".info .person").nth(2).waitFor(); await a.waitForTimeout(400); await shot(a, "info"); });
 await step("emoji picker", async () => { await a.keyboard.press("Escape"); await a.click('.composer [aria-label="Emoji"]'); await a.locator(".emo-grid").nth(2).waitFor(); await a.waitForTimeout(300); await shot(a, "emoji"); });
 for (const th of ["matrix", "mono", "flashbang", "aero"]) { await a.evaluate((k) => localStorage.setItem("dialog_theme", k), th); await a.goto(BASE + "/app/dm/" + B.login); await a.locator(".voice").first().waitFor(); await a.waitForTimeout(500); await step("theme " + th, async () => (await a.evaluate(() => document.body.dataset.theme)) === th); await shot(a, "theme-" + th); }
@@ -248,15 +250,52 @@ await Promise.all(["ru", "hy", "es", "pt-BR", "de", "fr", "it", "pl", "tr"].map(
   const bad = [];
   for (const [v, o] of [["wide", {}], ["phone", { viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true }]]) {
     const p = await open(null, "/app/login", o); await p.evaluate((x) => localStorage.setItem("dialog_beta_lang", x), l);
-    const look = async (s) => { await p.goto(BASE + "/app/" + s); await p.waitForFunction((x) => document.documentElement.lang === x, l); await p.locator(/^settings\//.test(s) ? ".set-body > *" : /^(people|alerts)/.test(s) ? ".page h1" : /^(login|signup)/.test(s) ? ".auth-card" : s ? ".chat-who" : ".chat-row").first().waitFor({ timeout: 20000 }); await p.waitForTimeout(400);
+    const look = async (s) => { await p.goto(BASE + "/app/" + s); await p.waitForFunction((x) => document.documentElement.lang === x, l); await p.locator(/^settings\//.test(s) ? ".set-body > *" : /^(people|alerts|downloads)/.test(s) ? ".page h1" : /^(login|signup)/.test(s) ? ".auth-card" : s ? ".chat-who" : ".chat-row").first().waitFor({ timeout: 20000 }); await p.waitForTimeout(400);
       const w = await p.evaluate(() => [...document.querySelectorAll("#root *, .scrim *")].filter((e) => { const r = e.getBoundingClientRect(); if (!r.width || e.matches(".setwin h2") || e.closest(".tray,.emo-tabs,.tabs,.msgs,.mock,.fonts,.acc-row,svg,option")) return false; const label = e.matches("button,label,h1,h2,.btn") && e.scrollWidth > e.clientWidth + 2 && e.clientWidth > 0; const card = e.closest(".set")?.getBoundingClientRect(); return r.right > innerWidth + 1 || label || (card && r.right > card.right + 1) || (e.matches(".dock small") && e.scrollWidth > e.clientWidth); }).slice(0, 3).map((e) => (e.className || e.tagName) + ": " + e.textContent.slice(0, 50)));
       const thin = await p.evaluate(() => [...document.querySelectorAll("#root svg[width], .scrim svg[width]")].filter((e) => { const r = e.getBoundingClientRect(); return r.height > 0 && r.width < r.height * .8 && e.getAttribute("width") === e.getAttribute("height"); }).slice(0, 2).map((e) => "squashed icon: " + e.parentElement.textContent)); w.push(...thin); if (w.length) bad.push([v, s, w]); if (l === "de" && s === "settings/look" || ["de", "pl", "hy"].includes(l) && /login|account|sound|requests|dm/.test(s)) await shot(p, `lang-${l}-${v}-${s.replace(/\W/g, "-").replace(B.login, "b")}`); };
     await look("login"); await look("signup");
     await p.context().addCookies([{ name: "dlg_sess_" + A.login, value: A.token, url: BASE, httpOnly: true, secure: true }, { name: "dlg_active", value: A.login, url: BASE, httpOnly: true, secure: true }]);
-    for (const s of ["", "people", "people/requests", "people/discover", "alerts", "settings/general", "settings/profile", "settings/account", "settings/look", "settings/look-studio", "settings/look-display", "settings/sound", "settings/notifications", "settings/privacy", "settings/devices", "settings/feedback", "dm/" + B.login, "g/" + G.id]) await look(s);
+    for (const s of ["", "people", "people/requests", "people/discover", "alerts", "downloads", "settings/general", "settings/profile", "settings/account", "settings/look", "settings/look-studio", "settings/look-display", "settings/sound", "settings/notifications", "settings/privacy", "settings/devices", "settings/feedback", "dm/" + B.login, "g/" + G.id]) await look(s);
     await p.context().close();
   }
   return bad.length ? bad : true; })));
+}
+if (part("files")) {
+console.log("files from a device");
+const dir = mkdtempSync(tmpdir() + "/dlg-files-"), MB = 1048576, one = randomBytes(90 * MB + 12345), sum = (b) => createHash("sha256").update(b).digest("hex"), want = sum(one); writeFileSync(dir + "/holiday film.bin", one);
+const gone = (p) => p.context().close(), card = (p) => p.locator(".doc.share").last(), state = (p, s, timeout = 9000) => p.locator(`.doc.share[data-state=${s}]`).last().waitFor({ timeout }).then(() => true);
+// What the receiver really has on disk, read back through the page.
+const got = (p) => p.evaluate(async () => { const r = await navigator.storage.getDirectory(), out = []; for await (const [, h] of r) { const f = await h.getFile(), d = new Uint8Array(await crypto.subtle.digest("SHA-256", await f.arrayBuffer())); out.push([...d].map((x) => x.toString(16).padStart(2, "0")).join("")); } return out; });
+const give = async (p, name) => { await p.locator('.composer input[type=file]:not([accept])').setInputFiles(dir + "/" + name); await p.locator(".tray-big").waitFor(); await p.keyboard.press("Enter"); await p.locator(".big-warn .primary").click(); };
+let a = await open(A, "/app/dm/" + B.login), b = await open(B, "/app/dm/" + A.login); await a.locator(".composer textarea").waitFor(); await b.locator(".composer textarea").waitFor();
+await step("90 MB goes straight from one device to the other, byte for byte", async () => {
+  await give(a, "holiday film.bin"); await state(a, "on", 20000); await state(b, "new"); await shot(b, "file-new"); await card(b).locator(".doc-ic").click(); await state(b, "done", 40000); await shot(b, "file-done"); const l = await got(b); return l.length === 1 && l[0] === want ? true : [l, want]; });
+await step("…over a direct connection, not through the server", () => b.evaluate(() => window.__direct === true));
+await step("it's on the Downloads page: who, when, size, format", async () => { await b.goto(BASE + "/app/downloads"); const r = b.locator(".dl-row"); await r.waitFor(); await shot(b, "downloads"); const s = await r.innerText(); return /holiday film\.bin/.test(s) && /Anna Fox/.test(s) && /90\.0 MB/.test(s) && /BIN/.test(s) ? true : s; });
+await step("the sender is gone: whoever has it passes it on", async () => {
+  const id = await b.locator(".dl-row").getAttribute("data-id"); await b.goto(BASE + "/app/g/" + G.id); await b.locator(".composer textarea").waitFor(); await gone(a);
+  const m = (await (await fetch(BASE + "/api/v2/open?path=/app/dm/" + A.login, { headers: { Authorization: "Bearer " + B.token } })).json()).msgs.find((x) => x.media === "share:" + id);
+  const c = await open(C, "/app/g/" + G.id); await c.locator(".composer textarea").waitFor(); await b.evaluate(() => 0); const r = await B.api("/api/v2/open?path=/app/g/" + G.id); if (!m || !r.can.post) return [m, r.can];
+  await b.goto(BASE + "/app/dm/" + A.login); await card(b).waitFor(); await card(b).click({ button: "right" }); await b.locator(".menu button", { hasText: "Forward" }).click(); await b.locator(".dlg-forward button", { hasText: "Weekend trip" }).click(); await b.keyboard.press("Escape");
+  await state(c, "new"); await card(c).locator(".doc-ic").click(); await state(c, "done", 40000); const l = await got(c); await gone(c); return l[0] === want ? true : l; });
+await step("nobody online has it: says so and whom to ask", async () => {
+  const phone = await open(A, "/app/g/" + G.id); await state(phone, "new"); await gone(b); await state(phone, "off"); await gone(phone); b = await open(B, "/app/dm/" + A.login); await state(b, "off"); await shot(b, "file-off"); const s = await card(b).innerText(); return /Ask Anna Fox to turn on/.test(s) ? true : s; });
+await gone(b);
+// Takes its time over every piece, or it would all be over before anyone could look.
+const slow = (p) => p.context().addInitScript(() => { const s = crypto.subtle, d = s.digest.bind(s); let q = Promise.resolve(); s.digest = (...a) => (q = q.then(() => new Promise((ok) => setTimeout(ok, 160))).then(() => d(...a))); });
+const relay = async (p) => { await p.evaluate(() => localStorage.setItem("dialog_files_relay", "1")); await p.reload(); await p.locator(".composer textarea").waitFor(); };
+const two = randomBytes(84 * MB), want2 = sum(two); writeFileSync(dir + "/second.mp4", two);
+a = await open(A, "/app/dm/" + B.login); b = await open(B, "/app/dm/" + A.login); await a.locator(".composer textarea").waitFor(); await slow(b); await relay(b);
+await b.evaluate(() => { window.__direct = false; });
+await step("no direct way between them: it goes through the server", async () => { await give(a, "second.mp4"); await state(b, "new", 20000); await card(b).locator(".doc-ic").click(); await b.locator(".doc.share .st-line", { hasText: "/s" }).last().waitFor(); await shot(b, "file-going"); return (await state(b, "on")) && !(await b.evaluate(() => window.__direct)); });
+await step("pause holds it, continue goes on", async () => { await card(b).locator(".doc-ic").click(); await state(b, "paused"); const t = () => card(b).locator(".st-line").innerText(), x = await t(); await b.waitForTimeout(1500); if ((await t()) !== x) return [x, await t()]; await card(b).locator(".doc-ic").click(); return state(b, "on"); });
+await step("a reload in the middle continues where it was", async () => {
+  await b.waitForFunction(() => /^[1-9]\d/.test([...document.querySelectorAll(".doc.share .st-line")].at(-1)?.textContent || ""), null, { timeout: 30000 }); await b.waitForTimeout(1200); await b.reload(); const first = await b.waitForFunction(() => [...document.querySelectorAll(".doc.share .st-line")].at(-1)?.textContent.match(/^([\d.]+) MB/)?.[1]).then((h) => h.jsonValue());
+  await state(b, "done", 55000); const l = await got(b); return Number(first) >= 8 && l.includes(want2) ? true : [first, l, want2]; });
+await step("the sender's browser forgot the file: it asks for it, refuses another one", async () => {
+  await a.reload(); await state(a, "lost"); await shot(a, "file-lost"); writeFileSync(dir + "/other.mp4", randomBytes(84 * MB)); const i = card(a).locator("input[type=file]"); await i.setInputFiles(dir + "/other.mp4"); await a.locator(".toast", { hasText: "different file" }).waitFor(); await i.setInputFiles(dir + "/second.mp4"); return state(a, "on"); });
+await step("deleting a download frees the space", async () => { await b.goto(BASE + "/app/downloads"); const r = b.locator(".dl-row", { hasText: "second.mp4" }); await r.locator(".ib").last().click(); await b.locator(".menu button", { hasText: "Delete the file" }).click(); await b.locator(".ask .danger").click(); await r.waitFor({ state: "detached" }); await b.waitForTimeout(300); return (await got(b)).length === 0; });
+await gone(a); await gone(b); rmSync(dir, { recursive: true });
 }
 check("no script errors or blocked resources", errs.length === 0, errs.slice(0, 5));
 console.log(`\n${pass} passed, ${fail} failed`); await br.close(); process.exit(fail ? 1 : 0);

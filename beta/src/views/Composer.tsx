@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Check, FileText, ImageIcon, Keyboard, Lock, Paperclip, Pencil, Reply, SendHorizontal, Smile, X } from "lucide-react";
+import { Check, FileText, HardDriveUpload, ImageIcon, Keyboard, Lock, Paperclip, Pencil, Reply, SendHorizontal, Smile, X } from "lucide-react";
 import { ui } from "../lib/sound";
 import { act, emit, fail, preview, reload, send, setAtBottom, toast, useStore } from "../lib/store";
 import { api, ApiError } from "../lib/api";
@@ -8,7 +8,8 @@ import { useT, type Key } from "../lib/i18n";
 import { size } from "../lib/format";
 import { isSecret } from "../lib/e2e";
 import type { Msg, Room } from "../lib/types";
-import { Avatar, cx, IconBtn, openMenu, usePhone } from "../ui/ui";
+import { Avatar, cx, IconBtn, openMenu, Sheet, usePhone } from "../ui/ui";
+import { remember, shell } from "../files/disk";
 import { Picker } from "./Emoji";
 import { MicButton, RecBar, useRecorder } from "./Recorder";
 
@@ -41,7 +42,7 @@ function Cant({ room }: { room: Room }) {
 
 type Sug = { key: string; login?: string; label: string; sub: string; put: string };
 function Box({ room, mode, setMode }: { room: Room; mode: Mode; setMode: (m: Mode) => void }) {
-  const t = useT(), phone = usePhone(), me = useStore((s) => s.me!), maxFile = useStore((s) => s.maxFile), [text, setText] = useState(() => drafts.get(room.room)), [files, setFiles] = useState<Pend[]>([]), [raw, setRaw] = useState(false), [pick, setPick] = useState(false), [over, setOver] = useState(false), [caret, setCaret] = useState(0), [sel, setSel] = useState(0), [shut, setShut] = useState("");
+  const t = useT(), phone = usePhone(), me = useStore((s) => s.me!), maxFile = useStore((s) => s.maxFile), [text, setText] = useState(() => drafts.get(room.room)), [files, setFiles] = useState<Pend[]>([]), [raw, setRaw] = useState(false), [pick, setPick] = useState(false), [over, setOver] = useState(false), [caret, setCaret] = useState(0), [sel, setSel] = useState(0), [shut, setShut] = useState(""), [warn, setWarn] = useState(false), [quiet, setQuiet] = useState(false);
   const area = useRef<HTMLTextAreaElement>(null), media = useRef<HTMLInputElement>(null), any = useRef<HTMLInputElement>(null), root = useRef<HTMLDivElement>(null), typed = useRef(0), secret = room.kind === "dm" && isSecret(room.room), filesRef = useRef(files); filesRef.current = files;
   const edit = mode?.kind === "edit" ? mode.m : null, reply = mode?.kind === "reply" ? mode.m : null;
   const rec = useRecorder((b) => { send(room.room, { file: b, voice: true, reply }); setMode(null); });
@@ -55,20 +56,24 @@ function Box({ room, mode, setMode }: { room: Room; mode: Mode; setMode: (m: Mod
   // Files dropped anywhere on the chat.
   useEffect(() => {
     const box = root.current?.closest<HTMLElement>(".chat"); if (!box) return; let n = 0; const has = (e: DragEvent) => !!e.dataTransfer?.types.includes("Files");
-    const a = (e: DragEvent) => { if (has(e)) { e.preventDefault(); n++; setOver(true); } }, o = (e: DragEvent) => { if (has(e)) e.preventDefault(); }, l = () => { if (--n <= 0) { n = 0; setOver(false); } }, d = (e: DragEvent) => { if (!has(e)) return; e.preventDefault(); n = 0; setOver(false); add([...e.dataTransfer!.files]); };
+    const a = (e: DragEvent) => { if (has(e)) { e.preventDefault(); n++; setOver(true); } }, o = (e: DragEvent) => { if (has(e)) e.preventDefault(); }, l = () => { if (--n <= 0) { n = 0; setOver(false); } }, d = (e: DragEvent) => { if (!has(e)) return; e.preventDefault(); n = 0; setOver(false); 
+      // Where the browser can, keep a way back to the file: a big one is read again when somebody downloads it.
+      const list = [...e.dataTransfer!.files], ways = [...e.dataTransfer!.items].filter((i) => i.kind === "file").map((i) => (i as any).getAsFileSystemHandle?.() as Promise<FileSystemFileHandle | null> | undefined);
+      ways.forEach((w, i) => void w?.then((h) => { if (h?.kind === "file" && list[i]?.name === h.name) remember(list[i], h); }, () => {})); add(list); };
     box.addEventListener("dragenter", a); box.addEventListener("dragover", o); box.addEventListener("dragleave", l); box.addEventListener("drop", d);
     return () => { box.removeEventListener("dragenter", a); box.removeEventListener("dragover", o); box.removeEventListener("dragleave", l); box.removeEventListener("drop", d); };
   }, [secret]);
 
   function add(l: File[], asFile = false) {
     if (secret) return toast({ kind: "info", title: t("secret_text_only") });
-    const ok = l.filter((f) => { if (f.size > maxFile) { fail(new ApiError("file_too_big", 0, null)); return false; } if (!f.size) { fail(new ApiError("empty", 0, null)); return false; } return true; });
+    const ok = l.filter((f) => { if (!f.size) { fail(new ApiError("empty", 0, null)); return false; } return true; });
     if (asFile) setRaw(true);
     setFiles((p) => [...p, ...ok.map((file) => ({ id: ++pid, file, url: /^(image|video)\//.test(file.type) ? URL.createObjectURL(file) : undefined }))].slice(0, 20)); area.current?.focus();
   }
   const remove = (id: number) => setFiles((p) => p.filter((f) => { if (f.id === id && f.url) URL.revokeObjectURL(f.url); return f.id !== id; }));
-  function submit() {
-    const s = text.trim();
+  const big = files.some((f) => f.file.size > maxFile);
+  function submit(sure?: unknown) {
+    const s = text.trim(); if (big && !edit && sure !== true && localStorage.getItem("dialog_big_ok") !== "1") return setWarn(true);
     if (edit) { if (s && s !== edit.text) emit("msg-edit", { id: edit.id, text: s }); drafts.set(room.room, ""); setMode(null); return; }
     if (!s && !files.length) return;
     setAtBottom(true); setPick(false);
@@ -107,7 +112,8 @@ function Box({ room, mode, setMode }: { room: Room; mode: Mode; setMode: (m: Mod
     if (e.key === "ArrowUp" && !text && !mode) { const m = room.msgs.findLast((x) => x.fromLogin === me.login && x.type === "text" && x.id); if (m) { e.preventDefault(); setMode({ kind: "edit", m }); } }
   }
   const paste = (e: React.ClipboardEvent) => { const l = [...e.clipboardData.files]; if (l.length) { e.preventDefault(); add(l); } };
-  const attach = (e: React.MouseEvent<HTMLElement>) => openMenu(e.currentTarget, [{ icon: <ImageIcon size={17} />, label: t("attach_media"), run: () => media.current?.click() }, { icon: <FileText size={17} />, label: t("attach_file"), run: () => any.current?.click() }]);
+  async function pickAny() { const w = window as any; if (!w.showOpenFilePicker || shell() || navigator.webdriver) return any.current?.click(); try { const hs: FileSystemFileHandle[] = await w.showOpenFilePicker({ multiple: true }), l = await Promise.all(hs.map((h) => h.getFile())); l.forEach((f, i) => remember(f, hs[i])); add(l, true); } catch { /* closed */ } }
+  const attach = (e: React.MouseEvent<HTMLElement>) => openMenu(e.currentTarget, [{ icon: <ImageIcon size={17} />, label: t("attach_media"), run: () => media.current?.click() }, { icon: <FileText size={17} />, label: t("attach_file"), run: pickAny }]);
   const picker = <Picker only={secret} erase={phone ? erase : undefined} pick={{ emoji: put, gif: (gif) => { send(room.room, { gif, reply }); setPick(false); setMode(null); }, sticker: (sticker, stickerName) => { send(room.room, { sticker, stickerName, reply }); setPick(false); setMode(null); } }} />;
   const full = !!text.trim() || !!files.length || !!edit, busy = !!rec.state && rec.state !== "asking";
   return (
@@ -117,7 +123,8 @@ function Box({ room, mode, setMode }: { room: Room; mode: Mode; setMode: (m: Mod
       <AnimatePresence>{pick && !phone && <motion.div className="pick-pop" initial={{ opacity: 0, y: 14, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 10, scale: 0.98, transition: { duration: 0.1 } }} transition={{ type: "spring", stiffness: 480, damping: 36 }}>{picker}</motion.div>}</AnimatePresence>
       <div className="comp-box" data-secret={secret || undefined}>
         <AnimatePresence initial={false}>{mode && <motion.div key={mode.m.id} className="comp-mode" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.14 }}><div>{edit ? <Pencil size={17} /> : <Reply size={17} />}<span><b>{edit ? t("editing") : t("replying", { name: mode.m.name })}</b><span>{preview(mode.m)}</span></span><IconBtn label={t("cancel")} tip={false} className="small" onClick={() => setMode(null)}><X size={16} /></IconBtn></div></motion.div>}</AnimatePresence>
-        {files.length > 0 && <div className="tray"><div>{files.map((f) => <span key={f.id} className="tray-it">{f.url && !raw ? (f.file.type.startsWith("video") ? <video src={f.url} muted /> : <img src={f.url} alt="" />) : <FileText size={22} />}<small>{f.file.name}<br />{size(f.file.size)}</small><button type="button" aria-label={`${t("remove")} ${f.file.name}`} onClick={() => remove(f.id)}><X size={14} /></button></span>)}</div>{files.some((f) => f.url) && <label className="tray-raw"><input type="checkbox" checked={raw} onChange={(e) => setRaw(e.target.checked)} /> {t("as_file")}</label>}</div>}
+        {files.length > 0 && <div className="tray"><div>{files.map((f) => <span key={f.id} className="tray-it">{f.url && !raw ? (f.file.type.startsWith("video") ? <video src={f.url} muted /> : <img src={f.url} alt="" />) : <FileText size={22} />}<small>{f.file.name}<br />{size(f.file.size)}</small><button type="button" aria-label={`${t("remove")} ${f.file.name}`} onClick={() => remove(f.id)}><X size={14} /></button></span>)}</div>{files.some((f) => f.url) && <label className="tray-raw"><input type="checkbox" checked={raw} onChange={(e) => setRaw(e.target.checked)} /> {t("as_file")}</label>}{big && <p className="tray-big"><HardDriveUpload size={16} />{t("big_note", { n: Math.round(maxFile / 1048576) })}</p>}</div>}
+        <Sheet open={warn} onClose={() => setWarn(false)} title={t("big_title")} className="big-warn"><p>{t("big_text", { n: Math.round(maxFile / 1048576) })}</p><p>{t("big_text2")}</p><label className="tray-raw"><input type="checkbox" checked={quiet} onChange={(e) => setQuiet(e.target.checked)} /> {t("big_dont")}</label><div className="row end"><button type="button" className="btn ghost" onClick={() => setWarn(false)}>{t("cancel")}</button><button type="button" data-autofocus className="btn primary" onClick={() => { if (quiet) localStorage.setItem("dialog_big_ok", "1"); setWarn(false); submit(true); }}>{t("big_go")}</button></div></Sheet>
         <div className="comp-row">
           {busy ? <RecBar r={rec} /> : <>
             {!secret && !edit ? <IconBtn label={t("attach")} onClick={attach}><Paperclip size={20} /></IconBtn> : secret ? <span className="ib comp-lock" title={t("secret_on")}><Lock size={17} /></span> : null}

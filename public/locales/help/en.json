@@ -40,8 +40,13 @@
   },
   "files": {
    "q": "How big can a file be?",
-   "a": "Up to 75 MB each. Drop it on the chat, paste it, or press the paper clip.",
+   "a": "Up to 75 MB is kept on the server and can be downloaded any time. Anything bigger has no limit and goes straight from your device. Drop it on the chat, paste it, or press the paper clip.",
    "k": "send photo video picture image document attach upload size limit"
+  },
+  "big": {
+   "k": "big large huge limit download direct peer unavailable offline gigabyte",
+   "q": "How do files over 75 MB work?",
+   "a": "They go from your device straight to the other person. While you're offline or Dialog is closed, the download waits. Once someone has the file, they pass it on too. Everything you download or share is on the Downloads page."
   },
   "search": {
    "q": "How do I find an old message?",

@@ -40,8 +40,13 @@
   },
   "files": {
    "q": "¿Cómo de grande puede ser un archivo?",
-   "a": "Hasta 75 MB cada uno. Suéltalo en el chat, pégalo o pulsa el clip.",
+   "a": "Hasta 75 MB se guardan en el servidor y se pueden descargar cuando quieras. Los más grandes no tienen límite y salen directamente de tu dispositivo. Suéltalo en el chat, pégalo o pulsa el clip.",
    "k": "foto vídeo imagen enviar adjuntar tamaño límite"
+  },
+  "big": {
+   "k": "grande enorme límite descargar directo no disponible sin conexión gigabyte",
+   "q": "¿Cómo funcionan los archivos de más de 75 MB?",
+   "a": "Van de tu dispositivo directamente a la otra persona. Si no estás en línea o Dialog está cerrado, la descarga espera. Quien ya tiene el archivo también lo comparte. Todo está en la página Descargas."
   },
   "search": {
    "q": "¿Cómo encuentro un mensaje antiguo?",

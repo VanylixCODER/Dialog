@@ -40,8 +40,13 @@
   },
   "files": {
    "q": "Wie groß darf eine Datei sein?",
-   "a": "Bis zu 75 MB pro Datei. Zieh sie in den Chat, füg sie ein oder drück auf die Büroklammer.",
+   "a": "Bis 75 MB liegt die Datei auf dem Server und lässt sich jederzeit laden. Größere haben kein Limit und kommen direkt von deinem Gerät. Zieh sie in den Chat, füg sie ein oder drück auf die Büroklammer.",
    "k": "datei foto video bild senden anhängen größe"
+  },
+  "big": {
+   "k": "groß riesig limit herunterladen direkt nicht verfügbar offline gigabyte",
+   "q": "Wie funktionieren Dateien über 75 MB?",
+   "a": "Sie gehen von deinem Gerät direkt zur anderen Person. Bist du offline oder ist Dialog geschlossen, wartet der Download. Wer die Datei hat, gibt sie ebenfalls weiter. Alles steht auf der Seite Downloads."
   },
   "search": {
    "q": "Wie finde ich eine alte Nachricht?",

@@ -16,6 +16,11 @@ export type ShellPrefs = { notify: boolean; startup: boolean; tray: boolean };
 export type DesktopShell = {
   version?: string; notify?: (p: Pushed) => void; clear?: (room: string) => void; clearRing?: (room: string) => void; badge?: (n: number) => void; presence?: (s: Status) => void;
   onLink?: (f: (link: string) => void) => void; onStatus?: (f: (s: Status) => void) => void; prefs?: () => Promise<ShellPrefs>; setPrefs?: (p: Partial<ShellPrefs>) => Promise<ShellPrefs>; checkUpdate?: () => void; test?: () => void;
+  // Real files on this computer (desktop app from 1.4); a token stands for a path the page never sees.
+  files?: {
+    create(o: { name: string; size: number }): Promise<string>; adopt(f: File): Promise<string>; exists(t: string): Promise<boolean>; open(t: string): Promise<boolean>; read(t: string, at: number, len: number): Promise<ArrayBuffer>; write(t: string, at: number, b: ArrayBuffer): Promise<void>;
+    close(t: string): Promise<void>; remove(t: string): Promise<void>; free(): Promise<number>; url(t: string): Promise<string>; openFile(t: string): Promise<boolean>; show(t: string): Promise<void>; folder(choose?: boolean): Promise<string>;
+  };
   callWin?: (what: "focus" | "pin" | "min" | "max" | "touch", on?: boolean) => Promise<boolean>;
 };
 export type AndroidShell = {
