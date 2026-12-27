@@ -137,6 +137,11 @@
    "q": "Como meus amigos veem o que eu jogo ou ouço?",
    "a": "O app para computador percebe jogos da Steam, Epic Games, GOG e outros conhecidos, e músicas do Spotify, YouTube Music e outros players. Ele pergunta antes de mostrar. O que aparece, e para quem, fica em Configurações, Privacidade.",
    "k": "atividade jogo jogando ouvindo música spotify rich presence discord"
+  },
+  "bot": {
+   "q": "Como faço um bot?",
+   "a": "Toque no mais acima das conversas e escolha Novo bot, ou abra Configurações, Bots. Dê um nome, salve o token e execute o pequeno programa que aparece ali. O bot responde enquanto ele estiver rodando. Um bot também pode ter um miniaplicativo, uma página da web que abre dentro do Dialog.",
+   "k": "bot token api programa codigo desenvolvedor miniaplicativo webhook criar"
   }
  },
  "title": "Ajuda",

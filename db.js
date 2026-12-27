@@ -523,7 +523,7 @@ export async function getBot(login) {
   return r[0] || null;
 }
 export async function listBotsByOwner(owner) {
-  return await query("SELECT login, name, description, bot_webhook, bot_commands, bot_privacy, bot_miniapp, created_at FROM users WHERE is_bot=1 AND bot_owner=? ORDER BY created_at DESC", [owner]);
+  return await query("SELECT login, name, description, bot_webhook, bot_webhook_secret, bot_commands, bot_privacy, bot_public, bot_miniapp, created_at FROM users WHERE is_bot=1 AND bot_owner=? ORDER BY created_at DESC", [owner]);
 }
 export async function countBotsByOwner(owner) {
   const r = await query("SELECT COUNT(*) n FROM users WHERE is_bot=1 AND bot_owner=?", [owner]);

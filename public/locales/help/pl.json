@@ -137,6 +137,11 @@
    "q": "Jak znajomi widzą, w co gram lub czego słucham?",
    "a": "Aplikacja na komputer rozpoznaje gry ze Steam, Epic Games, GOG i inne znane oraz muzykę ze Spotify, YouTube Music i innych odtwarzaczy. Najpierw pyta o zgodę. Co i komu pokazywać, wybierasz w Ustawieniach, w sekcji Prywatność.",
    "k": "aktywność gra gram słucham muzyka spotify rich presence discord"
+  },
+  "bot": {
+   "q": "Jak zrobić bota?",
+   "a": "Naciśnij plus nad czatami i wybierz Nowy bot albo otwórz Ustawienia, Boty. Nadaj mu nazwę, zapisz token i uruchom mały program, który tam dostaniesz. Bot odpowiada, dopóki program działa. Bot może też mieć miniaplikację, czyli stronę otwieraną w Dialogu.",
+   "k": "bot boty token api program kod programista miniaplikacja webhook utworz"
   }
  },
  "title": "Pomoc",

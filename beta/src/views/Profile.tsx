@@ -2,7 +2,7 @@
 // box to write from. The same card tops the panel beside a direct chat (`side`), without that box.
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Ban, Check, ChevronDown, Copy, EllipsisVertical, Flag, Medal, MessageCircle, Pencil, Phone, SendHorizontal, UserMinus, UserPlus, X } from "lucide-react";
+import { AppWindow, Ban, Check, ChevronDown, Copy, EllipsisVertical, Flag, Medal, MessageCircle, Pencil, Phone, SendHorizontal, UserMinus, UserPlus, X } from "lucide-react";
 import { act, fail, send, useStore } from "../lib/store";
 import { api } from "../lib/api";
 import { go } from "../lib/router";
@@ -17,8 +17,9 @@ import { copy } from "./Message";
 import { openDialog } from "./Dialogs";
 import { block } from "./Info";
 import { ActCards } from "./Activity";
+import { openMiniApp } from "./MiniApp";
 
-type Card = { login: string; name: string; bot: boolean; about: string; activity: string; since: number; status: Status; relation: "me" | "blocked" | "friend" | "incoming" | "sent" | "none"; groups: { id: number; name: string; channel: number }[]; friends: { login: string; name: string; status: Status }[]; medals: MedalT[]; shown: number[]; commands: { command?: string; name?: string; description?: string }[] };
+type Card = { login: string; name: string; bot: boolean; about: string; activity: string; since: number; status: Status; relation: "me" | "blocked" | "friend" | "incoming" | "sent" | "none"; groups: { id: number; name: string; channel: number }[]; friends: { login: string; name: string; status: Status }[]; medals: MedalT[]; shown: number[]; commands: { command?: string; name?: string; description?: string }[]; miniApp?: string; mine?: boolean };
 const seed = (s: string) => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 7);
 const last = new Map<string, Card>();   // seen before → drawn at once, then refreshed
 
@@ -45,6 +46,8 @@ export function Profile({ login, shut, side }: { login: string; shut: () => void
           {r === "none" && <button type="button" className="btn primary small" onClick={() => friend("request", "request_sent")}><UserPlus size={15} />{t("add_friend")}</button>}
           {r === "sent" && <button type="button" className="btn small" onClick={() => friend("cancel")}>{t("cancel_request")}</button>}
           {r === "incoming" && <><button type="button" className="btn primary small" onClick={() => friend("accept")}><Check size={15} />{t("accept")}</button><IconBtn label={t("decline")} onClick={() => friend("decline")}><X size={18} /></IconBtn></>}
+          {p.miniApp && <button type="button" className="btn primary small" onClick={() => { shut(); void openMiniApp({ url: p.miniApp!, name: p.name, login }, p.mine); }}><AppWindow size={15} />{t("mapp_open")}</button>}
+          {p.mine && <button type="button" className="btn small" onClick={() => leave("/app/settings/bots-" + login)}><Pencil size={15} />{t("bt_edit")}</button>}
           {r === "me" && <button type="button" className="btn small" onClick={() => leave("/app/settings/profile")}><Pencil size={15} />{t("edit_profile")}</button>}
           {!side && r !== "me" && r !== "blocked" && <IconBtn label={t("message")} onClick={() => leave(chat)}><MessageCircle size={18} /></IconBtn>}
           {!side && r === "friend" && !p.bot && <IconBtn label={t("call")} onClick={() => { leave(chat); void joinCall(room, p.name, "dm"); }}><Phone size={18} /></IconBtn>}

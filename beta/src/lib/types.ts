@@ -15,7 +15,7 @@ export type Can = { post: boolean; why: string; call: boolean; pin: boolean; man
 export type Pinned = { id: number; name: string; type: string; text: string; mediaName: string | null } | null;
 export type Room = {
   room: string; link: string; kind: "dm" | "group" | "channel"; name: string; login?: string; id?: string; bot?: boolean; status?: Status; about?: string; accountStatus?: string; owner?: string; isPublic?: boolean;
-  members?: (Person & { status: Status })[]; can: Can; msgs: Msg[]; more: boolean; newer: boolean; pinned: Pinned; marks: Record<string, { delivered: number; seen: number }>; favs: number[]; autoClearMs: number; focus: number; focusTick?: number; readTo?: number; commands?: { command: string; description: string }[];
+  members?: (Person & { status: Status })[]; can: Can; msgs: Msg[]; more: boolean; newer: boolean; pinned: Pinned; marks: Record<string, { delivered: number; seen: number }>; favs: number[]; autoClearMs: number; focus: number; focusTick?: number; readTo?: number; commands?: { command: string; description: string }[]; miniApp?: string; mine?: boolean;   // a bot: its mini app, and whether I made it
 };
 export type Push = { dm?: boolean; group?: boolean; mention?: boolean; call?: boolean; friend?: boolean; invite?: boolean; preview?: boolean; alerts?: boolean; muted?: Record<string, number>; quiet?: { on: boolean; from: string; to: string; tz: number } | null };
 export type Prefs = { friendReq: "everyone" | "fof" | "nobody"; groupAdd: boolean; readReceipts: boolean; dmOpen: boolean };

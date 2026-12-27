@@ -77,3 +77,10 @@ it does nothing, so nobody else is affected. Signing out deletes the copy. The d
 without a connection from version 1.6.0 on.
 
 Checks: `node beta/test/ui.mjs offline`, and `PART=offline node beta/test/desktop.mjs` for the desktop app.
+
+## Bots and mini apps
+
+`src/views/Bots.tsx` is the page (Settings, Bots; "New bot" is also behind the plus above the chats), over the same
+`/api/dev/bots` routes the old design uses. `src/views/MiniApp.tsx` shows a bot's web page in a sandboxed frame and talks
+to it through `public/js/dialog-web-app.js`. In the Android app mini apps open in the browser: a page in a frame there
+could call `window.Android`. Check: `node beta/test/ui.mjs bots` (it runs the starter programs, so it needs `python3`).

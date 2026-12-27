@@ -9,7 +9,7 @@ import { createWriteStream, existsSync, renameSync, unlink } from "fs";
 import { statfs, writeFile } from "fs/promises";
 import { join } from "path";
 import {
-  getUser, getGroup, isBot, isGroupMember, isGroupPublic, getGroupMembersDetailed, getProfileCard, getRelationsFull, getPrefs,
+  getUser, getGroup, isBot, getBot, isGroupMember, isGroupPublic, getGroupMembersDetailed, getProfileCard, getRelationsFull, getPrefs,
   getUserDMs, groupsOf, getPinnedChats, savePinnedChats, lastMessagesFor, namesFor, unreadCounts, markRead, hideDm,
   messagesBefore, messagesFrom, getPinned, getDmSettings, favMessageIds, listGroupAddRequests,
   listNotifications, getNotification, unreadNotifications, readNotifications, deleteNotifications, pendingWarnings, isBlockedBy, mutualGroups,
@@ -166,7 +166,7 @@ export function mountV2(app, io, d) {
   async function header(me, t) {
     if (t.kind === "dm") {
       const c = await getProfileCard(t.login);
-      return { kind: "dm", login: c.login, name: c.name, bot: c.isBot, commands: c.commands, status: d.effectiveStatus(c.login), about: c.description || "", activity: c.activity, accountStatus: c.accountStatus };
+      return { kind: "dm", login: c.login, name: c.name, bot: c.isBot, commands: c.commands, miniApp: c.miniApp, mine: c.isBot && (await getBot(c.login))?.bot_owner === me.login, status: d.effectiveStatus(c.login), about: c.description || "", activity: c.activity, accountStatus: c.accountStatus };
     }
     const g = await getGroup(t.id), members = await getGroupMembersDetailed(t.id);
     return { kind: g.channel ? "channel" : "group", id: String(g.id), name: g.name, about: g.about || "", isPublic: !!g.is_public, owner: g.owner,
@@ -185,7 +185,7 @@ export function mountV2(app, io, d) {
     const relation = login === me.login ? "me" : rel.blocked.includes(login) ? "blocked" : rel.friends.includes(login) ? "friend" : rel.incoming.includes(login) ? "incoming" : rel.sent.includes(login) ? "sent" : "none";
     res.json({ login, name: c.name, bot: c.isBot, about: c.description || "", activity: c.activity, since: Number(c.created_at) || 0, accountStatus: c.accountStatus,
       status: d.effectiveStatus(login), relation, groups: self ? [] : await mutualGroups(me.login, login),
-      friends: self ? [] : await friendsInCommon(me.login, login), medals: med.all, shown: med.shown, commands: c.commands || [] });
+      friends: self ? [] : await friendsInCommon(me.login, login), medals: med.all, shown: med.shown, commands: c.commands || [], miniApp: c.miniApp, mine: c.isBot && (await getBot(login))?.bot_owner === me.login });
   });
 
   async function friendsInCommon(a, b) {

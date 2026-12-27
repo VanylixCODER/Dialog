@@ -137,6 +137,11 @@
    "q": "Comment mes amis voient-ils à quoi je joue ou ce que j'écoute ?",
    "a": "L'application pour ordinateur repère les jeux de Steam, Epic Games, GOG et d'autres jeux connus, et la musique de Spotify, YouTube Music et d'autres lecteurs. Elle demande avant de montrer quoi que ce soit. Ce qui est montré, et à qui, se règle dans Paramètres, Confidentialité.",
    "k": "activité jeu joue écoute musique spotify rich presence discord"
+  },
+  "bot": {
+   "q": "Comment créer un bot ?",
+   "a": "Appuyez sur le plus au-dessus de vos discussions et choisissez Nouveau bot, ou ouvrez Réglages, Bots. Donnez-lui un nom, enregistrez le jeton et lancez le petit programme fourni. Le bot répond tant qu'il tourne. Un bot peut aussi avoir une mini-application, une page web qui s'ouvre dans Dialog.",
+   "k": "bot jeton token api programme code developpeur mini application webhook creer"
   }
  },
  "title": "Aide",

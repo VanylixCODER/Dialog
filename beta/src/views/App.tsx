@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect } from "react";
+import { MiniApp } from "./MiniApp";
 import { AnimatePresence, motion } from "framer-motion";
 import { MessageCircle, WifiOff } from "lucide-react";
 import { act, boot, leaveRoom, maybeRead, openPath, useStore } from "../lib/store";
@@ -59,7 +60,7 @@ function Shell() {
       {(mode === "dock" || mode === "full") && <CallPanel mode={mode} />}{dock && (top ? <Grip col="2 / 5" side="top" w={tall} set={setTall} /> : <Grip col={at === "right" ? 4 : 2} side={at} w={call} set={setCall} />)}<CallWindow /><DropZones />
       {(!phone || main) && <main className="main" key={phone ? (r.view === "chat" ? key : r.view) : "main"}><Suspense fallback={<SkPage />}>{main || <Blank />}</Suspense></main>}
       {phone && r.view !== "chat" && !(r.view === "settings" && r.tab) && <Dock />}
-      <Incoming />{!phone && <Suspense fallback={null}><SettingsWindow open={over} tab={now.view === "settings" ? now.tab : ""} /></Suspense>}<Suspense fallback={null}>{pal && <Palette />}</Suspense><Suspense fallback={null}>{buddy && <Buddy />}</Suspense><Dialogs /><Lightbox /><Viewer /><Warning /><UpdateAsk /><ActAsk /><AddTorrent />
+      <Incoming />{!phone && <Suspense fallback={null}><SettingsWindow open={over} tab={now.view === "settings" ? now.tab : ""} /></Suspense>}<Suspense fallback={null}>{pal && <Palette />}</Suspense><Suspense fallback={null}>{buddy && <Buddy />}</Suspense><Dialogs /><Lightbox /><Viewer /><Warning /><UpdateAsk /><ActAsk /><AddTorrent /><MiniApp />
       <span className="sr" aria-live="polite">{was && !live ? t("offline_banner") : ""}</span>
     </div>
   );

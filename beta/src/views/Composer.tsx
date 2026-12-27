@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Check, FileText, HardDriveUpload, ImageIcon, Keyboard, Lock, Paperclip, Pencil, Reply, SendHorizontal, Smile, X } from "lucide-react";
+import { SquareSlash, Check, FileText, HardDriveUpload, ImageIcon, Keyboard, Lock, Paperclip, Pencil, Reply, SendHorizontal, Smile, X } from "lucide-react";
 import { ui } from "../lib/sound";
 import { limitOf, act, emit, fail, preview, reload, send, setAtBottom, toast, useStore } from "../lib/store";
 import { api, ApiError } from "../lib/api";
@@ -128,6 +128,7 @@ function Box({ room, mode, setMode }: { room: Room; mode: Mode; setMode: (m: Mod
         <div className="comp-row">
           {busy ? <RecBar r={rec} /> : <>
             {!secret && !edit ? <IconBtn label={t("attach")} onClick={attach}><Paperclip size={20} /></IconBtn> : secret ? <span className="ib comp-lock" title={t("secret_on")}><Lock size={17} /></span> : null}
+            {!edit && room.bot && !!room.commands?.length && <IconBtn label={t("pf_commands")} onClick={(e) => openMenu(e.currentTarget, room.commands!.map((c) => ({ label: "/" + c.command.replace(/^\//, ""), note: c.description, run: () => send(room.room, { text: "/" + c.command.replace(/^\//, "") }) })))}><SquareSlash size={20} /></IconBtn>}
             <textarea ref={area} rows={1} value={text} maxLength={4000} placeholder={t(files.length ? "caption_ph" : "message_ph")} aria-label={t("message_ph")} enterKeyHint={phone ? "enter" : "send"} onChange={(e) => change(e.target.value, e.target.selectionStart)} onSelect={(e) => setCaret(e.currentTarget.selectionStart)} onKeyDown={key} onPaste={paste} onBlur={stop} onFocus={() => phone && setPick(false)} />
             <IconBtn label={t("emoji")} aria-expanded={pick} onClick={() => { if (!phone) return setPick(!pick); if (pick) area.current?.focus(); else { area.current?.blur(); setPick(true); } }}>{phone && pick ? <Keyboard size={20} /> : <Smile size={20} />}</IconBtn></>}
           <span className={cx("comp-go")}>

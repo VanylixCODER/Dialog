@@ -137,6 +137,11 @@
    "q": "How do friends see what I'm playing or listening to?",
    "a": "The computer app notices games from Steam, Epic Games, GOG and other well-known ones, and music from Spotify, YouTube Music and other players. It asks before showing anything. What is shown, and to whom, is in Settings, Privacy.",
    "k": "rich presence game playing listening music spotify status activity discord"
+  },
+  "bot": {
+   "q": "How do I make a bot?",
+   "a": "Press the plus above your chats and choose New bot, or open Settings, Bots. Give it a name, save the token and run the small program you get there. The bot answers while it runs. A bot can also have a mini app, a web page that opens inside Dialog.",
+   "k": "bot token api telegram program code developer mini app webhook create"
   }
  },
  "title": "Help",

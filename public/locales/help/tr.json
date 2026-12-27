@@ -137,6 +137,11 @@
    "q": "Arkadaşlarım ne oynadığımı veya dinlediğimi nasıl görür?",
    "a": "Bilgisayar uygulaması Steam, Epic Games, GOG ve bilinen diğer oyunları, ayrıca Spotify, YouTube Music ve diğer oynatıcılardaki müziği fark eder. Göstermeden önce sorar. Neyin kime gösterileceği Ayarlar, Gizlilik bölümündedir.",
    "k": "etkinlik oyun oynuyor müzik dinliyor spotify rich presence discord"
+  },
+  "bot": {
+   "q": "Nasıl bot yaparım?",
+   "a": "Sohbetlerin üstündeki artıya bas ve Yeni bot'u seç ya da Ayarlar, Botlar'ı aç. Ona bir ad ver, tokeni kaydet ve orada verilen küçük programı çalıştır. Bot, program çalıştığı sürece cevap verir. Botun bir mini uygulaması da olabilir: Dialog içinde açılan bir web sayfası.",
+   "k": "bot token api program kod gelistirici mini uygulama webhook olustur"
   }
  },
  "title": "Yardım",

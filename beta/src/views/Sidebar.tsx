@@ -1,7 +1,7 @@
 import { isPhone } from "../lib/theme";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Bell, BellOff, ChevronDown, Download, EyeOff, Gauge, LogOut, Megaphone, MessageCircle, Phone, Pin, PinOff, Plus, Search, Settings as Cog, UserRound, UserRoundPlus, Users, UsersRound, Volume2, X } from "lucide-react";
+import { Bot, Bell, BellOff, ChevronDown, Download, EyeOff, Gauge, LogOut, Megaphone, MessageCircle, Phone, Pin, PinOff, Plus, Search, Settings as Cog, UserRound, UserRoundPlus, Users, UsersRound, Volume2, X } from "lucide-react";
 import { accounts, act, fail, loadAccounts, MAX_ACCOUNTS, preview, setStatus, signedOut, signOut, switchAccount, useStore, type Acc } from "../lib/store";
 import { api, ApiError } from "../lib/api";
 import { go, useRoute, useUnder } from "../lib/router";
@@ -33,7 +33,7 @@ export function Sidebar() {
   };
   const list = all.filter((c) => (tab === "unread" ? c.unread > 0 : tab === "groups" ? c.kind !== "dm" : true));
   const add = (e: React.MouseEvent<HTMLElement>) => openMenu(e.currentTarget, [
-    { icon: <UserRoundPlus size={17} />, label: t("new_chat"), run: () => go("/app/people") }, { icon: <UsersRound size={17} />, label: t("new_group"), run: () => openDialog({ kind: "create", channel: false }) }, { icon: <Megaphone size={17} />, label: t("new_channel"), run: () => openDialog({ kind: "create", channel: true }) }]);
+    { icon: <UserRoundPlus size={17} />, label: t("new_chat"), run: () => go("/app/people") }, { icon: <UsersRound size={17} />, label: t("new_group"), run: () => openDialog({ kind: "create", channel: false }) }, { icon: <Megaphone size={17} />, label: t("new_channel"), run: () => openDialog({ kind: "create", channel: true }) }, { icon: <Bot size={17} />, label: t("new_bot"), run: () => openDialog({ kind: "bot" }) }]);
   return (
     <aside className="side panel">
       <header className="side-head">

@@ -1923,6 +1923,8 @@ const BOT_CAP = 3;
 const botLoginOk = (l) => /^[a-z0-9_]{3,24}$/.test(l);
 const newBotToken = () => "dlg_" + crypto.randomBytes(24).toString("base64url");
 const botTokenHash = (tok) => crypto.createHash("sha256").update(String(tok)).digest("hex");
+// When a bot's program last called us, so its owner sees whether it runs. Lost on a restart, back within seconds.
+const botSeen = new Map();
 const safeJson = (s) => { try { return JSON.parse(s) || []; } catch { return []; } };
 const cleanCommands = (arr) => (Array.isArray(arr) ? arr : []).slice(0, 50)
   .map((c) => ({ command: String(c.command || "").replace(/[^a-z0-9_]/gi, "").slice(0, 32).toLowerCase(), description: String(c.description || "").slice(0, 120) }))
@@ -1932,7 +1934,7 @@ const cleanCommands = (arr) => (Array.isArray(arr) ? arr : []).slice(0, 50)
 app.get("/api/dev/bots", async (req, res) => {
   const me = await authUser(req); if (!me) return res.status(401).json({ error: "unauth" });
   const bots = await listBotsByOwner(me.login);
-  res.json({ ok: true, cap: BOT_CAP, bots: bots.map((b) => ({ login: b.login, name: b.name, description: b.description || "", webhook: b.bot_webhook || "", miniapp: b.bot_miniapp || "", privacy: !!b.bot_privacy, public: !!b.bot_public, commands: safeJson(b.bot_commands), created_at: b.created_at })) });
+  res.json({ ok: true, cap: BOT_CAP, bots: bots.map((b) => ({ login: b.login, name: b.name, description: b.description || "", webhook: b.bot_webhook || "", miniapp: b.bot_miniapp || "", privacy: !!b.bot_privacy, public: !!b.bot_public, secret: b.bot_webhook_secret || "", seen: botSeen.get(b.login) || 0, commands: safeJson(b.bot_commands), created_at: b.created_at })) });
 });
 app.post("/api/dev/bots", async (req, res) => {
   const me = await authUser(req); if (!me) return res.status(401).json({ error: "unauth" });
@@ -1968,12 +1970,12 @@ app.post("/api/dev/bots/:login", async (req, res) => {
     if (url && !/^https:\/\/.+/i.test(url)) return res.status(400).json({ error: "bad_miniapp" });
     patch.miniapp = url ? url.slice(0, 300) : null;
   }
+  if ((req.body.avatar != null && !okImage(req.body.avatar)) || (req.body.banner != null && !okImage(req.body.banner))) return res.status(400).json({ error: "bad_image" });
   await updateBot(bot.login, patch);
+  if (typeof req.body.avatar === "string") await updateProfile(bot.login, { avatar: req.body.avatar || null });
   // Bot banner lives on its users row, like any account's — shown on its profile and in Discover.
   if (typeof req.body.banner === "string") {
-    const b = req.body.banner;
-    if (b && !/^data:image\/[\w.+-]+;base64,/.test(b)) return res.status(400).json({ error: "bad_banner" });
-    await updateProfile(bot.login, { banner: b ? b.slice(0, 5_000_000) : null });
+    await updateProfile(bot.login, { banner: req.body.banner || null });
   }
   if (patch.name) { try { notifyUser(me.login, "profile-updated", { login: bot.login, name: patch.name }); } catch {} }
   res.json({ ok: true, webhookSecret: patch.webhookSecret || bot.bot_webhook_secret || null });
@@ -1983,7 +1985,7 @@ app.post("/api/dev/bots/:login/token", async (req, res) => {
   const bot = await getBot(String(req.params.login).toLowerCase());
   if (!bot || bot.bot_owner !== me.login) return res.status(404).json({ error: "not_found" });
   const token = newBotToken();
-  await setBotTokenHash(bot.login, botTokenHash(token));
+  await setBotTokenHash(bot.login, botTokenHash(token)); botSeen.delete(bot.login);
   res.json({ ok: true, token });
 });
 app.delete("/api/dev/bots/:login", async (req, res) => {
@@ -2003,6 +2005,7 @@ async function botApi(req, res) {
   const token = req.botToken || bearer(req);
   const bot = token ? await getBotByTokenHash(botTokenHash(token)) : null;
   if (!bot) return res.status(401).json({ ok: false, error_code: 401, description: "Unauthorized" });
+  botSeen.set(bot.login, Date.now());
   // Accept params from the JSON body OR the query string (Telegram allows both; the
   // JSON body wins on conflict). Without this, GET ...?offset=&timeout= is ignored.
   const body = { ...(req.query || {}), ...(req.body || {}) };
@@ -3772,13 +3775,13 @@ const APP_CSP = [
   "img-src 'self' data: blob: https:",
   "media-src 'self' data: blob: https:",
   "connect-src 'self' https://esm.sh",
-  "frame-src https://www.youtube.com https://youtube.com",
+  "frame-src https:",   // bots' mini apps can be on any site; the frame is sandboxed
   "worker-src 'self' blob:",
   "manifest-src 'self'",
 ].join("; ");
 
 // The new client needs less: no third-party scripts at all.
-const NEW_CSP = APP_CSP.replace(/script-src [^;]+/, "script-src 'self' 'wasm-unsafe-eval'").replace(/connect-src [^;]+/, "connect-src 'self' blob: data:").replace(/frame-src [^;]+/, "frame-src 'none'");
+const NEW_CSP = APP_CSP.replace(/script-src [^;]+/, "script-src 'self' 'wasm-unsafe-eval'").replace(/connect-src [^;]+/, "connect-src 'self' blob: data:");
 const NEW_PAGE = join(__dirname, "public", "beta", "index.html");
 
 // The messenger owns exactly these paths. Everything else that isn't a page or a file above is a

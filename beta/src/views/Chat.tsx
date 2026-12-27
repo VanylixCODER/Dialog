@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowDown, ArrowLeft, EllipsisVertical, Info as InfoIcon, Lock, Phone, PhoneOff, Pin, Search, SearchX, X } from "lucide-react";
-import { act, loadNewer, loadOlder, setAtBottom, SYS, toLatest, useStore } from "../lib/store";
+import { AppWindow, Pencil, ArrowDown, ArrowLeft, EllipsisVertical, Info as InfoIcon, Lock, Phone, PhoneOff, Pin, Search, SearchX, X } from "lucide-react";
+import { act, send, loadNewer, loadOlder, setAtBottom, SYS, toLatest, useStore } from "../lib/store";
 import { api } from "../lib/api";
 import { back, go } from "../lib/router";
 import { plural, useT, type Key } from "../lib/i18n";
@@ -19,6 +19,7 @@ import { Composer, type Mode } from "./Composer";
 import { Info } from "./Info";
 import { ActLine } from "./Activity";
 import { doing, useAct } from "../lib/activity";
+import { openMiniApp } from "./MiniApp";
 
 export function ChatView({ link, wantCall }: { link: string; wantCall: boolean }) {
   const room = useStore((s) => Object.values(s.rooms).find((r) => r.link === link)), err = useStore((s) => (s.roomError?.key === link ? s.roomError : null));
@@ -72,10 +73,11 @@ function Head({ room, panel, setPanel }: { room: Room; panel: string; setPanel: 
         <span><b>{secret && <Lock size={13} aria-label={t("secret")} />}{room.name}</b><small>{sub}</small></span>
       </button>
       {inCall && <IconBtn label={t("hang_up")} className="hang" onClick={() => endCall()}><PhoneOff size={19} /></IconBtn>}
+      {room.miniApp && <button type="button" className="btn primary small" onClick={() => void openMiniApp({ url: room.miniApp!, name: room.name, login: room.login! }, room.mine)}><AppWindow size={16} /> {t("mapp_open")}</button>}
       {room.can.call && !inCall && (live ? <button type="button" className="btn primary small join-call" onClick={() => joinCall(room.room, room.name, room.kind === "dm" ? "dm" : "group")}><Phone size={16} /> {t("join")} · {live}</button>
         : <IconBtn label={t("start_call")} onClick={() => joinCall(room.room, room.name, room.kind === "dm" ? "dm" : "group")}><Phone size={19} /></IconBtn>)}
       <IconBtn label={t("search_chat")} aria-pressed={panel === "search"} onClick={() => setPanel(panel === "search" ? "" : "search")}><Search size={19} /></IconBtn>
-      <IconBtn label={t("more")} onClick={(e) => openMenu(e.currentTarget, [{ icon: <InfoIcon size={17} />, label: t(room.kind === "dm" ? "profile" : "members"), run: () => setPanel("info") }, ...(chat ? chatMenu(chat) : [])])}><EllipsisVertical size={19} /></IconBtn>
+      <IconBtn label={t("more")} onClick={(e) => openMenu(e.currentTarget, [{ icon: <InfoIcon size={17} />, label: t(room.kind === "dm" ? "profile" : "members"), run: () => setPanel("info") }, ...(room.mine ? [{ icon: <Pencil size={17} />, label: t("bt_edit"), run: () => go("/app/settings/bots-" + room.login) }] : []), ...(chat ? chatMenu(chat) : [])])}><EllipsisVertical size={19} /></IconBtn>
     </header>
   );
 }
@@ -158,7 +160,7 @@ function List({ room, setMode }: { room: Room; setMode: (m: Mode) => void }) {
     <div className="msgs-box" style={wp ? ({ "--wallpaper": `url("${wp}")` } as React.CSSProperties) : undefined}>
       <div className="msgs" ref={box} onScroll={scroll} role="log" aria-label={room.name} tabIndex={0}>
         <div className="msgs-in" ref={inner}>
-          {room.more ? <div className="more-sk"><SkOlder /></div> : <div className="chat-start"><Avatar login={room.login} group={room.id} channel={room.kind === "channel"} name={room.name} size={72} /><b>{room.name}</b><p>{room.about || t("chat_start")}</p></div>}
+          {room.more ? <div className="more-sk"><SkOlder /></div> : <div className="chat-start"><Avatar login={room.login} group={room.id} channel={room.kind === "channel"} name={room.name} size={72} /><b>{room.name}</b><p>{room.about || t("chat_start")}</p>{room.bot && !msgs.length && room.can.post && <button type="button" className="btn primary" onClick={() => send(room.room, { text: "/start" })}>{t("bt_start")}</button>}</div>}
           {rows}
         </div>
       </div>

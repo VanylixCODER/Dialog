@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dialog Mini App — Demo</title>
+  <title>Dialog mini app example</title>
   <script src="/js/dialog-web-app.js"></script>
   <style>
     :root {
@@ -38,8 +38,7 @@
 </head>
 <body>
   <div class="card">
-    <div class="badge">🚀</div>
-    <h1>Dialog Mini App</h1>
+    <h1>Dialog mini app</h1>
     <p id="greeting">Connecting to Dialog…</p>
     <div class="row">
       <button id="send">Send data to the bot</button>
@@ -52,15 +51,13 @@
     var wa = window.DialogWebApp;
     function paint() {
       var u = wa.initDataUnsafe && wa.initDataUnsafe.user;
-      document.getElementById("greeting").innerHTML = u
-        ? 'Hello, <span class="who">' + (u.name || u.login) + '</span> 👋'
-        : "Hello! (running standalone — open me from a bot chat)";
+      document.getElementById("greeting").textContent = u ? "Hello, " + (u.name || u.login) + "!" : "Hello! Open me from the chat with a bot.";
     }
     wa.onEvent("ready", paint);
     wa.ready();
     paint();
     document.getElementById("send").onclick = function () {
-      wa.sendData("Hello from the Mini App! 🚀 (sent " + new Date().toLocaleTimeString() + ")");
+      wa.sendData("Hello from the mini app");
     };
     document.getElementById("close").onclick = function () { wa.close(); };
   </script>

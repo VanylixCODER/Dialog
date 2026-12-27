@@ -66,6 +66,7 @@
         <li><a href="#update">The update object</a></li>
         <li><a href="#commands">Commands</a></li>
         <li><a href="#groups">Groups &amp; privacy</a></li>
+        <li><a href="#miniapps">Mini apps</a></li>
         <li><a href="#methods">Method reference</a></li>
         <li><a href="#examples">Examples</a></li>
       </ol>
@@ -81,12 +82,13 @@
     <h2 id="create" data-aos="fade-up">1. Create a bot</h2>
     <p>You make bots yourself. Nobody has to approve them.</p>
     <ul>
-      <li>Open Dialog → <strong>Settings</strong> (gear) → <strong>Developer</strong>.</li>
+      <li>Open Dialog → <strong>Settings</strong> → <strong>Bots</strong>. (In the old design the page is called <strong>Developer</strong>.)</li>
       <li>Click <strong>New bot</strong>, enter a <strong>display name</strong> and a
         <strong>username</strong> (<code>3–24</code> chars, <code>a–z 0–9 _</code>; ending in
         <code>_bot</code> is a nice convention).</li>
       <li>You'll get a token like <code>dlg_XXXXXXXXXXXXXXXXXXXXXXXX</code>.
-        <strong>Copy it now, it is shown only once.</strong></li>
+        <strong>Copy it now, it is shown only once.</strong> Next to it is a small program, in JavaScript or
+        Python, with your token already in it. Run it and your bot answers.</li>
       <li>The same pane lets you set <strong>commands</strong>, a <strong>webhook</strong>, and
         <strong>group privacy</strong>, or regenerate the token / delete the bot.</li>
     </ul>
@@ -211,7 +213,29 @@ await call(<span class="s">"editMessageReplyMarkup"</span>, { message_id: q.mess
       slash command (<code>/…</code>) or <code>@mention</code> the bot. Turn privacy <strong>off</strong>
       to receive every group message. Privacy never affects DMs.</p>
 
-    <h2 id="methods" data-aos="fade-up">10. Method reference</h2>
+    <h2 id="miniapps" data-aos="fade-up">10. Mini apps</h2>
+    <p>A mini app is a web page of yours that opens inside Dialog, from the chat with your bot. Set its address in
+      <strong>Settings → Bots</strong>, or with <code>setMiniApp</code>. It must start with <code>https://</code>, and the site must allow being
+      shown in a frame (no <code>X-Frame-Options</code> header, no <code>frame-ancestors</code> rule against it). In the Android app
+      it opens in the browser instead, without the calls below.</p>
+    <pre><code>&lt;script src="https://dialogmsg.xyz/js/dialog-web-app.js"&gt;&lt;/script&gt;
+&lt;script&gt;
+  const app = window.DialogWebApp;
+  app.onEvent("ready", () =&gt; {
+    const user = app.initDataUnsafe.user;      <span class="c">// { login, name }</span>
+    document.body.append("Hello, " + user.name);
+  });
+  app.sendData("order:42");                    <span class="c">// sends this text to the bot as the person, and closes</span>
+  app.openLink("https://example.com");
+  app.close();
+&lt;/script&gt;</code></pre>
+    <p>The colours of the person's theme arrive as CSS variables: <code>--dialog-bg-color</code>, <code>--dialog-text-color</code>,
+      <code>--dialog-hint-color</code>, <code>--dialog-button-color</code>, <code>--dialog-button-text-color</code>, <code>--dialog-link-color</code>.
+      Try the <a href="/miniapp-demo.html">example</a>.</p>
+    <div class="note"><strong>Don't trust the name as proof.</strong> It comes from the page, so anyone can fake it. To know who
+      somebody is, let them send something with <code>sendData</code>: your bot then gets a message from their real account.</div>
+
+    <h2 id="methods" data-aos="fade-up">11. Method reference</h2>
     <div class="tbl-wrap"><table>
       <tr><th>Method</th><th>Params</th><th>Result</th></tr>
       <tr><td><code>getMe</code></td><td>none</td><td>bot identity</td></tr>
@@ -229,7 +253,7 @@ await call(<span class="s">"editMessageReplyMarkup"</span>, { message_id: q.mess
       <tr><td><code>sendChatAction</code></td><td><code>chat_id</code>, <code>action</code></td><td><code>true</code></td></tr>
     </table></div>
 
-    <h2 id="examples" data-aos="fade-up">11. Example: an echo bot in Node.js, no packages</h2>
+    <h2 id="examples" data-aos="fade-up">12. Example: an echo bot in Node.js, no packages</h2>
     <pre><code><span class="k">const</span> TOKEN = process.env.DIALOG_TOKEN;               <span class="c">// dlg_…</span>
 <span class="k">const</span> BASE  = `https://dialogmsg.xyz/bot${TOKEN}`;
 

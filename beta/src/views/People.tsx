@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { Check, Compass, Megaphone, MessageCircle, Phone, Search, UserPlus, Users, X } from "lucide-react";
+import { Bot, Check, Compass, Megaphone, MessageCircle, Phone, Search, UserPlus, Users, X } from "lucide-react";
 import { act, useStore } from "../lib/store";
 import { api } from "../lib/api";
 import { go } from "../lib/router";
@@ -11,6 +11,7 @@ import { Avatar, Empty, IconBtn } from "../ui/ui";
 import { SkCards, SkRows } from "../ui/Skeleton";
 import { openDialog } from "./Dialogs";
 import { ActLine } from "./Activity";
+import { openMiniApp } from "./MiniApp";
 import { useAct } from "../lib/activity";
 
 export const friend = (target: string, action: string, ok?: string) => act(api("/api/friend", { target, action }), ok);
@@ -49,16 +50,18 @@ function Blocked() {
   const t = useT(), l = useStore((s) => s.people.blocked);
   return l.length ? <>{l.map((p) => <Line key={p.login} p={p}><button type="button" className="btn small" onClick={() => act(api("/api/relations", { target: p.login, action: "unblock" }))}>{t("unblock")}</button></Line>)}</> : <Empty title={t("no_blocked")} />;
 }
-type Dir = { groups: { id: number; name: string; about: string; channel: number; members: number }[]; bots: { login: string; name: string; description: string }[] };
+type Dir = { groups: { id: number; name: string; about: string; channel: number; members: number }[]; bots: { login: string; name: string; description: string; miniapp?: string }[] };
 function Discover() {
   const t = useT(), [d, setD] = useState<Dir | null>(null), mine = useStore((s) => s.chats);
   useEffect(() => { let on = true; api<Dir>("/api/directory").then((x) => on && setD(x), () => on && setD({ groups: [], bots: [] })); return () => { on = false; }; }, []);
   if (!d) return <SkCards n={6} h={190} />;
-  if (!d.groups.length && !d.bots.length) return <Empty icon={<Compass size={28} />} title={t("discover_empty")} />;
+  const make = <button type="button" className="btn small" onClick={() => openDialog({ kind: "bot" })}><Bot size={16} />{t("new_bot")}</button>;
+  if (!d.groups.length && !d.bots.length) return <Empty icon={<Compass size={28} />} title={t("discover_empty")}>{make}</Empty>;
   return (
     <div className="cards">
       {d.groups.map((g) => { const has = mine.some((c) => c.id === String(g.id)); return <article key={"g" + g.id}><Avatar group={String(g.id)} channel={!!g.channel} name={g.name} size={52} /><b>{!!g.channel && <Megaphone size={14} />}{g.name}</b><small>{plural(Number(g.members), "members_one", "members_few", "members_many")}</small><p>{g.about}</p><button type="button" className={has ? "btn small" : "btn primary small"} onClick={async () => { if (has || await act(api(`/api/groups/${g.id}/join`, {}))) go("/app/g/" + g.id); }}>{t(has ? "open" : "join")}</button></article>; })}
-      {d.bots.map((b) => <article key={"b" + b.login}><Avatar login={b.login} name={b.name} size={52} /><b>{b.name}</b><small>{t("bot")}</small><p>{b.description}</p><button type="button" className="btn small" onClick={() => go("/app/dm/" + b.login)}>{t("open")}</button></article>)}
+      {d.bots.map((b) => <article key={"b" + b.login}><Avatar login={b.login} name={b.name} size={52} /><b>{b.name}</b><small>{t("bot")}</small><p>{b.description}</p><span className="row"><button type="button" className="btn small" onClick={() => go("/app/dm/" + b.login)}>{t("message")}</button>{b.miniapp && <button type="button" className="btn primary small" onClick={() => void openMiniApp({ url: b.miniapp!, name: b.name, login: b.login })}>{t("mapp_open")}</button>}</span></article>)}
+      <article className="bt-make"><Bot size={30} /><b>{t("bt_own")}</b><p>{t("bt_intro")}</p>{make}</article>
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowLeft, Bell, Bug, Camera, ChevronRight, CircleHelp, Copy, Download, Flag, Gauge, ImageIcon, ImagePlus, KeyRound, LayoutGrid, Lightbulb, LogOut, Medal, MessageSquareHeart, Mic, MonitorSmartphone, Paintbrush, Palette, Play, Plus, Search, Shield, Smartphone, Trash2, UserRound, UserRoundPlus, UsersRound, Volume2, X } from "lucide-react";
+import { ArrowLeft, Bell, Bot, Bug, Camera, ChevronRight, CircleHelp, Copy, Download, Flag, Gauge, ImageIcon, ImagePlus, KeyRound, LayoutGrid, Lightbulb, LogOut, Medal, MessageSquareHeart, Mic, MonitorSmartphone, Paintbrush, Palette, Play, Plus, Search, Shield, Smartphone, Trash2, UserRound, UserRoundPlus, UsersRound, Volume2, X } from "lucide-react";
 import { PLACES, setPlace, usePlace, type Place } from "../call/state";
 import { accountGone, accounts, loadAccounts, MAX_ACCOUNTS, act, boot, dropAccount, fail, setStatus, showAlerts, signedOut, signOut, switchAccount, toast, useStore } from "../lib/store";
 import { api, ApiError, upload } from "../lib/api";
@@ -22,16 +22,17 @@ import { Look, Scale } from "./Look";
 import { Medals } from "./Medals";
 import { copy } from "./Message";
 import { callBuddy } from "./buddy-open";
+import { Bots } from "./Bots";
 import { ActSettings } from "./Activity";
 import { turn, useOffline } from "../lib/offline";
 import { possible } from "../lib/copy";
 
-type Tab = "general" | "profile" | "medals" | "account" | "look" | "sound" | "notifications" | "privacy" | "devices" | "feedback";
-const TABS: [Tab, Key, typeof Bell, number][] = [["general", "tab_general", LayoutGrid, 210], ["profile", "tab_profile", UserRound, 160], ["medals", "tab_medals", Medal, 60], ["account", "tab_account", KeyRound, 40], ["look", "tab_look", Palette, 285], ["sound", "tab_sound", Volume2, 330], ["notifications", "tab_notifications", Bell, 4], ["privacy", "tab_privacy", Shield, 130], ["devices", "tab_devices", MonitorSmartphone, 235], ["feedback", "tab_feedback", MessageSquareHeart, 350]];
+type Tab = "general" | "profile" | "medals" | "account" | "look" | "sound" | "notifications" | "privacy" | "devices" | "bots" | "feedback";
+const TABS: [Tab, Key, typeof Bell, number][] = [["general", "tab_general", LayoutGrid, 210], ["profile", "tab_profile", UserRound, 160], ["medals", "tab_medals", Medal, 60], ["account", "tab_account", KeyRound, 40], ["look", "tab_look", Palette, 285], ["sound", "tab_sound", Volume2, 330], ["notifications", "tab_notifications", Bell, 4], ["privacy", "tab_privacy", Shield, 130], ["devices", "tab_devices", MonitorSmartphone, 235], ["bots", "tab_bots", Bot, 190], ["feedback", "tab_feedback", MessageSquareHeart, 350]];
 // What the search box knows: a setting's name and the page it is on.
 const FIND: [Tab, Key[]][] = [["general", ["language", "ui_scale", "shortcuts", "k_buddy", "offl", "old_ui"]], ["profile", ["change_photo", "change_banner", "display_name", "about", "activity"]], ["medals", ["md_shown", "md_inv", "md_code", "md_locked"]], ["account", ["accounts", "add_account", "change_password", "change_email", "twofa", "export", "del_acc"]], ["look", ["theme", "studio", "workshop", "wallpaper", "ui_scale", "text_size", "dense", "ava_shape", "motion"]],
-  ["sound", ["snd_all", "snd_ui", "snd_msg", "snd_mention", "snd_ring", "snd_call", "microphone", "speaker", "camera", "ring_place", "noise", "ptt"]], ["notifications", ["nt_push", "nt_dm", "nt_group", "nt_mention", "nt_call", "nt_preview", "nt_quiet", "alerts_show"]], ["privacy", ["pv_friend", "pv_group", "pv_dm", "pv_receipts", "blocked", "rp_title", "rp_hide"]], ["devices", ["devices_others"]], ["feedback", ["fb_idea", "fb_problem", "fb_question", "fb_person"]]];
-const PANES = { general: General, profile: Profile, medals: Medals, account: Account, look: Look, sound: Sound, notifications: Notifications, privacy: Privacy, devices: Devices, feedback: Feedback };
+  ["sound", ["snd_all", "snd_ui", "snd_msg", "snd_mention", "snd_ring", "snd_call", "microphone", "speaker", "camera", "ring_place", "noise", "ptt"]], ["notifications", ["nt_push", "nt_dm", "nt_group", "nt_mention", "nt_call", "nt_preview", "nt_quiet", "alerts_show"]], ["privacy", ["pv_friend", "pv_group", "pv_dm", "pv_receipts", "blocked", "rp_title", "rp_hide"]], ["devices", ["devices_others"]], ["bots", ["new_bot", "mapp"]], ["feedback", ["fb_idea", "fb_problem", "fb_question", "fb_person"]]];
+const PANES = { general: General, profile: Profile, medals: Medals, account: Account, look: Look, sound: Sound, notifications: Notifications, privacy: Privacy, devices: Devices, bots: Bots, feedback: Feedback };
 const open = (tab: string, replace = false) => go("/app/settings/" + tab, { replace });
 const leave = async () => { if (await confirm(t0("sign_out_q"), t0("sign_out"))) void signOut(); };
 

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { lazy, Suspense, useState, type FormEvent } from "react";
 import { create } from "zustand";
 import { Check, Search } from "lucide-react";
 import { act, fail, forward, toast, useStore } from "../lib/store";
@@ -11,13 +11,14 @@ import { Avatar, Sheet, Spinner } from "../ui/ui";
 import { useSorted } from "./Sidebar";
 import { Profile } from "./Profile";
 
-type D = { kind: "create"; channel: boolean } | { kind: "forward"; id?: number; run?: (room: string) => Promise<unknown> } | { kind: "report"; login: string; name: string; room?: string; m?: Msg } | { kind: "profile"; login: string } | { kind: "add"; room: Room };
+const NewBot = lazy(() => import("./Bots").then((m) => ({ default: m.NewBot })));
+type D = { kind: "create"; channel: boolean } | { kind: "forward"; id?: number; run?: (room: string) => Promise<unknown> } | { kind: "report"; login: string; name: string; room?: string; m?: Msg } | { kind: "profile"; login: string } | { kind: "add"; room: Room } | { kind: "bot" };
 const useD = create<{ d: D | null; keep: D | null }>(() => ({ d: null, keep: null }));
 export const openDialog = (d: D) => useD.setState({ d, keep: d });
 const shut = () => useD.setState({ d: null });
 export function Dialogs() {
-  const t = useT(), { d, keep: k } = useD(), title = !k ? "" : k.kind === "create" ? t(k.channel ? "new_channel" : "new_group") : k.kind === "forward" ? t("forward_to") : k.kind === "report" ? t("report_title", { name: k.name }) : k.kind === "add" ? t("add_people") : t("profile");
-  return <Sheet open={!!d} onClose={shut} title={title} className={k ? "dlg-" + k.kind : ""}>{k?.kind === "create" ? <Create channel={k.channel} /> : k?.kind === "forward" ? <Fwd id={k.id} run={k.run} /> : k?.kind === "report" ? <Report d={k} /> : k?.kind === "profile" ? <Profile key={k.login} login={k.login} shut={shut} /> : k?.kind === "add" ? <Add room={k.room} /> : null}</Sheet>;
+  const t = useT(), { d, keep: k } = useD(), title = !k ? "" : k.kind === "create" ? t(k.channel ? "new_channel" : "new_group") : k.kind === "forward" ? t("forward_to") : k.kind === "report" ? t("report_title", { name: k.name }) : k.kind === "add" ? t("add_people") : k.kind === "bot" ? t("new_bot") : t("profile");
+  return <Sheet open={!!d} onClose={shut} title={title} className={k ? "dlg-" + k.kind : ""}>{k?.kind === "create" ? <Create channel={k.channel} /> : k?.kind === "forward" ? <Fwd id={k.id} run={k.run} /> : k?.kind === "report" ? <Report d={k} /> : k?.kind === "profile" ? <Profile key={k.login} login={k.login} shut={shut} /> : k?.kind === "add" ? <Add room={k.room} /> : k?.kind === "bot" ? <Suspense fallback={<Spinner />}><NewBot shut={shut} /></Suspense> : null}</Sheet>;
 }
 
 function Friends({ picked, set, skip }: { picked: string[]; set: (l: string[]) => void; skip?: string[] }) {
