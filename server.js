@@ -74,11 +74,12 @@ import {
   getDmSettings, setDmAutoClear, allDmAutoClear,
   createSticker, listStickers, deleteSticker, listFavStickers, favSticker, unfavSticker,
   setSessionExpiry, getSessionExpiry, sweepExpiredSessions,
-  touchDm, getMessage, addNotification, readNotifications, pruneNotifications,
+  touchDm, getMessage, addNotification, readNotifications, pruneNotifications, removeMessage, editHookMessage, messageHook,
 } from "./db.js";
 import { cacheDel } from "./cache.js";
 import { parseRoom, linkTo } from "./links.js";
 import { mountV2 } from "./v2.js";
+import { channelName, channelPeople, forgetPerson, isChannel, joinsVoice, levelOf, mayInChannel, outranks, PERM, seesChannel, serversErased, VOICE_MAX, writesChannel } from "./servers.js";
 import { sendVerifyEmail, sendResetEmail, sendWelcomeEmail, mailEnabled } from "./mail.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -142,7 +143,8 @@ function pushAllowed(p, payload) {
   if (payload.kind === "missed") return p.call !== false;
   if (payload.kind === "friend") return p.friend !== false;
   if (payload.kind === "invite") return p.invite !== false;
-  const isGroup = String(payload.room || "").startsWith("@grp:");
+  const isGroup = /^@(grp|ch):/.test(String(payload.room || "")), level = isChannel(payload.room) ? levelOf(p, payload.room) : "all";
+  if (level === "none" || (level === "mentions" && !payload.mention)) return false;
   if (payload.mention) return p.mention !== false;                 // mentions ping through a mute
   if (isGroup ? p.group === false : p.dm === false) return false;
   const until = p.muted && p.muted[payload.room];
@@ -706,7 +708,7 @@ app.post("/api/account/nickname", async (req, res) => {
     const me = await authUser(req); if (!me) return res.status(401).json({ error: "unauth" });
     const name = String(req.body.name || "").trim().slice(0, 32);
     if (!name) return res.status(400).json({ error: "empty" });
-    await setUserName(me.login, name);
+    await setUserName(me.login, name); await forgetPerson(me.login);
     for (const tk of await import("./db.js").then((m) => m.tokensForLogin(me.login))) await import("./cache.js").then((c) => c.cacheDel("sess:" + tk));
     try {
       const friends = await getFriendLogins(me.login);
@@ -811,6 +813,7 @@ app.post("/api/account/delete", async (req, res) => {
     if (!gone) return res.status(404).json({ error: "not_found" });
     for (const m of [userStatus, pushPrefs, pushedRooms, rpPrefCache, richPresence]) m.delete(me.login);
     for (const r of gone.rooms) watermarks.delete(r);
+    await serversErased(gone);
     for (const g of gone.goneGroups) for (const l of g.members) { evict(l, "@grp:" + g.id); notifyUser(l, "group-deleted", { id: g.id }); }
     for (const g of gone.groups) { watermarks.delete("@grp:" + g.id); for (const l of g.members) notifyUser(l, "group-updated", { id: g.id }); }
     for (const l of gone.partners) { notifyUser(l, "room-cleared", { room: "@dm:" + [l, me.login].sort().join("~") }); notifyUser(l, "relations-changed", {}); }
@@ -1095,7 +1098,7 @@ app.post("/api/groups/redeem", async (req, res) => {
     const code = String(req.body.code || "").trim();
     if (!code) return res.status(400).json({ error: "no code" });
     const inv = await getInviteByHash(hashInviteCode(code));
-    if (!inv) return res.json({ ok: false, status: "invalid" });
+    if (!inv) return res.json(await v2.servers.useInvite(me, code));   // a server's, or nobody's
     if (inv.expires != null && inv.expires < Date.now()) { await revokeGroupInvite(inv.id).catch(() => {}); return res.json({ ok: false, status: "expired" }); }
     if (inv.max_uses != null && inv.uses >= inv.max_uses) { await revokeGroupInvite(inv.id).catch(() => {}); return res.json({ ok: false, status: "used_up" }); }
     if (await isGroupMember(inv.group_id, me.login)) return res.json({ ok: true, status: "already", group: inv.group_id });
@@ -1251,7 +1254,7 @@ app.delete("/api/groups/:id/invites/:invId", async (req, res) => {
 app.get("/api/invite/:code", async (req, res) => {
   try {
     const inv = await getInviteByHash(hashInviteCode(req.params.code));
-    if (!inv) return res.json({ ok: false, status: "invalid" });
+    if (!inv) return res.json(await v2.servers.lookInvite(req.params.code));
     if (inv.expires != null && inv.expires < Date.now()) return res.json({ ok: false, status: "expired" });
     if (inv.max_uses != null && inv.uses >= inv.max_uses) return res.json({ ok: false, status: "used_up" });
     const g = await getGroup(inv.group_id);
@@ -1674,7 +1677,7 @@ app.post("/api/admin/rename", async (req, res) => {
   const login = String(req.body.login || "").toLowerCase();
   const name = String(req.body.name || "").trim();
   if (!login || !name) return res.status(400).json({ error: "bad_input" });
-  await setUserName(login, name);
+  await setUserName(login, name); await forgetPerson(login);
   for (const tk of await import("./db.js").then((m) => m.tokensForLogin(login))) await import("./cache.js").then((c) => c.cacheDel("sess:" + tk));
   try {
     const friends = await getFriendLogins(login);
@@ -2169,20 +2172,23 @@ const userStatus = new Map();   // login -> 'online'|'dnd'|'invisible'
 const callRooms = new Map();    // room -> Map(socketId -> {name, login}) — кто СЕЙЧАС в звонке
 const callMeta = new Map();    // room -> { startTs, initiatorLogin, initiatorName, answered, ringTimer }
 const getCall = (room) => { if (!callRooms.has(room)) callRooms.set(room, new Map()); return callRooms.get(room); };
+const inVoice = (room) => [...new Map([...(callRooms.get(room)?.values() || [])].map((v) => [v.login, { login: v.login, name: v.name }])).values()];
 function callStatePayload(room) {
   const c = callRooms.get(room);
   const logins = c ? [...new Set([...c.values()].map((v) => v.login))] : [];
   const meta = callMeta.get(room);
+  if (isChannel(room)) return { room, count: logins.length, logins, people: inVoice(room), locked: false, muteOnEntry: false };
   return { room, count: logins.length, logins, locked: !!(meta && meta.locked), muteOnEntry: !!(meta && meta.muteOnEntry) };
 }
 // To everyone viewing the chat AND every socket in the call: a participant who has wandered
 // into another chat while the call runs isn't in the chat's socket.io room any more, and used
 // to miss the "they left" update entirely.
-const roomMembers = async (room) => (room.startsWith("@dm:") ? room.slice(4).split("~") : room.startsWith("@grp:") ? await getGroupMembers(room.slice(5)) : []);
+const roomMembers = async (room) => (isChannel(room) ? await channelPeople(room) : room.startsWith("@dm:") ? room.slice(4).split("~") : room.startsWith("@grp:") ? await getGroupMembers(room.slice(5)) : []);
 function broadcastCallState(room) {
   const c = callRooms.get(room);
   io.to([room, ...(c ? c.keys() : [])]).emit("call-state", callStatePayload(room));
   // Everyone else in the chat: just "a call is on here", for the chat list.
+  if (isChannel(room)) return void channelPeople(room).then((ls) => { const people = inVoice(room); for (const l of ls) notifyUser(l, "voice-live", { room, people }); }).catch(() => {});
   roomMembers(room).then((ls) => { const n = callStatePayload(room).count; for (const l of ls) notifyUser(l, "call-live", { room, count: n }); }).catch(() => {});
 }
 // How long someone may sit alone in a call that WAS answered before it ends for them.
@@ -2208,7 +2214,7 @@ function removeFromCall(room, sid, dropped = false) {
   if (!c || !c.has(sid)) return;
   c.delete(sid);
   const meta0 = callMeta.get(room);
-  if (c.size && meta0 && meta0.answered && new Set([...c.values()].map((v) => v.login)).size < 2) {
+  if (c.size && meta0 && meta0.answered && !meta0.voice && new Set([...c.values()].map((v) => v.login)).size < 2) {
     scheduleAloneEnd(room, ALONE_GRACE_MS);
   }
   if (!c.size) {
@@ -2217,7 +2223,8 @@ function removeFromCall(room, sid, dropped = false) {
     if (meta) {
       clearTimeout(meta.ringTimer); clearTimeout(meta.aloneTimer);
       const dur = Date.now() - meta.startTs;
-      if (meta.answered && dur > 2000) saveSystemMessage(room, meta.initiatorLogin, meta.initiatorName, "call_ended", fmtDuration(dur));
+      if (meta.voice) { /* a voice channel is a place, not a call: nothing to write down */ }
+      else if (meta.answered && dur > 2000) saveSystemMessage(room, meta.initiatorLogin, meta.initiatorName, "call_ended", fmtDuration(dur));
       else {
         saveSystemMessage(room, meta.initiatorLogin, meta.initiatorName, "call_missed", fmtDuration(dur));
         // Caller left before anyone answered → stop the callees' ringtone/popup.
@@ -2253,8 +2260,7 @@ async function saveSystemMessage(room, fromLogin, name, type, text) {
   // aren't looking at this chat — silently (no unread, no sound).
   let recips = [];
   try {
-    if (room.startsWith("@dm:")) recips = room.slice(4).split("~");
-    else if (room.startsWith("@grp:")) recips = await getGroupMembers(room.slice(5));
+    if (!isChannel(room)) recips = await roomMembers(room);
   } catch {}
   // A call can be the first thing in a chat: it has to be in both people's lists, like a message.
   if (room.startsWith("@dm:")) { try { const [a, b] = await Promise.all(recips.map(getUser)); if (a && b) await touchDm(room, a.login, a.name, b.login, b.name, ts); } catch (e) { console.error("touchDm", e.message); } }
@@ -2276,10 +2282,10 @@ const GROUP_MENTIONS = {
   ingame: (l) => !!richPresence.get(l)?.acts.some((a) => a.type === "playing"),
   incall: (l) => { for (const c of callRooms.values()) for (const v of c.values()) if (v.login === l) return true; return false; },
 };
-function resolveMentions(text, recips, fromLogin, room) {
+function resolveMentions(text, recips, fromLogin, room, mass = true) {
   const s = String(text || "");
   const out = new Set();
-  for (const [key, test] of Object.entries(GROUP_MENTIONS)) {
+  if (mass) for (const [key, test] of Object.entries(GROUP_MENTIONS)) {
     if (!new RegExp("(^|\\s)@" + key + "(?![\\w-])", "i").test(s)) continue;
     for (const l of recips) if (l !== fromLogin && test(l, room)) out.add(l);
   }
@@ -2337,7 +2343,7 @@ function safeMedia(m) {
 async function forwardOf(login, id) {
   const m = await getMessage(id);
   if (!m || !(await canAccessRoom(login, m.room)) || (m.type !== "e2e" && m.type !== "text" && !MEDIA_TYPES.has(m.type))) return null;
-  const who = { fwdFrom: m.fwdFrom || m.fromLogin, fwdName: m.fwdName || m.name };
+  const who = m.fwdName ? { fwdFrom: m.fwdFrom, fwdName: m.fwdName } : { fwdFrom: m.fromLogin, fwdName: m.name };   // a webhook bot has no login
   return m.type === "e2e" ? who : { ...who, type: m.type, text: m.text || "", media: m.media || null, mediaName: m.mediaName || "", mediaSize: m.mediaSize || null };
 }
 // May `login` write in `room` right now? The one rulebook, for both clients. A first message to
@@ -2359,6 +2365,7 @@ async function postGate(login, room) {
       return no("request_sent", { status });
     }
   }
+  if (isChannel(room) && !(await writesChannel(login, room))) return { ok: false, error: "role", emit: ["channel-readonly", { room }] };
   if (room.startsWith("@grp:")) {
     const g = await getGroup(room.slice(5));
     if (!g) return { ok: false, error: "no_access", emit: ["auth-error", "No access"] };
@@ -2368,7 +2375,8 @@ async function postGate(login, room) {
 }
 const mayReach = async (from, to) => (await areFriends(from, to)) || (await shareGroup(from, to)) || (await dmOpen(to));
 
-async function deliverMessage({ room, fromLogin, name, from, type, text, media, mediaName, localId, buttons, replyTo, fwdFrom, fwdName, mediaSize }) {
+// `hook`: written by a webhook bot (servers.js), `hookBy`: the admin who typed it. The first goes to everyone, the second to nobody.
+async function deliverMessage({ room, fromLogin, name, from, type, text, media, mediaName, localId, buttons, replyTo, fwdFrom, fwdName, mediaSize, hook, hookBy }) {
   const off = media ? offloadResult(media) : { media: null, size: 0 };
   // Secret DMs: the body is an opaque encrypted envelope. Preserve the "e2e" type
   // (don't let the no-media branch rewrite it to "text") and allow the larger
@@ -2384,7 +2392,7 @@ async function deliverMessage({ room, fromLogin, name, from, type, text, media, 
     replyTo: Number(replyTo) > 0 ? Number(replyTo) : null,
     fwdFrom: fwdFrom ? String(fwdFrom).slice(0, 24) : null,
     fwdName: fwdName ? String(fwdName).slice(0, 64) : null,
-    localId: localId || null,
+    localId: localId || null, ...(hook && { hook }),
   };
   // Resolve the quote once, here, so every listener gets the snippet with the message and the
   // client never has to fetch a parent that's outside its loaded window. A parent in another
@@ -2397,7 +2405,7 @@ async function deliverMessage({ room, fromLogin, name, from, type, text, media, 
     } catch { payload.replyTo = null; }
   }
   payload.room = room;
-  try { payload.id = await saveMessage({ ...payload }); } catch (e) { console.error("saveMessage", e.message); }
+  try { payload.id = await saveMessage({ ...payload, hookBy }); } catch (e) { console.error("saveMessage", e.message); }
   if (!payload.id) return null;
   io.to(room).emit("message", payload);
   const capPrev = payload.text ? " " + payload.text.slice(0, 110) : "";
@@ -2408,29 +2416,33 @@ async function deliverMessage({ room, fromLogin, name, from, type, text, media, 
     : payload.type === "video" ? "🎬" + (capPrev || " Video")
     : payload.type === "audio" ? "🎤 Voice" : "📎 " + (payload.mediaName || "File");
   let recips = [];
-  const dmTo = dmPartner(room, fromLogin);
+  const dmTo = dmPartner(room, fromLogin), inServer = isChannel(room), author = fromLogin || hookBy;
   if (dmTo) recips = [dmTo];
+  else if (inServer) recips = await channelPeople(room);
   else if (room.startsWith("@grp:")) { try { recips = await getGroupMembers(room.slice(5)); } catch {} }
   if (dmTo) { try { const u = await getUser(dmTo); await touchDm(room, fromLogin, name, dmTo, u ? u.name : dmTo, payload.ts); } catch (e) { console.error("touchDm", e.message); } }
   const last = { type: payload.type, text: payload.type === "e2e" ? "" : String(payload.text || "").slice(0, 120), mediaName: payload.mediaName || null };
   // The sender's own other devices: their chat list moves too.
-  notifyUser(fromLogin, "chat-preview", { room, ts: payload.ts, last, mine: true });
-  const mentions = payload.type === "e2e" ? new Set() : resolveMentions(payload.text, recips, fromLogin, room);
+  if (!inServer) notifyUser(fromLogin, "chat-preview", { room, ts: payload.ts, last, mine: true });
+  // @all in a server takes a right of its own, and a program posting to a webhook never has it.
+  const mass = !inServer || (!!author && (await mayInChannel(author, room, PERM.all)));
+  const mentions = payload.type === "e2e" ? new Set() : resolveMentions(payload.text, recips, author, room, mass);
   // Groups: being replied to is worth an alert. In a DM every message already is one.
   const repliedTo = !dmTo && payload.replyTo ? payload.replyLogin : null;
-  const group = dmTo ? "" : ((await getGroup(room.slice(5)).catch(() => null)) || {}).name || "";
+  const group = dmTo ? "" : inServer ? await channelName(room) : ((await getGroup(room.slice(5)).catch(() => null)) || {}).name || "";
   for (const login of recips) {
-    if (login === fromLogin) continue;
-    const mentioned = mentions.has(login);
+    if (login === author) continue;
+    const mentioned = mentions.has(login) || (inServer && login === repliedTo), level = inServer ? levelOf(await prefsFor(login), room) : "all";
     // `last` lets the chat list show the new preview without opening the chat (the full
     // "message" event only goes to people viewing the room). Never the ciphertext of an E2E msg.
     const link = linkTo(room, login, { msg: payload.id });
-    notifyUser(login, "dm-ping", { room, fromLogin, fromName: name, mention: mentioned, ts: payload.ts, id: payload.id, link, last });
-    if ((mentioned || login === repliedTo) && !isUserInRoom(login, room)) {
-      alertUser(login, { kind: mentioned ? "mention" : "reply", actor: fromLogin, room, messageId: payload.id, title: name, body: preview, link });
+    // Its own event for servers: apps from before them would take the room for a new chat.
+    notifyUser(login, inServer ? "channel-ping" : "dm-ping", { room, fromLogin, ...(hook && { hook }), fromName: name, mention: mentioned, ts: payload.ts, id: payload.id, link, last });
+    if ((mentioned || login === repliedTo) && level !== "none" && !isUserInRoom(login, room)) {
+      alertUser(login, { kind: mentions.has(login) ? "mention" : "reply", actor: fromLogin, room, messageId: payload.id, title: name, body: preview, link });
     }
     // A mention pushes even if the recipient is elsewhere; normal msgs push only when not in the room.
-    if (mentioned || !isLooking(login, room)) sendPush(login, { kind: "msg", mention: mentioned, title: group ? `${name} · ${group}` : name, sender: name, group, body: (mentioned ? "@ " : "") + preview, room, link, icon: `${APP_ORIGIN}/api/avatar/${fromLogin}` });
+    if (mentioned || !isLooking(login, room)) sendPush(login, { kind: "msg", mention: mentioned, title: group ? `${name} · ${group}` : name, sender: name, group, body: (mentioned ? "@ " : "") + preview, room, link, icon: hook ? `${APP_ORIGIN}/api/hook-avatar/${hook}` : `${APP_ORIGIN}/api/avatar/${fromLogin}` });
   }
   maybeDeliverToBots(room, payload).catch((e) => console.error("bot fanout", e.message));
   return payload;
@@ -2646,7 +2658,7 @@ async function getRoomWatermarkSnapshot(room) {
 // snap[l] фиксируется только ПОСЛЕ успешной записи в БД: иначе при DB-сбое snap уже считал курсор
 // продвинутым, и последующие идентичные бампы молча no-op'или — рассогласование с диском.
 async function applyWatermarkBump(room, logins, { delivered, seen } = {}) {
-  if (!logins || !logins.length) return;
+  if (!logins || !logins.length || isChannel(room)) return;   // no "who has read it" in servers: too many people, and nobody's business
   const newest = Number(((await lastMessageIds([room]))[0] || {}).id) || 0;   // "seen" can't be ahead of the last message
   if (delivered != null) delivered = Math.min(Number(delivered), newest);
   if (seen != null) seen = Math.min(Number(seen), newest);
@@ -2962,7 +2974,12 @@ io.on("connection", (socket) => {
 
   socket.on("msg-delete", async ({ id }) => {
     if (!currentRoom || !userLogin) return;
-    try { const r = await deleteMessage(id, userLogin); if (r) io.to(r).emit("msg-deleted", { id, room: r }); } catch (e) { console.error("del", e.message); }
+    const room = currentRoom, me = userLogin;
+    try {
+      let r = await deleteMessage(id, me);
+      if (!r && isChannel(room) && ((await mayInChannel(me, room, PERM.messages)) || ((await messageHook(id))?.hook && (await mayInChannel(me, room, PERM.hooks)))) && (await removeMessage(Number(id) || 0, room))) r = room;
+      if (r) io.to(r).emit("msg-deleted", { id, room: r });
+    } catch (e) { console.error("del", e.message); }
   });
   // A user tapped an inline callback button — hand it to the bot(s) in this chat as a
   // callback_query (webhook or getUpdates). The bot answers via answerCallbackQuery, which
@@ -2996,7 +3013,8 @@ io.on("connection", (socket) => {
   socket.on("msg-edit", async ({ id, text }) => {
     if (!currentRoom || !userLogin) return;
     const t = String(text || "").trim().slice(0, 4000); if (!t) return;
-    try { const r = await editMessage(id, userLogin, t); if (r) io.to(r).emit("msg-edited", { id, text: t, room: r }); } catch (e) { console.error("edit", e.message); }
+    const room = currentRoom, me = userLogin;
+    try { let r = await editMessage(id, me, t); if (!r && isChannel(room) && (await mayInChannel(me, room, PERM.hooks)) && (await editHookMessage(Number(id) || 0, room, t))) r = room; if (r) io.to(r).emit("msg-edited", { id, text: t, room: r }); } catch (e) { console.error("edit", e.message); }
   });
   socket.on("msg-react", async ({ id, emoji }) => {
     if (!currentRoom || !userLogin) return;
@@ -3015,12 +3033,32 @@ io.on("connection", (socket) => {
     removeFromCall(room, socket.id, dropped);
   }
   const mayUseRoom = (room) => canAccessRoom(userLogin, room);
+  // One call per person: their other devices and rooms let go when this one joins.
+  function takeOver(room) {
+    for (const [other, members] of [...callRooms]) for (const [sid, info] of [...members]) {
+      if (info.login !== userLogin || sid === socket.id) continue;
+      io.to(sid).emit("call-replaced", { reason: "other_device" });
+      if (other === room) members.delete(sid); else removeFromCall(other, sid);
+    }
+  }
+  // A voice channel is a place you walk into: nobody is rung, nothing is written in a chat, and you may sit there alone.
+  let voiceAsk = 0;
+  async function joinVoice(room) {
+    const ask = ++voiceAsk, may = await joinsVoice(userLogin, room); if (ask !== voiceAsk || !socket.connected) return;   // left again meanwhile
+    const inside = inVoice(room), no = !may ? "no_access" : inside.length >= VOICE_MAX && !inside.some((p) => p.login === userLogin) ? "full" : "";
+    if (no) { socket.emit("call-refused", { room, reason: no }); return; }
+    if (callRoom && callRoom !== room) callLeave();
+    callRoom = room; takeOver(room); getCall(room).set(socket.id, { name: userName, login: userLogin });
+    if (!callMeta.has(room)) callMeta.set(room, { startTs: Date.now(), initiatorLogin: userLogin, initiatorName: userName, answered: true, voice: true });
+    broadcastCallState(room);
+  }
   // `room` + `rejoin`: the client's socket reconnected mid-call (the disconnect took it out of
   // the call) and it's coming back in — possibly while viewing a different chat. A rejoin never
   // starts or rings a call: if the call ended meanwhile, the client is told so instead.
   socket.on("call-join", async ({ title, room: wanted, rejoin } = {}) => {
     if (!userLogin) return;
     const target = typeof wanted === "string" && wanted ? wanted : currentRoom;
+    if (isChannel(target)) return joinVoice(target); voiceAsk++;
     if (!target || (target !== currentRoom && !(await mayUseRoom(target)))) return;
     if (rejoin && !callMeta.has(target)) { socket.emit("call-auto-end", { room: target, reason: "ended" }); return; }
     // Ringing someone needs the same permission as writing to them. Joining a call that is
@@ -3047,25 +3085,7 @@ io.on("connection", (socket) => {
         socket.emit("call-locked"); return;
       }
     }
-    // Same user already in a call on ANOTHER device/room → kick it (full
-    // cleanup) so this device takes over; the old one shows a red notice.
-    for (const [room, members] of [...callRooms]) {
-      if (room === currentRoom) continue;
-      for (const [sid, info] of [...members]) {
-        if (info.login === userLogin && sid !== socket.id) {
-          io.to(sid).emit("call-replaced", { reason: "other_device" });
-          removeFromCall(room, sid);
-        }
-      }
-    }
-    // Same user's old sockets in THIS room (extra tab/device) → silent swap
-    // (keep the call/meta running), old device still gets the notice.
-    for (const [sid, info] of c) {
-      if (info.login === userLogin && sid !== socket.id) {
-        io.to(sid).emit("call-replaced", { reason: "other_device" });
-        c.delete(sid);
-      }
-    }
+    takeOver(currentRoom);   // the call here keeps running, the old device gets a notice
     const wasEmpty = c.size === 0;
     c.set(socket.id, { name: userName, login: userLogin });
     { const mA = callMeta.get(currentRoom); if (mA && new Set([...c.values()].map((v) => v.login)).size >= 2) { clearTimeout(mA.aloneTimer); mA.aloneTimer = null; } }
@@ -3133,7 +3153,7 @@ io.on("connection", (socket) => {
     }
     }
   });
-  socket.on("call-leave", () => callLeave());
+  socket.on("call-leave", () => { voiceAsk++; callLeave(); });
   // The callee pressed Decline. Their other devices stop ringing; in a 1-to-1 call the caller is
   // told (they stay in the call and can keep waiting — so the no-answer auto-end is called off).
   // In a group, one person declining is nobody else's business.
@@ -3160,8 +3180,10 @@ io.on("connection", (socket) => {
   // Owner-only call moderation (group calls). Cooperative: the target's client obeys the signal.
   socket.on("call-mod", async ({ action, target } = {}) => {
     const currentRoom = callRoom;   // moderation applies to the call you're in
-    if (!currentRoom || !userLogin || !currentRoom.startsWith("@grp:")) return;
-    if (!(await isGroupOwner(currentRoom.slice(5), userLogin))) return; // only the group owner
+    if (!currentRoom || !userLogin) return;
+    // Groups: only the owner. Voice channels: whoever has the right, and never against somebody as high as they are.
+    if (isChannel(currentRoom)) { if (!["mute", "kick"].includes(action) || !target || !(await mayInChannel(userLogin, currentRoom, PERM.voice)) || !(await outranks(userLogin, String(target), currentRoom))) return; }
+    else if (!currentRoom.startsWith("@grp:") || !(await isGroupOwner(currentRoom.slice(5), userLogin))) return;
     const members = callRooms.get(currentRoom); if (!members) return;
     const emitTo = (login, ev, data) => { for (const [sid, info] of members) if (info.login === login) io.to(sid).emit(ev, data); };
     if (action === "mute" && target) emitTo(target, "call-forced", { action: "mute", by: userName });
@@ -3179,7 +3201,7 @@ io.on("connection", (socket) => {
   });
 
   socket.on("disconnect", () => {
-    callLeave(true); // the socket is gone — a call exit, but maybe just a network blip (grace)
+    voiceAsk++; callLeave(true); // the socket is gone — a call exit, but maybe just a network blip (grace)
     doLeave();
     if (userLogin) {
       removeUserSocket(userLogin, socket.id);
@@ -3501,6 +3523,7 @@ async function canAccessRoom(login, room) {
   if (!login || !parseRoom(room)) return false;
   if (room.startsWith("@dm:")) return room.slice(4).split("~").includes(login);
   if (room.startsWith("@grp:")) { try { return await isGroupMember(room.slice(5), login); } catch { return false; } }
+  if (isChannel(room)) { try { return await seesChannel(login, room); } catch { return false; } }
   return false;
 }
 
@@ -3532,6 +3555,7 @@ app.post("/api/pin", async (req, res) => {
     const room = String(req.body.room || ""); const id = req.body.id ? Number(req.body.id) : null;
     if (!(await canAccessRoom(me.login, room))) return res.status(403).json({ error: "forbidden" });
     if (room.startsWith("@grp:") && !(await isGroupOwner(room.slice(5), me.login))) return res.status(403).json({ error: "owner_only" });
+    if (isChannel(room) && !(await mayInChannel(me.login, room, PERM.messages))) return res.status(403).json({ error: "forbidden" });
     await pinMessage(room, id);
     const pinned = await getPinned(room);
     io.to(room).emit("pinned", { room, pinned });
@@ -3713,6 +3737,7 @@ app.post("/api/schedule", async (req, res) => {
       const g = await getGroup(room.slice(5));
       if (g && g.channel && g.owner !== me.login) return res.status(403).json({ error: "channel_readonly" });
     }
+    if (isChannel(room) && !(await writesChannel(me.login, room))) return res.status(403).json({ error: "channel_readonly" });
     const id = await createScheduled(room, me.login, me.name, text, due);
     res.json({ ok: true, id });
   } catch (e) { console.error("schedule add", e.message); res.status(500).json({ error: "server error" }); }
@@ -3731,12 +3756,22 @@ setInterval(async () => {
     const due = await dueScheduled(Date.now(), 20);
     for (const p of due) {
       await markScheduledSent(p.id);   // mark first: a delivery failure must not loop forever
+      if (isChannel(p.room) && !(await writesChannel(p.fromLogin, p.room))) continue;   // lost the right to since
       await deliverMessage({ room: p.room, fromLogin: p.fromLogin, name: p.name, type: "text", text: p.text });
     }
   } catch (e) { console.error("schedule sweep", e.message); }
 }, 30000);
 
-mountV2(app, io, {
+const v2 = mountV2(app, io, {
+  evict, inVoice, okImage, genInviteCode, hashInviteCode, normalizeButtons, origin: APP_ORIGIN, limited: (k, max, ms) => authLimited(k, max, ms),
+  // A stored picture (data URL), or: nothing (?own=1, the app draws initials), or the grey default.
+  sendPic: async (req, res, load) => {
+    try {
+      const url = /^\d{1,15}$/.test(req.params.id) ? await load(req.params.id) : null, m = url && SAFE_IMAGE.exec(url);
+      if (!m) return req.query.own ? res.status(204).end() : sendPfpDefault(res);
+      res.set("Content-Type", m[1]); res.set("Cache-Control", "public, max-age=60"); res.send(Buffer.from(m[2], "base64"));
+    } catch { sendPfpDefault(res); }
+  },
   authUser, sessionToken, notifyUser, isUserInRoom, effectiveStatus, activitiesFor, canAccessRoom, postGate, mayReach, forwardOf, deliverMessage, deliverToOnline,
   applyWatermarkBump, getRoomWatermarkSnapshot, callStatePayload, prefsFor, spamReason, canFriendRequest, safeMedia, saveSystemMessage,
   savePushPrefs: async (login, p) => { await setPushPrefs(login, p); pushPrefs.set(login, p); }, parseCookies, appendCookie, isAdmin: auth.isAdmin,

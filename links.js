@@ -3,6 +3,7 @@
 //
 //   canonical   /go/dm/<login>          a direct chat           ?m=<id> jumps to a message
 //               /go/g/<id>              a group or channel      ?m=<id>
+//               /go/s/<id>/<id>         a channel of a server   ?m=<id>
 //               /go/dm/<login>/call     join / answer the call  (also /go/g/<id>/call)
 //               /go/people[/requests]   friends, requests
 //               /go/alerts              the notification list
@@ -22,8 +23,9 @@ export const ADMIN_TABS = ["reports", "feedback", "users", "medals", "system"];
 
 export const dmRoom = (a, b) => "@dm:" + [a, b].sort().join("~");
 export const groupRoom = (id) => "@grp:" + id;
+export const channelRoom = (server, id) => `@ch:${server}.${id}`;
 
-// Strict room-key parser: { kind:"dm", a, b } | { kind:"group", id } | null. A DM key must be
+// Strict room-key parser: { kind:"dm", a, b } | { kind:"group", id } | { kind:"server", server, id } | null. A DM key must be
 // in canonical (sorted) order, otherwise "@dm:b~a" would be a second, parallel conversation.
 export function parseRoom(room) {
   if (typeof room !== "string" || room.length > 64) return null;
@@ -34,6 +36,7 @@ export function parseRoom(room) {
     return { kind: "dm", a: p[0], b: p[1] };
   }
   if (room.startsWith("@grp:")) return GROUP_RE.test(room.slice(5)) ? { kind: "group", id: room.slice(5) } : null;
+  if (room.startsWith("@ch:")) { const m = /^@ch:([1-9]\d{0,17})\.([1-9]\d{0,17})$/.exec(room); return m ? { kind: "server", server: m[1], id: m[2] } : null; }
   return null;
 }
 export function partnerOf(room, me) {
@@ -45,7 +48,7 @@ export function partnerOf(room, me) {
 // room → canonical link, as seen by `viewer` (a DM's address is the other person).
 export function linkTo(room, viewer, { msg, call } = {}) {
   const r = parseRoom(room); if (!r) return "/go/";
-  const base = r.kind === "dm" ? "/go/dm/" + partnerOf(room, viewer) : "/go/g/" + r.id;
+  const base = r.kind === "dm" ? "/go/dm/" + partnerOf(room, viewer) : r.kind === "server" ? `/go/s/${r.server}/${r.id}` : "/go/g/" + r.id;
   return base + (call ? "/call" : "") + (Number(msg) > 0 ? "?m=" + Number(msg) : "");
 }
 
@@ -63,6 +66,7 @@ export function parseLink(path, viewer) {
     return { kind: "dm", login: id, room: viewer ? dmRoom(viewer, id) : null, msg, call: sub === "call" };
   if (kind === "g" && GROUP_RE.test(id || "") && (!sub || sub === "call"))
     return { kind: "group", id, room: groupRoom(id), msg, call: sub === "call" };
+  if (kind === "s" && parseRoom(channelRoom(id, sub))) return { kind: "server", server: id, id: sub, room: channelRoom(id, sub), msg, call: false };
   if (kind === "people" && !sub && (!id || id === "requests")) return { kind: "people", tab: id || "" };
   if (kind === "alerts" && !id) return { kind: "alerts" };
   if (kind === "downloads" && !id) return { kind: "downloads" };
@@ -78,6 +82,7 @@ export function toNew(t) {
   switch (t.kind) {
     case "dm": return "/app/dm/" + t.login + (t.call ? "/call" : "") + q;
     case "group": return "/app/g/" + t.id + (t.call ? "/call" : "") + q;
+    case "server": return `/app/s/${t.server}/${t.id}` + q;
     case "people": return "/app/people" + (t.tab ? "/" + t.tab : "");
     case "alerts": return "/app/alerts";
     case "downloads": return "/app/downloads";
@@ -87,6 +92,6 @@ export function toNew(t) {
   }
 }
 export function toClassic(t) {
-  if (t && t.room) return "/app?room=" + encodeURIComponent(t.room) + (t.call ? "&autojoin=1" : "");
+  if (t && t.room && t.kind !== "server") return "/app?room=" + encodeURIComponent(t.room) + (t.call ? "&autojoin=1" : "");
   return "/app";
 }

@@ -16,7 +16,7 @@ export function Toasts() {
       <AnimatePresence>
         {list.map((x, k) => {
           const y = open ? k * (H + GAP) : Math.min(k, 2) * PEEK, Icon = x.kind === "ok" ? CircleCheck : x.kind === "error" ? CircleAlert : Info;
-          const body = <><span className="toast-ic" data-kind={x.kind}>{x.login ? <Avatar login={x.login} name={x.title} size={36} /> : <Icon size={20} />}</span><span className="toast-tx"><b>{x.title}</b>{x.body && <span>{x.body}</span>}</span></>;
+          const body = <><span className="toast-ic" data-kind={x.kind}>{x.login || x.hook ? <Avatar login={x.login} hook={x.hook} name={x.title} size={36} /> : <Icon size={20} />}</span><span className="toast-tx"><b>{x.title}</b>{x.body && <span>{x.body}</span>}</span></>;
           return (
             <motion.div key={x.id} className="toast" style={{ height: H, zIndex: 10 - k }} drag="x" dragSnapToOrigin dragConstraints={{ left: 0, right: 0 }} dragElastic={0.6} onDragEnd={(_, i) => { if (Math.abs(i.offset.x) > 90) dismiss(x.id); }}
               initial={{ y: -24, opacity: 0, scale: 0.96 }} animate={{ y, opacity: open || k < 3 ? 1 : 0, scale: open ? 1 : 1 - Math.min(k, 2) * 0.05 }} exit={{ opacity: 0, x: 60, transition: { duration: 0.2 } }} transition={{ type: "spring", stiffness: 380, damping: 34 }}>

@@ -10,11 +10,12 @@ import { getRoute, getUnder, go } from "./router";
 import { messageSound, ui } from "./sound";
 import { encrypt, isSecret, remember as rememberText } from "./e2e";
 import type { Local } from "../files/disk";
-import type { Chat, Me, Msg, Notif, People, Prefs, Push, Room, Status } from "./types";
+import { findChannel, serverCount } from "./servers";
+import type { Channel, Chat, Me, Msg, Notif, People, Prefs, Push, Room, Server, Status } from "./types";
 
-export type Toast = { id: number; kind: "info" | "error" | "ok" | "message"; title: string; body?: string; link?: string; login?: string; action?: { label: string; run: () => void } };
+export type Toast = { id: number; kind: "info" | "error" | "ok" | "message"; title: string; body?: string; link?: string; login?: string; hook?: number; action?: { label: string; run: () => void } };
 type State = {
-  phase: "loading" | "auth" | "ready" | "down"; me: Me | null; chats: Chat[]; people: People; prefs: Prefs; push: Push; pushKey: string; maxFile: number; maxImage: number;
+  phase: "loading" | "auth" | "ready" | "down"; me: Me | null; chats: Chat[]; servers: Server[]; people: People; prefs: Prefs; push: Push; pushKey: string; maxFile: number; maxImage: number;
   alerts: number; notifs: Notif[] | null; notifsMore: boolean; warnings: { id: number; text: string }[];
   stale: boolean;   // drawn from the copy on this device, the server hasn't answered yet
   live: boolean; everLive: boolean; todo: number;   // todo: open reports and new feedback, admins only
@@ -23,7 +24,7 @@ type State = {
 };
 const EMPTY: People = { friends: [], incoming: [], sent: [], blocked: [], invites: [] };
 export const useStore = create<State>(() => ({
-  phase: "loading", me: null, chats: [], people: EMPTY, prefs: { friendReq: "everyone", groupAdd: true, readReceipts: true, dmOpen: false }, push: {}, pushKey: "", maxFile: 75 * 1048576, maxImage: 300 * 1048576,
+  phase: "loading", me: null, chats: [], servers: [], people: EMPTY, prefs: { friendReq: "everyone", groupAdd: true, readReceipts: true, dmOpen: false }, push: {}, pushKey: "", maxFile: 75 * 1048576, maxImage: 300 * 1048576,
   alerts: 0, notifs: null, notifsMore: false, warnings: [], stale: false, live: false, everLive: false, todo: 0, room: "", rooms: {}, roomError: null, typing: {}, toasts: [], ava: {},
 }));
 const get = useStore.getState, set = useStore.setState;
@@ -49,7 +50,7 @@ async function fromCopy() {
   const l = accounts()[0]?.login; if (get().phase !== "loading" || !wanted(l)) return false;
   const b = await getKv<any>(l, "boot"); if (!b || get().phase !== "loading") return false;
   const off = <T extends { status?: Status }>(x: T): T => (x.status ? { ...x, status: "offline" } : x);
-  set({ ...b, phase: "ready", stale: true, me: { ...b.me, admin: false }, warnings: [], chats: b.chats.map((c: Chat) => ({ ...off(c), call: 0 })), people: { ...b.people, friends: b.people.friends.map(off) } });
+  set({ ...b, phase: "ready", stale: true, me: { ...b.me, admin: false }, warnings: [], chats: b.chats.map((c: Chat) => ({ ...off(c), call: 0 })), servers: (b.servers || []).map((s: Server) => ({ ...s, channels: s.channels.map((c) => ({ ...c, people: [] })) })), people: { ...b.people, friends: b.people.friends.map(off) } });
   await restoreOut(); return true;
 }
 let retryT = 0;
@@ -58,7 +59,7 @@ export async function boot(first = false) {
   try {
     const b = await api("/api/v2/boot"); clearTimeout(slow); dispatchEvent(new CustomEvent("dialog-boot", { detail: b }));
     set((s) => ({
-      phase: "ready", me: b.me, people: b.people, prefs: b.prefs, push: b.push, pushKey: b.pushKey, maxFile: b.maxFile, maxImage: b.maxImage || b.maxFile, alerts: b.alerts, todo: b.todo || 0, warnings: b.warnings,
+      phase: "ready", me: b.me, people: b.people, prefs: b.prefs, push: b.push, pushKey: b.pushKey, maxFile: b.maxFile, maxImage: b.maxImage || b.maxFile, alerts: b.alerts, todo: b.todo || 0, warnings: b.warnings, servers: b.servers || [],
       chats: b.chats.map((c: Chat) => ({ ...c, mention: s.chats.find((o) => o.room === c.room)?.mention && c.unread > 0 })),
     }));
     if (first) { connect(); remember(b.me); void restoreOut(); void import("./push").then((p) => p.pushRefresh()); }
@@ -74,7 +75,7 @@ export function signedOut() {
   if (get().phase === "auth") return;
   clearTimeout(retryT); setBearer(null); sock?.disconnect(); sock = null; outbox.clear(); restored = false;
   dispatchEvent(new Event("dialog-signed-out"));
-  set({ phase: "auth", me: null, chats: [], rooms: {}, room: "", people: EMPTY, notifs: null, alerts: 0, live: false, everLive: false, stale: false, warnings: [] });
+  set({ phase: "auth", me: null, chats: [], servers: [], rooms: {}, room: "", people: EMPTY, notifs: null, alerts: 0, live: false, everLive: false, stale: false, warnings: [] });
   const r = getRoute(), here = location.pathname + location.search;
   if (r.view !== "auth") go("/app/login" + (r.view === "home" ? "" : "?next=" + encodeURIComponent(here)), { replace: true });
 }
@@ -147,6 +148,7 @@ function tellAway(force = false) { const v = document.hidden || !document.hasFoc
 const patchRoom = (room: string, f: (r: Room) => Partial<Room>) => set((s) => (s.rooms[room] ? { rooms: { ...s.rooms, [room]: { ...s.rooms[room], ...f(s.rooms[room]) } } } : {}));
 export { patchRoom };
 const patchChat = (room: string, p: Partial<Chat>) => set((s) => ({ chats: s.chats.map((c) => (c.room === room ? { ...c, ...p } : c)) }));
+const patchChannel = (room: string, f: (c: Channel) => Partial<Channel>) => set((s) => (findChannel(s.servers, room) ? { servers: s.servers.map((x) => (x.channels.some((c) => c.room === room) ? { ...x, channels: x.channels.map((c) => (c.room === room ? { ...c, ...f(c) } : c)) } : x)) } : {}));
 function joinRoom(room: string) { sock?.emit("join", { room, token: getBearer() || undefined, light: true }, (r: any) => { if (r?.error && get().room === room) void boot(); }); }
 
 let openSeq = 0;
@@ -163,7 +165,7 @@ export async function openPath(path: string, key: string) {
   try {
     const r: Room & { call: { count: number } } = await api("/api/v2/open?path=" + encodeURIComponent(path));
     if (seq !== openSeq) return;
-    const chat = get().chats.find((c) => c.room === r.room), prev = get().rooms[r.room];
+    const chat = get().chats.find((c) => c.room === r.room) || findChannel(get().servers, r.room)?.c, prev = get().rooms[r.room];
     const readTo = prev ? prev.readTo : firstUnread(r, chat?.unread || 0);
     set((s) => ({ room: r.room, rooms: { ...s.rooms, [r.room]: { ...r, readTo: get().room === r.room && prev ? prev.readTo : readTo, focusTick: (prev?.focusTick || 0) + (r.focus ? 1 : 0), msgs: withPending(r.msgs, r.room) } } }));
     if (!known) joinRoom(r.room);
@@ -203,11 +205,11 @@ const readSent = new Map<string, number>();
 export function maybeRead() {
   const r = get().rooms[get().room]; if (!r || document.hidden || !document.hasFocus() || !atBottom || r.newer || !get().live || getRoute().view !== "chat") return;
   const id = Math.max(0, ...r.msgs.map((m) => m.id || 0)); if (!id || (readSent.get(r.room) || 0) >= id) return;
-  readSent.set(r.room, id); emit("read", { room: r.room, id }); patchChat(r.room, { unread: 0, mention: false });
+  readSent.set(r.room, id); emit("read", { room: r.room, id }); patchChat(r.room, { unread: 0, mention: false }); patchChannel(r.room, () => ({ unread: 0, pings: 0 }));
 }
 
 // ---------- sending ----------
-export type Draft = { text?: string; file?: File | Blob | Local; name?: string; voice?: boolean; asFile?: boolean; gif?: string; sticker?: string; stickerName?: string; forwardOf?: number; reply?: Msg | null };
+export type Draft = { text?: string; file?: File | Blob | Local; name?: string; voice?: boolean; asFile?: boolean; gif?: string; sticker?: string; stickerName?: string; forwardOf?: number; reply?: Msg | null; as?: { id: number; name: string } | null };   // as: the webhook bot this is written as
 type Out = { msg: Msg; d: Draft; up?: Uploaded; big?: boolean; share?: string; envelope?: string; busy: boolean; cancel?: () => void; kept?: boolean };   // kept: also in the copy on this device, so closing the app loses nothing
 const outbox = new Map<string, Out>();
 const kindOf = (d: Draft) => (d.gif ? "gif" : d.sticker ? "sticker" : d.file ? (d.voice ? "audio" : !d.asFile && /^(image|video|audio)\//.test(d.file.type) ? d.file.type.split("/")[0] : "file") : "text");
@@ -218,11 +220,11 @@ export const limitOf = (f: { type: string }, asFile?: boolean) => (!asFile && /^
 export function send(room: string, d: Draft) {
   const me = get().me; if (!me) return;
   // Over the limit it stays on this device and goes from here to whoever downloads it (src/files).
-  const big = !!d.file && d.file.size > limitOf(d.file, d.asFile); if (big && !("name" in d.file!)) return fail(new ApiError("file_too_big", 0, null));
+  const big = !!d.file && d.file.size > limitOf(d.file, d.asFile); if (big && d.as) return fail(new ApiError("sv_hook_big", 0, null)); if (big && !("name" in d.file!)) return fail(new ApiError("file_too_big", 0, null));
   if (d.file && !d.file.size) return fail(new ApiError("empty", 0, null));
   const localId = crypto.randomUUID(), blob = d.file && !big && !d.asFile && /^(image|video|audio)\//.test(d.file.type) ? URL.createObjectURL(d.file as Blob) : undefined;
   const msg: Msg = {
-    id: 0, localId, room, fromLogin: me.login, name: me.name, ts: Date.now(), type: big ? "file" : kindOf(d), text: (d.text || "").trim(), media: d.gif || d.sticker || blob || null, blob, state: "sending", progress: d.file ? 0 : undefined,
+    id: 0, localId, room, fromLogin: d.as ? null : me.login, name: d.as?.name || me.name, ...(d.as && { hook: d.as.id }), ts: Date.now(), type: big ? "file" : kindOf(d), text: (d.text || "").trim(), media: d.gif || d.sticker || blob || null, blob, state: "sending", progress: d.file ? 0 : undefined,
     mediaName: d.voice ? "voice" : d.name || (d.file as File)?.name || d.stickerName || null, mediaSize: d.file?.size, ...(d.reply ? { replyTo: d.reply.id, replyName: d.reply.name, replyType: d.reply.type, replyText: d.reply.text } : {}),
   };
   const o: Out = { msg, d, big, busy: false }; outbox.set(localId, o);
@@ -266,7 +268,7 @@ async function deliver(o: Out) {
       o.up = up;
       setMsg(o, { progress: undefined });
     }
-    const body: any = { room: o.msg.room, localId: o.msg.localId, text: o.msg.text, replyTo: o.msg.replyTo || undefined, upload: o.up?.id, share: o.share, gif: o.d.gif, sticker: o.d.sticker, name: o.d.stickerName };
+    const body: any = { room: o.msg.room, localId: o.msg.localId, text: o.msg.text, replyTo: o.msg.replyTo || undefined, upload: o.up?.id, share: o.share, gif: o.d.gif, sticker: o.d.sticker, name: o.d.stickerName, as: o.d.as?.id };
     if (isSecret(o.msg.room) && o.msg.type === "text") {
       const me = get().me!.login, peer = o.msg.room.slice(4).split("~").find((l) => l !== me)!;
       try { o.envelope ||= await encrypt(o.msg.text, me, peer); } catch { throw new ApiError("secret", 0, null); }
@@ -321,7 +323,7 @@ export { take as takeMessage };
 // ---------- what the server tells us ----------
 const mine = (l?: string | null) => !!l && l === get().me?.login;
 on("message", (m: Msg) => {
-  take(m); clearTyping(m.room, m.fromLogin);
+  take(m); if (m.fromLogin) clearTyping(m.room, m.fromLogin);
   if (m.room === get().room) setTimeout(maybeRead, 60);
 });
 on("dm-ping", (p) => {
@@ -332,13 +334,26 @@ on("dm-ping", (p) => {
   if (!inQuiet()) messageSound({ mention: p.mention, openChat: looking });
   if (!looking && !document.hidden) toast({ kind: "message", title: c && c.kind !== "dm" ? `${p.fromName} · ${c.name}` : p.fromName, body: s.push.preview === false ? "" : preview(p.last), link: p.link, login: p.fromLogin });
 });
+// Servers: the list follows what the server says; quiet unless you asked for more or somebody means you.
+let svT = 0, svOpen = false;
+export function loadServers() { clearTimeout(svT); svT = window.setTimeout(async () => { const open = svOpen; svOpen = false; try { set({ servers: (await api<{ servers: Server[] }>("/api/v2/servers")).servers }); if (open) reload(); } catch { /* the next event or reconnect */ } }, 180); }
+on("servers-changed", ({ id }) => { if (get().rooms[get().room]?.server?.id === id) svOpen = true; loadServers(); });
+on("voice-live", ({ room, people }) => patchChannel(room, () => ({ people })));
+on("server-pic", ({ id }) => set((s) => ({ ava: { ...s.ava, [id]: Date.now() } })));
+on("channel-ping", (p) => {
+  const s = get(), x = findChannel(s.servers, p.room), looking = s.room === p.room && !document.hidden && document.hasFocus(), seen = looking && atBottom; if (!x) return loadServers();
+  patchChannel(p.room, (c) => ({ ts: p.ts, unread: seen ? 0 : Math.min(100, c.unread + 1), pings: seen ? 0 : c.pings + (p.mention ? 1 : 0) }));
+  if (s.me?.status === "dnd" || x.s.level === "none" || (!p.mention && (x.c.muted || x.s.level !== "all"))) return;
+  if (!inQuiet()) messageSound({ mention: p.mention, openChat: looking });
+  if (!looking && !document.hidden) toast({ kind: "message", title: `${p.fromName} · #${x.c.name} · ${x.s.name}`, body: s.push.preview === false ? "" : preview(p.last), link: p.link, login: p.fromLogin || undefined, hook: p.hook || undefined });
+});
 export function inQuiet() {
   const q = get().push.quiet; if (!q?.on) return false;
   const m = (v: string) => { const [h, x] = v.split(":").map(Number); return h * 60 + x; }, d = new Date(), n = d.getHours() * 60 + d.getMinutes(), a = m(q.from), b = m(q.to);
   return a <= b ? n >= a && n < b : n >= a || n < b;
 }
 on("chat-preview", (p) => { if (get().chats.some((c) => c.room === p.room)) patchChat(p.room, { last: p.last, ts: p.ts }); else refresh(); });
-on("read", ({ room, id }) => { const c = get().chats.find((x) => x.room === room); readSent.set(room, Math.max(id, readSent.get(room) || 0)); if (c?.unread) patchChat(room, { unread: 0, mention: false }); });
+on("read", ({ room, id }) => { const c = get().chats.find((x) => x.room === room); readSent.set(room, Math.max(id, readSent.get(room) || 0)); if (c?.unread) patchChat(room, { unread: 0, mention: false }); patchChannel(room, () => ({ unread: 0, pings: 0 })); });
 on("msg-deleted", ({ id }) => set((s) => ({ rooms: Object.fromEntries(Object.entries(s.rooms).map(([k, r]) => [k, r.msgs.some((m) => m.id === Number(id)) ? { ...r, msgs: r.msgs.filter((m) => m.id !== Number(id)), pinned: r.pinned?.id === Number(id) ? null : r.pinned } : r])) })));
 const patchMsg = (id: number, p: Partial<Msg>) => { const r = get().room; if (r) patchRoom(r, (x) => ({ msgs: x.msgs.map((m) => (m.id === Number(id) ? { ...m, ...p } : m)) })); };
 export { patchMsg };
@@ -407,6 +422,6 @@ export const readAll = () => act(api("/api/v2/notifs/read", { all: true }));
 
 // ---------- unread in the tab title ----------
 let titled = "";
-useStore.subscribe((s) => { const n = s.chats.reduce((a, c) => a + (c.muted ? 0 : c.unread), 0), x = n ? `(${n > 99 ? "99+" : n}) Dialog` : "Dialog"; if (x !== titled) document.title = titled = x; });
+useStore.subscribe((s) => { const n = s.chats.reduce((a, c) => a + (c.muted ? 0 : c.unread), 0) + serverCount(s.servers), x = n ? `(${n > 99 ? "99+" : n}) Dialog` : "Dialog"; if (x !== titled) document.title = titled = x; });
 
 navigator.serviceWorker?.addEventListener("message", (e) => { if (e.data?.type === "open-link" && e.data.link) void import("./router").then((r) => r.openLink(e.data.link)); });

@@ -17,6 +17,7 @@ import {
   listAwards, createAward, updateAward, deleteAward, grantAward, revokeAward, userAwards, awardOwners, shownAwards, setShownAwards, listAwardCodes, addAwardCode, dropAwardCode, redeemAwardCode, mutualFriends,
 } from "./db.js";
 import { mountShares } from "./shares.js";
+import { channelHeader, channelRights, isChannel, mountServers, speakAs } from "./servers.js";
 import { bigIsFine, MAX_IMAGE_BYTES, pictureInfo, pictureKind, tooManyPixels } from "./pictures.js";
 import { parseLink, parseRoom, partnerOf, linkTo, toNew, toClassic } from "./links.js";
 
@@ -38,6 +39,7 @@ export function mountV2(app, io, d) {
   });
 
   const shares = mountShares(route, io, d);   // files too big for this server
+  const servers = mountServers(app, route, d);
 
   // ---------- links ----------
   const wantsNew = (req) => d.parseCookies(req).dlg_ui !== "classic";
@@ -109,17 +111,18 @@ export function mountV2(app, io, d) {
   }
   const adminTodo = async () => (await countPendingReports()) + ((await adminFeedback({ limit: 1 })).counts.new || 0);
   route("get", "/api/v2/boot", async (req, res, me) => {
-    const [chats, people, card, prefs, push, alerts, warnings] = await Promise.all([
-      chatsOf(me), peopleOf(me), getProfileCard(me.login), getPrefs(me.login), d.prefsFor(me.login), unreadNotifications(me.login), pendingWarnings(me.login)]);
+    const [chats, mine, people, card, prefs, push, alerts, warnings] = await Promise.all([
+      chatsOf(me), servers.list(me), peopleOf(me), getProfileCard(me.login), getPrefs(me.login), d.prefsFor(me.login), unreadNotifications(me.login), pendingWarnings(me.login)]);
     const playing = Object.fromEntries((await Promise.all([me.login, ...people.friends.map((f) => f.login)].map(async (l) => [l, await d.activitiesFor(l, me.login)]))).filter((x) => x[1].length));
     res.json({ now: Date.now(), playing, me: { login: me.login, name: card.name, description: card.description || "", status: card.status, activity: card.activity, accountStatus: card.accountStatus, admin: d.isAdmin(me.login) },
-      chats, people, prefs, push, alerts, warnings, todo: d.isAdmin(me.login) ? await adminTodo() : 0, pushKey: d.vapidPublic, maxFile: d.MAX_FILE_BYTES, maxImage: MAX_IMAGE_BYTES });
+      chats, servers: mine, people, prefs, push, alerts, warnings, todo: d.isAdmin(me.login) ? await adminTodo() : 0, pushKey: d.vapidPublic, maxFile: d.MAX_FILE_BYTES, maxImage: MAX_IMAGE_BYTES });
   });
 
   // ---------- opening a chat ----------
   // What `me` may do in a room right now. The client only draws this; each action re-checks it.
   async function rights(me, room) {
     const r = parseRoom(room);
+    if (r.kind === "server") return channelRights(me.login, room);
     if (r.kind === "group") {
       const g = await getGroup(r.id), owner = g.owner === me.login;
       return { post: !g.channel || owner, why: g.channel && !owner ? "channel" : "", call: !g.channel, pin: owner, manage: owner, invite: true, moderate: owner };
@@ -157,6 +160,7 @@ export function mountV2(app, io, d) {
       const g = (await isGroupPublic(t.id)) ? await getGroup(t.id) : null;
       return g ? res.status(403).json({ error: "join", id: String(g.id), name: g.name, channel: !!g.channel, about: g.about || "" }) : res.status(404).json({ error: "not_found" });
     }
+    if (t.kind === "server" && !(await canAccessRoom(me.login, t.room))) return res.status(404).json({ error: "not_found" });
     const room = t.room;
     const [head, can, hist, pinned, marks, favs, settings] = await Promise.all([
       header(me, t), rights(me, room), page(me, room, t.msg ? { around: t.msg } : {}), getPinned(room), d.getRoomWatermarkSnapshot(room), favMessageIds(me.login, room), getDmSettings(me.login, room)]);
@@ -168,6 +172,7 @@ export function mountV2(app, io, d) {
       const c = await getProfileCard(t.login);
       return { kind: "dm", login: c.login, name: c.name, bot: c.isBot, commands: c.commands, miniApp: c.miniApp, mine: c.isBot && (await getBot(c.login))?.bot_owner === me.login, status: d.effectiveStatus(c.login), about: c.description || "", activity: c.activity, accountStatus: c.accountStatus };
     }
+    if (t.kind === "server") return channelHeader(t.room, d.effectiveStatus, me.login);
     const g = await getGroup(t.id), members = await getGroupMembersDetailed(t.id);
     return { kind: g.channel ? "channel" : "group", id: String(g.id), name: g.name, about: g.about || "", isPublic: !!g.is_public, owner: g.owner,
       members: members.map((m) => ({ login: m.login, name: m.name, bot: !!m.is_bot, status: d.effectiveStatus(m.login) })) };
@@ -392,12 +397,17 @@ export function mountV2(app, io, d) {
     if (out.type === "text" && out.text.length > 4000) return { error: "too_long" };
     const spam = d.spamReason(socket, out.text, !!out.media);
     if (spam) return { error: spam };
-    const share = shares.idOf(out.media); if (share) shares.before(share, room);
-    const p = await d.deliverMessage({ ...out, room, fromLogin: m.login, name: m.name, from: socket.id, localId: String(msg.localId), replyTo: msg.replyTo });
+    const share = shares.idOf(out.media);
+    // Speaking as a webhook bot: the message has its name, no login, and not the connection it came from.
+    const as = msg.as ? await speakAs(m.login, room, msg.as) : null;
+    if (msg.as && !as) return { error: "sv_no_hook" };
+    if (as && share) return { error: "sv_hook_big" };   // these files say whose device they are on
+    if (share) shares.before(share, room);
+    const p = await d.deliverMessage({ ...out, room, ...(as ? { fromLogin: null, name: as.name, hook: as.id, hookBy: m.login } : { fromLogin: m.login, name: m.name, from: socket.id }), localId: String(msg.localId), replyTo: msg.replyTo });
     if (!p) return { error: "save_failed" };
     if (msg.upload) uploads.get(String(msg.upload)).used = true;
     if (share) await shares.after(share, p.id);
-    d.deliverToOnline(room, m.login, p.id);
+    if (!isChannel(room)) d.deliverToOnline(room, m.login, p.id);
     return { ok: true, msg: p };
   }
 
@@ -551,4 +561,5 @@ export function mountV2(app, io, d) {
     res.json({ ok: true, code });
   });
   admin("delete", "/api/v2/admin/medals/code/:code", async (req, res) => { await dropAwardCode(cleanCode(req.params.code)); res.json({ ok: true }); });
+  return { servers };
 }

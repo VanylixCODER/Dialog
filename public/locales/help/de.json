@@ -18,6 +18,16 @@
    "a": "Drück auf das Plus über deinen Chats und wähle Neue Gruppe oder Neuer Kanal. In einem Kanal schreibt nur, wem er gehört.",
    "k": "erstellen neu gruppe kanal"
   },
+  "servers": {
+   "q": "Was sind Server, und wie erstelle ich einen?",
+   "a": "Ein Server ist ein Ort für eine Community, mit Text- und Sprachkanälen, Rollen und Einladungslinks. Tippe über der Chatliste auf Server und dann auf Neuer Server. Tippe auf einen Sprachkanal, um beizutreten: Er startet klein und lässt sich ganz öffnen. Das alte Design zeigt keine Server.",
+   "k": "server community discord kanal sprache text rolle einladung erstellen beitreten"
+  },
+  "webhook": {
+   "q": "Was ist ein Webhook-Bot?",
+   "a": "Ein Name und ein Bild, die in einem Kanal eines Servers schreiben. Er ist kein Mensch und kein normaler Bot. Erstelle ihn in den Servereinstellungen unter Webhook-Bots. Tippe dann auf die Maske neben dem Textfeld, um von Hand als Bot zu schreiben, oder lass ein Programm über seine Adresse posten. Mitglieder sehen nur den Bot. Admins, die Webhook-Bots verwalten, sehen, wer geschrieben hat.",
+   "k": "webhook name maske news anonym schreiben als ankündigung"
+  },
   "invite": {
    "q": "Wie lade ich Leute in eine Gruppe ein?",
    "a": "Öffne die Gruppe und drück oben auf ihren Namen. Dort kannst du Freunde hinzufügen oder einen Link erstellen. Jeder mit dem Link kann beitreten. Er wird nur einmal angezeigt, also kopier ihn gleich.",

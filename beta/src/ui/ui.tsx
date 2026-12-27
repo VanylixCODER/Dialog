@@ -10,15 +10,15 @@ import { create } from "zustand";
 
 export const cx = (...a: (string | false | null | undefined)[]) => a.filter(Boolean).join(" ");
 
-export function Avatar({ login, group, channel, name, size = 40, status }: { login?: string; group?: string; channel?: boolean; name: string; size?: number; status?: Status }) {
-  const v = useStore((s) => s.ava[group ? "g" + group : login || ""]), src = group ? `/api/group-avatar/${group}?own=1` : `/api/avatar/${login}`;
+export function Avatar({ login, group, server, hook, channel, name, size = 40, status }: { login?: string; group?: string; server?: string; hook?: number | null; channel?: boolean; name: string; size?: number; status?: Status }) {
+  const v = useStore((s) => s.ava[server ? "s" + server : hook ? "h" + hook : group ? "g" + group : login || ""]), own = !!(server || hook || group), src = server ? `/api/server-avatar/${server}?own=1` : hook ? `/api/hook-avatar/${hook}?own=1` : group ? `/api/group-avatar/${group}?own=1` : login ? `/api/avatar/${login}` : "";
   const [none, setNone] = useState(false);
   useEffect(() => setNone(false), [v, src]);
   return (
     <span className="ava" style={{ "--s": size + "px" } as React.CSSProperties} aria-hidden="true">
-      {/* A group without a photo answers with nothing: its initials are drawn */}
-      {group && none ? <span className="ava-txt" style={{ "--h": hue(name) } as React.CSSProperties}>{channel ? <Megaphone size={size * 0.44} /> : initials(name) || <Hash size={size * 0.44} />}</span>
-        : <img src={v ? `${src}${group ? "&" : "?"}v=${v}` : src} alt="" width={size} height={size} loading="lazy" decoding="async" draggable={false} onError={() => setNone(true)} />}
+      {/* A group, server or webhook bot without a photo answers with nothing: its initials are drawn */}
+      {!src || (own && none) ? <span className="ava-txt" style={{ "--h": hue(name) } as React.CSSProperties}>{channel ? <Megaphone size={size * 0.44} /> : initials(name) || <Hash size={size * 0.44} />}</span>
+        : <img src={v ? `${src}${own ? "&" : "?"}v=${v}` : src} alt="" width={size} height={size} loading="lazy" decoding="async" draggable={false} onError={() => setNone(true)} />}
       {status && <i className="st" data-st={status === "invisible" ? "offline" : status} />}
     </span>
   );
@@ -44,6 +44,9 @@ function SheetBody({ onClose, title, children, wide, className }: { onClose: () 
     if (!el.contains(document.activeElement)) (el.querySelector<HTMLElement>("[data-autofocus]") || el.querySelector<HTMLElement>("input:not([type=file]),textarea") || el).focus({ preventScroll: true });
     return () => before?.focus?.({ preventScroll: true });
   }, []);
+  // The button that had the focus may be gone (pressed, and replaced by its result): Escape still closes the top window.
+  const shut = useRef(onClose); shut.current = onClose;
+  useEffect(() => { const f = (e: KeyboardEvent) => { if (e.key === "Escape" && document.activeElement === document.body && [...document.querySelectorAll(".sheet, .menu-wrap")].at(-1) === box.current) shut.current(); }; addEventListener("keydown", f); return () => removeEventListener("keydown", f); }, []);
   const key = (e: React.KeyboardEvent) => {
     if (e.key === "Escape") { e.stopPropagation(); onClose(); }
     if (e.key !== "Tab") return;

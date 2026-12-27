@@ -3,6 +3,7 @@
 import { api } from "../lib/api";
 import { emit, on, onReady, socket, toast, useStore } from "../lib/store";
 import { t } from "../lib/i18n";
+import { VOICE_MAX } from "../lib/servers";
 import { audioCtx, sfx, startLoop, stopLoop } from "../lib/sound";
 import { micError, micName, openMic, setMode, wanted, watchMic } from "./mic";
 import { IDLE, useCall, type Peer, type Ring } from "./state";
@@ -186,27 +187,27 @@ function drop(login: string, quiet = false) {
   if (!quiet) { sfx.leave(); showPeers(); }
 }
 // The server says who is in the call; connections follow that list.
-async function reconcile(logins: string[]) {
+async function reconcile(logins: string[], people?: { login: string; name: string }[]) {
   if (iceWait) await iceWait;
   if (get().phase !== "active") return;
   const want = new Set(logins.filter((l) => l !== me())), r = useStore.getState().rooms[get().room];
-  for (const l of want) ensure(l, r?.members?.find((m) => m.login === l)?.name || (r?.login === l ? r.name : undefined) || useStore.getState().chats.find((c) => c.login === l)?.name);
+  for (const l of want) ensure(l, people?.find((m) => m.login === l)?.name || r?.members?.find((m) => m.login === l)?.name || (r?.login === l ? r.name : undefined) || useStore.getState().chats.find((c) => c.login === l)?.name);
   for (const l of [...peers.keys()]) if (!want.has(l)) drop(l);
 }
 
 // ---------- join / leave ----------
-export async function joinCall(room: string, title: string, kind: "dm" | "group") {
+export async function joinCall(room: string, title: string, kind: "dm" | "group" | "voice") {
   const s = get(); if (s.phase === "joining" || (s.phase === "active" && s.room === room)) return set({ view: "dock" });
   if (s.phase === "active") endCall();
   stopLoop("ringtone"); audioCtx();
-  set({ ...IDLE, phase: "joining", room, title, kind, ring: null });
+  set({ ...IDLE, phase: "joining", room, title, kind, ring: null, ...(kind === "voice" && { view: "mini" as const }) });
   iceWait = getIce().finally(() => { iceWait = null; });
   let st: MediaStream;
   try { st = await openMic(devices().mic); } catch (e) { set({ ...IDLE }); noMic(e); return; }
   if (get().phase !== "joining") { st.getTracks().forEach((x) => x.stop()); return; }
   local = st; joinedAt = Date.now(); meter(me(), st.getAudioTracks()[0]);
   set({ phase: "active", since: joinedAt, mic: true });
-  emit("call-join", { room, title }); sfx.start();
+  emit("call-join", { room, title }); (kind === "voice" ? sfx.join : sfx.start)();
   if (ptt()) setMic(false, true);
   mind(st.getAudioTracks()[0]);
   if (noiseOn()) void noise(true);
@@ -347,12 +348,12 @@ on("call-cancelled", ({ room }) => { if (get().ring?.room === room) { set({ ring
 useCall.subscribe((s, o) => { if (o.ring && !s.ring) stopLoop("ringtone"); });
 on("call-state", (s) => {
   useStore.setState((x) => ({ chats: x.chats.map((c) => (c.room === s.room ? { ...c, call: s.count } : c)) }));
-  if (get().phase === "active" && get().room === s.room) { set({ locked: s.locked, muteOnEntry: s.muteOnEntry }); void reconcile(s.logins); }
+  if (get().phase === "active" && get().room === s.room) { set({ locked: s.locked, muteOnEntry: s.muteOnEntry }); void reconcile(s.logins, s.people); }
 });
 on("rtc-signal", (x) => void onSignal(x));
 const mineEnds = (f: (d: any) => string | undefined) => (d: any) => { if (get().phase !== "idle" && (!d?.room || d.room === get().room)) endCall(f(d)); };
 on("call-auto-end", mineEnds((d) => t(d?.reason === "no_answer" ? "call_no_answer" : d?.reason === "alone" ? "call_alone_end" : "call_over")));
-on("call-replaced", mineEnds(() => t("call_replaced"))); on("call-kicked", mineEnds(() => t("call_kicked"))); on("call-locked", mineEnds(() => t("call_locked"))); on("call-refused", mineEnds(() => t("call_refused")));
+on("call-replaced", mineEnds(() => t("call_replaced"))); on("call-kicked", mineEnds(() => t("call_kicked"))); on("call-locked", mineEnds(() => t("call_locked"))); on("call-refused", mineEnds((d) => (d?.reason === "full" ? t("sv_full", { n: VOICE_MAX }) : t("call_refused"))));
 on("call-declined", ({ room, name }) => { if (get().phase === "active" && get().room === room) { stopLoop("ringback"); clearTimeout(ringT); set({ declinedBy: name }); toast({ kind: "info", title: t("call_declined", { name }) }); } });
 on("call-forced", ({ action, by }) => { if (action === "mute" && get().mic) { setMic(false); if (by !== "host") toast({ kind: "info", title: t("muted_by", { name: by }) }); } });
 // The socket dropped mid-call: media keeps flowing peer to peer; tell the server we're still in.

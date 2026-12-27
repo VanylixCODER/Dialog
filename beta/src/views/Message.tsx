@@ -26,26 +26,29 @@ export function SysLine({ m, k }: { m: Msg; k: string }) {
   return <div className="sys" data-k={k} data-id={m.id} data-bad={m.type === "call_missed" || undefined}>{Icon && <Icon size={14} />}<span>{text}</span><time>{clock(m.ts)}</time></div>;
 }
 
-type P = { k: string; m: Msg; room: string; first: boolean; last: boolean; group: boolean; mine: boolean; fav: boolean; seen: number; setMode: (m: Mode) => void };
-export function Bubble({ k, m, room, first, last, group, mine, fav, seen, setMode }: P) {
+type P = { k: string; m: Msg; room: string; first: boolean; last: boolean; group: boolean; color?: string; mine: boolean; fav: boolean; seen: number; setMode: (m: Mode) => void };
+export function Bubble({ k, m, room, first, last, group, color, mine, fav, seen, setMode }: P) {
   const t = useT(), me = useStore((s) => s.me!), row = useRef<HTMLDivElement>(null), swipe = useRef<{ x: number; y: number; on: boolean } | null>(null);
   const [born] = useState(() => !m.id || Date.now() - m.ts < 2500);
   const react = (e: string) => { closeMenu(); ui("react"); emit("msg-react", { id: m.id, emoji: e }); };
   const star = async () => { if (await act(api("/api/fav-message", { room, id: m.id, on: !fav }))) patchRoom(room, (r) => ({ favs: fav ? r.favs.filter((x) => x !== m.id) : [...r.favs, m.id] })); };
   const reply = () => setMode({ kind: "reply", m });
+  // A webhook bot has no profile, only a card with its name and picture.
+  const who = () => openDialog(m.hook ? { kind: "hook", id: m.id, hook: m.hook, name: m.name } : { kind: "profile", login: m.fromLogin! });
   function menu(e: { clientX: number; clientY: number } | HTMLElement) {
     if (!m.id) return;
     const r = useStore.getState().rooms[room], pinned = r?.pinned?.id === m.id, sel = String(getSelection() || ""), plain = m.type === "text";
     const items: Item[] = [
       ...(r?.can.post ? [{ icon: <CornerUpLeft size={17} />, label: t("reply"), run: reply }] : []),
       ...(m.text && m.type !== "e2e" ? [{ icon: <Copy size={17} />, label: t("copy_text"), run: () => copy(sel || m.text) }] : []),
-      ...(mine && plain ? [{ icon: <Pencil size={17} />, label: t("edit"), run: () => setMode({ kind: "edit", m }) }] : []),
+      ...((mine || (m.hook && r?.can.hooks)) && plain ? [{ icon: <Pencil size={17} />, label: t("edit"), run: () => setMode({ kind: "edit", m }) }] : []),
       ...(m.type !== "e2e" ? [{ icon: <Forward size={17} />, label: t("forward"), run: () => openDialog({ kind: "forward", id: m.id }) }] : []),
       { icon: fav ? <StarOff size={17} /> : <Star size={17} />, label: t(fav ? "unstar" : "star"), run: star },
       ...(r?.can.pin ? [{ icon: pinned ? <PinOff size={17} /> : <Pin size={17} />, label: t(pinned ? "unpin_msg" : "pin_msg"), run: () => act(api("/api/pin", { room, id: pinned ? null : m.id })) }] : []),
       // A DM's address is "the other person", so it would point somewhere else for whoever gets it.
-      ...(group ? [{ icon: <Link2 size={17} />, label: t("copy_link"), run: () => copy(`${location.origin}/go/g/${room.slice(5)}?m=${m.id}`) }] : []),
-      ...(!mine ? ["-", { icon: <Flag size={17} />, label: t("report"), danger: true, run: () => openDialog({ kind: "report", login: m.fromLogin, name: m.name, room, m }) }] as Item[] : ["-", { icon: <Trash2 size={17} />, label: t("del"), danger: true, run: async () => { if (await confirm(t("del_confirm"), t("del"))) { ui("del"); emit("msg-delete", { id: m.id }); } } }] as Item[]),
+      ...(group && r ? [{ icon: <Link2 size={17} />, label: t("copy_link"), run: () => copy(`${location.origin}${r.link.replace("/app/", "/go/")}?m=${m.id}`) }] : []),
+      ...(!mine && m.fromLogin ? ["-", { icon: <Flag size={17} />, label: t("report"), danger: true, run: () => openDialog({ kind: "report", login: m.fromLogin!, name: m.name, room, m }) }] as Item[] : []),
+      ...(mine || (r?.kind === "server" && r.can.moderate) || (m.hook && r?.can.hooks) ? [...(mine || !m.fromLogin ? ["-"] : []), { icon: <Trash2 size={17} />, label: t("del"), danger: true, run: async () => { if (await confirm(t("del_confirm"), t("del"))) { ui("del"); emit("msg-delete", { id: m.id }); } } }] as Item[] : []),
     ];
     openMenu(e, items, <ReactionBar mine={Object.entries(m.reactions || {}).filter(([, l]) => l.includes(me.login)).map(([x]) => x)} onPick={react} onMore={() => { closeMenu(); openEmoji(row.current!.querySelector<HTMLElement>(".bub") || row.current!, react); }} />);
   }
@@ -61,10 +64,10 @@ export function Bubble({ k, m, room, first, last, group, mine, fav, seen, setMod
   const bare = m.type === "sticker" || (m.type === "text" && !m.replyTo && !m.fwdName && bigEmoji(m.text)), media = ["image", "video", "gif"].includes(m.type);
   return (
     <div ref={row} className={cx("msg", mine && "mine", first && "first", last && "last", born && "born")} data-k={k} data-id={m.id || undefined} data-type={m.type}>
-      {group && !mine && <span className="msg-ava">{last && <button type="button" tabIndex={-1} aria-label={m.name} onClick={() => openDialog({ kind: "profile", login: m.fromLogin })}><Avatar login={m.fromLogin} name={m.name} size={34} /></button>}</span>}
+      {group && !mine && <span className="msg-ava">{last && <button type="button" tabIndex={-1} aria-label={m.name} onClick={who}><Avatar login={m.fromLogin || undefined} hook={m.hook} name={m.name} size={34} /></button>}</span>}
       <div className="bub-wrap" {...touch}>
         <div className={cx("bub", bare && "bare", media && "media", media && !m.text && !m.replyTo && !m.fwdName && "only")} {...hold}>
-          {group && !mine && first && <button type="button" className="who" style={{ "--h": hue(m.fromLogin) } as React.CSSProperties} onClick={() => openDialog({ kind: "profile", login: m.fromLogin })}>{m.name}</button>}
+          {group && !mine && first && <button type="button" className="who" data-role={color ? "" : undefined} style={{ "--h": hue(m.fromLogin || m.name), "--rc": color } as React.CSSProperties} onClick={who}>{m.name}{m.hook && <em className="tag">{t("sv_tag")}</em>}</button>}
           {m.fwdName && <span className="fwd"><Forward size={13} /> {t("forwarded", { name: m.fwdName })}</span>}
           {!!m.replyTo && <button type="button" className="quote" onClick={() => { const l = useStore.getState().rooms[room]?.link; if (l && m.replyType) go(`${l}?m=${m.replyTo}`, { replace: true }); }}><b>{m.replyName || "…"}</b><span>{m.replyType ? preview({ type: m.replyType, text: m.replyText }) : t("quote_gone")}</span></button>}
           <Body m={m} me={me.login} room={room} big={bare} />

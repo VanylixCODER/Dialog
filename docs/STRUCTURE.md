@@ -9,6 +9,7 @@ One repository holds a server, two web clients, two apps and the public website.
 | `server.js` | HTTP routes, live events (Socket.IO), call signalling, the Bot API, file uploads, security headers, deploy webhook |
 | `db.js` | MySQL: the tables (`initSchema`, safe to run again) and every query. No SQL anywhere else |
 | `v2.js` | `/api/v2` for the new client |
+| `servers.js` | Servers: text and voice channels, roles, invites, webhook bots. Room key `@ch:<server>.<channel>` |
 | `shares.js` | Files over the upload limit: names, fingerprints, who has one right now, and the relay for devices that can't connect directly. The bytes are never stored |
 | `pictures.js` | Is an upload really a picture, and how many pixels: pictures may be up to 300 MB, other files 75 |
 | `links.js` | `/go/...` links: who may follow them and which client opens |

@@ -154,6 +154,22 @@ export async function initSchema() {
   try { await pool.query("ALTER TABLE messages ADD COLUMN media_size BIGINT NULL"); } catch {}
   try { await pool.query("CREATE INDEX idx_messages_media ON messages (media(80))"); } catch {}   // "does anything still use this file?"
   try { await pool.query("CREATE INDEX idx_messages_pinned ON messages (room, pinned)"); } catch {}
+  // Written by a webhook bot (servers.js): which one, and who typed it if it was a person. hook_by never leaves the server except to its admins.
+  try { await pool.query("ALTER TABLE messages ADD COLUMN hook_id BIGINT NULL"); } catch {}
+  try { await pool.query("ALTER TABLE messages ADD COLUMN hook_by VARCHAR(24) NULL"); } catch {}
+
+  // Servers: people, roles, channels. What a role allows is a sum of the numbers in PERM (servers.js). `sees` and `writes`
+  // are JSON lists of role ids, NULL = everyone. A channel's messages are in the room "@ch:<server>.<channel>".
+  for (const [name, cols] of [
+    ["servers", "id BIGINT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(64) NOT NULL, owner VARCHAR(24) NOT NULL, about VARCHAR(300) NULL, avatar LONGTEXT NULL, created_at BIGINT NOT NULL, KEY idx_servers_owner (owner)"],
+    ["server_members", "server_id BIGINT NOT NULL, login VARCHAR(24) NOT NULL, joined_at BIGINT NOT NULL, PRIMARY KEY (server_id, login), KEY idx_sm_login (login)"],
+    ["server_roles", "id BIGINT AUTO_INCREMENT PRIMARY KEY, server_id BIGINT NOT NULL, name VARCHAR(48) NOT NULL, color CHAR(7) NULL, pos INT NOT NULL DEFAULT 0, perms INT NOT NULL DEFAULT 0, everyone TINYINT NOT NULL DEFAULT 0, KEY idx_sr_server (server_id)"],
+    ["server_member_roles", "server_id BIGINT NOT NULL, login VARCHAR(24) NOT NULL, role_id BIGINT NOT NULL, PRIMARY KEY (server_id, login, role_id), KEY idx_smr_role (role_id), KEY idx_smr_login (login)"],
+    ["server_channels", "id BIGINT AUTO_INCREMENT PRIMARY KEY, server_id BIGINT NOT NULL, kind VARCHAR(8) NOT NULL, name VARCHAR(48) NOT NULL, topic VARCHAR(200) NULL, cat VARCHAR(48) NULL, pos INT NOT NULL DEFAULT 0, sees TEXT NULL, writes TEXT NULL, KEY idx_sc_server (server_id)"],
+    ["server_hooks", "id BIGINT AUTO_INCREMENT PRIMARY KEY, server_id BIGINT NOT NULL, channel_id BIGINT NOT NULL, name VARCHAR(64) NOT NULL, avatar LONGTEXT NULL, secret CHAR(32) NOT NULL, creator VARCHAR(24) NULL, created_at BIGINT NOT NULL, KEY idx_sh_server (server_id)"],
+    ["server_invites", "id BIGINT AUTO_INCREMENT PRIMARY KEY, server_id BIGINT NOT NULL, creator VARCHAR(24) NOT NULL, code_hash CHAR(64) NOT NULL UNIQUE, created_at BIGINT NOT NULL, max_uses INT NULL, uses INT NOT NULL DEFAULT 0, expires BIGINT NULL, KEY idx_si_server (server_id)"],
+    ["server_bans", "server_id BIGINT NOT NULL, login VARCHAR(24) NOT NULL, by_login VARCHAR(24) NULL, at BIGINT NOT NULL, PRIMARY KEY (server_id, login), KEY idx_sb_login (login)"],
+  ]) await pool.query(`CREATE TABLE IF NOT EXISTS ${name} (${cols}) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`);
 
   await pool.query(`CREATE TABLE IF NOT EXISTS sessions (
     token VARCHAR(64) PRIMARY KEY, login VARCHAR(24) NOT NULL,
@@ -692,10 +708,10 @@ export async function tokensForLogin(login) { const r = await query("SELECT toke
 // ---------- Сообщения ----------
 export async function saveMessage(m) {
   const res = await execute(
-    `INSERT INTO messages (room, from_login, name, ts, type, text, media, media_name, media_size, buttons, reply_to, fwd_from, fwd_name)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    `INSERT INTO messages (room, from_login, name, ts, type, text, media, media_name, media_size, buttons, reply_to, fwd_from, fwd_name, hook_id, hook_by)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     [m.room, m.fromLogin, m.name, m.ts, m.type, m.text, m.media, m.mediaName, m.mediaSize || null,
-     m.buttons ? JSON.stringify(m.buttons) : null, m.replyTo || null, m.fwdFrom || null, m.fwdName || null]
+     m.buttons ? JSON.stringify(m.buttons) : null, m.replyTo || null, m.fwdFrom || null, m.fwdName || null, m.hook || null, m.hookBy || null]
   );
   await cacheDel("hist:" + m.room);
   return res.insertId;
@@ -704,7 +720,7 @@ export async function saveMessage(m) {
 // read time, so the client never has to fetch a parent that scrolled out of its loaded window.
 const MSG_COLS = `m.id, m.from_login AS fromLogin, m.name, m.ts, m.type, m.text, m.media,
   m.media_name AS mediaName, m.media_size AS mediaSize, m.reactions, m.edited, m.buttons, m.pinned,
-  m.fwd_from AS fwdFrom, m.fwd_name AS fwdName,
+  m.fwd_from AS fwdFrom, m.fwd_name AS fwdName, m.hook_id AS hook,
   m.reply_to AS replyTo, r.name AS replyName, r.type AS replyType, LEFT(COALESCE(r.text, ''), 140) AS replyText`;
 const MSG_FROM = `FROM messages m LEFT JOIN messages r ON r.id = m.reply_to`;
 function hydrateRow(r) {
@@ -715,7 +731,8 @@ function hydrateRow(r) {
   // A reply whose parent was deleted keeps replyTo (so "quoted message gone" can render) but
   // has no snippet to show.
   if (!r.replyTo) { delete r.replyTo; delete r.replyName; delete r.replyType; delete r.replyText; }
-  if (!r.fwdFrom) { delete r.fwdFrom; delete r.fwdName; }
+  if (!r.fwdFrom) delete r.fwdFrom; if (!r.fwdName) delete r.fwdName;   // a webhook bot has a name but no login
+  if (!r.hook) delete r.hook;
   return r;
 }
 export async function recentMessages(room, limit = 100) {
@@ -760,7 +777,7 @@ export async function searchMessages(room, q, limit = 40) {
   const lim = Math.max(1, Math.min(100, parseInt(limit, 10) || 40));
   const like = "%" + String(q).replace(/[%_\\]/g, (c) => "\\" + c) + "%";
   const rows = await query(
-    `SELECT id, from_login AS fromLogin, name, ts, type, LEFT(COALESCE(text, ''), 200) AS text
+    `SELECT id, from_login AS fromLogin, hook_id AS hook, name, ts, type, LEFT(COALESCE(text, ''), 200) AS text
      FROM messages WHERE room=? AND text LIKE ? ESCAPE '\\\\' ORDER BY id DESC LIMIT ${lim}`, [room, like]
   );
   return rows;
@@ -786,6 +803,19 @@ export async function deleteMessage(id, login) {
   mediaFreed(r.map((x) => x.media));
   return r[0].room;
 }
+// Any message of a room, whoever wrote it: for people who keep a server's channels in order (servers.js decides who).
+export async function removeMessage(id, room) {
+  const r = await query("SELECT IF(media LIKE '/uploads/%', media, NULL) AS media FROM messages WHERE id=? AND room=?", [id, room]);
+  if (!r.length) return false;
+  await execute("DELETE FROM messages WHERE id=?", [id]);
+  await cacheDel("hist:" + room); mediaFreed(r.map((x) => x.media));
+  return true;
+}
+export async function editHookMessage(id, room, text) {
+  const ok = (await execute("UPDATE messages SET text=?, edited=1 WHERE id=? AND room=? AND hook_id IS NOT NULL AND type='text'", [text, id, room])).affectedRows > 0;
+  if (ok) await cacheDel("hist:" + room); return ok;
+}
+export const messageHook = async (id) => (await query("SELECT room, name, hook_id AS hook, hook_by AS hookBy FROM messages WHERE id=?", [Number(id) || 0]))[0] || null;
 export async function deleteRoomMessages(room) {
   const media = await query("SELECT DISTINCT media FROM messages WHERE room=? AND media LIKE '/uploads/%'", [room]);
   await execute("DELETE FROM messages WHERE room=?", [room]);
@@ -1494,9 +1524,10 @@ export async function exportAccount(login) {
   const messages = await query(
     `SELECT id, room, from_login AS fromLogin, name, ts, type, text, media_name AS mediaName,
             CASE WHEN media LIKE 'data:%' THEN '[inline media omitted]' ELSE media END AS media
-     FROM messages WHERE from_login=? ORDER BY id ASC LIMIT 20000`, [login]
+     FROM messages WHERE from_login=? OR hook_by=? ORDER BY id ASC LIMIT 20000`, [login, login]
   );
-  return { exportedAt: Date.now(), user, devices, groups, contacts, feedback, reports, warnings, messages };
+  const servers = await query("SELECT s.id, s.name, s.owner, m.joined_at AS joinedAt FROM servers s JOIN server_members m ON m.server_id=s.id WHERE m.login=?", [login]);
+  return { exportedAt: Date.now(), user, devices, groups, servers, contacts, feedback, reports, warnings, messages };
 }
 
 
@@ -1508,12 +1539,13 @@ export async function isGoneLogin(login) { return (await query("SELECT 1 FROM go
 // public/privacy.html ("Deleting your account"): a new table with a login in it belongs here too.
 //   Direct chats: gone for both people, as "delete chat" does. Groups: only their messages go.
 //   Groups they own: pass to another person, or go when nobody else is in them.
+//   Servers they own: pass to the member with the highest role (then the longest there), or go. What a webhook bot said stays, without who typed it.
 //   Stays: reports against them, and a hash of the username so that nobody can take it.
 // Returns what the caller has to clean up outside the database.
 export async function eraseAccount(login) {
   const c = await pool.getConnection();
   const q = async (sql, params) => (await c.query(sql, params))[0];
-  const out = { tokens: [], groups: [], goneGroups: [], partners: [], rooms: [], media: [], bots: [] };
+  const out = { tokens: [], groups: [], goneGroups: [], servers: [], goneServers: [], partners: [], rooms: [], media: [], bots: [] };
   try {
     await c.beginTransaction();
     if (!(await q("SELECT login FROM users WHERE login=? AND is_bot=0 FOR UPDATE", [login])).length) { await c.rollback(); return null; }
@@ -1543,6 +1575,23 @@ export async function eraseAccount(login) {
         if (g.owner === login) await q("UPDATE chat_groups SET owner=? WHERE id=?", [left[0].login, g.id]);
         out.groups.push({ id: g.id, members: left.map((u) => u.login) });
       }
+    }
+    const srv = await q("SELECT DISTINCT s.id, s.owner FROM servers s LEFT JOIN server_members m ON m.server_id=s.id WHERE s.owner=? OR m.login=?", [login, login]);
+    for (const t of ["server_members", "server_member_roles", "server_bans"]) await q(`DELETE FROM ${t} WHERE login IN (?)`, [all]);
+    await q("UPDATE server_bans SET by_login=NULL WHERE by_login=?", [login]);
+    await q("UPDATE server_hooks SET creator=NULL WHERE creator=?", [login]);
+    await q("UPDATE messages SET hook_by=NULL WHERE hook_by=?", [login]);
+    await q("DELETE FROM server_invites WHERE creator=?", [login]);
+    for (const s of srv) {
+      const left = (await q(`SELECT m.login FROM server_members m LEFT JOIN server_member_roles x ON x.server_id=m.server_id AND x.login=m.login LEFT JOIN server_roles r ON r.id=x.role_id
+        WHERE m.server_id=? GROUP BY m.login, m.joined_at ORDER BY COALESCE(MAX(r.pos), 0) DESC, m.joined_at`, [s.id])).map((x) => x.login);
+      if (left.length) { if (s.owner === login) await q("UPDATE servers SET owner=? WHERE id=?", [left[0], s.id]); out.servers.push(s.id); continue; }
+      for (const c of await q("SELECT id FROM server_channels WHERE server_id=?", [s.id])) {
+        const room = `@ch:${s.id}.${c.id}`; await wipe("messages.room=?", [room]);
+        for (const t of ["watermarks", "notifications", "scheduled_posts"]) await q(`DELETE FROM ${t} WHERE room=?`, [room]);
+      }
+      for (const t of SERVER_PARTS) await q(`DELETE FROM ${t} WHERE server_id=?`, [s.id]);
+      await q("DELETE FROM servers WHERE id=?", [s.id]); out.goneServers.push(s.id);
     }
     for (const l of all) {
       const e = l.replace(/_/g, "\\_"), dm = [`@dm:${e}~%`, `@dm:%~${e}`];
@@ -2007,3 +2056,74 @@ export async function adminTrends(days = 14) {
   const line = (rows) => { const m = new Map(rows.map((r) => [Number(r.d), Number(r.n)])); return Array.from({ length: days }, (_, i) => m.get(first + i) || 0); };
   return { from: first * DAY, users: line(users), messages: line(msgs), reports: line(reps) };
 }
+
+// ---------- servers (rules in servers.js) ----------
+const SERVER_PARTS = ["server_members", "server_roles", "server_member_roles", "server_channels", "server_hooks", "server_invites", "server_bans"];
+const ids = (v) => { try { const l = JSON.parse(v); return Array.isArray(l) ? l.map(Number) : null; } catch { return null; } };
+export async function loadServer(id) {
+  const [s] = await query("SELECT id, name, owner, about, avatar IS NOT NULL AS pic FROM servers WHERE id=?", [id]); if (!s) return null;
+  const [roles, channels, members, given, hooks] = await Promise.all([
+    query("SELECT id, name, color, pos, perms, everyone FROM server_roles WHERE server_id=? ORDER BY pos DESC, id", [id]),
+    query("SELECT id, kind, name, topic, cat, sees, writes FROM server_channels WHERE server_id=? ORDER BY pos, id", [id]),
+    query("SELECT m.login, u.name, m.joined_at AS joined FROM server_members m JOIN users u ON u.login=m.login WHERE m.server_id=?", [id]),
+    query("SELECT login, role_id AS role FROM server_member_roles WHERE server_id=?", [id]),
+    query("SELECT id, channel_id AS channel, name, avatar IS NOT NULL AS pic, secret, creator, created_at AS at FROM server_hooks WHERE server_id=? ORDER BY id", [id])]);
+  const has = new Map(members.map((m) => [m.login, { name: m.name, joined: Number(m.joined), roles: new Set() }]));
+  for (const g of given) has.get(g.login)?.roles.add(Number(g.role));
+  return { id: Number(s.id), name: s.name, owner: s.owner, about: s.about || "", pic: !!s.pic, roles: roles.map((r) => ({ ...r, id: Number(r.id), everyone: !!r.everyone })),
+    channels: channels.map((c) => ({ ...c, id: Number(c.id), topic: c.topic || "", cat: c.cat || "", sees: ids(c.sees), writes: ids(c.writes) })), members: has, hooks: hooks.map((h) => ({ ...h, id: Number(h.id), channel: Number(h.channel), pic: !!h.pic, at: Number(h.at) })) };
+}
+export const serverIdsOf = async (login) => (await query("SELECT server_id AS id FROM server_members WHERE login=? ORDER BY joined_at, server_id", [login])).map((r) => Number(r.id));
+export const serversOwned = async (login) => Number((await query("SELECT COUNT(*) AS n FROM servers WHERE owner=?", [login]))[0].n);
+export async function createServer({ name, owner, avatar, perms, everyone, text, voice }) {
+  const c = await pool.getConnection(), now = Date.now();
+  try {
+    await c.beginTransaction();
+    const id = (await c.query("INSERT INTO servers (name, owner, avatar, created_at) VALUES (?,?,?,?)", [name, owner, avatar || null, now]))[0].insertId;
+    await c.query("INSERT INTO server_members (server_id, login, joined_at) VALUES (?,?,?)", [id, owner, now]);
+    await c.query("INSERT INTO server_roles (server_id, name, pos, perms, everyone) VALUES (?,?,0,?,1)", [id, everyone, perms]);
+    const ch = (await c.query("INSERT INTO server_channels (server_id, kind, name, pos) VALUES (?,'text',?,0)", [id, text]))[0].insertId;
+    await c.query("INSERT INTO server_channels (server_id, kind, name, pos) VALUES (?,'voice',?,1)", [id, voice]);
+    await c.commit(); return { id: Number(id), channel: Number(ch) };
+  } catch (e) { try { await c.rollback(); } catch {} throw e; } finally { c.release(); }
+}
+export async function updateServer(id, p) { for (const k of ["name", "about", "avatar", "owner"]) if (p[k] !== undefined) await execute(`UPDATE servers SET ${k}=? WHERE id=?`, [p[k], id]); }
+export async function deleteServer(id) { for (const t of SERVER_PARTS) await execute(`DELETE FROM ${t} WHERE server_id=?`, [id]); await execute("DELETE FROM servers WHERE id=?", [id]); }
+// Everything that hangs on a channel's room goes with it.
+export async function dropChannelRoom(room) { await deleteRoomMessages(room); for (const t of ["watermarks", "notifications", "scheduled_posts", "dm_settings"]) await execute(`DELETE FROM ${t} WHERE room=?`, [room]); }
+export const serverPic = async (id) => ((await query("SELECT avatar FROM servers WHERE id=?", [id]))[0] || {}).avatar || null;
+export const hookPic = async (id) => ((await query("SELECT avatar FROM server_hooks WHERE id=?", [id]))[0] || {}).avatar || null;
+export const addServerMember = async (id, login) => (await execute("INSERT IGNORE INTO server_members (server_id, login, joined_at) VALUES (?,?,?)", [id, login, Date.now()])).affectedRows > 0;
+export async function dropServerMember(id, login) {
+  await execute("DELETE FROM server_member_roles WHERE server_id=? AND login=?", [id, login]); await execute("DELETE FROM server_members WHERE server_id=? AND login=?", [id, login]);
+  const own = `@ch:${id}.%`; await execute("DELETE FROM notifications WHERE login=? AND room LIKE ?", [login, own]); await execute("DELETE FROM scheduled_posts WHERE from_login=? AND room LIKE ?", [login, own]);
+}
+export const addChannel = async (id, c) => Number((await execute("INSERT INTO server_channels (server_id, kind, name, topic, cat, pos, sees, writes) SELECT ?,?,?,?,?, COALESCE(MAX(pos),0)+1, ?,? FROM server_channels WHERE server_id=?",
+  [id, c.kind, c.name, c.topic, c.cat, c.sees && JSON.stringify(c.sees), c.writes && JSON.stringify(c.writes), id])).insertId);
+export const editChannel = (id, c) => execute("UPDATE server_channels SET name=?, topic=?, cat=?, sees=?, writes=? WHERE id=?", [c.name, c.topic, c.cat, c.sees && JSON.stringify(c.sees), c.writes && JSON.stringify(c.writes), id]);
+export async function deleteChannel(id) { await execute("DELETE FROM server_hooks WHERE channel_id=?", [id]); await execute("DELETE FROM server_channels WHERE id=?", [id]); }
+export async function orderChannels(server, list) { for (const [i, id] of list.entries()) await execute("UPDATE server_channels SET pos=? WHERE id=? AND server_id=?", [i, id, server]); }
+export const addRole = async (id, r) => Number((await execute("INSERT INTO server_roles (server_id, name, color, pos, perms) VALUES (?,?,?,?,?)", [id, r.name, r.color, r.pos, r.perms])).insertId);
+export const editRole = (id, r) => execute("UPDATE server_roles SET name=?, color=?, perms=? WHERE id=?", [r.name, r.color, r.perms, id]);
+export const placeRole = (id, pos) => execute("UPDATE server_roles SET pos=? WHERE id=?", [pos, id]);
+export async function deleteRole(id) { await execute("DELETE FROM server_member_roles WHERE role_id=?", [id]); await execute("DELETE FROM server_roles WHERE id=?", [id]); }
+export async function setMemberRoles(server, login, roles) {
+  await execute("DELETE FROM server_member_roles WHERE server_id=? AND login=?", [server, login]);
+  for (const r of roles) await execute("INSERT IGNORE INTO server_member_roles (server_id, login, role_id) VALUES (?,?,?)", [server, login, r]);
+}
+export const addHook = async (h) => Number((await execute("INSERT INTO server_hooks (server_id, channel_id, name, avatar, secret, creator, created_at) VALUES (?,?,?,?,?,?,?)", [h.server, h.channel, h.name, h.avatar || null, h.secret, h.creator, Date.now()])).insertId);
+export async function editHook(id, p) { for (const [k, c] of [["name", "name"], ["avatar", "avatar"], ["secret", "secret"], ["channel", "channel_id"]]) if (p[k] !== undefined) await execute(`UPDATE server_hooks SET ${c}=? WHERE id=?`, [p[k], id]); }
+export const deleteHook = (id) => execute("DELETE FROM server_hooks WHERE id=?", [id]);
+export const hookServer = async (id) => ((await query("SELECT server_id AS s FROM server_hooks WHERE id=?", [id]))[0] || {}).s || 0;
+export const addServerInvite = (server, creator, hash, max, expires) => execute("INSERT INTO server_invites (server_id, creator, code_hash, created_at, max_uses, expires) VALUES (?,?,?,?,?,?)", [server, creator, hash, Date.now(), max, expires]);
+export const serverInvites = async (server) => await query("SELECT id, creator, created_at AS at, max_uses AS max, uses, expires FROM server_invites WHERE server_id=? AND (expires IS NULL OR expires>?) AND (max_uses IS NULL OR uses<max_uses) ORDER BY id DESC LIMIT 100", [server, Date.now()]);
+export const serverInvite = async (hash) => (await query("SELECT id, server_id AS server, creator, max_uses AS max, uses, expires FROM server_invites WHERE code_hash=?", [hash]))[0] || null;
+// Counted in the same step as it's checked, so two people can't both take the last place.
+export const useServerInvite = async (id) => (await execute("UPDATE server_invites SET uses=uses+1 WHERE id=? AND (max_uses IS NULL OR uses<max_uses)", [id])).affectedRows > 0;
+export const dropServerInvite = (server, id) => execute("DELETE FROM server_invites WHERE id=? AND server_id=?", [id, server]);
+export async function banFromServer(server, login, by) { await execute("INSERT IGNORE INTO server_bans (server_id, login, by_login, at) VALUES (?,?,?,?)", [server, login, by, Date.now()]); }
+export const unbanFromServer = (server, login) => execute("DELETE FROM server_bans WHERE server_id=? AND login=?", [server, login]);
+export const isServerBanned = async (server, login) => (await query("SELECT 1 FROM server_bans WHERE server_id=? AND login=?", [server, login])).length > 0;
+export const serverBans = async (server) => await query("SELECT b.login, u.name, b.by_login AS byLogin, b.at FROM server_bans b JOIN users u ON u.login=b.login WHERE b.server_id=? ORDER BY b.at DESC LIMIT 500", [server]);
+// { room: n } unread alerts (mentions, replies) in servers' channels.
+export const channelPings = async (login) => Object.fromEntries((await query("SELECT room, COUNT(*) AS n FROM notifications WHERE login=? AND read_at IS NULL AND kind IN ('mention','reply') AND room LIKE '@ch:%' GROUP BY room", [login])).map((r) => [r.room, Number(r.n)]));

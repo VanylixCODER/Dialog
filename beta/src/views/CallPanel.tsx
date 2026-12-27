@@ -5,8 +5,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import { Camera, CameraOff, ChevronDown, Ear, EarOff, Lock, Maximize2, MessageSquare, Mic, MicOff, Minimize2, Minus, MonitorUp, MonitorX, Move, PanelLeft, PanelRight, PanelTop, Phone, PhoneOff, PictureInPicture2, Pin, PinOff, Square, Scan, Settings2, SwitchCamera, UserX, VolumeX, X } from "lucide-react";
+import { Camera, CameraOff, ChevronDown, Ear, EarOff, Lock, Maximize2, MessageSquare, Mic, MicOff, Minimize2, Minus, MonitorUp, MonitorX, Move, PanelLeft, PanelRight, PanelTop, Phone, PhoneOff, PictureInPicture2, Pin, PinOff, Square, Scan, Settings2, SwitchCamera, UserX, Volume2, VolumeX, X } from "lucide-react";
 import { useStore } from "../lib/store";
+import { can, findChannel } from "../lib/servers";
 import { go, useRoute } from "../lib/router";
 import { t as tr, useT, type Key } from "../lib/i18n";
 import { dur } from "../lib/format";
@@ -51,13 +52,15 @@ function RingView({ r, big, movable }: { r: Ring; big: boolean; movable: boolean
 }
 function Clock() { const at = useCall((s) => s.answeredAt), phase = useCall((s) => s.phase), kind = useCall((s) => s.kind), n = useCall((s) => s.peers.length), up = useCall((s) => s.peers.some((p) => p.conn === "connected")), t = useT(); useTick(1000, !!at); return <>{phase === "joining" ? t("connecting") : !at ? t(kind === "dm" ? "calling" : "call_alone") : n && !up ? t("connecting") : dur((Date.now() - at) / 1000)}</>; }
 
+// Who may mute and remove others: the owner of a group, or in a voice channel whoever has that right.
+const mods = (room: string) => { const s = useStore.getState(); return !!s.chats.find((c) => c.room === room)?.owner || can(findChannel(s.servers, room)?.s, "voice"); };
 const peerOf = (room: string) => useStore.getState().chats.find((c) => c.room === room);
 
 export function CallBar() {
-  const t = useT(), s = useCall(), dm = peerOf(s.room);
+  const t = useT(), s = useCall(), dm = peerOf(s.room), sv = findChannel(useStore((x) => x.servers), s.room);
   return (
     <motion.section className="call-bar" aria-label={t("call")} initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.2 }}><div>
-      <button type="button" className="bar-go" aria-label={t(s.view === "window" ? "win_show" : "expand")} onClick={() => (s.view === "window" ? focusWin() : useCall.setState({ view: "dock" }))}><Avatar login={dm?.login} group={dm?.id} name={s.title} size={34} /><span><b>{s.title}</b><small><Clock /></small></span>{s.peers[0] && <Wave login={s.peers[0].login} />}</button>
+      <button type="button" className="bar-go" aria-label={t(s.view === "window" ? "win_show" : "expand")} onClick={() => (s.view === "window" ? focusWin() : useCall.setState({ view: "dock" }))}><Avatar login={dm?.login} group={dm?.id} server={sv?.s.id} name={sv?.s.name || s.title} size={34} /><span><b>{sv && <Volume2 size={14} />}{sv?.c.name || s.title}</b><small><Clock />{sv && ` · ${sv.s.name}`}</small></span>{s.peers[0] && <Wave login={s.peers[0].login} />}</button>
       {s.view === "window" && <button type="button" className="call-b tiny" aria-label={t("win_back")} data-tip={t("win_back")} onClick={popIn}><PanelLeft size={17} /></button>}
       <button type="button" className="call-b tiny" data-off={!s.mic || undefined} aria-label={t(s.mic ? "mic_off" : "mic_on")} onClick={() => setMic(!s.mic)}>{s.mic ? <Mic size={17} /> : <MicOff size={17} />}</button>
       <button type="button" className="call-b tiny bad" aria-label={t("hang_up")} onClick={() => endCall()}><PhoneOff size={17} /></button>
@@ -113,7 +116,7 @@ export function DropZones() {
 }
 
 export function CallPanel({ mode, doc = document }: { mode: "dock" | "full" | "window"; doc?: Document }) {
-  const t = useT(), here = useRoute(), s = useCall(), link = useStore((x) => x.chats.find((c) => c.room === s.room)?.link), full = useFull(doc), dock = mode === "dock", own = mode === "window", small = usePhone(), phone = small && !own, win = useWin(), canDock = !small && win.w >= 980, side = useSide((x) => x.at), pinned = useCallWin((x) => x.pinned), sh = own ? shell() : null, pick = !small && canPop, under = dock && side === "top" && !!link && here.view === "chat" && here.key === link, mac = /Mac/.test(navigator.platform), me = useStore((x) => x.me!), touch = useMedia("(pointer: coarse)"), area = useRef<HTMLDivElement>(null), [box, setBox] = useState({ w: 0, h: 0 }), [focus, setFocus] = useState(""), root = useRef<HTMLDivElement>(null);
+  const t = useT(), here = useRoute(), s = useCall(), link = useStore((x) => x.chats.find((c) => c.room === s.room)?.link || findChannel(x.servers, s.room)?.c.link), full = useFull(doc), dock = mode === "dock", own = mode === "window", small = usePhone(), phone = small && !own, win = useWin(), canDock = !small && win.w >= 980, side = useSide((x) => x.at), pinned = useCallWin((x) => x.pinned), sh = own ? shell() : null, pick = !small && canPop, under = dock && side === "top" && !!link && here.view === "chat" && here.key === link, mac = /Mac/.test(navigator.platform), me = useStore((x) => x.me!), touch = useMedia("(pointer: coarse)"), area = useRef<HTMLDivElement>(null), [box, setBox] = useState({ w: 0, h: 0 }), [focus, setFocus] = useState(""), root = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => { const el = area.current!, f = () => setBox({ w: el.clientWidth, h: el.clientHeight }); f(); const o = new (doc.defaultView as typeof window || window).ResizeObserver(f); o.observe(el); return () => o.disconnect(); }, [doc]);
   useEffect(() => { closeMenu(); if (!dock) root.current?.focus({ preventScroll: true }); }, [dock]);
   useEffect(() => () => { if (doc.fullscreenElement) void doc.exitFullscreen(); }, [doc]);
@@ -167,7 +170,7 @@ function TileView({ x, r, pip, focused, onFocus }: { x: Tile; r: Rect; pip: bool
   const t = useT(), me = useStore((s) => s.me!.login), rev = useCall((s) => s.rev), p = useCall((s) => s.peers.find((y) => y.login === x.login)), mic = useCall((s) => s.mic), self = x.login === me, muted = self ? !mic : p?.mic === false;
   const track = x.screen ? screenTrackOf(x.login) : camOf(x.login), show = track && track.readyState === "live" && (self || !track.muted) ? track : null, small = Math.min(r.w, r.h) < 130;
   const menu = (e: React.MouseEvent) => {
-    e.preventDefault(); if (self || x.screen) return; const s = useCall.getState(), owner = s.kind === "group" && useStore.getState().chats.find((c) => c.room === s.room)?.owner;
+    e.preventDefault(); if (self || x.screen) return; const s = useCall.getState(), owner = s.kind !== "dm" && mods(s.room);
     openMenu(e, [{ icon: <MessageSquare size={17} />, label: t("message"), run: () => { useCall.setState((c) => ({ view: c.view === "full" || isPhone() ? "mini" : c.view })); go("/app/dm/" + x.login); } }, ...(owner ? [{ icon: <MicOff size={17} />, label: t("mute_person", { name: x.name }), run: () => mod("mute", x.login) }, { icon: <UserX size={17} />, label: t("kick_call"), danger: true, run: () => mod("kick", x.login) }] as Item[] : [])], <Vol login={x.login} name={x.name} />);
   };
   return (

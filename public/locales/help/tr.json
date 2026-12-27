@@ -18,6 +18,16 @@
    "a": "Sohbetlerinin üstündeki artıya bas ve Yeni grup ya da Yeni kanal seç. Kanalda yalnızca sahibi yazar.",
    "k": "oluştur yeni grup kanal"
   },
+  "servers": {
+   "q": "Sunucular nedir, nasıl oluşturulur?",
+   "a": "Sunucu, bir topluluk için yerdir: metin ve ses kanalları, roller ve davet bağlantıları vardır. Sohbet listesinin üstünde Sunucular'a, sonra Yeni sunucu'ya bas. Katılmak için bir ses kanalına bas: küçük açılır, istersen tam ekran yaparsın. Eski tasarım sunucuları göstermez.",
+   "k": "sunucu topluluk discord kanal ses metin rol davet oluştur katıl"
+  },
+  "webhook": {
+   "q": "Webhook botu nedir?",
+   "a": "Bir sunucunun tek bir kanalında yazan bir ad ve bir resimdir. Kişi de değildir, normal bot da. Sunucu ayarları, Webhook botları bölümünde oluştur. Sonra onun adıyla yazmak için metin kutusunun yanındaki maskeye bas ya da bir programın onun adresinden göndermesine izin ver. Üyeler yalnızca botu görür. Webhook botlarını yöneten yöneticiler kimin yazdığını görebilir.",
+   "k": "webhook ad maske haber anonim adıyla yaz duyuru"
+  },
   "invite": {
    "q": "İnsanları gruba nasıl davet ederim?",
    "a": "Grubu aç ve üstteki adına bas. Orada arkadaş ekleyebilir ya da bağlantı oluşturabilirsin. Bağlantıya sahip olan herkes katılabilir. Yalnızca bir kez gösterilir, o yüzden kopyala.",

@@ -33,7 +33,7 @@
   <header class="page-head doc-head">
     <div class="wrap">
       <h1>Privacy Policy</h1>
-      <div class="updated">Last updated 27 December 2026</div>
+      <div class="updated">Last updated 28 December 2026</div>
     </div>
   </header>
 
@@ -54,6 +54,7 @@
 <tr><td><strong>Messages</strong></td><td>Text, pictures up to 300 MB (with a smaller copy of large ones), voice messages, other files up to 75 MB, reactions, edits, pins and stars, who sent them, and when they were delivered and read.</td></tr>
 <tr><td><strong>Bigger files</strong></td><td>Only the name, size, type and checksums. The file itself goes from device to device.</td></tr>
 <tr><td><strong>People and groups</strong></td><td>Friends, requests, blocks, groups, invitations, and your notifications.</td></tr>
+<tr><td><strong>Servers</strong></td><td>Their names, pictures, channels, roles and invite links, who is a member with which roles, and who was banned and by whom. For webhook bots: name, picture, address, who made them, and who wrote a message under their name.</td></tr>
 <tr><td><strong>Devices</strong></td><td>For each place you are signed in: browser or app type, IP address, and when it was last used. Also the address your notifications are sent to, if you turned them on, and the public keys of secret chats.</td></tr>
 <tr><td><strong>Settings</strong></td><td>Privacy, notification and chat settings that apply on all your devices.</td></tr>
 <tr><td><strong>Calls</strong></td><td>That a call took place, who started it, and how long it lasted, as a line in the chat. Never the sound or picture.</td></tr>
@@ -85,6 +86,8 @@
   <li><strong>What you play or listen to</strong> is shown only if you said yes to it in the desktop app. Your computer works out the game or song. Only that result is sent, it is not kept in our database, and you can hide it from chosen people.</li>
   <li><strong>Your IP address in calls and direct file transfers.</strong> These connect your device straight to the other people's devices, so their devices can see your IP address. It can show roughly where you are and who your internet provider is. Do not call or swap big files with people who should not know that.</li>
   <li><strong>Your IP address in torrents.</strong> Everyone in the same torrent, and its trackers, can see it. They are strangers.</li>
+  <li><strong>Servers.</strong> All members can see who else is a member, their roles, and who is in a voice channel. Text channels can be read by every member who may open them, including what was written before they joined. Voice channels are calls, so the point about your IP address above applies to everyone in them.</li>
+  <li><strong>Writing as a webhook bot.</strong> Members see the bot's name, not yours. Those who may manage webhook bots on that server can see who wrote the message.</li>
   <li><strong>Bots and Mini Apps</strong> get what you send them, plus your username and name. In a group, a bot sees commands and mentions, or all messages if its maker turned group privacy off. Other people run them, under their own rules.</li>
 </ul>
 
@@ -124,10 +127,11 @@
 
 <h2 id="deleting">9. Deleting your account</h2>
 <p>Open <strong>Settings, Account, Delete account</strong> and enter your password. It happens at once and cannot be undone, so you may want to press <strong>Download my data</strong> first.</p>
-<p><strong>What goes:</strong> your account, email address, profile, settings, sessions, contacts, stickers, themes and feedback. Everything you wrote in groups. Your direct chats as a whole, for the other person too. Your bots, and groups with nobody else in them. Your files, unless someone else still uses them.</p>
+<p><strong>What goes:</strong> your account, email address, profile, settings, sessions, contacts, stickers, themes and feedback. Everything you wrote in groups and servers under your own name. Your direct chats as a whole, for the other person too. Your bots, and groups and servers with nobody else in them. Your files, unless someone else still uses them.</p>
 <p><strong>What stays:</strong></p>
 <ul>
-  <li>groups you own that have other people in them. One of those people becomes the owner;</li>
+  <li>groups and servers you own that have other people in them. One of those people becomes the owner;</li>
+  <li>what you wrote as a webhook bot. Nobody can see any more that it was you;</li>
   <li>copies other people saved or forwarded. A forwarded message no longer shows your name;</li>
   <li>reports against you, with your username and the reported text, and reports you made, without your name;</li>
   <li>a one-way code made from your username. It lets us refuse the name to anyone who wants to pass as you, and it is used for nothing else.</li>

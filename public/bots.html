@@ -67,6 +67,7 @@
         <li><a href="#commands">Commands</a></li>
         <li><a href="#groups">Groups &amp; privacy</a></li>
         <li><a href="#miniapps">Mini apps</a></li>
+        <li><a href="#channels">Webhook bots in servers</a></li>
         <li><a href="#methods">Method reference</a></li>
         <li><a href="#examples">Examples</a></li>
       </ol>
@@ -235,7 +236,24 @@ await call(<span class="s">"editMessageReplyMarkup"</span>, { message_id: q.mess
     <div class="note"><strong>Don't trust the name as proof.</strong> It comes from the page, so anyone can fake it. To know who
       somebody is, let them send something with <code>sendData</code>: your bot then gets a message from their real account.</div>
 
-    <h2 id="methods" data-aos="fade-up">11. Method reference</h2>
+    <h2 id="channels" data-aos="fade-up">11. Webhook bots in servers</h2>
+    <p>To post news into a channel of a server you don't need a bot at all. A <strong>webhook bot</strong> is only a name and a picture
+      with an address of its own. Make one in <strong>Server settings → Webhook bots</strong>, copy its address, and send it JSON:</p>
+    <pre><code>curl -X POST "https://dialogmsg.xyz/api/webhook/&lt;id&gt;/&lt;secret&gt;" \
+  -H 'Content-Type: application/json' \
+  -d '{"text":"Build **42** is green","buttons":[[{"text":"Open","url":"https://example.com"}]]}'</code></pre>
+    <div class="tbl-wrap"><table>
+      <tr><th>Field</th><th>What it does</th></tr>
+      <tr><td><code>text</code> or <code>content</code></td><td>The message, up to 4000 characters</td></tr>
+      <tr><td><code>name</code> or <code>username</code></td><td>Another name for this one message</td></tr>
+      <tr><td><code>buttons</code></td><td>Rows of link buttons. The callback kind is left out, because nobody is there to answer it</td></tr>
+      <tr><td><code>embeds</code></td><td>Discord's format. Titles, descriptions, fields and links become plain text</td></tr>
+    </table></div>
+    <p>The answer is <code>{"ok":true,"id":…}</code>. Up to 10 messages in 10 seconds, then <code>429</code>. A webhook bot can only write, it
+      never receives anything, and <code>@all</code> from it alerts nobody. Many programs made for Discord webhooks work if you give them this address.</p>
+    <div class="note"><strong>The address is the key.</strong> Whoever has it can write in the channel. If it got out, make a new one in the same place.</div>
+
+    <h2 id="methods" data-aos="fade-up">12. Method reference</h2>
     <div class="tbl-wrap"><table>
       <tr><th>Method</th><th>Params</th><th>Result</th></tr>
       <tr><td><code>getMe</code></td><td>none</td><td>bot identity</td></tr>
@@ -253,7 +271,7 @@ await call(<span class="s">"editMessageReplyMarkup"</span>, { message_id: q.mess
       <tr><td><code>sendChatAction</code></td><td><code>chat_id</code>, <code>action</code></td><td><code>true</code></td></tr>
     </table></div>
 
-    <h2 id="examples" data-aos="fade-up">12. Example: an echo bot in Node.js, no packages</h2>
+    <h2 id="examples" data-aos="fade-up">13. Example: an echo bot in Node.js, no packages</h2>
     <pre><code><span class="k">const</span> TOKEN = process.env.DIALOG_TOKEN;               <span class="c">// dlg_…</span>
 <span class="k">const</span> BASE  = `https://dialogmsg.xyz/bot${TOKEN}`;
 

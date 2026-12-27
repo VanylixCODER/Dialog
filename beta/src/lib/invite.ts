@@ -12,9 +12,9 @@ if (code) { sessionStorage.setItem(KEY, code); u.searchParams.delete("invite"); 
 async function use() {
   const c = sessionStorage.getItem(KEY); if (!c) return; sessionStorage.removeItem(KEY);
   try {
-    const d = await api<{ ok: boolean; group: { id: number; name: string } }>("/api/invite/" + encodeURIComponent(c)); if (!d.ok) return toast({ kind: "error", title: t("inv_bad") });
-    if (!useStore.getState().chats.some((x) => x.id === String(d.group.id)) && !(await confirm(t("inv_q", { name: d.group.name }), t("join"), false))) return;
-    const r = await api<{ ok: boolean; group: number }>("/api/groups/redeem", { code: c }); if (r.ok) void openLink("/go/g/" + r.group); else toast({ kind: "error", title: t("inv_bad") });
+    const d = await api<{ ok: boolean; group: { id: number | string; name: string } }>("/api/invite/" + encodeURIComponent(c)); if (!d.ok) return toast({ kind: "error", title: t("inv_bad") });
+    const st = useStore.getState(); if (!st.chats.some((x) => x.id === String(d.group.id)) && !st.servers.some((x) => "s" + x.id === d.group.id) && !(await confirm(t("inv_q", { name: d.group.name }), t("join"), false))) return;
+    const r = await api<{ ok: boolean; group?: number; link?: string }>("/api/groups/redeem", { code: c }); if (r.ok) void openLink(r.link || "/go/g/" + r.group); else toast({ kind: "error", title: t("inv_bad") });
   } catch (e) { fail(e); }
 }
 useStore.subscribe((s, o) => { if (s.phase === "ready" && o.phase !== "ready") void use(); });

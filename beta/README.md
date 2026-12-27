@@ -26,6 +26,7 @@ npm run beta:build            # language check + types + build into public/beta/
 | `src/styles/xp.css` | "Dialog 2003", the `aero` theme of this client only |
 | `src/views/Buddy.tsx` | The helper behind Ctrl+B. Answers: `../public/locales/help/`, order and links: `../public/help.json`, falling and search: `../public/js/buddy.js` |
 | `src/files/` | Files over the upload limit, from device to device: `swarm.ts` who sends what, `link.ts` the connection (direct, else through `../shares.js`), `disk.ts` where the bytes are, `library.ts` the Downloads list. `localStorage.dialog_files_relay = 1` skips the direct way |
+| `src/lib/servers.ts`, `src/views/{ServerList,Servers}.tsx` | Servers: the list with channels, the settings window, rights (`PERM`, the same numbers as in `../servers.js`), writing as a webhook bot |
 | `locales/` | Text, one file per language. `en.json` is the source |
 | `../links.js`, `../v2.js` | Server side: `/go/…` links, alerts, and the `/api/v2` routes |
 
@@ -39,9 +40,10 @@ They need a local server on a **throwaway** database (the root `.env` points at 
 ```bash
 # test.env also needs ADMIN_LOGINS=admin,boss_test and CALL_ALONE_MS=4000
 DOTENV_CONFIG_PATH=/path/to/test.env node server.js
-npm run test:v2                         # server rules
+npm run test:v2                         # server rules (api.mjs, then servers.mjs)
 npm run test:ui                         # real browsers, all parts at once
-node beta/test/ui.mjs calls             # one part: messages links calls mic mixed screens desk files doing tongues leaving; ONLY="busy|muted" picks steps by name
+node beta/test/ui.mjs calls             # one part: messages links calls mic mixed screens desk files doing tongues leaving servers; ONLY="busy|muted" picks steps by name
+node beta/test/servers.mjs               # server rules of servers: channels, roles, invites, webhook bots, voice
 node beta/test/activity.mjs             # which game and which song (no server needed)
 node beta/test/landing.mjs              # the main page: its window, the logo, ten languages
 beta/test/run-ui.sh /path/to/folder     # also saves screenshots

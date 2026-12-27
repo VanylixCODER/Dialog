@@ -49,7 +49,7 @@
         try {
           const r = await fetch("/api/groups/redeem", { method: "POST", headers: h, body: JSON.stringify({ code }) }).then((x) => x.json());
           if (r.loginRequired) { location.href = "/login?invite=" + encodeURIComponent(code); return; }
-          if (r.ok) { buddy.classList.add("hop"); Play.sfx("user_join", 0.3); setTimeout(() => (location.href = "/go/g/" + r.group), 520); return; }
+          if (r.ok) { buddy.classList.add("hop"); Play.sfx("user_join", 0.3); setTimeout(() => (location.href = r.link || "/go/g/" + r.group), 520); return; }
           if (r.status) return fail(r.status); throw 0;
         } catch { join.disabled = false; $("#oops").textContent = T.net; }
       };

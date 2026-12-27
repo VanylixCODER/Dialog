@@ -3,7 +3,8 @@
 // sendPush): the desktop shell has no push service, so the page passes the server's "push" event on
 // to it; the Android app gets them through Firebase even when closed. In a browser all this is idle.
 import { api } from "./api";
-import { getRoute, openLink } from "./router";
+import { getRoute, linkOf, openLink } from "./router";
+import { serverCount } from "./servers";
 import { emit, on, toast, useStore } from "./store";
 import { t } from "./i18n";
 import { useCall } from "../call/state";
@@ -46,7 +47,7 @@ if (desktop) {
   desktop.onStatus?.((s) => { useStore.setState((x) => (x.me ? { me: { ...x.me, status: s } } : {})); emit("set-status", s); });
   let n = -1, st = "";
   useStore.subscribe((s) => {
-    const c = s.phase === "ready" ? s.chats.reduce((a, x) => a + (x.muted ? 0 : x.unread), 0) : 0; if (c !== n) desktop.badge?.((n = c));
+    const c = s.phase === "ready" ? s.chats.reduce((a, x) => a + (x.muted ? 0 : x.unread), 0) + serverCount(s.servers) : 0; if (c !== n) desktop.badge?.((n = c));
     if (s.me && s.me.status !== st) desktop.presence?.((st = s.me.status) as Status);
   });
 }
@@ -57,7 +58,7 @@ if (!desktop && /Electron/.test(navigator.userAgent)) {
   on("push", (p: Pushed) => { if (document.hasFocus()) return; const n = new Notification(p.title, { body: p.body, icon: p.icon, tag: p.room }); n.onclick = () => { focus(); tell("dialog-notif-click", { room: null }); if (p.link) void openLink(p.link); }; });
   W.__dialogSetStatus = (s: Status) => { useStore.setState((x) => (x.me ? { me: { ...x.me, status: s } } : {})); emit("set-status", s); };
   let n = -1, st = "";
-  useStore.subscribe((s) => { const c = s.chats.reduce((a, x) => a + (x.muted ? 0 : x.unread), 0); if (c !== n) tell("dialog-unread", { count: (n = c) }); if (s.me && s.me.status !== st) tell("dialog-presence", { status: (st = s.me.status) }); });
+  useStore.subscribe((s) => { const c = s.chats.reduce((a, x) => a + (x.muted ? 0 : x.unread), 0) + serverCount(s.servers); if (c !== n) tell("dialog-unread", { count: (n = c) }); if (s.me && s.me.status !== st) tell("dialog-presence", { status: (st = s.me.status) }); });
 }
 
 // The computer app's updates (desktop/src/updater.js), drawn by views/Update.tsx. The window opens when asked
@@ -98,7 +99,7 @@ W.__dialogCall = {
   // "Answer" was pressed outside the page, maybe before it even loaded.
   async answerRoom(room: string) {
     if (!(await live())) return; const s = useCall.getState(), st = useStore.getState(), me = st.me!.login, c = st.chats.find((x) => x.room === room); if (s.room === room && s.phase !== "idle") return;
-    await openLink(room.startsWith("@grp:") ? "/go/g/" + room.slice(5) : "/go/dm/" + room.slice(4).split("~").find((x) => x !== me));
+    await openLink(linkOf(room, me));
     if (s.ring?.room === room) return answer(s.ring);
     if (c && !c.call) return;                                    // it ended while the app was opening
     void joinCall(room, c?.name || "", room.startsWith("@grp:") ? "group" : "dm");

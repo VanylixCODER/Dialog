@@ -18,6 +18,16 @@
    "a": "Press the plus above your chats and choose New group or New channel. In a channel only the owner posts.",
    "k": "create new room chat together"
   },
+  "servers": {
+   "q": "What are servers, and how do I make one?",
+   "a": "A server is a place for a community, with text and voice channels, roles and invite links. Press Servers above the chat list, then New server. Press a voice channel to join it: it starts small, and you can open it in full. The old design doesn't show servers.",
+   "k": "server community discord channel voice text role invite create join"
+  },
+  "webhook": {
+   "q": "What is a webhook bot?",
+   "a": "A name and a picture that write in one channel of a server. It is not a person and not a normal bot. Make one in Server settings, Webhook bots. Then press the mask beside the text box to write as it by hand, or let a program post through its address. Members see only the bot. Admins who manage webhook bots can see who wrote.",
+   "k": "webhook fake name persona news mask anonymous write as announcement"
+  },
   "invite": {
    "q": "How do I invite people to a group?",
    "a": "Open the group and press its name at the top. Add friends there, or create an invite link. Anyone with the link can join. You see it only once, so copy it.",

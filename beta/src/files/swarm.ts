@@ -212,7 +212,7 @@ export async function download(m: Msg, chat: string) {
     if ((await room()) < s.size * 1.02) return toast({ kind: "error", title: t("dl_no_space") });
     void navigator.storage?.persist?.().catch(() => {});
     const token = had?.token || (await shell()?.create({ name: s.name, size: s.size }));
-    put({ id, name: s.name, size: s.size, mime: s.mime, piece: s.piece, at: Date.now(), dir: "in", from: m.fromLogin, fromName: m.name, room: m.room, chat, state: "on", got: 0, token }); void run(id);
+    put({ id, name: s.name, size: s.size, mime: s.mime, piece: s.piece, at: Date.now(), dir: "in", from: m.fromLogin || "", fromName: m.name, room: m.room, chat, state: "on", got: 0, token }); void run(id);
   } catch (e) { fail(e); }
 }
 
@@ -231,7 +231,7 @@ export function prepare(file: File | Local, onProgress: (p: number) => void) {
 // The message is out: from now on this device gives the file to whoever may have it.
 export async function offer(id: string, file: File | Local, m: Msg, chat: string) {
   const own = "token" in file; if (!own) setPicked(id, file); const token = own ? file.token : shell() ? await shell()!.adopt(file).catch(() => undefined) : undefined;
-  put({ id, name: file.name, size: file.size, mime: file.type, piece: pieceFor(file.size), at: Date.now(), dir: "out", from: m.fromLogin, fromName: m.name, room: m.room, chat, state: "on", got: file.size, token: token || undefined, handle: own ? undefined : handleOf(file), stamp: file.lastModified }); await run2(id);
+  put({ id, name: file.name, size: file.size, mime: file.type, piece: pieceFor(file.size), at: Date.now(), dir: "out", from: m.fromLogin || "", fromName: m.name, room: m.room, chat, state: "on", got: file.size, token: token || undefined, handle: own ? undefined : handleOf(file), stamp: file.lastModified }); await run2(id);
 }
 // The same file into another chat; the device already gives it away.
 export const shareAgain = (id: string, room: string) => sendShare(room, id);
@@ -243,7 +243,7 @@ export async function refind(x: Item, file: File, handle?: FileSystemFileHandle)
   setPicked(x.id, file); patch(x.id, { state: x.dir === "out" ? "on" : "done", handle: handle || handleOf(file), stamp: file.lastModified, token: (shell() && (await shell()!.adopt(file).catch(() => undefined))) || undefined }); void run2(x.id); return true;
 }
 // An ordinary attachment, kept by the server: only noted down in the list.
-export function note(m: Msg, chat: string) { if (!m.id || !m.media || m.media.startsWith("blob:")) return; put({ id: "m" + m.id, name: m.mediaName || m.type, size: m.mediaSize || 0, mime: m.type === "file" ? "" : m.type + "/*", piece: 1, at: Date.now(), dir: "plain", from: m.fromLogin, fromName: m.name, room: m.room, chat, state: "done", got: m.mediaSize || 0, url: m.media, doneAt: Date.now() }); }
+export function note(m: Msg, chat: string) { if (!m.id || !m.media || m.media.startsWith("blob:")) return; put({ id: "m" + m.id, name: m.mediaName || m.type, size: m.mediaSize || 0, mime: m.type === "file" ? "" : m.type + "/*", piece: 1, at: Date.now(), dir: "plain", from: m.fromLogin || "", fromName: m.name, room: m.room, chat, state: "done", got: m.mediaSize || 0, url: m.media, doneAt: Date.now() }); }
 
 // ---------- life ----------
 onReady(async () => {

@@ -12,7 +12,7 @@ self.addEventListener("fetch", (event) => {
   if (r.mode === "navigate") { if (/^\/(app|go)(\/|$)/.test(u.pathname)) event.respondWith(page(r, u)); }
   else if (u.pathname.startsWith("/beta/assets/") && !u.pathname.endsWith("/files.json")) event.respondWith(kept(r, true));
   else if (/^\/uploads\/[a-f0-9]{64}\.(png|jpg|jpeg|gif|webp|avif|bmp|thumb|mp3|ogg|oga|opus|wav|m4a|weba)$/.test(u.pathname)) event.respondWith(media(r, u));
-  else if (/^\/(src|js)\/|^\/(help\.json|ringtone\.mp3|manifest\.json)$|^\/api\/(avatar|group-avatar)\//.test(u.pathname) && !r.headers.get("range")) event.respondWith(kept(r, false, u.pathname));
+  else if (/^\/(src|js)\/|^\/(help\.json|ringtone\.mp3|manifest\.json)$|^\/api\/(avatar|group-avatar|server-avatar|hook-avatar)\//.test(u.pathname) && !r.headers.get("range")) event.respondWith(kept(r, false, u.pathname));
 });
 
 // ---------- without a connection ----------
@@ -34,7 +34,7 @@ const pack = () => (packing ||= (async () => {
 })().finally(() => { packing = null; }));
 async function page(r, u) {
   const c = await box(), shell = c && (await c.match(SHELL)); if (!shell) return fetch(r);
-  const go = /^\/go\/((?:dm|g)\/.+)$/.exec(u.pathname), copy = () => (u.pathname.startsWith("/go") ? Response.redirect(go ? "/app/" + go[1] + u.search : "/app") : shell);
+  const go = /^\/go\/((?:dm|g|s)\/.+)$/.exec(u.pathname), copy = () => (u.pathname.startsWith("/go") ? Response.redirect(go ? "/app/" + go[1] + u.search : "/app") : shell);
   let late; const net = fetch(r).then((x) => (x.status >= 502 && x.status <= 504 ? copy() : x), copy);
   try { return await Promise.race([net, new Promise((ok) => { late = setTimeout(() => ok(copy()), 5000); })]); } finally { clearTimeout(late); }
 }

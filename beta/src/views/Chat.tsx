@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { AppWindow, Pencil, ArrowDown, ArrowLeft, EllipsisVertical, Info as InfoIcon, Lock, Phone, PhoneOff, Pin, Search, SearchX, X } from "lucide-react";
+import { AppWindow, Pencil, ArrowDown, ArrowLeft, EllipsisVertical, Hash, Info as InfoIcon, Lock, Phone, PhoneOff, Pin, Search, SearchX, Settings as Cog, UserPlus, Volume2, X } from "lucide-react";
 import { act, send, loadNewer, loadOlder, setAtBottom, SYS, toLatest, useStore } from "../lib/store";
 import { api } from "../lib/api";
 import { back, go } from "../lib/router";
@@ -11,9 +11,12 @@ import { wallpaperFor } from "../lib/theme";
 import { endCall, joinCall } from "../call/engine";
 import { useCall } from "../call/state";
 import type { Msg, Room } from "../lib/types";
+import { can, findChannel, runs } from "../lib/servers";
 import { Avatar, Empty, IconBtn, openMenu, usePhone } from "../ui/ui";
 import { SkComp, SkHead, SkMsgs, SkOlder } from "../ui/Skeleton";
 import { chatMenu, Dots } from "./Sidebar";
+import { channelMenu, joinVoice } from "./ServerList";
+import { openDialog } from "./Dialogs";
 import { Bubble, SysLine } from "./Message";
 import { Composer, type Mode } from "./Composer";
 import { Info } from "./Info";
@@ -60,28 +63,31 @@ function Closed({ err }: { err: { code: string; data: any } }) {
 }
 
 function Head({ room, panel, setPanel }: { room: Room; panel: string; setPanel: (p: "" | "info" | "search") => void }) {
-  const acts = useAct(doing(room.kind === "dm" ? room.login : "")), t = useT(), cut = useStore((s) => !s.live && (s.everLive || s.stale)), me = useStore((s) => s.me!.login), chat = useStore((s) => s.chats.find((c) => c.room === room.room)), typing = useStore((s) => s.typing[room.room]), inCall = useCall((s) => s.phase !== "idle" && s.room === room.room), who = typing ? Object.values(typing) : [], secret = isSecret(room.room);
+  const acts = useAct(doing(room.kind === "dm" ? room.login : "")), t = useT(), cut = useStore((s) => !s.live && (s.everLive || s.stale)), me = useStore((s) => s.me!.login), chat = useStore((s) => s.chats.find((c) => c.room === room.room)), typing = useStore((s) => s.typing[room.room]), inCall = useCall((s) => s.phase !== "idle" && s.room === room.room), who = typing ? Object.values(typing) : [], secret = isSecret(room.room), at = findChannel(useStore((s) => s.servers), room.room), CIcon = room.voice ? Volume2 : Hash;
   // Without a connection nobody knows who is online.
   const sub: ReactNode = cut && room.kind === "dm" ? (room.bot ? t("bot") : t("reconnecting")) : who.length && !cut ? <em className="typing">{room.kind === "dm" ? t(who[0].kind === "voice" ? "recording" : who[0].kind === "file" ? "sending_file" : "typing") : t("typing_n", { names: who.slice(0, 3).map((w) => w.name).join(", ") })}<Dots /></em>
-    : room.kind === "dm" ? (room.bot ? t("bot") : acts[0] ? <ActLine a={acts[0]} /> : t((room.status || "offline") as Key)) : <>{plural(room.members?.length || 0, "members_one", "members_few", "members_many")}{room.kind === "group" && !cut && <> · {t("online_n", { n: room.members?.filter((m) => !m.bot && (m.login === me ? true : m.status !== "offline" && m.status !== "invisible")).length || 1 })}</>}</>;
+    : room.kind === "dm" ? (room.bot ? t("bot") : acts[0] ? <ActLine a={acts[0]} /> : t((room.status || "offline") as Key)) : <>{room.server && room.server.name + " · "}{plural(room.members?.length || 0, "members_one", "members_few", "members_many")}{room.kind === "group" && !cut && <> · {t("online_n", { n: room.members?.filter((m) => !m.bot && (m.login === me ? true : m.status !== "offline" && m.status !== "invisible")).length || 1 })}</>}</>;
   const live = chat?.call || 0;
   return (
     <header className="chat-head">
       <Back />
       <button type="button" className="chat-who" onClick={() => setPanel(panel === "info" ? "" : "info")} aria-expanded={panel === "info"}>
-        <Avatar login={room.login} group={room.id} channel={room.kind === "channel"} name={room.name} size={42} status={room.kind === "dm" && !room.bot && !cut ? room.status : undefined} />
-        <span><b>{secret && <Lock size={13} aria-label={t("secret")} />}{room.name}</b><small>{sub}</small></span>
+        <Avatar {...face(room)} size={42} status={room.kind === "dm" && !room.bot && !cut ? room.status : undefined} />
+        <span><b>{secret && <Lock size={13} aria-label={t("secret")} />}{room.server && <CIcon size={16} />}{room.name}</b><small>{sub}</small></span>
       </button>
       {inCall && <IconBtn label={t("hang_up")} className="hang" onClick={() => endCall()}><PhoneOff size={19} /></IconBtn>}
       {room.miniApp && <button type="button" className="btn primary small" onClick={() => void openMiniApp({ url: room.miniApp!, name: room.name, login: room.login! }, room.mine)}><AppWindow size={16} /> {t("mapp_open")}</button>}
-      {room.can.call && !inCall && (live ? <button type="button" className="btn primary small join-call" onClick={() => joinCall(room.room, room.name, room.kind === "dm" ? "dm" : "group")}><Phone size={16} /> {t("join")} · {live}</button>
+      {at && room.can.call && !inCall && <button type="button" className="btn primary small join-call" onClick={() => joinVoice(at.s, at.c)}><Volume2 size={16} /> {t("join")}{at.c.people.length ? ` · ${at.c.people.length}` : ""}</button>}
+      {!room.server && room.can.call && !inCall && (live ? <button type="button" className="btn primary small join-call" onClick={() => joinCall(room.room, room.name, room.kind === "dm" ? "dm" : "group")}><Phone size={16} /> {t("join")} · {live}</button>
         : <IconBtn label={t("start_call")} onClick={() => joinCall(room.room, room.name, room.kind === "dm" ? "dm" : "group")}><Phone size={19} /></IconBtn>)}
       <IconBtn label={t("search_chat")} aria-pressed={panel === "search"} onClick={() => setPanel(panel === "search" ? "" : "search")}><Search size={19} /></IconBtn>
-      <IconBtn label={t("more")} onClick={(e) => openMenu(e.currentTarget, [{ icon: <InfoIcon size={17} />, label: t(room.kind === "dm" ? "profile" : "members"), run: () => setPanel("info") }, ...(room.mine ? [{ icon: <Pencil size={17} />, label: t("bt_edit"), run: () => go("/app/settings/bots-" + room.login) }] : []), ...(chat ? chatMenu(chat) : [])])}><EllipsisVertical size={19} /></IconBtn>
+      <IconBtn label={t("more")} onClick={(e) => openMenu(e.currentTarget, [{ icon: <InfoIcon size={17} />, label: t(room.kind === "dm" ? "profile" : "members"), run: () => setPanel("info") }, ...(room.mine ? [{ icon: <Pencil size={17} />, label: t("bt_edit"), run: () => go("/app/settings/bots-" + room.login) }] : []), ...(chat ? chatMenu(chat) : []), ...(at ? [...(can(at.s, "invite") ? [{ icon: <UserPlus size={17} />, label: t("sv_invite"), run: () => openDialog({ kind: "svinvite", id: at.s.id }) }] : []), ...channelMenu(at.s, at.c).slice(at.c.voice ? 1 : 0), ...(runs(at.s) ? [{ icon: <Cog size={17} />, label: t("sv_settings"), run: () => openDialog({ kind: "svset", id: at.s.id }) }] : [])] : [])])}><EllipsisVertical size={19} /></IconBtn>
     </header>
   );
 }
 
+// Whose picture stands for this chat: a channel shows its server's.
+const face = (r: Room) => (r.server ? { server: r.server.id, name: r.server.name } : { login: r.login, group: r.id, channel: r.kind === "channel", name: r.name });
 function PinnedBar({ room }: { room: Room }) {
   const t = useT(), p = room.pinned;
   return (
@@ -94,7 +100,7 @@ function PinnedBar({ room }: { room: Room }) {
   );
 }
 
-type Hit = { id: number; name: string; fromLogin: string; ts: number; type: string; text: string };
+type Hit = { id: number; name: string; fromLogin: string | null; hook?: number | null; ts: number; type: string; text: string };
 function SearchBar({ room, onClose }: { room: Room; onClose: () => void }) {
   const t = useT(), [q, setQ] = useState(""), [res, setRes] = useState<Hit[] | null>(null);
   useEffect(() => {
@@ -105,7 +111,7 @@ function SearchBar({ room, onClose }: { room: Room; onClose: () => void }) {
   return (
     <motion.div className="find" role="search" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.18 }} onKeyDown={(e) => { if (e.key === "Escape") onClose(); }}>
       <div className="find-in"><Search size={17} /><input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("search_chat")} aria-label={t("search_chat")} /><IconBtn label={t("close")} tip={false} className="small" onClick={onClose}><X size={16} /></IconBtn></div>
-      {res ? <div className="find-list">{res.length ? res.map((h) => <button key={h.id} type="button" onClick={() => go(`${room.link}?m=${h.id}`, { replace: true })}><Avatar login={h.fromLogin} name={h.name} size={30} /><span><b>{h.name}</b><span>{h.text}</span></span><time>{when(Number(h.ts))}</time></button>) : <p className="dim">{t("results_none")}</p>}</div> : <p className="dim find-hint">{t("search_min")}</p>}
+      {res ? <div className="find-list">{res.length ? res.map((h) => <button key={h.id} type="button" onClick={() => go(`${room.link}?m=${h.id}`, { replace: true })}><Avatar login={h.fromLogin || undefined} hook={h.hook} name={h.name} size={30} /><span><b>{h.name}</b><span>{h.text}</span></span><time>{when(Number(h.ts))}</time></button>) : <p className="dim">{t("results_none")}</p>}</div> : <p className="dim find-hint">{t("search_min")}</p>}
     </motion.div>
   );
 }
@@ -123,7 +129,7 @@ function List({ room, setMode }: { room: Room; setMode: (m: Mode) => void }) {
     const b = box.current!, p = prev.current, k = keyOf(last);
     if (p.last && p.last !== k && inner.current) {
       const old = inner.current.querySelector<HTMLElement>(`[data-k="${CSS.escape(p.last)}"]`), now = inner.current.querySelector<HTMLElement>(`[data-k="${CSS.escape(k)}"]`);
-      const own = last?.fromLogin === me.login && !p.newer, stick = !p.newer && Math.abs(b.scrollTop) < 90;
+      const own = (last?.fromLogin === me.login || !last?.id) && !p.newer, stick = !p.newer && Math.abs(b.scrollTop) < 90;
       if (own || stick) b.scrollTop = 0;
       else if (old && now) { const d = now.getBoundingClientRect().bottom - old.getBoundingClientRect().bottom; if (d > 0) b.scrollTop -= d; if (!p.newer && last && last.fromLogin !== me.login) setFresh((n) => n + 1); }
     }
@@ -146,21 +152,21 @@ function List({ room, setMode }: { room: Room; setMode: (m: Mode) => void }) {
   const toEnd = async () => { if (room.newer) await toLatest(room.room); requestAnimationFrame(() => box.current?.scrollTo({ top: 0, behavior: Math.abs(box.current.scrollTop) > 4000 ? "auto" : "smooth" })); };
 
   const rows = useMemo(() => {
-    const out: ReactNode[] = []; let day = 0, line = false; const group = room.kind !== "dm";
+    const out: ReactNode[] = []; let day = 0, line = false; const group = room.kind !== "dm", colors = new Map(room.members?.filter((m) => m.color).map((m) => [m.login, m.color]));
     msgs.forEach((m, i) => {
       const d = dayKey(m.ts); if (d !== day) { day = d; out.push(<div className="day" key={"d" + d + "-" + i}><span>{dayName(m.ts)}</span></div>); }
       if (readLine && !line && m.id > readLine) { line = true; out.push(<div className="unread-line" key="new"><span>{t("new_messages")}</span></div>); }
       if (SYS.has(m.type)) { out.push(<SysLine key={keyOf(m)} m={m} k={keyOf(m)} />); return; }
-      const a = msgs[i - 1], z = msgs[i + 1], same = (x?: Msg) => !!x && x.fromLogin === m.fromLogin && x.name === m.name && !SYS.has(x.type) && dayKey(x.ts) === d && Math.abs(x.ts - m.ts) < 3e5;
-      out.push(<Row key={keyOf(m)} k={keyOf(m)} m={m} room={room.room} first={!same(a)} last={!same(z)} group={group} setMode={setMode} />);
+      const a = msgs[i - 1], z = msgs[i + 1], same = (x?: Msg) => !!x && x.fromLogin === m.fromLogin && x.hook == m.hook && x.name === m.name && !SYS.has(x.type) && dayKey(x.ts) === d && Math.abs(x.ts - m.ts) < 3e5;
+      out.push(<Row key={keyOf(m)} k={keyOf(m)} m={m} room={room.room} first={!same(a)} last={!same(z)} group={group} color={m.fromLogin ? colors.get(m.fromLogin) : undefined} setMode={setMode} />);
     });
     return out;
-  }, [msgs, readLine, room.kind, room.room, t, setMode]);
+  }, [msgs, readLine, room.kind, room.room, room.members, t, setMode]);
   return (
     <div className="msgs-box" style={wp ? ({ "--wallpaper": `url("${wp}")` } as React.CSSProperties) : undefined}>
       <div className="msgs" ref={box} onScroll={scroll} role="log" aria-label={room.name} tabIndex={0}>
         <div className="msgs-in" ref={inner}>
-          {room.more ? <div className="more-sk"><SkOlder /></div> : <div className="chat-start"><Avatar login={room.login} group={room.id} channel={room.kind === "channel"} name={room.name} size={72} /><b>{room.name}</b><p>{room.about || t("chat_start")}</p>{room.bot && !msgs.length && room.can.post && <button type="button" className="btn primary" onClick={() => send(room.room, { text: "/start" })}>{t("bt_start")}</button>}</div>}
+          {room.more ? <div className="more-sk"><SkOlder /></div> : <div className="chat-start"><Avatar {...face(room)} size={72} /><b>{room.server && "# "}{room.name}</b><p>{room.about || t(room.server ? "sv_start" : "chat_start", { name: room.name })}</p>{room.bot && !msgs.length && room.can.post && <button type="button" className="btn primary" onClick={() => send(room.room, { text: "/start" })}>{t("bt_start")}</button>}</div>}
           {rows}
         </div>
       </div>
@@ -168,7 +174,7 @@ function List({ room, setMode }: { room: Room; setMode: (m: Mode) => void }) {
     </div>
   );
 }
-const Row = memo(function Row(p: { k: string; m: Msg; room: string; first: boolean; last: boolean; group: boolean; setMode: (m: Mode) => void }) {
+const Row = memo(function Row(p: { k: string; m: Msg; room: string; first: boolean; last: boolean; group: boolean; color?: string; setMode: (m: Mode) => void }) {
   const mine = useStore((s) => s.me!.login === p.m.fromLogin), fav = useStore((s) => s.rooms[p.room]?.favs.includes(p.m.id) || false);
   // Ticks: the furthest anyone else has read / received.
   const seen = useStore((s) => { if (!mine || !p.m.id) return 0; const mk = s.rooms[p.room]?.marks || {}; let v = 1; for (const [l, x] of Object.entries(mk)) if (l !== p.m.fromLogin) { if (x.seen >= p.m.id) return 3; if (x.delivered >= p.m.id) v = 2; } return v; });

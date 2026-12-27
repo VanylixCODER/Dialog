@@ -18,6 +18,16 @@
    "a": "Naciśnij plus nad czatami i wybierz Nowa grupa albo Nowy kanał. Na kanale pisze tylko właściciel.",
    "k": "utworzyć nowa grupa kanał"
   },
+  "servers": {
+   "q": "Czym są serwery i jak założyć własny?",
+   "a": "Serwer to miejsce dla społeczności: kanały tekstowe i głosowe, role i linki z zaproszeniem. Naciśnij Serwery nad listą czatów, a potem Nowy serwer. Naciśnij kanał głosowy, aby dołączyć: otworzy się w małej wersji, którą możesz powiększyć. Stary wygląd nie pokazuje serwerów.",
+   "k": "serwer społeczność discord kanał głosowy tekstowy rola zaproszenie utwórz dołącz"
+  },
+  "webhook": {
+   "q": "Czym jest bot webhook?",
+   "a": "To nazwa i obrazek, które piszą na jednym kanale serwera. Nie jest osobą ani zwykłym botem. Utwórz go w Ustawieniach serwera, w części Boty webhook. Potem naciśnij maskę obok pola tekstowego, aby pisać jako on, albo pozwól programowi wysyłać wiadomości przez jego adres. Członkowie widzą tylko bota. Administratorzy, którzy zarządzają botami webhook, widzą, kto pisał.",
+   "k": "webhook nazwa maska wiadomości anonimowo pisz jako ogłoszenie"
+  },
   "invite": {
    "q": "Jak zaprosić ludzi do grupy?",
    "a": "Otwórz grupę i naciśnij jej nazwę u góry. Możesz tam dodać znajomych albo utworzyć link. Dołączy każdy, kto ma link. Widać go tylko raz, więc go skopiuj.",

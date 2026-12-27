@@ -18,6 +18,16 @@
    "a": "Premi il più sopra le tue chat e scegli Nuovo gruppo o Nuovo canale. In un canale scrive solo chi lo possiede.",
    "k": "creare nuovo gruppo canale"
   },
+  "servers": {
+   "q": "Cosa sono i server e come ne creo uno?",
+   "a": "Un server è un luogo per una comunità, con canali di testo e vocali, ruoli e link di invito. Premi Server sopra l'elenco delle chat, poi Nuovo server. Premi un canale vocale per entrare: parte in piccolo e puoi aprirlo per intero. Il vecchio design non mostra i server.",
+   "k": "server comunità discord canale voce testo ruolo invito creare entrare"
+  },
+  "webhook": {
+   "q": "Cos'è un bot webhook?",
+   "a": "Un nome e un'immagine che scrivono in un canale di un server. Non è una persona né un bot normale. Crealo in Impostazioni del server, Bot webhook. Poi premi la maschera accanto al campo di testo per scrivere al suo posto, oppure lascia che un programma pubblichi tramite il suo indirizzo. I membri vedono solo il bot. Gli admin che gestiscono i bot webhook possono vedere chi ha scritto.",
+   "k": "webhook nome maschera notizie anonimo scrivi come annuncio"
+  },
   "invite": {
    "q": "Come invito persone in un gruppo?",
    "a": "Apri il gruppo e premi il suo nome in alto. Lì puoi aggiungere amici o creare un link. Chiunque abbia il link può entrare. Si vede una volta sola, quindi copialo.",

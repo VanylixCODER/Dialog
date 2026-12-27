@@ -19,9 +19,12 @@ export async function turn(on: boolean) {
 }
 async function count(l: string) { const meta = (await getKv<Meta>(l, "meta")) || {}, media = await allMedia(l); set({ msgs: Object.values(meta).reduce((a, m) => a + m.n, 0), bytes: media.reduce((a, m) => a + m.size, 0), at: (await getKv<number>(l, "at")) || 0 }); }
 
-async function saveList(l: string) { const { me, chats, people, prefs, push, pushKey, maxFile, maxImage, alerts, stale } = useStore.getState(); if (me?.login === l && !stale) await setKv(l, "boot", { me, chats, people, prefs, push, pushKey, maxFile, maxImage, alerts }); }
+async function saveList(l: string) { const { me, chats, servers, people, prefs, push, pushKey, maxFile, maxImage, alerts, stale } = useStore.getState(); if (me?.login === l && !stale) await setKv(l, "boot", { me, chats, servers, people, prefs, push, pushKey, maxFile, maxImage, alerts }); }
 
-async function saveChat(l: string, c: Chat, had: Meta[string] | undefined) {
+// What is kept: chats, and the channels of servers somebody wrote in.
+type Kept = Pick<Chat, "room" | "link" | "ts" | "pinned"> & { pic: string };
+const keepable = (): Kept[] => { const s = useStore.getState(); return [...s.chats.map((c) => ({ room: c.room, link: c.link, ts: c.ts, pinned: c.pinned, pic: c.kind === "dm" ? `/api/avatar/${c.login}` : `/api/group-avatar/${c.id}?own=1` })), ...s.servers.flatMap((x) => x.channels.filter((c) => c.ts).map((c) => ({ room: c.room, link: c.link, ts: c.ts, pinned: false, pic: `/api/server-avatar/${x.id}?own=1` })))]; };
+async function saveChat(l: string, c: Kept, had: Meta[string] | undefined) {
   const whole = !had || Date.now() - had.full > DAY, s = useStore.getState(), open = s.room === c.room && !s.rooms[c.room].newer ? s.rooms[c.room] : null;
   let r: Room = !whole && open ? open : await api<Room>("/api/v2/open?path=" + encodeURIComponent(c.link)), msgs = r.msgs.filter((m) => m.id), more = r.more, full = whole;
   if (!whole) { const old = (await roomCopy(l, c.room))?.msgs || []; if (msgs.length && old.some((m) => m.id >= msgs[0].id)) { more = true; msgs = [...old.filter((m) => m.id < msgs[0].id), ...msgs]; } else full = true; }
@@ -54,11 +57,11 @@ export async function sweep() {
   const l = login(); if (!going(l)) return; if (running) { again = true; return; } running = true; set({ on: true, busy: true });
   const work = async () => {
     await saveList(l); await tellWorker(true);
-    const meta = (await getKv<Meta>(l, "meta")) || {}, chats = [...useStore.getState().chats].sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.ts - a.ts).slice(0, CHATS), rooms = new Set(chats.map((c) => c.room)); let news = false;
+    const meta = (await getKv<Meta>(l, "meta")) || {}, chats = keepable().sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.ts - a.ts).slice(0, CHATS), rooms = new Set(chats.map((c) => c.room)); let news = false;
     for (const room of Object.keys(meta)) if (!rooms.has(room)) { await dropRoom(l, room); delete meta[room]; news = true; await setKv(l, "meta", meta); }
     for (const c of chats) {
       const had = meta[c.room]; if (had && had.ts >= c.ts && Date.now() - had.full < DAY) continue; if (!going(l)) return;
-      try { const m = await saveChat(l, c, had); if (!m) return; meta[c.room] = m; news = true; await setKv(l, "meta", meta); if (!had || m.full !== had.full) void fetch(c.kind === "dm" ? `/api/avatar/${c.login}` : `/api/group-avatar/${c.id}?own=1`).catch(() => {}); await count(l); } catch (e) { if ((e as Error)?.name === "QuotaExceededError") break; }
+      try { const m = await saveChat(l, c, had); if (!m) return; meta[c.room] = m; news = true; await setKv(l, "meta", meta); if (!had || m.full !== had.full) void fetch(c.pic).catch(() => {}); await count(l); } catch (e) { if ((e as Error)?.name === "QuotaExceededError") break; }
       await rest(300);
     }
     if (news || !(await getKv(l, "media"))) { await saveMedia(l); await setKv(l, "media", 1); } await setKv(l, "at", Date.now());
@@ -68,7 +71,7 @@ export async function sweep() {
 }
 let t = 0, last = 0;
 function soon(ms = 0) { if (t || !wanted(login())) return; t = window.setTimeout(() => { t = 0; last = Date.now(); void sweep(); }, ms || Math.max(8000, last + 60000 - Date.now())); }
-useStore.subscribe((s, o) => { if (s.chats !== o.chats && s.live) soon(); if (s.me?.login !== o.me?.login) { const on = wanted(s.me?.login); set({ on, busy: false, msgs: 0, bytes: 0, at: 0 }); if (on) void count(s.me!.login); } });
+useStore.subscribe((s, o) => { if ((s.chats !== o.chats || s.servers !== o.servers) && s.live) soon(); if (s.me?.login !== o.me?.login) { const on = wanted(s.me?.login); set({ on, busy: false, msgs: 0, bytes: 0, at: 0 }); if (on) void count(s.me!.login); } });
 onReady(() => soon(4000));
 on("msg-deleted", ({ id, room }) => { const l = login(); if (wanted(l)) void (async () => { for (const r of room ? [room] : Object.keys((await getKv<Meta>(l, "meta")) || {})) await forgetMessage(l, r, Number(id)); })(); });
 on("room-cleared", ({ room }) => { const l = login(); if (wanted(l)) void (async () => { await dropRoom(l, room); const m = (await getKv<Meta>(l, "meta")) || {}; delete m[room]; await setKv(l, "meta", m); soon(); })(); });

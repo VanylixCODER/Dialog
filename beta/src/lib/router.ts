@@ -14,6 +14,7 @@ export function parse(loc: string): Route {
   const u = new URL(loc, location.origin), [, , a, b, c] = u.pathname.split("/");
   if (!a) return { view: "home" };
   if ((a === "dm" || a === "g") && b) return { view: "chat", key: `/app/${a}/${b}`, path: u.pathname + u.search, msg: Number(u.searchParams.get("m")) || 0, call: c === "call" };
+  if (a === "s" && b && c) return { view: "chat", key: `/app/s/${b}/${c}`, path: u.pathname + u.search, msg: Number(u.searchParams.get("m")) || 0, call: false };
   if (a === "people") return { view: "people", tab: b || "" };
   if (a === "alerts") return { view: "alerts" };
   if (a === "downloads") return { view: "downloads" };
@@ -53,7 +54,7 @@ function how(a: Route, b: Route): string | null {
   if (x === y || floats(route) || motionOff() || document.hidden || document.querySelector(".scrim, .lb, .call-panel[data-mode=full]")) return null;
   if (isPhone()) return y ? "in" : "out";
   if (!y) return null;
-  const rows = [...document.querySelectorAll(".chat-row")].map((e) => e.getAttribute("href")), i = rows.indexOf(x), j = rows.indexOf(y);
+  const rows = [...document.querySelectorAll(".chat-row[href], .ch-row[href]")].map((e) => e.getAttribute("href")), i = rows.indexOf(x), j = rows.indexOf(y);
   return i >= 0 && j >= 0 && j < i ? "down" : "up";
 }
 addEventListener("popstate", (e) => { depth = Math.max(0, (history.state?.d as number) ?? 0); sync((e as PopStateEvent & { hasUAVisualTransition?: boolean }).hasUAVisualTransition); });
@@ -68,11 +69,14 @@ export const getRoute = () => route, getUnder = () => under;
 const listen = (f: () => void) => (subs.add(f), () => { subs.delete(f); });
 export const useRoute = () => useSyncExternalStore(listen, () => drawn), useUnder = () => useSyncExternalStore(listen, () => drawnUnder);
 
+// A room key, as notifications and phone calls carry it → its link.
+export const linkOf = (room: string, me?: string) => (room.startsWith("@grp:") ? "/go/g/" + room.slice(5) : room.startsWith("@ch:") ? "/go/s/" + room.slice(4).replace(".", "/") : "/go/dm/" + room.slice(4).split("~").find((x) => x !== me));
+
 // Follow any Dialog link (/go/…, from a notification, a push or a message). The server resolves
 // it: marks the notification read, drops a stale "join call", answers with the page to show.
 export async function openLink(link: string) {
   const room = new URL(link, location.origin).searchParams.get("room");   // the old design's addresses: /app?room=@grp:12
-  if (room) { const me = (await import("./store")).useStore.getState().me?.login; link = room.startsWith("@grp:") ? "/go/g/" + room.slice(5) : "/go/dm/" + room.slice(4).split("~").find((x) => x !== me); }
+  if (room) { const me = (await import("./store")).useStore.getState().me?.login; link = linkOf(room, me); }
   if (link.startsWith("/app")) return go(link);
   try { const r = await api<{ path: string }>("/api/v2/resolve?path=" + encodeURIComponent(link)); go(r.path); }
   catch { go("/app/alerts"); }
