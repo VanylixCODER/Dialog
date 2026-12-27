@@ -12,6 +12,7 @@ import { Chips, ReactionBar } from "../bencho/Reactions";
 import { Avatar, closeMenu, confirm, cx, openMenu, useHold, type Item } from "../ui/ui";
 import { ShareCard } from "./ShareCard";
 import { note } from "../files/swarm";
+import { addTorrent } from "../files/torrents";
 import { Voice } from "./Voice";
 import { openDialog } from "./Dialogs";
 import { openMedia } from "./Lightbox";
@@ -97,7 +98,7 @@ function Body({ m, me, room, big }: { m: Msg; me: string; room: string; big: boo
     case "audio": return m.mediaName === "voice" ? <><Voice src={src} id={m.id} />{up}</> : <><div className="song"><b>{m.mediaName}</b><audio src={src} controls preload="none" />{up}</div>{cap}</>;
     case "text": return <><div className={cx("txt", big && "big")}>{format(m.text, me)}</div>{!big && m.id > 0 && <LinkCard text={m.text} />}</>;
     default: if (src.startsWith("share:")) return <><ShareCard m={m} room={room} mine={m.fromLogin === me} />{cap}</>;
-      return <><div className="doc">{up || <a className="doc-ic" href={src} onClick={() => note(m, useStore.getState().rooms[room]?.link || "")} download={m.mediaName || "file"} aria-label={`${t("download")} ${m.mediaName || ""}`}><FileText size={22} className="a" /><Download size={20} className="b" /></a>}<span><b>{m.mediaName || t("file")}</b><small>{size(m.mediaSize)}{up && (m.mediaSize || 0) > useStore.getState().maxFile && ` · ${t("big_prep")} ${Math.round((m.progress || 0) * 100)}%`}</small></span></div>{cap}</>;
+      return <><div className="doc">{up || <a className="doc-ic" href={src} onClick={() => note(m, useStore.getState().rooms[room]?.link || "")} download={m.mediaName || "file"} aria-label={`${t("download")} ${m.mediaName || ""}`}><FileText size={22} className="a" /><Download size={20} className="b" /></a>}<span><b>{m.mediaName || t("file")}</b><small>{size(m.mediaSize)}{up && (m.mediaSize || 0) > useStore.getState().maxFile && ` · ${t("big_prep")} ${Math.round((m.progress || 0) * 100)}%`}</small>{m.id > 0 && /\.torrent$/i.test(m.mediaName || "") && <button type="button" className="btn small" onClick={() => addTorrent({ url: src })}>{t("tor_open")}</button>}</span></div>{cap}</>;
   }
 }
 function Progress({ p, id }: { p: number; id: string }) {

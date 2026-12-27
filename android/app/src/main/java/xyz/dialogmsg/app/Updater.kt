@@ -17,7 +17,7 @@ import java.net.URL
  *
  * Android 12 and later let an app update itself without asking, once the person has allowed it to
  * install apps. Then a new version is loaded while Dialog is open and installed a few minutes after
- * it left the screen: installing closes the app, so never while somebody looks at it or is on a call.
+ * it left the screen: installing closes the app, so never while somebody looks at it, is on a call or downloads a file.
  * Everywhere else the page offers the update and the system asks (WebAppInterface.installUpdate).
  */
 object Updater {
@@ -92,7 +92,7 @@ object Updater {
     fun back(ctx: Context) { runCatching { ctx.getSystemService(AlarmManager::class.java).cancel(alarm(ctx)) } }
     fun installQuietly(ctx: Context) {
         val v = prefs(ctx).getString("update_ready", "") ?: ""
-        if (MainActivity.onScreen || MainActivity.isCallActive() || !automatic(ctx) || !newer(v, BuildConfig.VERSION_NAME) || !file(ctx).exists()) return
+        if (MainActivity.onScreen || MainActivity.isCallActive() || TransferService.running || !automatic(ctx) || !newer(v, BuildConfig.VERSION_NAME) || !file(ctx).exists()) return
         prefs(ctx).edit().remove("update_ready").apply()      // one try per download
         install(ctx, file(ctx), true)
     }

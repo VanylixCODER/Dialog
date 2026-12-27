@@ -7,6 +7,7 @@ import { errText, t, type Key } from "./i18n";
 import { getRoute, getUnder, go } from "./router";
 import { messageSound, ui } from "./sound";
 import { encrypt, isSecret, remember as rememberText } from "./e2e";
+import type { Local } from "../files/disk";
 import type { Chat, Me, Msg, Notif, People, Prefs, Push, Room, Status } from "./types";
 
 export type Toast = { id: number; kind: "info" | "error" | "ok" | "message"; title: string; body?: string; link?: string; login?: string; action?: { label: string; run: () => void } };
@@ -187,7 +188,7 @@ export function maybeRead() {
 }
 
 // ---------- sending ----------
-export type Draft = { text?: string; file?: File | Blob; name?: string; voice?: boolean; asFile?: boolean; gif?: string; sticker?: string; stickerName?: string; forwardOf?: number; reply?: Msg | null };
+export type Draft = { text?: string; file?: File | Blob | Local; name?: string; voice?: boolean; asFile?: boolean; gif?: string; sticker?: string; stickerName?: string; forwardOf?: number; reply?: Msg | null };
 type Out = { msg: Msg; d: Draft; up?: Uploaded; big?: boolean; share?: string; envelope?: string; busy: boolean; cancel?: () => void };
 const outbox = new Map<string, Out>();
 const kindOf = (d: Draft) => (d.gif ? "gif" : d.sticker ? "sticker" : d.file ? (d.voice ? "audio" : !d.asFile && /^(image|video|audio)\//.test(d.file.type) ? d.file.type.split("/")[0] : "file") : "text");
@@ -196,9 +197,9 @@ const setMsg = (o: Out, p: Partial<Msg>) => { o.msg = { ...o.msg, ...p }; patchR
 export function send(room: string, d: Draft) {
   const me = get().me; if (!me) return;
   // Over the limit it stays on this device and goes from here to whoever downloads it (src/files).
-  const big = !!d.file && d.file.size > get().maxFile; if (big && !(d.file instanceof File)) return fail(new ApiError("file_too_big", 0, null));
+  const big = !!d.file && d.file.size > get().maxFile; if (big && !("name" in d.file!)) return fail(new ApiError("file_too_big", 0, null));
   if (d.file && !d.file.size) return fail(new ApiError("empty", 0, null));
-  const localId = crypto.randomUUID(), blob = d.file && !big && !d.asFile && /^(image|video|audio)\//.test(d.file.type) ? URL.createObjectURL(d.file) : undefined;
+  const localId = crypto.randomUUID(), blob = d.file && !big && !d.asFile && /^(image|video|audio)\//.test(d.file.type) ? URL.createObjectURL(d.file as Blob) : undefined;
   const msg: Msg = {
     id: 0, localId, room, fromLogin: me.login, name: me.name, ts: Date.now(), type: big ? "file" : kindOf(d), text: (d.text || "").trim(), media: d.gif || d.sticker || blob || null, blob, state: "sending", progress: d.file ? 0 : undefined,
     mediaName: d.voice ? "voice" : d.name || (d.file as File)?.name || d.stickerName || null, mediaSize: d.file?.size, ...(d.reply ? { replyTo: d.reply.id, replyName: d.reply.name, replyType: d.reply.type, replyText: d.reply.text } : {}),
@@ -212,6 +213,7 @@ export async function forward(room: string, id: number) {
   const r = await ask({ room, localId, forwardOf: id }); if (r.error) { fail(new ApiError(r.error, 0, null)); return false; }
   if (r.msg) take(r.msg); return true;
 }
+export async function sendShare(room: string, share: string) { const r = await ask({ room, localId: crypto.randomUUID(), share }); if (r.error || !r.msg) { fail(new ApiError(r.error || "network", 0, null)); return false; } take(r.msg); return true; }
 const ask = (body: unknown): Promise<any> => new Promise((ok) => { if (!sock?.connected) return ok({ offline: true }); sock.timeout(15000).emit("send", body, (err: unknown, r: any) => ok(err ? { offline: true } : r)); });
 
 async function deliver(o: Out) {
@@ -219,11 +221,11 @@ async function deliver(o: Out) {
   try {
     const files = o.big ? await import("../files/swarm") : null;
     if (files && !o.share) {
-      let shown = 0; const p = files.prepare(o.d.file as File, (v) => { if (v - shown > 0.01 || v === 1) { shown = v; setMsg(o, { progress: v }); } });
+      let shown = 0; const p = files.prepare(o.d.file as File | Local, (v) => { if (v - shown > 0.01 || v === 1) { shown = v; setMsg(o, { progress: v }); } });
       o.cancel = p.cancel; o.share = await p.done; o.cancel = undefined; setMsg(o, { progress: undefined });
     } else if (o.d.file && !o.big && !o.up) {
       let shown = 0;
-      const u = upload(o.d.file, { name: o.msg.mediaName || "file", voice: o.d.voice, asFile: o.d.asFile, onProgress: (p) => { if (p - shown > 0.02 || p === 1) { shown = p; setMsg(o, { progress: p }); } } });
+      const u = upload(o.d.file as Blob, { name: o.msg.mediaName || "file", voice: o.d.voice, asFile: o.d.asFile, onProgress: (p) => { if (p - shown > 0.02 || p === 1) { shown = p; setMsg(o, { progress: p }); } } });
       o.cancel = u.cancel; o.up = await u.done; o.cancel = undefined;
       setMsg(o, { progress: undefined });
     }
@@ -238,7 +240,7 @@ async function deliver(o: Out) {
     if (r.error === "upload_gone" && o.d.file) { o.up = undefined; o.share = undefined; o.busy = false; return void deliver(o); }
     if (r.error) throw new ApiError(r.error, 0, null);
     take(r.msg, o.msg.localId);
-    if (files) void files.offer(o.share!, o.d.file as File, r.msg, get().rooms[o.msg.room]?.link || "");
+    if (files) void files.offer(o.share!, o.d.file as File | Local, r.msg, get().chats.find((c) => c.room === o.msg.room)?.link || get().rooms[o.msg.room]?.link || "");
   } catch (e) {
     const code = e instanceof ApiError ? e.code : "server_error";
     if (!outbox.has(o.msg.localId!)) return;                  // cancelled

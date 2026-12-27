@@ -1,1 +1,0 @@
-export{t as back,a as openLink}from"./router-DrOmrvPI.js";

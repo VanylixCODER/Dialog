@@ -735,5 +735,7 @@
  "tor_bad": "Bu torrent açılamadı",
  "tor_files": "Dosya: {n}",
  "tor_rights": "Torrentteki diğer kişiler IP adresinizi görür. Yalnızca hakkınız olanı indirin.",
- "dl_cant_play": "Bu biçim burada oynatılamıyor"
+ "dl_cant_play": "Bu biçim burada oynatılamıyor",
+ "dl_loading": "Dosya indiriliyor",
+ "dl_update_app": "Buradan dosya kaydetmek için Dialog uygulamasını güncelleyin"
 }

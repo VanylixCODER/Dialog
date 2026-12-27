@@ -14,6 +14,8 @@ const text = require("./text");
 const { createTray, updateTrayState } = require("./tray");
 const updater = require("./updater");
 const sound = require("./sound");
+const files = require("./files");
+const torrents = require("./torrents");
 
 const isDev = !app.isPackaged && process.argv.includes("--dev");
 const startHidden = process.argv.includes("--hidden");
@@ -400,6 +402,9 @@ function setupIpc() {
     if (text.setLang(l.lang)) updateTrayState({});
     sendBar();
   });
+  const mine = (e) => !!site && e.sender === site.webContents && ours(e.senderFrame?.url || ""), win = () => mainWin;
+  files.setup({ mine, win });
+  torrents.setup({ mine, win, toPage: (ch, x) => { if (site && !site.webContents.isDestroyed()) site.webContents.send(ch, x); } });
   ipcMain.on("version", (e) => { e.returnValue = app.getVersion(); });
   ipcMain.handle("prefs", (e, p) => (site && e.sender === site.webContents ? (p ? setPrefs(p) : store.prefs()) : null));
 
@@ -481,5 +486,5 @@ if (gotLock) app.whenReady().then(() => {
   app.on("activate", showMainWindow);
 });
 
-app.on("before-quit", () => { app.isQuitting = true; store.flush(); void sound.stop(); });
+app.on("before-quit", () => { app.isQuitting = true; store.flush(); files.flush(); torrents.flush(); void sound.stop(); });
 app.on("window-all-closed", () => { if (app.isQuitting) app.quit(); });     // otherwise stay in the tray

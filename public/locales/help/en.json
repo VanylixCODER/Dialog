@@ -48,6 +48,11 @@
    "q": "How do files over 75 MB work?",
    "a": "They go from your device straight to the other person. While you're offline or Dialog is closed, the download waits. Once someone has the file, they pass it on too. Everything you download or share is on the Downloads page."
   },
+  "torrent": {
+   "q": "Can I download torrents?",
+   "a": "Yes, in the app for Windows, macOS and Linux. Open Downloads and press Add a torrent, or press Download with Dialog under a .torrent file in a chat. Choose the folder, and send the finished files to a chat if you like.",
+   "k": "torrent magnet seed peers qbittorrent folder"
+  },
   "search": {
    "q": "How do I find an old message?",
    "a": "Open the chat and press the magnifier at the top. Ctrl+K takes you to any chat, person or setting.",

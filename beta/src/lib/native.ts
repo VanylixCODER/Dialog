@@ -19,14 +19,17 @@ export type DesktopShell = {
   // Real files on this computer (desktop app from 1.4); a token stands for a path the page never sees.
   files?: {
     create(o: { name: string; size: number }): Promise<string>; adopt(f: File): Promise<string>; exists(t: string): Promise<boolean>; open(t: string): Promise<boolean>; read(t: string, at: number, len: number): Promise<ArrayBuffer>; write(t: string, at: number, b: ArrayBuffer): Promise<void>;
-    close(t: string): Promise<void>; remove(t: string): Promise<void>; free(): Promise<number>; url(t: string): Promise<string>; openFile(t: string): Promise<boolean>; show(t: string): Promise<void>; folder(choose?: boolean): Promise<string>;
+    close(t: string): Promise<void>; done(t: string): Promise<void>; remove(t: string): Promise<void>; free(): Promise<number>; url(t: string): Promise<string>; openFile(t: string): Promise<boolean>; show(t: string): Promise<void>; folder(choose?: boolean): Promise<string>;
   };
+  torrents?: import("../files/torrents").TorrentShell;
   callWin?: (what: "focus" | "pin" | "min" | "max" | "touch", on?: boolean) => Promise<boolean>;
 };
 export type AndroidShell = {
   getFcmToken?: () => void; incomingCall?: (room: string, name: string, login: string, title: string, group: boolean) => void; cancelIncomingCall?: () => void; callStarted?: (title: string, sub: string) => void;
   callUpdate?: (title: string, sub: string, mic: boolean, since: number, room: string) => void; callEnded?: () => void; appVersion?: () => string; installUpdate?: (url: string) => void; autoUpdates?: () => boolean; clear?: (room: string) => void;
   notifState?: () => string; openNotifSettings?: (what: string) => void; pageOpened?: () => void; keepAlive?: (on: boolean) => void; setSpeaker?: (on: boolean) => void;
+  transfer?: (title: string, text: string, pct: number) => void; transferEnd?: () => void; fileDone?: (title: string, name: string) => void;
+  saveStart?: (name: string, mime: string) => string; saveChunk?: (id: string, b64: string) => boolean; saveEnd?: (id: string, open: boolean) => boolean;
 };
 export const desktop = window.dialogDesktop?.notify ? window.dialogDesktop : null, android = window.Android?.getFcmToken ? window.Android : null;
 export const appVersion = desktop?.version || (() => { try { return android?.appVersion?.() || ""; } catch { return ""; } })();

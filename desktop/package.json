@@ -1,7 +1,7 @@
 {
   "name": "dialog-desktop",
   "productName": "Dialog",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Dialog — cross-platform desktop client (Chat · Group calls · Screen share)",
   "desktopName": "dialog-desktop.desktop",
   "homepage": "https://dialogmsg.xyz",
@@ -27,7 +27,8 @@
     "electron-builder": "^26.18.0"
   },
   "dependencies": {
-    "electron-updater": "^6.8.11"
+    "electron-updater": "^6.8.11",
+    "webtorrent": "^3.0.21"
   },
   "build": {
     "appId": "xyz.dialogmsg.app",
@@ -39,7 +40,10 @@
     },
     "files": [
       "src/**/*",
-      "assets/**/*"
+      "assets/**/*",
+      "!node_modules/{utp-native,bufferutil,utf-8-validate}/**",
+      "!node_modules/**/{test,tests,docs,examples,example}/**",
+      "!node_modules/webtorrent/dist/**"
     ],
     "afterPack": "scripts/after-pack.js",
     "publish": [
@@ -93,7 +97,9 @@
         "portable"
       ],
       "icon": "assets/icon.ico",
-      "signtoolOptions": { "sign": "scripts/win-sign.js" }
+      "signtoolOptions": {
+        "sign": "scripts/win-sign.js"
+      }
     },
     "nsis": {
       "oneClick": false,
@@ -124,9 +130,13 @@
     "dmg": {
       "title": "Dialog",
       "artifactName": "${productName}-${version}.${ext}"
-    }
+    },
+    "npmRebuild": false
   },
   "allowScripts": {
     "electron@45.8.2": true
+  },
+  "overrides": {
+    "webrtc-polyfill": "file:./stubs/webrtc-polyfill"
   }
 }

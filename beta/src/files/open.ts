@@ -1,6 +1,6 @@
 // What can be done with a file from the list: play it here, open it with the system, save it, show its folder.
 import { create } from "zustand";
-import { android, type AndroidShell } from "../lib/native";
+import { android } from "../lib/native";
 import { toast } from "../lib/store";
 import { t } from "../lib/i18n";
 import { blobOf, shell } from "./disk";
@@ -26,14 +26,15 @@ export async function openItem(x: Item) {
   if (plays(x)) return useView.setState({ x });
   if (x.token && shell()) return (await shell()!.openFile(x.token)) || lost(x); return saveItem(x, true);
 }
-const droid = android as (AndroidShell & { saveStart?: (name: string, mime: string, size: string) => string; saveChunk?: (id: string, b64: string) => boolean; saveEnd?: (id: string, open: boolean) => boolean; openUrl?: (url: string, name: string) => void }) | null;
+const droid = android;
 export async function saveItem(x: Item, open = false) {
   if (x.token && shell()) return shell()!.show(x.token);
   if (!x.url && droid?.saveStart) {
-    const b = await blobOf(x); if (!b) return lost(x); const id = droid.saveStart(x.name, x.mime, String(x.size)); if (!id) return toast({ kind: "error", title: t("dl_no_space") });
+    const b = await blobOf(x); if (!b) return lost(x); const id = droid.saveStart(x.name, x.mime); if (!id) return toast({ kind: "error", title: t("dl_no_space") });
     const read = (c: Blob) => new Promise<string>((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1] || ""); r.onerror = () => no(r.error); r.readAsDataURL(c); });
     for (let o = 0; o < b.size; o += 3 << 20) if (!droid.saveChunk!(id, await read(b.slice(o, o + (3 << 20))))) return toast({ kind: "error", title: t("dl_disk") });
-    droid.saveEnd!(id, open); return;
+    toast(droid.saveEnd!(id, open) ? { kind: "ok", title: t("saved"), body: x.name } : { kind: "error", title: t("dl_disk") }); return;
   }
+  if (!x.url && droid) return toast({ kind: "info", title: t("dl_update_app") });   // the app before 1.4 can't
   const u = await urlOf(x); if (!u) return lost(x); const a = document.createElement("a"); a.href = u.url; a.download = x.name; a.click(); setTimeout(u.off, 6e5);
 }

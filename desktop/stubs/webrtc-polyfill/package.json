@@ -1,0 +1,1 @@
+{ "name": "webrtc-polyfill", "version": "1.99.0", "type": "module", "main": "index.js", "description": "Empty on purpose: the real one is a native module for browser peers, and Dialog's torrents use ordinary (TCP) peers." }

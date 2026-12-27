@@ -48,6 +48,11 @@
    "q": "¿Cómo funcionan los archivos de más de 75 MB?",
    "a": "Van de tu dispositivo directamente a la otra persona. Si no estás en línea o Dialog está cerrado, la descarga espera. Quien ya tiene el archivo también lo comparte. Todo está en la página Descargas."
   },
+  "torrent": {
+   "q": "¿Puedo descargar torrents?",
+   "a": "Sí, en la aplicación para Windows, macOS y Linux. Abre Descargas y pulsa Añadir un torrent, o pulsa Descargar con Dialog debajo de un archivo .torrent en un chat. Elige la carpeta y, si quieres, envía los archivos a un chat.",
+   "k": "torrent magnet semillas pares carpeta"
+  },
   "search": {
    "q": "¿Cómo encuentro un mensaje antiguo?",
    "a": "Abre el chat y pulsa la lupa de arriba. Ctrl+K te lleva a cualquier chat, persona o ajuste.",

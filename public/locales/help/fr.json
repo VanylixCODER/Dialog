@@ -48,6 +48,11 @@
    "q": "Comment marchent les fichiers de plus de 75 Mo ?",
    "a": "Ils vont de votre appareil directement à l'autre personne. Si vous êtes hors ligne ou si Dialog est fermé, le téléchargement attend. Ceux qui ont le fichier le partagent aussi. Tout se trouve sur la page Téléchargements."
   },
+  "torrent": {
+   "q": "Puis-je télécharger des torrents ?",
+   "a": "Oui, dans l'application pour Windows, macOS et Linux. Ouvrez Téléchargements et appuyez sur Ajouter un torrent, ou sur Télécharger avec Dialog sous un fichier .torrent dans une discussion. Choisissez le dossier, puis envoyez les fichiers dans une discussion si vous le souhaitez.",
+   "k": "torrent magnet partage pairs dossier"
+  },
   "search": {
    "q": "Comment retrouver un ancien message ?",
    "a": "Ouvrez la discussion et appuyez sur la loupe en haut. Ctrl+K vous mène à toute discussion, personne ou réglage.",

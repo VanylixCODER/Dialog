@@ -735,5 +735,7 @@
  "tor_bad": "Dieser Torrent ließ sich nicht öffnen",
  "tor_files": "Dateien: {n}",
  "tor_rights": "Andere im Torrent sehen deine IP-Adresse. Lade nur herunter, was du darfst.",
- "dl_cant_play": "Dieses Format kann hier nicht abgespielt werden"
+ "dl_cant_play": "Dieses Format kann hier nicht abgespielt werden",
+ "dl_loading": "Datei wird geladen",
+ "dl_update_app": "Aktualisiere die Dialog-App, um Dateien von hier zu speichern"
 }

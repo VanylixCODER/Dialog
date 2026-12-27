@@ -1,0 +1,1 @@
+import{Ct as e,U as t}from"./store-BBzbA8ya.js";var n=e(()=>({here:!1,talk:!1})),r=()=>n.setState({here:!0,talk:!0}),i=()=>n.setState({here:!1,talk:!1});addEventListener(`keydown`,e=>{(e.metaKey||e.ctrlKey)&&!e.altKey&&!e.shiftKey&&e.code===`KeyB`&&t.getState().phase===`ready`&&(e.preventDefault(),e.repeat||(n.getState().here?i:r)())});export{i as n,n as r,r as t};

@@ -16,6 +16,11 @@ const picked = new Map<string, File>(), handles = new WeakMap<File, FileSystemFi
 export const remember = (f: File, h: FileSystemFileHandle) => handles.set(f, h), handleOf = (f: File) => handles.get(f);
 export const setPicked = (id: string, f: File) => picked.set(id, f), forgetPicked = (id: string) => picked.delete(id);
 
+// A file on this computer that never was a File in the page (a torrent's): enough of one to be hashed, sent and read.
+export type Local = { name: string; size: number; type: string; lastModified: number; token: string; slice(a: number, b: number): { arrayBuffer(): Promise<ArrayBuffer> } };
+export const localFile = (x: { token: string; name: string; size: number }, type = ""): Local => ({ ...x, type, lastModified: 0, slice: (a, b) => ({ arrayBuffer: () => shell()!.read(x.token, a, Math.min(b, x.size) - a) }) });
+export async function toFile(x: Local): Promise<File> { const parts: ArrayBuffer[] = []; for (let o = 0; o < x.size; o += 8 << 20) parts.push(await x.slice(o, o + (8 << 20)).arrayBuffer()); return new File(parts, x.name, { type: x.type }); }
+
 export type Reader = (at: number, len: number) => Promise<ArrayBuffer>;
 const ofBlob = (b: Blob): Reader => (at, len) => b.slice(at, at + len).arrayBuffer();
 // Can this device read the whole file right now? null = no longer.
@@ -34,10 +39,10 @@ export async function blobOf(x: Item, ask = false): Promise<Blob | null> {
 }
 
 // A download being written.
-export type Sink = { fresh: boolean; write(at: number, b: ArrayBuffer): Promise<void>; read: Reader; close(): Promise<void> };
+export type Sink = { fresh: boolean; write(at: number, b: ArrayBuffer): Promise<void>; read: Reader; close(done?: boolean): Promise<void> };
 export async function sinkFor(x: Item): Promise<Sink> {
   const s = shell();
-  if (x.token && s) { const t = x.token, had = await s.open(t); return { fresh: !had, write: (at, b) => s.write(t, at, b), read: (at, len) => s.read(t, at, len), close: () => s.close(t) }; }
+  if (x.token && s) { const t = x.token, had = await s.open(t); return { fresh: !had, write: (at, b) => s.write(t, at, b), read: (at, len) => s.read(t, at, len), close: (done) => (done ? s.done(t) : s.close(t)) }; }
   const had = await ask("open", { id: x.id, size: x.size });
   return { fresh: !had, write: (at, buf) => ask("write", { id: x.id, at, buf }, [buf]), read: (at, len) => ask("read", { id: x.id, at, len }), close: () => ask("close", { id: x.id }) };
 }

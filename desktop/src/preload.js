@@ -2,7 +2,7 @@
 // Preload of the web app's view (context-isolated). It gives the page window.dialogDesktop and tells
 // the shell what the page looks like. The page's side is beta/src/lib/native.ts, and the lines around
 // `dialogDesktop` in public/app.js.
-const { ipcRenderer, webFrame, contextBridge } = require("electron");
+const { ipcRenderer, webFrame, contextBridge, webUtils } = require("electron");
 
 // ---------- the page is usable → drop the boot screen ----------
 window.addEventListener("DOMContentLoaded", () => {
@@ -49,7 +49,20 @@ ipcRenderer.on("set-presence", (_e, v) => {
 });
 
 const plain = (p) => { const o = {}; for (const k of ["kind", "title", "body", "room", "link", "icon", "sender", "group"]) if (p && p[k] != null) o[k] = String(p[k]).slice(0, k === "icon" ? 2000 : 600); return o; };
+const file = (what) => (...a) => ipcRenderer.invoke("file", what, ...a), torrent = (what) => (...a) => ipcRenderer.invoke("torrent", what, ...a);
 contextBridge.exposeInMainWorld("dialogDesktop", {
+  // src/files.js: a token stands for one file on this computer.
+  files: {
+    ...Object.fromEntries(["create", "exists", "open", "write", "read", "close", "done", "remove", "free", "url", "openFile", "show"].map((k) => [k, file(k)])),
+    adopt: (f) => { let p = ""; try { p = webUtils.getPathForFile(f); } catch {} return p ? ipcRenderer.invoke("file-adopt", p) : Promise.resolve(""); },
+    folder: (choose) => ipcRenderer.invoke("file-folder", choose === true)
+  },
+  // src/torrents.js
+  torrents: {
+    ...Object.fromEntries(["peek", "add", "list", "pause", "resume", "remove", "open", "show", "file", "torrent"].map((k) => [k, torrent(k)])),
+    folder: () => ipcRenderer.invoke("torrent-folder"),
+    on: (f) => { ipcRenderer.on("torrent", (_e, x) => f(x)); }
+  },
   isDesktop: true,
   version: ipcRenderer.sendSync("version"),
   ready: () => ipcRenderer.send("app-ready"),

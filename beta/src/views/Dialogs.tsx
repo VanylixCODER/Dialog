@@ -11,13 +11,13 @@ import { Avatar, Sheet, Spinner } from "../ui/ui";
 import { useSorted } from "./Sidebar";
 import { Profile } from "./Profile";
 
-type D = { kind: "create"; channel: boolean } | { kind: "forward"; id: number } | { kind: "report"; login: string; name: string; room?: string; m?: Msg } | { kind: "profile"; login: string } | { kind: "add"; room: Room };
+type D = { kind: "create"; channel: boolean } | { kind: "forward"; id?: number; run?: (room: string) => Promise<unknown> } | { kind: "report"; login: string; name: string; room?: string; m?: Msg } | { kind: "profile"; login: string } | { kind: "add"; room: Room };
 const useD = create<{ d: D | null; keep: D | null }>(() => ({ d: null, keep: null }));
 export const openDialog = (d: D) => useD.setState({ d, keep: d });
 const shut = () => useD.setState({ d: null });
 export function Dialogs() {
   const t = useT(), { d, keep: k } = useD(), title = !k ? "" : k.kind === "create" ? t(k.channel ? "new_channel" : "new_group") : k.kind === "forward" ? t("forward_to") : k.kind === "report" ? t("report_title", { name: k.name }) : k.kind === "add" ? t("add_people") : t("profile");
-  return <Sheet open={!!d} onClose={shut} title={title} className={k ? "dlg-" + k.kind : ""}>{k?.kind === "create" ? <Create channel={k.channel} /> : k?.kind === "forward" ? <Fwd id={k.id} /> : k?.kind === "report" ? <Report d={k} /> : k?.kind === "profile" ? <Profile key={k.login} login={k.login} shut={shut} /> : k?.kind === "add" ? <Add room={k.room} /> : null}</Sheet>;
+  return <Sheet open={!!d} onClose={shut} title={title} className={k ? "dlg-" + k.kind : ""}>{k?.kind === "create" ? <Create channel={k.channel} /> : k?.kind === "forward" ? <Fwd id={k.id} run={k.run} /> : k?.kind === "report" ? <Report d={k} /> : k?.kind === "profile" ? <Profile key={k.login} login={k.login} shut={shut} /> : k?.kind === "add" ? <Add room={k.room} /> : null}</Sheet>;
 }
 
 function Friends({ picked, set, skip }: { picked: string[]; set: (l: string[]) => void; skip?: string[] }) {
@@ -39,10 +39,10 @@ function Add({ room }: { room: Room }) {
   const go2 = async () => { setBusy(true); const ok = await act(room.can.manage ? api(`/api/groups/${room.id}/members`, { add: who }) : api(`/api/groups/${room.id}/suggest`, { target: who.join(",") }), t("invite_sent")); setBusy(false); if (ok) shut(); };
   return <><Friends picked={who} set={setWho} skip={room.members?.map((m) => m.login)} /><div className="row end"><button type="button" className="btn ghost" onClick={shut}>{t("cancel")}</button><button type="button" className="btn primary" disabled={!who.length || busy} onClick={go2}>{t("add_people")}</button></div></>;
 }
-function Fwd({ id }: { id: number }) {
+function Fwd({ id, run }: { id?: number; run?: (room: string) => Promise<unknown> }) {
   const t = useT(), all = useSorted(), [q, setQ] = useState(""), [busy, setBusy] = useState(""), [done, setDone] = useState<string[]>([]), list = all.filter((c) => (c.kind !== "channel" || c.owner) && c.name.toLowerCase().includes(q.trim().toLowerCase()));
-  const to = async (room: string) => { setBusy(room); if (await forward(room, id)) { setDone((d) => [...d, room]); toast({ kind: "ok", title: t("forwarded_ok") }); } setBusy(""); };
-  return <div className="chooser"><label className="find-in"><Search size={16} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("search")} aria-label={t("search")} /></label><div className="choose">{list.length ? list.map((c) => <button key={c.room} type="button" className="person" disabled={!!busy || done.includes(c.room)} onClick={() => to(c.room)}><Avatar login={c.login} group={c.id} channel={c.kind === "channel"} name={c.name} size={36} /><span><b>{c.name}</b></span>{busy === c.room ? <Spinner /> : done.includes(c.room) && <Check size={17} />}</button>) : <p className="dim">{t("nothing_found")}</p>}</div></div>;
+  const to = async (room: string) => { if (busy || done.includes(room)) return; setBusy(room); if (run ? await run(room) : await forward(room, id!)) { setDone((d) => [...d, room]); toast({ kind: "ok", title: t("forwarded_ok") }); } setBusy(""); };
+  return <div className="chooser"><label className="find-in"><Search size={16} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("search")} aria-label={t("search")} /></label><div className="choose">{list.length ? list.map((c) => <button key={c.room} type="button" className="person" aria-disabled={!!busy || done.includes(c.room)} onClick={() => to(c.room)}><Avatar login={c.login} group={c.id} channel={c.kind === "channel"} name={c.name} size={36} /><span><b>{c.name}</b></span>{busy === c.room ? <Spinner /> : done.includes(c.room) && <Check size={17} />}</button>) : <p className="dim">{t("nothing_found")}</p>}</div></div>;
 }
 export const REASONS = ["harassment", "hate", "threats", "nsfw", "spam", "doxxing", "illegal", "impersonation", "selfharm", "other"];
 function Report({ d }: { d: Extract<D, { kind: "report" }> }) {

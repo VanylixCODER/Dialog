@@ -81,6 +81,9 @@ class ConnectionService : Service() {
         } catch (_: Exception) {}
     }
 
+    // Android 15 stops this kind of service after six hours a day; not stopping by ourselves would be a crash.
+    override fun onTimeout(startId: Int, fgsType: Int) { stopSelf() }
+
     override fun onDestroy() {
         releaseLock()
         super.onDestroy()

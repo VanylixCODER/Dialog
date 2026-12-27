@@ -48,6 +48,11 @@
    "q": "Jak działają pliki powyżej 75 MB?",
    "a": "Idą z twojego urządzenia prosto do drugiej osoby. Gdy jesteś offline albo Dialog jest zamknięty, pobieranie czeka. Kto ma już plik, też go udostępnia. Wszystko znajdziesz na stronie Pobrane."
   },
+  "torrent": {
+   "q": "Czy mogę pobierać torrenty?",
+   "a": "Tak, w aplikacji na Windows, macOS i Linux. Otwórz Pobrane i naciśnij Dodaj torrent albo naciśnij Pobierz przez Dialog pod plikiem .torrent na czacie. Wybierz folder, a gotowe pliki możesz wysłać na czat.",
+   "k": "torrent magnet seedowanie peery folder"
+  },
   "search": {
    "q": "Jak znaleźć starą wiadomość?",
    "a": "Otwórz czat i naciśnij lupę u góry. Ctrl+K prowadzi do każdego czatu, osoby i ustawienia.",

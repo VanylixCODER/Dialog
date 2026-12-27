@@ -109,6 +109,22 @@ class WebAppInterface(
     @JavascriptInterface
     fun cancelIncomingCall() = notifications.cancelIncoming()
 
+    // ---- big files, device to device (beta/src/files) ----
+    // What is on its way, about once a second; pct -1 = unknown. transferEnd: nothing moves any more.
+    @JavascriptInterface
+    fun transfer(title: String, text: String, pct: Int) = TransferService.show(context, title, text, pct)
+    @JavascriptInterface
+    fun transferEnd() = TransferService.stop(context)
+    @JavascriptInterface
+    fun fileDone(title: String, name: String) { if (!MainActivity.onScreen) notifications.fileDone(title, name) }
+    // Copies a finished one into the phone's Downloads; "" or false = it didn't work.
+    @JavascriptInterface
+    fun saveStart(name: String, mime: String): String = Saver.start(context, name, mime)
+    @JavascriptInterface
+    fun saveChunk(id: String, b64: String): Boolean = Saver.chunk(context, id, b64)
+    @JavascriptInterface
+    fun saveEnd(id: String, open: Boolean): Boolean = Saver.end(context, id, open)
+
     // ---- notifications, as the page sees them ----
     @JavascriptInterface
     fun hasPush(): Boolean = FcmService.hasPush

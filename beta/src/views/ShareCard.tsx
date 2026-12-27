@@ -15,6 +15,11 @@ export function Ring({ p }: { p: number }) { const r = 17, c = 2 * Math.PI * r; 
 export const part = (x: Item) => (x.size ? x.got / x.size : 0);
 // One line about how it's going; the same words in the chat and on the Downloads page.
 export function stateText(x: Item, seen?: { all: number; some: number }): string {
+  if (x.dir === "torrent") {
+    if (x.state === "error") return tr("tor_bad"); const peers = tr("tor_peers", { n: x.peers || 0 }), up = x.up ? ` · ${tr("dl_sending", { s: size(x.up) })}` : "";
+    if (x.got >= x.size) return x.state === "paused" ? tr("dl_done") : `${tr("tor_seed")} · ${peers}${up}`; const part = `${size(x.got) || "0 B"} / ${size(x.size)}`;
+    return x.state === "paused" ? `${tr("dl_paused")} · ${part}` : `${part}${x.speed ? ` · ${size(x.speed)}/s · ${tr("dl_left", { t: dur((x.size - x.got) / x.speed) })}` : ""} · ${peers}${up}`;
+  }
   const speed = x.speed ? ` · ${size(x.speed)}/s` : "";
   if (x.state === "error") return tr(x.error === "gone" ? "dl_gone" : x.error === "space" ? "dl_no_space" : "dl_disk");
   if (x.state === "lost") return tr("dl_lost"); if (x.up) return tr("dl_sending", { s: size(x.up) });

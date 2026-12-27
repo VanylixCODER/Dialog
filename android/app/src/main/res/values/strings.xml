@@ -27,4 +27,5 @@
     <string name="you">You</string>
     <string name="starting">Starting Dialog</string>
     <string name="no_internet">No internet connection</string>
+    <string name="downloads">Downloads</string>
 </resources>

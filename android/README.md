@@ -44,3 +44,9 @@ Dialog isn't in a store, so it looks at GitHub's releases itself and says when t
 ## Notifications
 
 They need a Firebase project: [docs/fcm-setup.md](../docs/fcm-setup.md). The build needs its `app/google-services.json`, which stays out of git.
+
+## Big files
+
+Files over the upload limit go from device to device inside the page (`beta/src/files`). `TransferService` keeps the app
+awake meanwhile and shows the name, the amount and a progress bar. It works with the app in the background, not after it is
+swiped away; the download then continues at the next start. `Saver` copies a finished file into Downloads/Dialog.

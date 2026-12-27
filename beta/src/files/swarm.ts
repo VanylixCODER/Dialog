@@ -3,12 +3,14 @@
 // One browser tab at a time works on a file (a lock); the others follow along over a BroadcastChannel.
 import { create } from "zustand";
 import { api, ApiError, getBearer } from "../lib/api";
-import { fail, on, onReady, socket, toast, useStore } from "../lib/store";
+import { fail, on, onReady, sendShare, socket, toast, useStore } from "../lib/store";
 import { t } from "../lib/i18n";
 import { ui } from "../lib/sound";
+import { size } from "../lib/format";
+import { android } from "../lib/native";
 import type { Msg } from "../lib/types";
 import { closeAll, connect, linked, tell, whenAsked, type Data, type Link } from "./link";
-import { canStore, forgetPicked, handleOf, readerOf, room, setPicked, shell, sinkFor, wipe, type Reader, type Sink } from "./disk";
+import { canStore, forgetPicked, handleOf, readerOf, room, setPicked, shell, sinkFor, wipe, type Local, type Reader, type Sink } from "./disk";
 import { closeLibrary, count, forget, has, hashesOf, item, keepHashes, lenOf, mark, openLibrary, patch as patchItem, put as putItem, useFiles, type Item } from "./library";
 
 const MB = 1048576, FRAME = 64 * 1024, MAX_LINKS = 8, MAX_GUESTS = 40, AHEAD = 48 * MB;
@@ -135,10 +137,10 @@ class Work {
     } catch (e) { if (this.ended) return; patch(this.x.id, { state: "error", error: /quota|full|ENOSPC|space/i.test(String(e)) ? "space" : "disk" }); stop(this.x.id); } finally { this.saving.delete(i); this.fill(); }
   }
   async complete() {
-    await this.sink?.close(); this.sink = null; patch(this.x.id, { state: "done", bits: undefined, got: this.x.size, doneAt: Date.now() }); this.x = item(this.x.id) || this.x;
+    await this.sink?.close(true); this.sink = null; patch(this.x.id, { state: "done", bits: undefined, got: this.x.size, doneAt: Date.now() }); this.x = item(this.x.id) || this.x;
     const r = await readerOf(this.x); if (!r) return this.missing(); this.read = r;
     for (const p of this.peers.values()) { p.wait.clear(); if (p.all) p.link.close(); else this.post(p, { t: "all" }); }
-    void this.announce(); ui("good"); toast({ kind: "ok", title: t("dl_done"), body: this.x.name, link: "/app/downloads" });
+    void this.announce(); android?.fileDone?.(t("dl_done"), this.x.name); ui("good"); toast({ kind: "ok", title: t("dl_done"), body: this.x.name, link: "/app/downloads" });
   }
   tick() {
     const now = performance.now(), s = (now - this.shown) / 1000, x = item(this.x.id); this.shown = now; if (!x) return;
@@ -192,7 +194,7 @@ export async function download(m: Msg, chat: string) {
 }
 
 // Reading a big file once before sending, to take its fingerprints. `cancel` stops it.
-export function prepare(file: File, onProgress: (p: number) => void) {
+export function prepare(file: File | Local, onProgress: (p: number) => void) {
   let off = false; const piece = pieceFor(file.size), n = Math.ceil(file.size / piece), all = new Uint8Array(n * 32);
   const done = (async () => {
     let next = 0, ready = 0; if (n > 65536) throw new ApiError("file_too_big", 0, null);
@@ -204,10 +206,12 @@ export function prepare(file: File, onProgress: (p: number) => void) {
   return { done, cancel: () => { off = true; } };
 }
 // The message is out: from now on this device gives the file to whoever may have it.
-export async function offer(id: string, file: File, m: Msg, chat: string) {
-  setPicked(id, file); const token = shell() ? await shell()!.adopt(file).catch(() => undefined) : undefined;
-  put({ id, name: file.name, size: file.size, mime: file.type, piece: pieceFor(file.size), at: Date.now(), dir: "out", from: m.fromLogin, fromName: m.name, room: m.room, chat, state: "on", got: file.size, token: token || undefined, handle: handleOf(file), stamp: file.lastModified }); await run2(id);
+export async function offer(id: string, file: File | Local, m: Msg, chat: string) {
+  const own = "token" in file; if (!own) setPicked(id, file); const token = own ? file.token : shell() ? await shell()!.adopt(file).catch(() => undefined) : undefined;
+  put({ id, name: file.name, size: file.size, mime: file.type, piece: pieceFor(file.size), at: Date.now(), dir: "out", from: m.fromLogin, fromName: m.name, room: m.room, chat, state: "on", got: file.size, token: token || undefined, handle: own ? undefined : handleOf(file), stamp: file.lastModified }); await run2(id);
 }
+// The same file into another chat; the device already gives it away.
+export const shareAgain = (id: string, room: string) => sendShare(room, id);
 // This device's own copy can't be read any more: allow it again, or point at the file.
 export async function allow(x: Item) { if (await readerOf(x, true)) { patch(x.id, { state: x.dir === "out" ? "on" : "done" }); void run2(x.id); return true; } return false; }
 export async function refind(x: Item, file: File, handle?: FileSystemFileHandle) {
@@ -226,3 +230,14 @@ onReady(async () => {
 });
 addEventListener("dialog-signed-out", () => { for (const id of [...lines.keys()]) void stop(id); closeAll(); closeLibrary(); useSeen.setState({}, true); });
 addEventListener("beforeunload", (e) => { if ([...working.values()].some((w) => (item(w.x.id)?.up || 0) > 0 && !shell())) e.preventDefault(); });
+
+// ---------- the Android app: a notification with a progress bar, which also keeps it awake in the background ----------
+if (android?.transfer) {
+  let on = false, still = 0;
+  setInterval(() => {
+    const l = [...working.values()].map((w) => item(w.x.id)!).filter((x) => x && ((x.dir === "in" && x.state === "on" && !!x.peers) || !!x.up)), d = l.filter((x) => x.dir === "in" && x.state === "on"), x = d[0] || l[0];
+    if (!x) { if (on && ++still > 20) { on = false; android!.transferEnd?.(); } return; }   // a short gap is no reason to let the phone sleep
+    on = true; still = 0; const more = (d[0] ? d : l).length - 1, name = x.name + (more ? ` +${more}` : "");
+    if (d[0]) android!.transfer!(t("dl_loading"), `${name} · ${size(x.got) || "0 B"} / ${size(x.size)}${x.speed ? ` · ${size(x.speed)}/s` : ""}`, Math.floor((x.got / x.size) * 100)); else android!.transfer!(t("dl_sending", { s: size(x.up) || "0 B" }), name, -1);
+  }, 1000);
+}

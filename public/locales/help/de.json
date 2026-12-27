@@ -48,6 +48,11 @@
    "q": "Wie funktionieren Dateien über 75 MB?",
    "a": "Sie gehen von deinem Gerät direkt zur anderen Person. Bist du offline oder ist Dialog geschlossen, wartet der Download. Wer die Datei hat, gibt sie ebenfalls weiter. Alles steht auf der Seite Downloads."
   },
+  "torrent": {
+   "q": "Kann ich Torrents herunterladen?",
+   "a": "Ja, in der App für Windows, macOS und Linux. Öffne Downloads und drück auf Torrent hinzufügen, oder im Chat unter einer .torrent-Datei auf Mit Dialog herunterladen. Wähle den Ordner. Fertige Dateien kannst du in einen Chat senden.",
+   "k": "torrent magnet seeden peers ordner"
+  },
   "search": {
    "q": "Wie finde ich eine alte Nachricht?",
    "a": "Öffne den Chat und drück oben auf die Lupe. Strg+K bringt dich zu jedem Chat, jeder Person und jeder Einstellung.",

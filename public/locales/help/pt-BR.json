@@ -48,6 +48,11 @@
    "q": "Como funcionam os arquivos com mais de 75 MB?",
    "a": "Eles vão do seu dispositivo direto para a outra pessoa. Se você estiver offline ou o Dialog estiver fechado, o download espera. Quem já tem o arquivo também o compartilha. Tudo fica na página Downloads."
   },
+  "torrent": {
+   "q": "Posso baixar torrents?",
+   "a": "Sim, no aplicativo para Windows, macOS e Linux. Abra Downloads e aperte Adicionar torrent, ou aperte Baixar com o Dialog embaixo de um arquivo .torrent na conversa. Escolha a pasta e, se quiser, envie os arquivos prontos para uma conversa.",
+   "k": "torrent magnet semear pares pasta"
+  },
   "search": {
    "q": "Como encontro uma mensagem antiga?",
    "a": "Abra a conversa e aperte a lupa no topo. Ctrl+K leva você a qualquer conversa, pessoa ou configuração.",

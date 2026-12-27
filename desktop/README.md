@@ -66,3 +66,19 @@ The start file is a small script that runs Dialog through XWayland. On native Wa
 ## Build
 
 [RELEASE.md](../RELEASE.md) has the commands. Linux and Windows files are made on Linux (Windows needs Wine), macOS on GitHub. macOS 13 is the oldest that works.
+
+## Files and torrents
+
+`src/files.js` gives the page real files. The page holds a random token per file and never sees a path. Unfinished
+downloads end in `.part`; only files Dialog wrote itself are ever deleted; programs and scripts are never started, their
+folder opens instead. Media streams to the page over `dialog-file://`.
+
+`src/torrents.js` and `src/torrent-worker.mjs` are the torrent client (webtorrent, in a process of its own).
+`stubs/webrtc-polyfill` replaces a native module that would make cross-building impossible, so peers are TCP only.
+`.npmrc` copies the stub instead of linking it, which the packager needs.
+
+Test both in the real app, against a local server on a throwaway database:
+
+```bash
+BASE_URL=https://localhost:3999 node beta/test/desktop.mjs
+```

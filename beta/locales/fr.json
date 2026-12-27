@@ -735,5 +735,7 @@
  "tor_bad": "Impossible d'ouvrir ce torrent",
  "tor_files": "Fichiers : {n}",
  "tor_rights": "Les autres participants du torrent voient votre adresse IP. Ne téléchargez que ce que vous avez le droit de télécharger.",
- "dl_cant_play": "Ce format ne peut pas être lu ici"
+ "dl_cant_play": "Ce format ne peut pas être lu ici",
+ "dl_loading": "Téléchargement du fichier",
+ "dl_update_app": "Mettez à jour l'application Dialog pour enregistrer des fichiers d'ici"
 }

@@ -33,6 +33,8 @@ class NotificationHelper(private val context: Context) {
         const val CHANNEL_RING = "ringing"
         const val CHANNEL_SOCIAL = "social"
         const val CHANNEL_BG = "background"
+        const val CHANNEL_FILES = "files"
+        private const val FILE_DONE_ID = 4005
         const val KEY_REPLY = "key_reply"
         const val INCOMING_ID = 4001
         const val RING_MS = 50_000L
@@ -56,6 +58,7 @@ class NotificationHelper(private val context: Context) {
                 lockscreenVisibility = Notification.VISIBILITY_PUBLIC
             }
             channel(CHANNEL_SOCIAL, R.string.requests, NotificationManager.IMPORTANCE_HIGH)
+            channel(CHANNEL_FILES, R.string.downloads, NotificationManager.IMPORTANCE_LOW) { setShowBadge(false); setSound(null, null) }
             // Silent, low-key channel for the "running in background" ongoing notice.
             channel(CHANNEL_BG, R.string.background, NotificationManager.IMPORTANCE_MIN) {
                 setShowBadge(false); setSound(null, null); lockscreenVisibility = Notification.VISIBILITY_SECRET
@@ -238,6 +241,22 @@ class NotificationHelper(private val context: Context) {
             .setOngoing(true).setShowWhen(false)
             .setContentIntent(open("", ""))
             .build()
+
+    // ---- files on their way (TransferService) ----
+    fun buildTransfer(title: String, text: String, pct: Int): Notification =
+        NotificationCompat.Builder(context, CHANNEL_FILES)
+            .setSmallIcon(android.R.drawable.stat_sys_download)
+            .setContentTitle(title.ifBlank { s(R.string.downloads) }).setContentText(text)
+            .setProgress(100, pct.coerceIn(0, 100), pct < 0)
+            .setPriority(NotificationCompat.PRIORITY_LOW).setCategory(NotificationCompat.CATEGORY_PROGRESS)
+            .setOngoing(true).setOnlyAlertOnce(true).setShowWhen(false)
+            .setContentIntent(open("", "/go/downloads"))
+            .build()
+    fun updateTransfer(title: String, text: String, pct: Int) = notify(null, TransferService.ID, buildTransfer(title, text, pct))
+    fun fileDone(title: String, name: String) = notify("file:$name", FILE_DONE_ID,
+        NotificationCompat.Builder(context, CHANNEL_FILES)
+            .setSmallIcon(android.R.drawable.stat_sys_download_done).setContentTitle(title).setContentText(name)
+            .setAutoCancel(true).setContentIntent(open("", "/go/downloads")).build())
 
     private fun notify(tag: String?, id: Int, n: Notification) {
         try { manager.notify(tag, id, n) } catch (_: SecurityException) { /* notifications are off */ }

@@ -735,5 +735,7 @@
  "tor_bad": "Impossibile aprire questo torrent",
  "tor_files": "File: {n}",
  "tor_rights": "Gli altri nel torrent vedono il tuo indirizzo IP. Scarica solo ciò che ti è consentito.",
- "dl_cant_play": "Questo formato non si può riprodurre qui"
+ "dl_cant_play": "Questo formato non si può riprodurre qui",
+ "dl_loading": "Scaricamento del file",
+ "dl_update_app": "Aggiorna l'app Dialog per salvare file da qui"
 }
