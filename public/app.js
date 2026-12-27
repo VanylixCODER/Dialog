@@ -5555,8 +5555,8 @@ async function startRec() {
   recState = "starting"; recCancelled = false; recAfterStart = null; recChunks = []; recSec = 0;
   ensureAudioCtx();
   recUI(true);   // show the circle/bar at once — the mic permission prompt can take a moment
-  try { recStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
-  catch { recState = "idle"; recLocked = false; recUI(false); updateSendMode(); alert(t("err_mic_voice")); return; }
+  try { recStream = await micOpen({ noiseSuppression: true }); }
+  catch (e) { recState = "idle"; recLocked = false; recUI(false); updateSendMode(); alert(await micWhy(e)); return; }
   if (recAfterStart === "cancel") { recStream.getTracks().forEach((tr) => tr.stop()); recState = "idle"; recLocked = false; recUI(false); updateSendMode(); return; }
   // 64 kbps Opus is plenty for speech and keeps a full 15-minute note around 7 MB.
   try { mediaRecorder = new MediaRecorder(recStream, { audioBitsPerSecond: 64000 }); } catch { mediaRecorder = new MediaRecorder(recStream); }
@@ -6924,10 +6924,11 @@ function p2pClosePeer(login) {
   if (call.active) sfx.leave();
 }
 function p2pLeaveAll() {
+  micUnwatch(); micAsk++;
   if (call.peers) { for (const m of call.peers.values()) { clearTimeout(m.restartT); try { m.pc.close(); } catch {} } call.peers.clear(); }
   if (call._rnn) { try { call._rnn.node.disconnect(); } catch {} try { call._rnn.src.disconnect(); } catch {} call._rnn = null; }
   call._rawMic = null;
-  if (call.localStream) { for (const tk of call.localStream.getTracks()) { try { tk.stop(); } catch {} } call.localStream = null; }
+  if (call.localStream) { for (const tk of call.localStream.getTracks()) { tk.onended = null; try { tk.stop(); } catch {} } call.localStream = null; }
 }
 // Establish/tear down peer connections to match who's in the call room (from call-state).
 function p2pReconcile(logins) {
@@ -6938,6 +6939,47 @@ function p2pReconcile(logins) {
   for (const l of [...call.peers.keys()]) if (!want.has(l)) p2pClosePeer(l);
 }
 
+// ---- The microphone (js/mic.js, shared with the new design): opens one that really hears, follows
+// unplugged and changed devices, and says what's wrong. If the file can't load, the plain way stays.
+const micLib = import("/js/mic.js").then((m) => m.microphones({ audioCtx: ensureAudioCtx, desktop: !!window.dialogDesktop, android: !!window.Android })).catch(() => null);
+const micId = () => (call.audioInId && call.audioInId !== "default" ? call.audioInId : "");
+let micUnwatch = () => {}, micGroup, micAsk = 0, micDevT = 0;
+async function micOpen(extra) {
+  const lib = await micLib; if (lib) return lib.openMic(micId(), extra);
+  return navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: true, ...extra, ...(micId() ? { deviceId: { ideal: micId() } } : {}) } });
+}
+async function micWhy(e) { const lib = await micLib; return lib ? t(lib.micError(e)) : t("err_media") + (e.message || ""); }
+async function micMind(track) {
+  micUnwatch(); micGroup = track.getSettings().groupId; track.onended = () => setTimeout(micFollow, 600);
+  const lib = await micLib; if (!lib || !call.active || !call.localStream || call.localStream.getAudioTracks()[0] !== track) return;
+  micUnwatch(); micUnwatch = lib.watchMic(track, micId(), {
+    found(st, id, other) { if (other) { call.audioInId = id; saveDevicePrefs(); notify(t("mic_switched", { name: lib.micName(st.getAudioTracks()[0]) })); } micSwap(st); },
+    silent() { notify(t("mic_silent", { name: lib.micName(track) || t("mic_device") })); },
+  });
+}
+async function micSwap(stream) {
+  const tr = stream.getAudioTracks()[0], old = call.localStream.getAudioTracks()[0], senders = audioSenders(); tr.enabled = call.micOn;
+  if (call._rnn) { try { call._rnn.node.disconnect(); } catch {} try { call._rnn.src.disconnect(); } catch {} call._rnn = null; }
+  call._rawMic = null;
+  if (old) { old.onended = null; call.localStream.removeTrack(old); old.stop(); }
+  call.localStream.addTrack(tr); try { addTileCava("me", tr); } catch {}
+  micMind(tr); populateDevices();
+  await Promise.all(senders.map((s) => s.replaceTrack(tr).catch(() => {})));
+  if (rnnOn) await applyRnnoise(true);
+}
+async function micRenew() {
+  if (!call.active || !call.localStream) return;
+  const n = ++micAsk; let st; try { st = await micOpen(); } catch (e) { const why = await micWhy(e); if (n === micAsk && call.active) notify(why); return; }
+  if (n !== micAsk || !call.active || !call.localStream) { st.getTracks().forEach((x) => x.stop()); return; }
+  await micSwap(st);
+}
+async function micFollow() {
+  const lib = await micLib, tr = call.localStream && call.localStream.getAudioTracks()[0]; if (!lib || !call.active || !tr) return;
+  const d = await lib.wanted(micId()); if (tr.readyState === "ended" || (d && d.groupId && micGroup && d.groupId !== micGroup)) await micRenew();
+}
+if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener("devicechange", () => { clearTimeout(micDevT); micDevT = setTimeout(micFollow, 900); });
+async function micPick(id) { call.audioInId = id; saveDevicePrefs(); const lib = await micLib; if (lib) lib.setMode(micId(), "usual"); await micRenew(); }
+
 async function joinCall() {
   if (call.active || call.joining) return;
   ensureAudioCtx();
@@ -6947,17 +6989,13 @@ async function joinCall() {
   if (!room) return;
   call.joining = true;
   let stream;
-  // Echo cancellation stays (it stops you hearing yourself); the browser's own noise
-  // suppression is off so the single user-facing switch is the only thing shaping the mic.
-  const micCon = { echoCancellation: true, noiseSuppression: false, autoGainControl: true };
-  if (call.audioInId) micCon.deviceId = { ideal: call.audioInId };
   // TURN credentials load in the background. The ring no longer waits for them (that fetch
   // goes out to Metered and could hold the ring back by a second); instead, building a peer
   // connection waits for them (call.iceWait — see p2pReconcile / p2pOnSignal), which in
   // practice is long done by the time a human has tapped Accept.
   call.iceWait = p2pGetIce().catch(() => {}).then(() => { call.iceWait = null; });
-  try { stream = await navigator.mediaDevices.getUserMedia({ audio: micCon, video: false }); }
-  catch (e) { call.joining = false; alert(t("err_media") + (e.message || "")); return; }
+  try { stream = await micOpen(); }
+  catch (e) { call.joining = false; alert(await micWhy(e)); return; }
   call.joining = false;
   call.localStream = stream; call.peers = new Map();
   call.active = true; call.room = null; call.roomKey = room; call.roomTitle = title; call.minimized = false; call.kind = kind;
@@ -6981,6 +7019,7 @@ async function joinCall() {
   $("toggleDeafen").classList.remove("off"); $("toggleDeafen").innerHTML = window.ICON.headphones;
   dismissNotif(room);
   if (pttOn) setMic(false);   // push-to-talk: start muted, hold Space to talk
+  micMind(stream.getAudioTracks()[0]);
   syncCallOwnerUI();
   if (rnnOn) applyRnnoise(true);   // opt-in strong noise cancel
   call.joinedAt = Date.now(); scheduleRingback();
@@ -7678,10 +7717,9 @@ $("micTestBtn") && ($("micTestBtn").onclick = async () => {
   const btn = $("micTestBtn"), bar = $("micTestBar"), au = $("micTestAudio");
   if (mtRec) return;
   try {
-    const con = { echoCancellation: true, noiseSuppression: false, autoGainControl: true };
-    if (call.audioInId) con.deviceId = { ideal: call.audioInId };
-    mtStream = await navigator.mediaDevices.getUserMedia({ audio: con });
-  } catch { $("micTestHint").textContent = t("err_denied"); return; }
+    mtStream = await micOpen();
+  } catch (e) { $("micTestHint").textContent = await micWhy(e); return; }
+  $("micTestHint").textContent = t("mic_test_hint"); let heard = false;
   // Live level meter while it records, so a dead mic is obvious immediately.
   const ctx = ensureAudioCtx();
   const src = ctx.createMediaStreamSource(mtStream);
@@ -7690,6 +7728,7 @@ $("micTestBtn") && ($("micTestBtn").onclick = async () => {
   const tick = () => {
     an.getByteFrequencyData(data);
     const avg = data.reduce((a, b) => a + b, 0) / data.length;
+    if (avg > 0) heard = true;
     if (bar) bar.style.width = Math.min(100, avg * 1.6) + "%";
     mtRaf = requestAnimationFrame(tick);
   };
@@ -7699,6 +7738,7 @@ $("micTestBtn") && ($("micTestBtn").onclick = async () => {
   mtRec.ondataavailable = (e) => chunks.push(e.data);
   mtRec.onstop = () => {
     cancelAnimationFrame(mtRaf); if (bar) bar.style.width = "0%";
+    const label = mtStream && mtStream.getAudioTracks()[0].label; if (!heard) $("micTestHint").textContent = t("mic_silent", { name: label || t("mic_device") });
     try { mtStream.getTracks().forEach((tr) => tr.stop()); } catch {}
     mtStream = null; mtRec = null;
     btn.textContent = t("mic_test_start"); btn.disabled = false;
@@ -7785,7 +7825,7 @@ async function populateDevices() {
     if (!("setSinkId" in HTMLMediaElement.prototype)) { spk.style.display = "none"; if (spk.previousElementSibling) spk.previousElementSibling.style.display = "none"; }
   } catch {}
 }
-$("micSelect").onchange = async () => { call.audioInId = $("micSelect").value; if (call.room) { try { await call.room.switchActiveDevice("audioinput", call.audioInId); } catch {} } saveDevicePrefs(); };
+$("micSelect").onchange = () => micPick($("micSelect").value);
 $("spkSelect").onchange = () => { call.audioOutId = $("spkSelect").value; audioEls.forEach(applySinkId); if (call.room) call.room.switchActiveDevice("audiooutput", call.audioOutId).catch(() => {}); saveDevicePrefs(); };
 
 // Устройства — сохранение и загрузка из localStorage
@@ -7815,7 +7855,7 @@ async function populateDeviceSettings() {
     const snt = $("settingsNoiseToggle"); if (snt) snt.classList.toggle("on", call.ns);
   } catch {}
 }
-$("settingsMicSelect").onchange = async () => { call.audioInId = $("settingsMicSelect").value; if (call.room) { try { await call.room.switchActiveDevice("audioinput", call.audioInId); } catch {} } saveDevicePrefs(); };
+$("settingsMicSelect").onchange = () => micPick($("settingsMicSelect").value);
 $("settingsSpkSelect").onchange = () => { call.audioOutId = $("settingsSpkSelect").value; audioEls.forEach(applySinkId); if (call.room) call.room.switchActiveDevice("audiooutput", call.audioOutId).catch(() => {}); saveDevicePrefs(); };
 $("settingsCamSelect").onchange = async () => { call.camId = $("settingsCamSelect").value; if (call.room) { try { await call.room.switchActiveDevice("videoinput", call.camId); } catch {} } saveDevicePrefs(); };
 $("settingsNoiseToggle") && ($("settingsNoiseToggle").onclick = async () => {

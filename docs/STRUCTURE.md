@@ -46,6 +46,7 @@ Plain pages in `public/`, no framework, nothing loaded from other sites.
 | `css/site-2003.css` | The landing and help pages as a 2003 desktop, only in the `aero` theme |
 | `js/site-i18n.js` | Picks the language: the saved choice, else the browser's. Dial OS keeps its own English and Russian texts |
 | `locales/` | Texts of the landing, download, invite and reset pages in ten languages. Checked by `npm run i18n:check` in `beta/` |
+| `js/mic.js` | Opens a microphone that really hears; used by both designs |
 | `js/downloads-data.js` | Version and files for the download page |
 | `src/site/` | Screenshots and pictures |
 | `src/mail/` | Pictures in the emails (`mail.js`); keep them PNG or JPEG |
