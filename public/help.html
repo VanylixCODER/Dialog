@@ -26,7 +26,7 @@
   .group details::details-content { block-size: 0; overflow: clip; transition: block-size .35s var(--out), content-visibility .35s allow-discrete; } .group details[open]::details-content { block-size: auto; }
   .group p { padding: 0 20px 18px; max-width: 65ch; line-height: 1.6; color: var(--muted); } .group p a { display: inline-block; margin-top: 10px; font-weight: 600; color: var(--accent-text); text-decoration: underline; text-underline-offset: 4px; }
   #none { font-size: 18px; color: var(--muted); max-width: 46ch; }
-  @media (max-width: 900px) { .helpw { grid-template-columns: 1fr; gap: 30px; } .ask { position: relative; top: 0; } .stand { height: 128px; } #bud { width: 92px; } .asking .stand { display: none; } }
+  @media (max-width: 900px), (max-width: 1000px) and (max-height: 500px) and (pointer: coarse) { .helpw { grid-template-columns: 1fr; gap: 30px; } .ask { position: relative; top: 0; } .stand { height: 128px; } #bud { width: 92px; } .asking .stand { display: none; } }
   @media (prefers-reduced-motion: reduce) { .group details::details-content, .group summary::after { transition: none; } }
   /* 2003: Help and Support, on a sheet of paper */
   html[data-theme="aero"] .helpw { width: min(1080px, calc(100% - 40px)); margin: 24px auto; padding: 26px 30px 34px; border: var(--frame); border-top-width: 30px; border-image: var(--title) 30 3 3; background: #fff; }

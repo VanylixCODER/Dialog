@@ -1,3 +1,4 @@
+import { isPhone } from "../lib/theme";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Bell, BellOff, ChevronDown, Download, EyeOff, Gauge, LogOut, Megaphone, MessageCircle, Phone, Pin, PinOff, Plus, Search, Settings as Cog, UserRound, UserRoundPlus, Users, UsersRound, Volume2, X } from "lucide-react";
@@ -69,7 +70,7 @@ function Hits({ q, at, setCount, done }: { q: string; at: number; setCount: (n: 
 }
 // Status, profile and accounts, all behind your own name.
 async function meMenu(el: HTMLElement) {
-  const phone = matchMedia("(max-width: 760px)").matches;   // there the accounts are at the top of Settings
+  const phone = isPhone();   // there the accounts are at the top of Settings
   const show = (list: Acc[]) => {
     const { me: m, todo } = useStore.getState(), me = m!, full = list.length >= MAX_ACCOUNTS;
     openMenu(el, [

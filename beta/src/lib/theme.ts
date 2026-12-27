@@ -112,6 +112,8 @@ export const textSize = () => { const v = parseFloat(localStorage.getItem("dialo
 const reduce = matchMedia("(prefers-reduced-motion: reduce)");
 export const motionOff = () => reduce.matches || localStorage.getItem("dialog_beta_motion") === "0";
 // Nobody chose a size: big windows (1440p, 4K) get a bigger interface instead of more empty space.
+// A phone, also turned on its side: then it is wide, but low. The same rule is in the styles.
+export const PHONE = "(max-width: 760px), (max-width: 1000px) and (max-height: 500px) and (pointer: coarse)", isPhone = () => matchMedia(PHONE).matches;
 export const autoScale = () => Math.round(Math.max(1, Math.min(2, innerWidth / 1920, innerHeight / 1000)) * 20) / 20;
 addEventListener("resize", () => { if (!localStorage.getItem("dialog_ui_scale") && autoScale() !== zoom()) { applyDisplay(); dispatchEvent(new Event("resize")); } });
 // Engines before Chrome 128 (older installed Dialog apps) give element positions without the interface

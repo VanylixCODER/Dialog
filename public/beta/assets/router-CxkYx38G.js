@@ -1,1 +1,0 @@
-export{t as back,a as openLink}from"./router-v2nzPd97.js";

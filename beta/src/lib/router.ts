@@ -3,7 +3,7 @@
 // it) is the server's answer, not decided here.
 import { useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
-import { motionOff } from "./theme";
+import { isPhone, motionOff } from "./theme";
 import { api } from "./api";
 
 export type Route =
@@ -51,7 +51,7 @@ let last: { finished: Promise<void> } | null = null;
 function how(a: Route, b: Route): string | null {
   const key = (r: Route) => (r.view === "chat" ? r.key : ""), x = key(a), y = key(b);
   if (x === y || floats(route) || motionOff() || document.hidden || document.querySelector(".scrim, .lb, .call-panel[data-mode=full]")) return null;
-  if (matchMedia("(max-width: 760px)").matches) return y ? "in" : "out";
+  if (isPhone()) return y ? "in" : "out";
   if (!y) return null;
   const rows = [...document.querySelectorAll(".chat-row")].map((e) => e.getAttribute("href")), i = rows.indexOf(x), j = rows.indexOf(y);
   return i >= 0 && j >= 0 && j < i ? "down" : "up";

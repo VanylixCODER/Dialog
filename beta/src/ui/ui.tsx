@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Hash, Megaphone, X } from "lucide-react";
 import { useStore } from "../lib/store";
 import { useT } from "../lib/i18n";
-import { zoom } from "../lib/theme";
+import { PHONE, zoom } from "../lib/theme";
 import type { Status } from "../lib/types";
 import { create } from "zustand";
 
@@ -146,7 +146,7 @@ export function useHold(open: (e: { clientX: number; clientY: number }) => void)
   };
 }
 export function useMedia(q: string) { const [m, setM] = useState(() => matchMedia(q).matches); useEffect(() => { const l = matchMedia(q), f = () => setM(l.matches); f(); l.addEventListener("change", f); return () => l.removeEventListener("change", f); }, [q]); return m; }
-export const usePhone = () => useMedia("(max-width: 760px)");
+export const usePhone = () => useMedia(PHONE);
 export function useTick(ms: number, run = true) { const [, set] = useState(0); useEffect(() => { if (!run) return; const i = setInterval(() => set((n) => n + 1), ms); return () => clearInterval(i); }, [ms, run]); }
 
 // Window size in page pixels ("interface size" is CSS zoom).

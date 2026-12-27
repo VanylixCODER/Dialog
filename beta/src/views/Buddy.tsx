@@ -7,7 +7,7 @@ import { ArrowLeft, ArrowUpRight, X } from "lucide-react";
 import { look, search, throwable, type Answers } from "../../../public/js/buddy.js";
 import { getLang, useT, type Key } from "../lib/i18n";
 import { getRoute, go, useRoute } from "../lib/router";
-import { motionOff, zoom } from "../lib/theme";
+import { isPhone, motionOff, zoom } from "../lib/theme";
 import { squeak } from "../lib/sound";
 import { useCall } from "../call/state";
 import { cx, IconBtn } from "../ui/ui";
@@ -58,7 +58,7 @@ export function Buddy() {
   useEffect(() => { if (!talk) return; const before = document.activeElement as HTMLElement | null, el = box.current; if (matchMedia("(hover: hover)").matches) input.current?.focus({ preventScroll: true }); return () => { if (el?.contains(document.activeElement) || document.activeElement === document.body) { const sheet = [...document.querySelectorAll<HTMLElement>(".sheet")].at(-1); (sheet && !sheet.contains(before) ? sheet : before)?.focus?.({ preventScroll: true }); } }; }, [talk]);
 
   const close = () => useBuddy.setState({ talk: false }), typed = q.trim(), found = help && typed ? search(help.q, typed).slice(0, 4) : [], list = typed ? found : first(r.view, calling), hit = help?.q[id];
-  const show = () => { const l = to[id]; if (!l.startsWith("/app")) return void window.open(l, "_blank", "noopener"); if (matchMedia("(max-width: 760px)").matches) close(); if (getRoute().view !== "settings" || !l.includes("settings")) go(l); else go(l, { replace: true }); };
+  const show = () => { const l = to[id]; if (!l.startsWith("/app")) return void window.open(l, "_blank", "noopener"); if (isPhone()) close(); if (getRoute().view !== "settings" || !l.includes("settings")) go(l); else go(l, { replace: true }); };
   return createPortal(
     <>
       <button ref={me} type="button" className="buddy" data-up={word || undefined} aria-label="Buddy" aria-expanded={talk} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); squeak("tap"); useBuddy.setState({ talk: !talk }); body.current?.hop(); } else if (e.key === "Escape" && talk) { e.stopPropagation(); useBuddy.setState({ talk: false }); } }}><img src="/src/site/buddy.webp" alt="" draggable={false} /><i /><i /><i /></button>

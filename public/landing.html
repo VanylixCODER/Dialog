@@ -87,7 +87,7 @@
   .bye { display: flex; flex-direction: column; align-items: center; text-align: center; } .bye h2 { font: 700 clamp(48px, 9vw, 128px)/.94 var(--sans); letter-spacing: -.06em; } .crew { display: flex; align-items: flex-end; margin-bottom: 8px; } .crew .buddy { width: clamp(100px, 15vw, 190px); } .crew .buddy:nth-child(2) { width: clamp(130px, 20vw, 260px); margin-inline: -3.5%; z-index: 1; }
   .footer { margin-top: 90px; }
 
-  @media (max-width: 900px) {
+  @media (max-width: 900px), (max-width: 1000px) and (max-height: 500px) and (pointer: coarse) {
     .hero { grid-template-columns: minmax(0, 1fr); min-height: 0; padding: 20px 0; gap: 0; } .dicon { position: absolute; left: 0; top: 20px; opacity: 0; visibility: hidden; } .hero.shut .dicon { opacity: 1; visibility: visible; } .dhint { top: 58px; } .hwin-in { padding: 24px 22px 26px; } .hbtns button { width: 44px; height: 40px; } #wmax { display: none; } .hero h1 { font-size: clamp(40px, 12.4vw, 80px); } .sling-home { min-height: 340px; } .hero .btn-row .btn { flex: 1; }
     .win img { aspect-ratio: 4/3.4; object-position: 78% 100%; } .dress { gap: 12px; flex-direction: column-reverse; }
     .chip { font-size: 13px; padding: 6px 12px 6px 6px; } .chip img { width: 26px; height: 26px; } .seg { display: grid; grid-template-columns: 1fr 1fr; } .place-foot .seg { width: 100%; }

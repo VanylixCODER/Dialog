@@ -13,7 +13,7 @@ import { dur } from "../lib/format";
 import { answer, camOf, canShare, decline, devices, endCall, flipCam, mod, noise, noiseOn, ptt, screenTrackOf, setDeaf, setDevice, setMic, setPtt, setVolume, toggleCam, toggleScreen, volumeOf } from "../call/engine";
 import { PLACES, setPlace, setSide, SIDES, useCall, usePlace, useSide, type Ring, type Side } from "../call/state";
 import { focusWin, pin, popIn, popOut, shell, useCallWin } from "../call/window";
-import { zoom } from "../lib/theme";
+import { isPhone, zoom } from "../lib/theme";
 import { Wave } from "../bencho/Wave";
 import { Avatar, closeMenu, cx, openMenu, useMedia, usePhone, useTick, useWin, type Item } from "../ui/ui";
 
@@ -168,7 +168,7 @@ function TileView({ x, r, pip, focused, onFocus }: { x: Tile; r: Rect; pip: bool
   const track = x.screen ? screenTrackOf(x.login) : camOf(x.login), show = track && track.readyState === "live" && (self || !track.muted) ? track : null, small = Math.min(r.w, r.h) < 130;
   const menu = (e: React.MouseEvent) => {
     e.preventDefault(); if (self || x.screen) return; const s = useCall.getState(), owner = s.kind === "group" && useStore.getState().chats.find((c) => c.room === s.room)?.owner;
-    openMenu(e, [{ icon: <MessageSquare size={17} />, label: t("message"), run: () => { useCall.setState((c) => ({ view: c.view === "full" || matchMedia("(max-width: 760px)").matches ? "mini" : c.view })); go("/app/dm/" + x.login); } }, ...(owner ? [{ icon: <MicOff size={17} />, label: t("mute_person", { name: x.name }), run: () => mod("mute", x.login) }, { icon: <UserX size={17} />, label: t("kick_call"), danger: true, run: () => mod("kick", x.login) }] as Item[] : [])], <Vol login={x.login} name={x.name} />);
+    openMenu(e, [{ icon: <MessageSquare size={17} />, label: t("message"), run: () => { useCall.setState((c) => ({ view: c.view === "full" || isPhone() ? "mini" : c.view })); go("/app/dm/" + x.login); } }, ...(owner ? [{ icon: <MicOff size={17} />, label: t("mute_person", { name: x.name }), run: () => mod("mute", x.login) }, { icon: <UserX size={17} />, label: t("kick_call"), danger: true, run: () => mod("kick", x.login) }] as Item[] : [])], <Vol login={x.login} name={x.name} />);
   };
   return (
     <div className="tile" data-login={x.screen ? undefined : x.login} data-rev={rev} data-screen={x.screen || undefined} data-pip={pip || undefined} data-video={!!show || undefined} data-focus={focused || undefined} data-wait={x.wait || undefined} style={{ translate: `${r.x}px ${r.y}px`, width: r.w, height: r.h }} onContextMenu={menu}>
