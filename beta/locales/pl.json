@@ -847,5 +847,7 @@
   "mapp_ask": "Autorem {name} jest inna osoba, nie Dialog. Aplikacja zobaczy twoją nazwę i login. Otworzyć?",
   "e_bot_cap": "Możesz mieć najwyżej 3 boty. Najpierw usuń jednego.",
   "e_bad_miniapp": "Adres musi zaczynać się od https://",
-  "e_bad_webhook": "Ten adres nie działa. Musi być publiczny i zaczynać się od https://"
+  "e_bad_webhook": "Ten adres nie działa. Musi być publiczny i zaczynać się od https://",
+  "offl_wait": "czekamy na internet",
+  "dock_down": "Pobrane"
 }

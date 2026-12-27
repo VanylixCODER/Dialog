@@ -10,12 +10,12 @@ import android.net.Uri
  * site's other pages included, goes to the person's browser (or mail / phone app).
  */
 object Links {
-    const val HOST = "dialogmsg.xyz"
-    const val ORIGIN = "https://$HOST"
+    private val HOME = Uri.parse(BuildConfig.APP_URL)
+    val ORIGIN = "${HOME.scheme}://${HOME.encodedAuthority}"
     private val APP = Regex("^/(app|login|signup|register|beta|go|en|ru)(/.*)?$")
     private val INVITE = Regex("^/(invite|join)/([^/]{1,80})/?$")
 
-    fun isOurs(u: Uri) = u.scheme == "https" && u.host == HOST
+    fun isOurs(u: Uri) = u.scheme == HOME.scheme && u.encodedAuthority == HOME.encodedAuthority
 
     /** The address to load in the app, or null when it isn't one of the messenger's pages. */
     fun inApp(u: Uri): String? {

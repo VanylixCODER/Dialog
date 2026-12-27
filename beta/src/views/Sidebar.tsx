@@ -1,5 +1,5 @@
 import { isPhone } from "../lib/theme";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useLayoutEffect } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Bot, Bell, BellOff, ChevronDown, Download, EyeOff, Gauge, LogOut, Megaphone, MessageCircle, Phone, Pin, PinOff, Plus, Search, Settings as Cog, UserRound, UserRoundPlus, Users, UsersRound, Volume2, X } from "lucide-react";
 import { accounts, act, fail, loadAccounts, MAX_ACCOUNTS, preview, setStatus, signedOut, signOut, switchAccount, useStore, type Acc } from "../lib/store";
@@ -113,12 +113,18 @@ export const Dots = () => <span className="dots" aria-hidden="true"><i /><i /><i
 
 export function Dock() {
   const t = useT(), r = useRoute(), loading = useFiles((s) => Object.values(s.items).reduce((n, x) => n + ((x.dir === "in" || x.dir === "torrent") && x.state === "on" ? 1 : 0), 0)), todo = useStore((s) => s.todo), alerts = useStore((s) => s.alerts), hasAlerts = useStore((s) => s.push.alerts !== false), unread = useStore((s) => s.chats.reduce((n, c) => n + (c.unread && !c.muted ? 1 : 0), 0)), reqs = useStore((s) => s.people.incoming.length + s.people.invites.length);
-  const at = r.view === "people" ? "people" : r.view === "alerts" ? "alerts" : r.view === "downloads" ? "downloads" : r.view === "settings" || r.view === "admin" ? "dock_settings" : "dock_chats";
-  const items = [["/app", "dock_chats", MessageCircle, unread], ["/app/people", "people", Users, reqs], ...(hasAlerts ? [["/app/alerts", "alerts", Bell, alerts] as const] : []), ["/app/downloads", "downloads", Download, loading], ["/app/settings", "dock_settings", Cog, todo]] as const;
+  const at = r.view === "people" ? "people" : r.view === "alerts" ? "alerts" : r.view === "downloads" ? "dock_down" : r.view === "settings" || r.view === "admin" ? "dock_settings" : "dock_chats";
+  const items = [["/app", "dock_chats", MessageCircle, unread], ["/app/people", "people", Users, reqs], ...(hasAlerts ? [["/app/alerts", "alerts", Bell, alerts] as const] : []), ["/app/downloads", "dock_down", Download, loading], ["/app/settings", "dock_settings", Cog, todo]] as const;
+  // Five equal places: the labels all shrink together until the longest fits, and leave when they'd be too small.
+  const box = useRef<HTMLElement>(null), names = items.map((x) => t(x[1])).join();
+  useLayoutEffect(() => {
+    const el = box.current!, fit = () => { el.style.setProperty("--dl", "11.5px"); delete el.dataset.bare; const l = [...el.querySelectorAll("small")]; if (!l[0]?.offsetWidth) return; const k = Math.min(...l.map((x) => (x.parentElement!.clientWidth - 2) / x.scrollWidth)); if (k < 1) el.style.setProperty("--dl", 11.5 * k + "px"); if (11.5 * k < 8.4) el.dataset.bare = ""; };
+    fit(); const o = new ResizeObserver(fit); o.observe(el); void document.fonts?.ready.then(fit); return () => o.disconnect();
+  }, [names]);
   return (
-    <nav className="dock" aria-label={t("menu")}>
+    <nav className="dock" ref={box} aria-label={t("menu")}>
       {items.map(([to, k, Icon, n]) => (
-        <a key={k} href={to} aria-current={at === k ? "page" : undefined} onClick={(e) => { e.preventDefault(); go(to); }}>
+        <a key={k} href={to} aria-label={t(k)} aria-current={at === k ? "page" : undefined} onClick={(e) => { e.preventDefault(); go(to); }}>
           {at === k && <motion.i layoutId="dock-ind" className="dock-ind" transition={{ type: "spring", stiffness: 480, damping: 36 }} />}
           <span className="dock-ic"><Icon size={20} /><AnimatePresence>{n > 0 && <motion.b className="badge" initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }}>{n > 99 ? "99+" : n}</motion.b>}</AnimatePresence></span><small>{t(k)}</small>
         </a>

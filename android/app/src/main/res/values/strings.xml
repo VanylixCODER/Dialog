@@ -28,4 +28,10 @@
     <string name="starting">Starting Dialog</string>
     <string name="no_internet">No internet connection</string>
     <string name="downloads">Downloads</string>
+    <string name="open_anyway">Open anyway</string>
+    <string name="try_again">Try again</string>
+    <string name="opening_offline">Opening without internet</string>
+    <string name="no_answer">Dialog can\'t be reached</string>
+    <string name="offline_hint">Dialog opens by itself as soon as the connection is back.</string>
+    <string name="nothing_kept">No chats are saved on this phone. When the internet is back, turn on Offline mode in Settings, General.</string>
 </resources>

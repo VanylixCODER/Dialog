@@ -1,6 +1,6 @@
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { MiniApp } from "./MiniApp";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence } from "framer-motion";
 import { MessageCircle, WifiOff } from "lucide-react";
 import { act, boot, leaveRoom, maybeRead, openPath, useStore } from "../lib/store";
 import { go, useRoute, useUnder } from "../lib/router";
@@ -54,7 +54,7 @@ function Shell() {
   return (
     <div className={cx("app", phone && "phone")} data-view={r.view} data-call={mode || undefined} data-at={dock ? at : undefined} data-under={(top && r.view === "chat") || undefined} style={{ "--side": side + "px", "--call": call + "px", "--tall": tall + "px" } as React.CSSProperties}>
       <AnimatePresence>{phone && (mode === "mini" || mode === "window") && <CallBar />}</AnimatePresence>
-      <Offline show={was && !live} />
+      <Offline show={!live} soon={was} />
       {(!phone || r.view === "home") && <Sidebar />}
       {!phone && <Grip col={1} w={side} set={setSide} />}
       {(mode === "dock" || mode === "full") && <CallPanel mode={mode} />}{dock && (top ? <Grip col="2 / 5" side="top" w={tall} set={setTall} /> : <Grip col={at === "right" ? 4 : 2} side={at} w={call} set={setCall} />)}<CallWindow /><DropZones />
@@ -69,9 +69,11 @@ function Blank() {
   const t = useT(), any = useStore((s) => s.chats.length > 0), k = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘K" : "Ctrl K", [a, b] = t("empty_sub").split("{k}");
   return <Empty icon={<MessageCircle size={28} />} title={any ? t("empty_title") : t("no_chats")} sub={any ? <>{a}<kbd>{k}</kbd>{b}</> : t("no_chats_sub")}>{!any && <button type="button" className="btn primary" onClick={() => go("/app/people")}>{t("find_people")}</button>}</Empty>;
 }
-function Offline({ show }: { show: boolean }) {
-  const t = useT();
-  return <AnimatePresence>{show && <motion.div className="offline" initial={{ y: -40, opacity: 0 }} animate={{ y: 0, opacity: 1, transition: { delay: 0.8 } }} exit={{ y: -40, opacity: 0 }}><WifiOff size={15} /> {t("offline_banner")}</motion.div>}</AnimatePresence>;
+// The strip at the very top while there is no connection. A blink of a second or two isn't worth moving everything.
+function Offline({ show, soon }: { show: boolean; soon: boolean }) {
+  const t = useT(), [on, setOn] = useState(false);
+  useEffect(() => { if (!show) return setOn(false); const i = setTimeout(() => setOn(true), soon ? 1200 : 4000); return () => clearTimeout(i); }, [show, soon]);
+  return on ? <div className="offline"><WifiOff size={14} /><b>{t("offl")}</b><span>{t("offl_wait")}</span></div> : null;
 }
 // Moderator warnings must be acknowledged, as in the classic app.
 function Warning() {

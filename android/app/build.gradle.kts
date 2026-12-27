@@ -12,12 +12,13 @@ android {
         applicationId = "xyz.dialogmsg.app"
         minSdk = 24
         targetSdk = 35
-        versionCode = 18
-        versionName = "1.5.0"
+        versionCode = 19
+        versionName = "1.6.0"
 
         // /go/ is the server's own "wherever this person uses Dialog": the beta, the classic
         // app, or the sign-in page. Never the marketing landing page.
-        buildConfigField("String", "APP_URL", "\"https://dialogmsg.xyz/go/\"")
+        // android/test/offline.mjs builds one that talks to a server on the same computer: -PappUrl=…
+        buildConfigField("String", "APP_URL", "\"${providers.gradleProperty("appUrl").orNull ?: "https://dialogmsg.xyz/go/"}\"")
     }
 
     // Release signing — keystore details come from the environment (set by CI).

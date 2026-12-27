@@ -847,5 +847,7 @@
   "mapp_ask": "{name} Dialog tarafından değil, başka biri tarafından yapıldı. Uygulama adını ve kullanıcı adını görecek. Açılsın mı?",
   "e_bot_cap": "En fazla 3 botun olabilir. Önce birini sil.",
   "e_bad_miniapp": "Adres https:// ile başlamalı",
-  "e_bad_webhook": "Bu adres olmaz. Herkese açık olmalı ve https:// ile başlamalı"
+  "e_bad_webhook": "Bu adres olmaz. Herkese açık olmalı ve https:// ile başlamalı",
+  "offl_wait": "internet bekleniyor",
+  "dock_down": "İndirilen"
 }

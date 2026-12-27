@@ -27,4 +27,10 @@
     <string name="starting">Abrindo o Dialog</string>
     <string name="no_internet">Sem conexão com a internet</string>
     <string name="downloads">Downloads</string>
+    <string name="open_anyway">Abrir mesmo assim</string>
+    <string name="try_again">Tentar de novo</string>
+    <string name="opening_offline">Abrindo sem internet</string>
+    <string name="no_answer">Não foi possível conectar ao Dialog</string>
+    <string name="offline_hint">O Dialog abre sozinho assim que a conexão voltar.</string>
+    <string name="nothing_kept">Não há conversas salvas neste celular. Quando a internet voltar, ative o modo offline em Configurações, Geral.</string>
 </resources>

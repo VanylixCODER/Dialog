@@ -27,4 +27,10 @@
     <string name="starting">Dialog başlatılıyor</string>
     <string name="no_internet">İnternet bağlantısı yok</string>
     <string name="downloads">İndirilenler</string>
+    <string name="open_anyway">Yine de aç</string>
+    <string name="try_again">Tekrar dene</string>
+    <string name="opening_offline">İnternetsiz açılıyor</string>
+    <string name="no_answer">Dialog\'a ulaşılamıyor</string>
+    <string name="offline_hint">Bağlantı gelince Dialog kendiliğinden açılır.</string>
+    <string name="nothing_kept">Bu telefonda kayıtlı sohbet yok. İnternet gelince Ayarlar, Genel bölümünden çevrimdışı modu aç.</string>
 </resources>

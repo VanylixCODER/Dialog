@@ -847,5 +847,7 @@
   "mapp_ask": "{name} foi feito por outra pessoa, não pelo Dialog. O app vai ver seu nome e usuário. Abrir?",
   "e_bot_cap": "Você pode ter até 3 bots. Exclua um primeiro.",
   "e_bad_miniapp": "O endereço precisa começar com https://",
-  "e_bad_webhook": "Este endereço não funciona. Ele precisa ser público e começar com https://"
+  "e_bad_webhook": "Este endereço não funciona. Ele precisa ser público e começar com https://",
+  "offl_wait": "esperando a internet",
+  "dock_down": "Downloads"
 }

@@ -134,6 +134,8 @@ function connect() {
   s.on("disconnect", () => set({ live: false }));
   for (const [ev, f] of listeners) s.on(ev, f);
 }
+// The system says the network is gone: say so now, not when the next ping fails half a minute later.
+addEventListener("offline", () => sock?.io.engine?.close());
 addEventListener("online", () => { if (sock && !sock.connected) sock.connect(); else if (!sock && (get().stale || get().phase === "down")) void boot(true); });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { if (sock && !sock.connected) sock.connect(); maybeRead(); } });
 addEventListener("focus", () => { tellAway(); maybeRead(); }); addEventListener("blur", () => tellAway()); document.addEventListener("visibilitychange", () => tellAway());

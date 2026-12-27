@@ -27,4 +27,10 @@
     <string name="starting">Dialog-ը գործարկվում է</string>
     <string name="no_internet">Ինտերնետ կապ չկա</string>
     <string name="downloads">Ներբեռնումներ</string>
+    <string name="open_anyway">Միևնույն է՝ բացել</string>
+    <string name="try_again">Կրկին փորձել</string>
+    <string name="opening_offline">Բացվում է առանց ինտերնետի</string>
+    <string name="no_answer">Dialog-ը հասանելի չէ</string>
+    <string name="offline_hint">Dialog-ը ինքն իրեն կբացվի, հենց կապը վերականգնվի։</string>
+    <string name="nothing_kept">Այս հեռախոսում պահված զրույցներ չկան։ Երբ ինտերնետը վերադառնա, միացրեք օֆլայն ռեժիմը՝ Կարգավորումներ, Ընդհանուր։</string>
 </resources>

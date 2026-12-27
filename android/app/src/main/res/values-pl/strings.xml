@@ -27,4 +27,10 @@
     <string name="starting">Uruchamianie Dialog</string>
     <string name="no_internet">Brak połączenia z internetem</string>
     <string name="downloads">Pobieranie</string>
+    <string name="open_anyway">Otwórz mimo to</string>
+    <string name="try_again">Spróbuj ponownie</string>
+    <string name="opening_offline">Otwieranie bez internetu</string>
+    <string name="no_answer">Dialog jest nieosiągalny</string>
+    <string name="offline_hint">Dialog otworzy się sam, gdy wróci połączenie.</string>
+    <string name="nothing_kept">Na tym telefonie nie ma zapisanych czatów. Gdy wróci internet, włącz tryb offline w Ustawieniach, Ogólne.</string>
 </resources>

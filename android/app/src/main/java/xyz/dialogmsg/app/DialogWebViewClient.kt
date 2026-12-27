@@ -14,7 +14,7 @@ import android.webkit.WebViewClient
 class DialogWebViewClient(
     private val onPageStarted: () -> Unit,
     private val onPageFinished: () -> Unit,
-    private val onError: () -> Unit
+    private val onError: () -> Boolean                    // true: the start screen is still up and says it
 ) : WebViewClient() {
 
     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
@@ -46,8 +46,7 @@ class DialogWebViewClient(
         // Only react to main-frame failures. Show our themed offline page instead of the
         // stock Android WebView "webpage not available" screen.
         if (request.isForMainFrame) {
-            onError()
-            if (view.url != ERROR_PAGE) view.loadUrl(ERROR_PAGE)
+            if (!onError() && view.url != ERROR_PAGE) view.loadUrl(ERROR_PAGE)
         }
     }
 
@@ -58,7 +57,7 @@ class DialogWebViewClient(
         request: WebResourceRequest,
         errorResponse: WebResourceResponse
     ) {
-        if (request.isForMainFrame && errorResponse.statusCode >= 500 && view.url != ERROR_PAGE) {
+        if (request.isForMainFrame && errorResponse.statusCode >= 500 && view.url != ERROR_PAGE && !onError()) {
             view.loadUrl(ERROR_PAGE)
         }
     }

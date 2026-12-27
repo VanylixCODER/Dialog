@@ -27,4 +27,10 @@
     <string name="starting">Avvio di Dialog</string>
     <string name="no_internet">Nessuna connessione a internet</string>
     <string name="downloads">Download</string>
+    <string name="open_anyway">Apri comunque</string>
+    <string name="try_again">Riprova</string>
+    <string name="opening_offline">Apertura senza internet</string>
+    <string name="no_answer">Dialog non è raggiungibile</string>
+    <string name="offline_hint">Dialog si aprirà da solo appena torna la connessione.</string>
+    <string name="nothing_kept">Su questo telefono non ci sono chat salvate. Quando torna internet, attiva la modalità offline in Impostazioni, Generale.</string>
 </resources>

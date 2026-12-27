@@ -48,7 +48,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onStart() { super.onStart(); onScreen = true; Updater.back(this) }
-    override fun onStop() { onScreen = false; Updater.left(this); super.onStop() }
+    override fun onStop() { onScreen = false; android.webkit.CookieManager.getInstance().flush(); Updater.left(this); super.onStop() }
 
     // Leaving the app (Home / recents) during a call → shrink into Picture-in-Picture.
     override fun onUserLeaveHint() {
@@ -75,6 +75,11 @@ class MainActivity : AppCompatActivity() {
     private var target = BuildConfig.APP_URL
     private var pendingCall = ""
     private var connected = true
+    // The start: did this attempt fail, and was it the person who asked for it without a connection?
+    private var failed = false
+    private var anyway = false
+    private val slow = Runnable { if (!pageReady && !failed) loader.setStatus(BootLoader.Status.NO_ANSWER) }
+    private val again = Runnable { retry() }
 
     private val connectivityManager by lazy {
         getSystemService(ConnectivityManager::class.java)
@@ -93,21 +98,26 @@ class MainActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         notifications = NotificationHelper(this)
-        loader = BootLoader(binding.loader, this)
+        loader = BootLoader(binding.loader, this) { load(byHand = true) }
 
         webView = binding.webview
         configureWebView()
 
         requestStartupPermissions()
-        registerConnectivityCallback()
-
         loader.start()
-        loader.setStatus(BootLoader.Status.CONNECTING)
 
         target = startUrl(intent)
-        // Without a connection too: with "Offline mode" on, the site's service worker opens the kept chats.
-        // Without it the load fails and the error page waits for the connection.
-        if (!isOnline()) { connected = false; loader.setStatus(BootLoader.Status.OFFLINE) }
+        // Without a connection the start screen says so and waits; its button opens the chats kept on this phone.
+        connected = isOnline()
+        if (connected) load() else loader.setStatus(BootLoader.Status.OFFLINE)
+        registerConnectivityCallback()
+    }
+
+    // With "Offline mode" on, the site's service worker answers even without a connection (public/sw.js).
+    private fun load(byHand: Boolean = false) {
+        failed = false; anyway = byHand && !connected
+        loader.setStatus(if (anyway) BootLoader.Status.OPENING else BootLoader.Status.STARTING)
+        main.removeCallbacks(again); main.removeCallbacks(slow); main.postDelayed(slow, 15000)
         webView.loadUrl(target)
     }
 
@@ -118,7 +128,7 @@ class MainActivity : AppCompatActivity() {
         val url = webView.url ?: ""
         if (!pageReady || !url.startsWith(Links.ORIGIN)) {
             target = startUrl(newIntent)
-            if (target != BuildConfig.APP_URL || pendingCall.isNotEmpty()) webView.loadUrl(target)
+            if (target != BuildConfig.APP_URL || pendingCall.isNotEmpty()) { if (pageReady) webView.loadUrl(target) else if (connected) load() }
             return
         }
         val callRoom = newIntent.getStringExtra("callRoom") ?: ""
@@ -191,18 +201,23 @@ class MainActivity : AppCompatActivity() {
 
         webView.webChromeClient = DialogWebChromeClient(this)
         webView.webViewClient = DialogWebViewClient(
-            onPageStarted = {
-                if (connected) loader.setStatus(BootLoader.Status.CONNECTING)
-            },
+            onPageStarted = { },
+            // Also called after a failed load, for the browser's own error page: that one stays covered.
             onPageFinished = {
-                loader.setStatus(BootLoader.Status.AUTHENTICATING)
-                injectNotificationShim()
-                // Fallback reveal if the page never calls Android.ready().
-                main.postDelayed({ if (!pageReady) onPageReady() }, 4000)
+                if (!failed) {
+                    injectNotificationShim()
+                    // Fallback reveal if the page never calls Android.ready().
+                    main.postDelayed({ if (!pageReady && !failed) onPageReady() }, 4000)
+                }
             },
             onError = {
-                loader.setStatus(BootLoader.Status.OFFLINE)
-                scheduleReload()
+                if (pageReady) false
+                else {
+                    failed = true; main.removeCallbacks(slow)
+                    loader.setStatus(when { anyway -> BootLoader.Status.NOTHING_KEPT; connected -> BootLoader.Status.NO_ANSWER; else -> BootLoader.Status.OFFLINE })
+                    main.removeCallbacks(again); main.postDelayed(again, 4000)
+                    true
+                }
             }
         )
     }
@@ -236,7 +251,7 @@ class MainActivity : AppCompatActivity() {
     private fun onPageReady() {
         if (pageReady) return
         pageReady = true
-        loader.setStatus(BootLoader.Status.ONLINE)
+        main.removeCallbacks(slow); main.removeCallbacks(again)
         if (pendingCall.isNotEmpty()) {
             val room = pendingCall; pendingCall = ""
             main.postDelayed({ evalJs("window.__dialogCall && window.__dialogCall.answerRoom(${js(room)})") }, 1500)
@@ -280,29 +295,21 @@ class MainActivity : AppCompatActivity() {
         connectivityManager?.registerNetworkCallback(req, object :
             ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
-                connected = true
-                if (!pageReady) main.post {
-                    loader.setStatus(BootLoader.Status.CONNECTING)
-                    webView.loadUrl(target)
-                }
+                main.post { val was = connected; connected = true; if (!was && !pageReady) load() }
             }
 
             override fun onLost(network: Network) {
-                connected = false
-                if (!pageReady) main.post { loader.setStatus(BootLoader.Status.OFFLINE) }
+                main.post { connected = isOnline(); if (!connected && !pageReady && !anyway) loader.setStatus(BootLoader.Status.OFFLINE) }
             }
         })
     }
 
-    private fun scheduleReload() {
-        main.postDelayed({
-            if (!pageReady && isOnline()) {
-                loader.setStatus(BootLoader.Status.CONNECTING)
-                webView.loadUrl(target)
-            } else if (!pageReady) {
-                scheduleReload()
-            }
-        }, 3000)
+    // The server didn't answer: ask again quietly, the screen keeps saying it until a page comes.
+    private fun retry() {
+        if (pageReady) return
+        if (!isOnline()) { main.postDelayed(again, 4000); return }
+        connected = true; failed = false; anyway = false
+        webView.loadUrl(target)
     }
 
     // Action-based back: ask the web app to dismiss the topmost overlay / exit a chat.

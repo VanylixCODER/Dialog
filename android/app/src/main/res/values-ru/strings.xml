@@ -27,4 +27,10 @@
     <string name="starting">Запускаем Dialog</string>
     <string name="no_internet">Нет подключения к интернету</string>
     <string name="downloads">Загрузки</string>
+    <string name="open_anyway">Всё равно открыть</string>
+    <string name="try_again">Попробовать снова</string>
+    <string name="opening_offline">Открываем без интернета</string>
+    <string name="no_answer">Dialog недоступен</string>
+    <string name="offline_hint">Dialog откроется сам, как только связь вернётся.</string>
+    <string name="nothing_kept">На этом телефоне нет сохранённых чатов. Когда появится интернет, включите офлайн-режим: Настройки, Основное.</string>
 </resources>

@@ -27,4 +27,10 @@
     <string name="starting">Démarrage de Dialog</string>
     <string name="no_internet">Pas de connexion internet</string>
     <string name="downloads">Téléchargements</string>
+    <string name="open_anyway">Ouvrir quand même</string>
+    <string name="try_again">Réessayer</string>
+    <string name="opening_offline">Ouverture sans internet</string>
+    <string name="no_answer">Dialog est injoignable</string>
+    <string name="offline_hint">Dialog s\'ouvrira tout seul dès le retour de la connexion.</string>
+    <string name="nothing_kept">Aucune discussion n\'est enregistrée sur ce téléphone. Au retour d\'internet, activez le mode hors ligne dans Réglages, Général.</string>
 </resources>
