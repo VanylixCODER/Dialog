@@ -30,7 +30,8 @@ Empty `desktop/dist/` of older versions first: the next step uploads what is in 
 
 ```bash
 ./publish-dist.sh                                   # makes release vX.Y.Z and uploads dist/
-gh workflow run build-mac.yml     -f tag=vX.Y.Z     # adds the .dmg, .zip and latest-mac.yml
+# The new tag starts build-mac.yml by itself (.dmg, .zip, latest-mac.yml). Start it by hand only to repeat it:
+# two runs at once can leave files that don't match latest-mac.yml, and Mac updates then fail.
 gh workflow run build-android.yml -f tag=vX.Y.Z     # adds the .apk
 ```
 

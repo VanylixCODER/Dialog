@@ -3,7 +3,7 @@
 // hosted as GitHub Releases on the public Dialog repo, so links hit GitHub's
 // CDN directly.
 (function () {
-  const VERSION = "1.4.0";
+  const VERSION = "1.5.0";
   // Android and desktop ship under the same release tag.
   const ANDROID_VERSION = VERSION;
   const BASE =
