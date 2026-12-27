@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Dialog: chat, calls and screen sharing with nobody in between</title>
-<meta name="description" content="Free, open source messenger. Chats, group calls and shared screens that go straight between you and your friends. No phone number. Browser, Windows, macOS, Linux and Android." />
+<meta name="description" content="Free, open source messenger. Chats, group calls and shared screens that go straight between you and your friends. A torrent client is built into the computer app. No phone number. Browser, Windows, macOS, Linux and Android." />
 <meta name="theme-color" content="#060a08" />
 <link rel="icon" href="/src/lil_dialog.webp" />
 <link rel="canonical" href="https://dialogmsg.xyz/" />
@@ -20,10 +20,18 @@
 <style>
   /* The logo flies over all of <main> and lands on whatever is in its way */
   main { position: relative; }
-  .hero { display: grid; grid-template-columns: 1.15fr .85fr; align-items: center; gap: 24px; min-height: min(600px, calc(100dvh - 200px)); padding: 34px 0 40px; }
-  .hero h1 { font: 700 clamp(46px, 6.7vw, 98px)/.95 var(--sans); letter-spacing: -.055em; } .hero h1 span { display: inline-block; will-change: transform; }
+  /* The first screen is a small desktop: the program's icon, its window, the logo to throw */
+  .hero { position: relative; display: grid; grid-template-columns: 96px minmax(0, 1.5fr) minmax(0, 1fr); align-items: center; gap: 24px; min-height: min(620px, calc(100dvh - 150px)); padding: 30px 0 40px; }
+  .dicon { align-self: start; display: grid; justify-items: center; gap: 7px; width: 96px; padding: 10px 4px 8px; border: 1px solid transparent; border-radius: var(--r-s); font: 500 14.5px/1.2 var(--sans); touch-action: manipulation; user-select: none; transition: background-color .15s; } .dicon img { width: 54px; height: 54px; object-fit: contain; pointer-events: none; }
+  .dicon:hover { background: var(--card-2); } .dicon.sel { background: var(--card-2); border-color: var(--line-2); } .dhint { position: absolute; left: 120px; top: 62px; color: var(--muted); opacity: 0; visibility: hidden; transition: opacity .3s, visibility .3s; } .hero.shut .dhint { opacity: 1; visibility: visible; transition-delay: .2s; }
+  .hwin { position: relative; min-width: 0; border: 1px solid var(--line-2); border-radius: calc(var(--r) + 4px); background: var(--card); transform-origin: -60px 20px; transition: opacity .22s, scale .3s var(--out), visibility .3s; } .hwin.up { z-index: 14; box-shadow: 0 40px 90px -40px #000a; }
+  .hero.shut .hwin { opacity: 0; scale: .5; visibility: hidden; } .hero.max .hwin { grid-column: 1 / -1; } .hero.max :is(.dicon, .sling-home) { display: none; }
+  .hbar { display: flex; align-items: center; gap: 9px; height: 44px; padding: 0 7px 0 18px; border-bottom: 1px solid var(--line); cursor: grab; touch-action: none; user-select: none; font: 600 14.5px/1 var(--sans); } .hbar > img { width: 20px; height: 20px; pointer-events: none; } .hbar.held { cursor: grabbing; } .hbtns { display: flex; gap: 2px; margin-left: auto; }
+  .hbtns button { display: grid; place-items: center; width: 40px; height: 32px; border-radius: var(--r-s); color: var(--muted); transition: background-color .15s, color .15s; } .hbtns button:hover { background: var(--card-2); color: var(--text); } #wx:hover { background: #da373c; color: #fff; } .hbtns svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.3; } .hero.max .m1, .hero:not(.max) .m2 { display: none; }
+  .hwin-in { padding: 34px 38px 38px; }
+  .hero h1 { font: 700 clamp(44px, 5.7vw, 84px)/.95 var(--sans); letter-spacing: -.055em; } .hero h1 span { display: inline-block; will-change: transform; }
   .hero h1 .hot { color: var(--accent-text); } .hero .lede { margin-top: 26px; max-width: 41ch; font-size: clamp(17px, 1.5vw, 20px); line-height: 1.5; color: var(--muted); }
-  .sling-home { position: relative; align-self: stretch; min-height: 380px; }
+  .sling-home { position: relative; align-self: stretch; min-height: 380px; min-width: 0; }
   .hero .btn { min-height: 54px; font-size: 17px; }
 
   /* The product */
@@ -55,6 +63,9 @@
   .wires { width: clamp(60px, 13vw, 170px); height: 100%; } .wires path { fill: none; stroke: var(--line-2); stroke-width: 2; } .wires .live { stroke: var(--accent-text); stroke-dasharray: 5 9; animation: flow .7s linear infinite; } @keyframes flow { to { stroke-dashoffset: -14; } } .wires .cut { stroke: #ff6b6b; }
   .hear { display: grid; grid-template-rows: auto 1fr auto; gap: 16px; padding: 24px; } .hear b { font-size: 20px; } .hear canvas { width: 100%; height: 100%; min-height: 110px; } .hear p { color: var(--muted); font-size: 15.5px; }
 
+  /* Torrents */
+  .torp { overflow: hidden; border: 1px solid var(--line-2); border-radius: calc(var(--r) + 4px); background: var(--card); } .torp img { width: 100%; }
+
   /* What the server sees */
   .safe { display: grid; grid-template-columns: 1fr 1fr; gap: 22px 56px; align-items: start; margin-top: 40px; }
   .safe label { display: block; font-weight: 600; margin-bottom: 10px; } .safe input[type="text"] { width: 100%; min-height: 60px; padding: 0 22px; border-radius: var(--r); border: 1px solid var(--line-2); background: var(--card); color: var(--text); font: 400 18px var(--sans); } .safe input::placeholder { color: var(--dim); }
@@ -77,7 +88,7 @@
   .footer { margin-top: 90px; }
 
   @media (max-width: 900px) {
-    .hero { grid-template-columns: 1fr; min-height: 0; padding: 26px 0 20px; gap: 0; } .hero h1 { font-size: clamp(46px, 14.2vw, 84px); } .sling-home { min-height: 340px; } .hero .btn-row .btn { flex: 1; }
+    .hero { grid-template-columns: minmax(0, 1fr); min-height: 0; padding: 20px 0; gap: 0; } .dicon { position: absolute; left: 0; top: 20px; opacity: 0; visibility: hidden; } .hero.shut .dicon { opacity: 1; visibility: visible; } .dhint { top: 58px; } .hwin-in { padding: 24px 22px 26px; } .hbtns button { width: 44px; height: 40px; } #wmax { display: none; } .hero h1 { font-size: clamp(40px, 12.4vw, 80px); } .sling-home { min-height: 340px; } .hero .btn-row .btn { flex: 1; }
     .win img { aspect-ratio: 4/3.4; object-position: 78% 100%; } .dress { gap: 12px; flex-direction: column-reverse; }
     .chip { font-size: 13px; padding: 6px 12px 6px 6px; } .chip img { width: 26px; height: 26px; } .seg { display: grid; grid-template-columns: 1fr 1fr; } .place-foot .seg { width: 100%; }
     .desk { grid-template-columns: 1fr; } .wires { display: none; } .hear { margin-top: 12px; } .src button { grid-template-columns: 22px 1fr minmax(60px, 1fr) 46px; padding: 0 16px; gap: 12px; min-height: 72px; }
@@ -96,11 +107,16 @@
 
 <main>
 <div class="wrap">
-  <section class="hero">
-    <div class="hero-tx">
+  <section class="hero" id="hero">
+    <button type="button" class="dicon" id="dicon"><img src="/src/lil_dialog.webp" width="54" height="54" alt="" /><span>Dialog</span></button>
+    <p class="dhint" id="dhint" role="status"></p>
+    <div class="hero-tx hwin" id="hwin">
+      <div class="hbar" id="hbar"><img src="/src/lil_dialog.webp" width="20" height="20" alt="" /><span>Dialog</span><div class="hbtns"><button type="button" id="wmin"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1.500 6h9"/></svg></button><button type="button" id="wmax" aria-pressed="false"><svg viewBox="0 0 12 12" aria-hidden="true"><path class="m1" d="M1.500 1.500h9v9h-9z"/><path class="m2" d="M1.500 3.500h7v7h-7zM3.500 3.500v-2h7v7h-2"/></svg></button><button type="button" id="wx"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="m1.800 1.800 8.400 8.400M10.200 1.800l-8.400 8.400"/></svg></button></div></div>
+      <div class="hwin-in">
       <h1 id="h1" data-t-html="h1"><span>Talk</span> <span>freely.</span><br><span>Nobody</span> <span class="hot">in&nbsp;between.</span></h1>
-      <p class="lede" data-t="hSub">Chats, calls and shared screens that go straight to your friends. Free, open source, and no phone number.</p>
+      <p class="lede" data-t="hSub">Chats, calls, shared screens and torrents in one app. Free, open source, and no phone number.</p>
       <div class="btn-row"><a class="btn btn-accent" href="/download" id="dl" data-t="bDl">Download</a><a class="btn btn-line" href="/login" data-t="bBr">Open in browser</a></div>
+      </div>
     </div>
     <div class="sling-home" id="home"></div>
   </section>
@@ -137,6 +153,11 @@
     <div class="hear"><b data-t="aH">What your friends hear</b><canvas id="mix"></canvas><div><button class="btn btn-line" id="listen" aria-pressed="false"></button><p id="hearNote" style="margin-top:14px"></p></div></div>
   </div>
 </section>
+
+<section class="section wrap pane" id="torrents"><div class="host">
+  <div data-aos="fade-up"><h2 class="sec-h" data-t="tT">Torrents are built in</h2><p class="sec-p" data-t="tS">Paste a magnet link or open a .torrent file and pick a folder. Send the finished files to a chat without leaving Dialog. Works in the app for Windows, macOS and Linux.</p></div>
+  <div class="cmd torp" data-aos="fade-up" data-aos-delay="100"><img data-src="torrents" src="/src/site/torrents.webp" width="1332" height="1048" loading="lazy" alt="Torrents on Dialog's Downloads page, with speed and progress" /></div>
+</div></section>
 
 <section class="section wrap pane" id="security">
   <h2 class="sec-h" data-aos="fade-up" data-t="eT">See what the server sees</h2>
@@ -196,6 +217,21 @@ docker compose -f docker-compose.prod.yml up -d</pre><button id="copy" data-t="c
 
   // Hero
   const words = () => $$("#h1 span"); let sl = null;
+
+  // The window: drag it by its bar, put it away, double-click the icon to get it back
+  const hero = $("#hero"), hwin = $("#hwin"), bar = $("#hbar"), icon = $("#dicon"), touch = matchMedia("(hover: none)").matches; let wat = [0, 0], grab = null;
+  const move = (x, y) => { wat = [x, y]; hwin.style.left = x + "px"; hwin.style.top = y + "px"; hwin.classList.toggle("up", !!(x || y)); sl?.drop(); };
+  const shut = (v) => { hero.classList.toggle("shut", v); if (v) { $("#dhint").textContent = touch ? T.wTap : T.wDbl; icon.focus({ preventScroll: true }); } else { $("#dhint").textContent = ""; icon.classList.remove("sel"); move(0, 0); } sl?.drop(); Play.sfx(v ? "mic_off" : "camera_on", 0.2); };
+  const max = () => { const on = hero.classList.toggle("max"); move(0, 0); $("#wmax").setAttribute("aria-pressed", String(on)); };
+  bar.onpointerdown = (e) => { if (e.button || e.target.closest("button") || hero.classList.contains("max")) return; bar.setPointerCapture(e.pointerId); const b = hwin.getBoundingClientRect(), a = hero.getBoundingClientRect(); grab = { x: e.clientX - wat[0], y: e.clientY - wat[1], l: b.left - wat[0], t: b.top - wat[1] - a.top, w: b.width }; bar.classList.add("held"); };
+  // Enough of the bar always stays in reach.
+  bar.onpointermove = (e) => { if (grab) move(clamp(e.clientX - grab.x, 150 - grab.l - grab.w, innerWidth - 150 - grab.l), clamp(e.clientY - grab.y, -grab.t, hero.offsetHeight + 200 - grab.t)); };
+  bar.onpointerup = bar.onpointercancel = () => { grab = null; bar.classList.remove("held"); }; bar.ondblclick = (e) => { if (!e.target.closest("button") && !touch) max(); };
+  $("#wmin").onclick = $("#wx").onclick = () => shut(true); $("#wmax").onclick = max;
+  // One click picks the icon, two open it. A finger or the keyboard needs only one.
+  icon.onclick = (e) => { icon.classList.add("sel"); if (!e.detail || touch || e.pointerType === "touch") shut(false); }; icon.ondblclick = () => shut(false); icon.onblur = () => icon.classList.remove("sel");
+  addEventListener("resize", () => { if (wat[0] || wat[1]) move(0, 0); });
+
   const swatch = { matrix: ["#000604", "#00ff5a", "#0c3a1f"], mono: ["#0a0a0c", "#fff", "#3f3f46"], flashbang: ["#fff", "#16a34a", "#dfe8e3"], aero: ["#ece9d8", "#245edb", "#3c9a3c"] }, tName = { matrix: "Matrix", mono: "Mono", flashbang: "Flashbang", aero: "Dialog 2003" };
   $("#themes").innerHTML = Play.THEMES.map((k) => `<button data-dock data-k="${k}" aria-label="${tName[k]}" title="${tName[k]}">${swatch[k].map((c) => `<i style="background:${c}"></i>`).join("")}</button>`).join("");
   $("#themes").onclick = (e) => { const b = e.target.closest("button"); if (b) { Play.setTheme(b.dataset.k); Play.sfx("camera_on", 0.2); } };
@@ -256,9 +292,9 @@ docker compose -f docker-compose.prod.yml up -d</pre><button id="copy" data-t="c
 
   const os = DialogDownloads.detectOS(), P = DialogDownloads.PLATFORMS[os];
   DialogI18n.init("landing", (l, d) => {
-    T = d; msg.placeholder = d.ePh; if (P) for (const id of ["#dl", "#dl2"]) $(id).textContent = d.bFor.replace("{p}", P.label); label(); show(); settle();
+    T = d; msg.placeholder = d.ePh; for (const [id, k] of [["#wmin", "wMin"], ["#wmax", "wMax"], ["#wx", "wX"]]) { $(id).setAttribute("aria-label", d[k]); $(id).title = d[k]; } $(".torp img").alt = d.tA; if (hero.classList.contains("shut")) $("#dhint").textContent = touch ? d.wTap : d.wDbl; if (P) for (const id of ["#dl", "#dl2"]) $(id).textContent = d.bFor.replace("{p}", P.label); label(); show(); settle();
     const old = $(".sling"); if (old) old.remove(); sl = Play.sling($("main"), { home: $("#home"), src: "/src/landing/boot.webp", size: 470, words: words(), label: d.ball,
-      solid: () => $$(document.documentElement.dataset.theme === "aero" ? ".hero-tx, #win, .pane, .cell" : "#win, #screen, .hear, #srv, .cell, #cmd, .faq"),
+      solid: () => $$(document.documentElement.dataset.theme === "aero" ? "#hwin, #win, .pane, .cell" : "#hwin, #win, #screen, .hear, .torp, #srv, .cell, #cmd, .faq").filter((el) => el !== hwin || !hero.classList.contains("shut")),
       targets: $$("#crew button"), hit: (b) => { b.classList.remove("hop"); void b.offsetWidth; b.classList.add("hop"); Play.squeak("hit", 0.8); } });
   });
 })();

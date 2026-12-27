@@ -13,7 +13,7 @@
  "landing": {
   "title": "Dialog: chat, chiamate e schermo condiviso senza nessuno in mezzo",
   "h1": "<span>Parla</span> <span>libero.</span><br><span>Nessuno</span> <span class=\"hot\">in&nbsp;mezzo.</span>",
-  "hSub": "Chat, chiamate e schermi condivisi che vanno dritti ai tuoi amici. Gratis, open source e senza numero di telefono.",
+  "hSub": "Chat, chiamate, schermi condivisi e torrent in una sola app. Gratis, open source e senza numero di telefono.",
   "bDl": "Scarica",
   "bFor": "Scarica per {p}",
   "bBr": "Apri nel browser",
@@ -55,7 +55,7 @@
   "fT": "File di qualsiasi dimensione",
   "fS": "Lasciane uno qui per vedere se ci sta. Resta sul tuo dispositivo.",
   "fY": "Ci sta.",
-  "fN": "Troppo grande per un messaggio.",
+  "fN": "Va dritto dal tuo dispositivo al suo finché siete entrambi online.",
   "bT": "Bot con una sola richiesta",
   "bL": "Leggi l'API dei bot",
   "hT": "Oppure usa il tuo server",
@@ -75,7 +75,15 @@
   "q5": "C'è un'app per iPhone?",
   "a5": "Non ancora. Dialog funziona in Safari su iPhone e puoi aggiungerlo alla schermata Home dal menu di condivisione.",
   "qMore": "Altre risposte",
-  "zT": "Vieni a salutare."
+  "zT": "Vieni a salutare.",
+  "wMin": "Riduci a icona",
+  "wMax": "Ingrandisci",
+  "wX": "Chiudi",
+  "wDbl": "Fai doppio clic su Dialog per aprirlo.",
+  "wTap": "Tocca Dialog per aprirlo.",
+  "tT": "I torrent sono già inclusi",
+  "tS": "Incolla un link magnet o apri un file .torrent e scegli una cartella. Invia i file completati in una chat senza uscire da Dialog. Funziona nell’app per Windows, macOS e Linux.",
+  "tA": "Torrent nella pagina dei download di Dialog, con velocità e avanzamento"
  },
  "download": {
   "title": "Scarica Dialog",

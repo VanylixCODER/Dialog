@@ -13,7 +13,7 @@
  "landing": {
   "title": "Dialog: Chats, Anrufe und geteilte Bildschirme ohne jemanden dazwischen",
   "h1": "<span>Sprich</span> <span>frei.</span><br><span>Niemand</span> <span class=\"hot\">dazwischen.</span>",
-  "hSub": "Chats, Anrufe und geteilte Bildschirme gehen direkt zu deinen Freunden. Kostenlos, quelloffen und ohne Telefonnummer.",
+  "hSub": "Chats, Anrufe, geteilte Bildschirme und Torrents in einer App. Kostenlos, quelloffen und ohne Telefonnummer.",
   "bDl": "Herunterladen",
   "bFor": "Laden für {p}",
   "bBr": "Im Browser öffnen",
@@ -55,7 +55,7 @@
   "fT": "Dateien jeder Größe",
   "fS": "Leg hier eine ab und sieh, ob sie passt. Sie bleibt auf deinem Gerät.",
   "fY": "Passt.",
-  "fN": "Zu groß für eine Nachricht.",
+  "fN": "Sie geht direkt von deinem Gerät auf das andere, solange ihr beide online seid.",
   "bT": "Bots mit einer Anfrage",
   "bL": "Zur Bot-API",
   "hT": "Oder betreib es selbst",
@@ -75,7 +75,15 @@
   "q5": "Gibt es eine iPhone-App?",
   "a5": "Noch nicht. Dialog läuft auf dem iPhone in Safari, und über das Teilen-Menü kannst du es zum Home-Bildschirm hinzufügen.",
   "qMore": "Mehr Antworten",
-  "zT": "Komm und sag hallo."
+  "zT": "Komm und sag hallo.",
+  "wMin": "Minimieren",
+  "wMax": "Maximieren",
+  "wX": "Schließen",
+  "wDbl": "Doppelklicke auf Dialog, um es zu öffnen.",
+  "wTap": "Tippe auf Dialog, um es zu öffnen.",
+  "tT": "Torrents sind eingebaut",
+  "tS": "Füge einen Magnet-Link ein oder öffne eine .torrent-Datei und wähle einen Ordner. Schick die fertigen Dateien in einen Chat, ohne Dialog zu verlassen. Läuft in der App für Windows, macOS und Linux.",
+  "tA": "Torrents auf der Download-Seite von Dialog, mit Tempo und Fortschritt"
  },
  "download": {
   "title": "Dialog herunterladen",

@@ -13,7 +13,7 @@
  "landing": {
   "title": "Dialog: czaty, rozmowy i udostępnianie ekranu bez nikogo pomiędzy",
   "h1": "<span>Mów</span> <span>swobodnie.</span><br><span>Nikt</span> <span class=\"hot\">pomiędzy.</span>",
-  "hSub": "Czaty, rozmowy i udostępniony ekran trafiają prosto do znajomych. Za darmo, z otwartym kodem i bez numeru telefonu.",
+  "hSub": "Czaty, rozmowy, udostępniony ekran i torrenty w jednej aplikacji. Za darmo, z otwartym kodem i bez numeru telefonu.",
   "bDl": "Pobierz",
   "bFor": "Pobierz na {p}",
   "bBr": "Otwórz w przeglądarce",
@@ -55,7 +55,7 @@
   "fT": "Pliki dowolnej wielkości",
   "fS": "Upuść tu plik i sprawdź, czy się zmieści. Zostaje na twoim urządzeniu.",
   "fY": "Mieści się.",
-  "fN": "Za duży na jedną wiadomość.",
+  "fN": "Trafi prosto z twojego urządzenia na drugie, dopóki oboje jesteście online.",
   "bT": "Boty jednym żądaniem",
   "bL": "Zobacz API botów",
   "hT": "Albo uruchom własny",
@@ -75,7 +75,15 @@
   "q5": "Czy jest aplikacja na iPhone'a?",
   "a5": "Jeszcze nie. Dialog działa na iPhonie w Safari, a z menu udostępniania dodasz go do ekranu początkowego.",
   "qMore": "Więcej odpowiedzi",
-  "zT": "Wpadnij się przywitać."
+  "zT": "Wpadnij się przywitać.",
+  "wMin": "Minimalizuj",
+  "wMax": "Maksymalizuj",
+  "wX": "Zamknij",
+  "wDbl": "Kliknij dwukrotnie Dialog, aby go otworzyć.",
+  "wTap": "Dotknij Dialog, aby go otworzyć.",
+  "tT": "Torrenty są wbudowane",
+  "tS": "Wklej link magnet lub otwórz plik .torrent i wybierz folder. Gotowe pliki wyślesz na czat bez wychodzenia z Dialog. Działa w aplikacji na Windows, macOS i Linux.",
+  "tA": "Torrenty na stronie pobierania w Dialog, z prędkością i postępem"
  },
  "download": {
   "title": "Pobierz Dialog",

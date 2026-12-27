@@ -13,7 +13,7 @@
  "landing": {
   "title": "Dialog: chat, calls and screen sharing with nobody in between",
   "h1": "<span>Talk</span> <span>freely.</span><br><span>Nobody</span> <span class=\"hot\">in&nbsp;between.</span>",
-  "hSub": "Chats, calls and shared screens that go straight to your friends. Free, open source, and no phone number.",
+  "hSub": "Chats, calls, shared screens and torrents in one app. Free, open source, and no phone number.",
   "bDl": "Download",
   "bFor": "Download for {p}",
   "bBr": "Open in browser",
@@ -55,7 +55,7 @@
   "fT": "Files of any size",
   "fS": "Drop one here to see if it fits. It stays on your device.",
   "fY": "It fits.",
-  "fN": "Too big for one message.",
+  "fN": "It goes straight from your device to theirs while you are both online.",
   "bT": "Bots in one request",
   "bL": "Read the Bot API",
   "hT": "Or run your own",
@@ -75,7 +75,15 @@
   "q5": "Is there an iPhone app?",
   "a5": "Not yet. Dialog works in Safari on an iPhone, and you can add it to the Home Screen from the share menu.",
   "qMore": "More answers",
-  "zT": "Come say hi."
+  "zT": "Come say hi.",
+  "wMin": "Minimize",
+  "wMax": "Maximize",
+  "wX": "Close",
+  "wDbl": "Double-click Dialog to open it.",
+  "wTap": "Tap Dialog to open it.",
+  "tT": "Torrents are built in",
+  "tS": "Paste a magnet link or open a .torrent file and pick a folder. Send the finished files to a chat without leaving Dialog. Works in the app for Windows, macOS and Linux.",
+  "tA": "Torrents on Dialog's Downloads page, with speed and progress"
  },
  "download": {
   "title": "Download Dialog",

@@ -13,7 +13,7 @@
  "landing": {
   "title": "Dialog : discussions, appels et écran partagé sans personne entre vous",
   "h1": "<span>Parlez</span> <span>librement.</span><br><span>Personne</span> <span class=\"hot\">entre&nbsp;vous.</span>",
-  "hSub": "Discussions, appels et écrans partagés vont droit à vos amis. Gratuit, open source et sans numéro de téléphone.",
+  "hSub": "Discussions, appels, écrans partagés et torrents dans une seule appli. Gratuit, open source et sans numéro de téléphone.",
   "bDl": "Télécharger",
   "bFor": "Télécharger pour {p}",
   "bBr": "Ouvrir dans le navigateur",
@@ -55,7 +55,7 @@
   "fT": "Des fichiers de toute taille",
   "fS": "Déposez-en un ici pour voir s'il passe. Il reste sur votre appareil.",
   "fY": "Ça passe.",
-  "fN": "Trop gros pour un message.",
+  "fN": "Il va droit de votre appareil au sien tant que vous êtes tous les deux en ligne.",
   "bT": "Des bots en une requête",
   "bL": "Lire l'API des bots",
   "hT": "Ou hébergez le vôtre",
@@ -75,7 +75,15 @@
   "q5": "Y a-t-il une app iPhone ?",
   "a5": "Pas encore. Dialog fonctionne dans Safari sur iPhone, et vous pouvez l'ajouter à l'écran d'accueil depuis le menu de partage.",
   "qMore": "Plus de réponses",
-  "zT": "Venez dire bonjour."
+  "zT": "Venez dire bonjour.",
+  "wMin": "Réduire",
+  "wMax": "Agrandir",
+  "wX": "Fermer",
+  "wDbl": "Double-cliquez sur Dialog pour l’ouvrir.",
+  "wTap": "Touchez Dialog pour l’ouvrir.",
+  "tT": "Les torrents sont intégrés",
+  "tS": "Collez un lien magnet ou ouvrez un fichier .torrent et choisissez un dossier. Envoyez les fichiers terminés dans une discussion sans quitter Dialog. Fonctionne dans l’appli pour Windows, macOS et Linux.",
+  "tA": "Des torrents sur la page Téléchargements de Dialog, avec vitesse et progression"
  },
  "download": {
   "title": "Télécharger Dialog",

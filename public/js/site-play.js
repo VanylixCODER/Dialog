@@ -49,7 +49,7 @@ window.Play = (function () {
     const box = (el, a = world.getBoundingClientRect()) => { const b = el.getBoundingClientRect(); return { l: b.left - a.left, t: b.top - a.top, r: b.right - a.left, b: b.bottom - a.top }; };
     const measure = () => {
       const a = world.getBoundingClientRect(), h = box(home, a), w0 = W; W = a.width; H = a.height; R = Math.min(size, (h.r - h.l) * 0.86, (h.b - h.t) * 1.08) / 2; HX = (h.l + h.r) / 2; HY = (h.t + h.b) / 2;
-      geo = words.map((w, i) => ({ ...box(w, a), i })); tgt = targets.map((el, i) => ({ ...box(el, a), el, done: tgt[i]?.done })); tops = solid ? solid().map((el) => box(el, a)) : [];
+      geo = words.map((w, i) => ({ ...box(w, a), i })).filter((g) => getComputedStyle(words[g.i]).visibility !== "hidden"); tgt = targets.map((el, i) => ({ ...box(el, a), el, done: tgt[i]?.done })); tops = solid ? solid().map((el) => box(el, a)) : [];
       ball.style.width = ball.style.height = R * 2 + "px"; if (s.mode === "rest" || (s.mode === "lie" && Math.abs(w0 - W) > 1)) place(); paint();
     };
     const place = () => { s.mode = "rest"; s.x = s.bx = X = HX; s.y = s.by = Y = HY; s.vx = s.vy = s.a = 0; };
@@ -115,7 +115,9 @@ window.Play = (function () {
     // The visitor came back to its place (or stayed there for a while) and the logo isn't in sight: put it back. In a small arena it simply comes back after a moment.
     const seen = (r) => r.bottom > 80 && r.top < innerHeight - 40, back = setInterval(() => { if (!root.isConnected) return clearInterval(back); if (s.mode !== "lie") { s.lay = 0; s.away = false; return; } s.lay++; const here = seen(home.getBoundingClientRect()); if (!here) s.away = true; if (here && (solid ? !seen(ball.getBoundingClientRect()) && (s.away || s.lay > 12) : s.lay > 2)) { place(); s.appear = still ? 1 : 0; tick(700, 0.05, 0.06); wake(); paint(); } }, 500);
     const ro = new ResizeObserver(() => (root.isConnected ? measure() : ro.disconnect())); ro.observe(world); document.fonts?.ready.then(measure); measure();
-    return { toss, el: ball, state: s };
+    // What it lay on has moved: it falls.
+    const drop = () => { if (s.mode === "held") return; measure(); if (s.mode === "lie" && !still) { s.mode = "fly"; s.quiet = s.life = 0; wake(); } };
+    return { toss, drop, el: ball, state: s };
   }
 
   // ── Eyes: the three dots of the mark look at the pointer

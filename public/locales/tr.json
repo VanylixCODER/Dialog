@@ -13,7 +13,7 @@
  "landing": {
   "title": "Dialog: arada kimse olmadan sohbet, arama ve ekran paylaşımı",
   "h1": "<span>Özgürce</span> <span>konuş.</span><br><span>Arada</span> <span class=\"hot\">kimse&nbsp;yok.</span>",
-  "hSub": "Sohbetler, aramalar ve paylaşılan ekranlar doğrudan arkadaşlarına gider. Ücretsiz, açık kaynak ve telefon numarası istemez.",
+  "hSub": "Sohbetler, aramalar, paylaşılan ekranlar ve torrentler tek uygulamada. Ücretsiz, açık kaynak ve telefon numarası istemez.",
   "bDl": "İndir",
   "bFor": "{p} için indir",
   "bBr": "Tarayıcıda aç",
@@ -55,7 +55,7 @@
   "fT": "Her boyutta dosya",
   "fS": "Sığıp sığmadığını görmek için buraya bir dosya bırak. Cihazından çıkmaz.",
   "fY": "Sığıyor.",
-  "fN": "Tek mesaj için fazla büyük.",
+  "fN": "İkiniz de çevrimiçiyken doğrudan senin cihazından onunkine gider.",
   "bT": "Tek istekle botlar",
   "bL": "Bot API'sine bak",
   "hT": "Ya da kendininkini kur",
@@ -75,7 +75,15 @@
   "q5": "iPhone uygulaması var mı?",
   "a5": "Henüz yok. Dialog iPhone'da Safari'de çalışır ve paylaş menüsünden Ana Ekran'a ekleyebilirsin.",
   "qMore": "Daha fazla yanıt",
-  "zT": "Gel, bir selam ver."
+  "zT": "Gel, bir selam ver.",
+  "wMin": "Küçült",
+  "wMax": "Büyüt",
+  "wX": "Kapat",
+  "wDbl": "Açmak için Dialog’a çift tıkla.",
+  "wTap": "Açmak için Dialog’a dokun.",
+  "tT": "Torrentler içinde geliyor",
+  "tS": "Bir magnet bağlantısı yapıştır veya .torrent dosyası aç ve klasör seç. Biten dosyaları Dialog’dan çıkmadan sohbete gönder. Windows, macOS ve Linux uygulamasında çalışır.",
+  "tA": "Dialog’un indirmeler sayfasında torrentler, hız ve ilerlemeyle"
  },
  "download": {
   "title": "Dialog'u indir",
