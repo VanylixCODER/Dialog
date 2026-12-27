@@ -34,6 +34,7 @@ export async function api<T = any>(path: string, body?: unknown, method?: string
 
 export type Uploaded = { id: string; type: string; size: number; name: string; media: string };
 // Raw bytes over XHR (fetch still has no upload progress). `cancel` aborts it.
+export async function uploadPreview(id: string, b: Blob) { try { return (await fetch(`/api/v2/upload/${id}/preview`, { method: "POST", body: b, headers: { "Content-Type": "application/octet-stream", ...(bearer ? { Authorization: "Bearer " + bearer } : {}) } })).ok; } catch { return false; } }
 export function upload(file: Blob, o: { name: string; type?: string; voice?: boolean; asFile?: boolean; onProgress?: (p: number) => void }) {
   const xhr = new XMLHttpRequest();
   const q = new URLSearchParams({ name: o.name, type: o.type || file.type || "" });

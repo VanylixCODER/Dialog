@@ -1,0 +1,1 @@
+export{t as back,a as openLink}from"./router-CTZwixK4.js";

@@ -91,6 +91,10 @@ downloads end in `.part`; only files Dialog wrote itself are ever deleted; progr
 folder opens instead. Media streams to the page over `dialog-file://`.
 
 `src/torrents.js` and `src/torrent-worker.mjs` are the torrent client (webtorrent, in a process of its own).
+A film or song can be played before the torrent is complete: the page's player reads
+`dialog-file://torrent/<key>/<file>`, and the worker fetches the pieces it asks for first. If the torrent isn't in the
+list, the pieces lie in `userData/torrents/watching` until the player closes. What plays depends on Chromium: H.264, VP9
+and AV1 with AAC, MP3 or Opus do; Dolby and DTS sound don't.
 `stubs/webrtc-polyfill` replaces a native module that would make cross-building impossible, so peers are TCP only.
 `.npmrc` copies the stub instead of linking it, which the packager needs.
 

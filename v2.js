@@ -6,6 +6,7 @@
 // both clients talk to each other. SQL stays in db.js; link shapes live in links.js.
 import crypto from "crypto";
 import { createWriteStream, existsSync, renameSync, unlink } from "fs";
+import { statfs, writeFile } from "fs/promises";
 import { join } from "path";
 import {
   getUser, getGroup, isBot, isGroupMember, isGroupPublic, getGroupMembersDetailed, getProfileCard, getRelationsFull, getPrefs,
@@ -16,6 +17,7 @@ import {
   listAwards, createAward, updateAward, deleteAward, grantAward, revokeAward, userAwards, awardOwners, shownAwards, setShownAwards, listAwardCodes, addAwardCode, dropAwardCode, redeemAwardCode, mutualFriends,
 } from "./db.js";
 import { mountShares } from "./shares.js";
+import { bigIsFine, MAX_IMAGE_BYTES, pictureInfo, pictureKind, tooManyPixels } from "./pictures.js";
 import { parseLink, parseRoom, partnerOf, linkTo, toNew, toClassic } from "./links.js";
 
 const PAGE = 40;
@@ -111,7 +113,7 @@ export function mountV2(app, io, d) {
       chatsOf(me), peopleOf(me), getProfileCard(me.login), getPrefs(me.login), d.prefsFor(me.login), unreadNotifications(me.login), pendingWarnings(me.login)]);
     const playing = Object.fromEntries((await Promise.all([me.login, ...people.friends.map((f) => f.login)].map(async (l) => [l, await d.activitiesFor(l, me.login)]))).filter((x) => x[1].length));
     res.json({ now: Date.now(), playing, me: { login: me.login, name: card.name, description: card.description || "", status: card.status, activity: card.activity, accountStatus: card.accountStatus, admin: d.isAdmin(me.login) },
-      chats, people, prefs, push, alerts, warnings, todo: d.isAdmin(me.login) ? await adminTodo() : 0, pushKey: d.vapidPublic, maxFile: d.MAX_FILE_BYTES });
+      chats, people, prefs, push, alerts, warnings, todo: d.isAdmin(me.login) ? await adminTodo() : 0, pushKey: d.vapidPublic, maxFile: d.MAX_FILE_BYTES, maxImage: MAX_IMAGE_BYTES });
   });
 
   // ---------- opening a chat ----------
@@ -302,10 +304,13 @@ export function mountV2(app, io, d) {
     let u = usage.get(me.login);
     if (!u || Date.now() - u.since > HOUR) usage.set(me.login, (u = { since: Date.now(), bytes: 0, active: u ? u.active : 0 }));
     const claimed = Number(req.headers["content-length"]) || 0;
-    if (claimed > d.MAX_FILE_BYTES) return fail(413, "file_too_big");
     if (u.active >= 4 || u.bytes + claimed > HOURLY_BYTES) return fail(429, "upload_limit");
     const mime = String(req.query.type || "").toLowerCase().split(";")[0].trim();
     const ext = d.MIME_EXT[mime] || "bin", kind = ext === "bin" || req.query.file ? "file" : mime.split("/")[0];
+    // Pictures may be bigger than other files, but have to prove they are pictures (pictures.js).
+    const max = kind === "image" ? MAX_IMAGE_BYTES : d.MAX_FILE_BYTES; let real = true;
+    if (claimed > max) return fail(413, "file_too_big");
+    if (claimed > d.MAX_FILE_BYTES) { const s = await statfs(d.UPLOAD_DIR).catch(() => null); if (s && s.bavail * s.bsize < 5 * 1024 ** 3) return fail(507, "no_room"); }
     // eslint-disable-next-line no-control-regex
     const name = String(req.query.name || "file").replace(/[\u0000-\u001f\\/]/g, "_").slice(0, 255);
     const id = crypto.randomBytes(18).toString("base64url"), tmp = join(d.UPLOAD_DIR, ".tmp-" + id);
@@ -316,22 +321,39 @@ export function mountV2(app, io, d) {
         const out = createWriteStream(tmp, { flags: "wx" });
         req.on("data", (b) => {
           size += b.length; u.bytes += b.length;
-          if (size > d.MAX_FILE_BYTES) { over = true; req.pause(); out.destroy(); no(new Error("too big")); return; }
+          if (size === b.length && claimed > d.MAX_FILE_BYTES && b.length > 32 && pictureKind(b) !== mime) { real = false; req.pause(); out.destroy(); no(new Error("not a picture")); return; }
+          if (size > max) { over = true; req.pause(); out.destroy(); no(new Error("too big")); return; }
           hash.update(b); if (!out.write(b)) { req.pause(); out.once("drain", () => req.resume()); }
         });
         req.on("end", () => out.end()); req.on("aborted", () => { out.destroy(); no(new Error("aborted")); }); req.on("error", no);
         out.on("error", no); out.on("finish", ok);
       });
       if (!size) throw new Error("empty");
-      const file = hash.digest("hex") + "." + ext, to = join(d.UPLOAD_DIR, file);
+      let type = kind, end = ext;
+      if (kind === "image") {
+        const p = await pictureInfo(tmp); if (size > d.MAX_FILE_BYTES && !bigIsFine(p, size, mime)) { real = false; throw new Error("not a picture"); }
+        if (tooManyPixels(p)) { type = "file"; end = "bin"; }   // small on the disk, huge on a screen: to download, not to show
+      }
+      const file = hash.digest("hex") + "." + end, to = join(d.UPLOAD_DIR, file);
       if (existsSync(to)) unlink(tmp, () => {}); else renameSync(tmp, to);
-      const up = { login: me.login, media: "/uploads/" + file, size, name: req.query.voice && kind === "audio" ? "voice" : name, type: kind, exp: Date.now() + HOUR };
+      const up = { login: me.login, media: "/uploads/" + file, size, name: req.query.voice && kind === "audio" ? "voice" : name, type, exp: Date.now() + HOUR };
       uploads.set(id, up);
       res.json({ id, type: up.type, size, name: up.name, media: up.media });
     } catch (e) {
       unlink(tmp, () => {});
-      if (!req.aborted) fail(over ? 413 : e.message === "empty" ? 400 : 500, over ? "file_too_big" : e.message === "empty" ? "empty" : "save_failed");
+      if (!req.aborted) fail(over ? 413 : !real ? 415 : e.message === "empty" ? 400 : 500, over ? "file_too_big" : !real ? "not_picture" : e.message === "empty" ? "empty" : "save_failed");
     } finally { u.active--; }
+  });
+
+  // A smaller copy of a heavy picture, made by the sender's device: chats show this one, the original comes on request.
+  route("post", "/api/v2/upload/:id/preview", async (req, res, me) => {
+    const up = uploads.get(String(req.params.id)), no = (code, error) => { req.resume(); res.set("Connection", "close"); res.status(code).json({ error }); };
+    if (!up || up.login !== me.login || up.type !== "image") return no(404, "upload_gone");
+    const parts = []; let size = 0; for await (const b of req) { size += b.length; if (size > 3 * 1024 * 1024) return no(413, "file_too_big"); parts.push(b); }
+    const to = join(d.UPLOAD_DIR, up.media.slice(9).replace(/\.\w+$/, ".thumb")), tmp = join(d.UPLOAD_DIR, ".tmp-" + crypto.randomBytes(18).toString("base64url")), b = Buffer.concat(parts);
+    if (pictureKind(b) !== "image/jpeg") return no(415, "not_picture");
+    if (!existsSync(to)) { await writeFile(tmp, b); const p = await pictureInfo(tmp); if (!p.w || p.w > 4096 || p.h > 4096) { unlink(tmp, () => {}); return no(415, "not_picture"); } renameSync(tmp, to); }
+    res.json({ ok: true });
   });
 
   // ---------- live ----------

@@ -40,17 +40,17 @@
   },
   "files": {
    "q": "How big can a file be?",
-   "a": "Up to 75 MB is kept on the server and can be downloaded any time. Anything bigger has no limit and goes straight from your device. Drop it on the chat, paste it, or press the paper clip.",
+   "a": "Up to 75 MB is kept on the server and can be downloaded any time. Pictures can be up to 300 MB. Anything bigger has no limit and goes straight from your device. Drop it on the chat, paste it, or press the paper clip.",
    "k": "send photo video picture image document attach upload size limit"
   },
   "big": {
    "k": "big large huge limit download direct peer unavailable offline gigabyte",
    "q": "How do files over 75 MB work?",
-   "a": "They go from your device straight to the other person. While you're offline or Dialog is closed, the download waits. Once someone has the file, they pass it on too. Everything you download or share is on the Downloads page."
+   "a": "They go from your device straight to the other person. While you're offline or Dialog is closed, the download waits. Once someone has the file, they pass it on too. Everything you download or share is on the Downloads page. Films and music can be played with Watch or Play while they are still arriving."
   },
   "torrent": {
    "q": "Can I download torrents?",
-   "a": "Yes, in the app for Windows, macOS and Linux. Open Downloads and press Add a torrent, or press Download with Dialog under a .torrent file in a chat. Choose the folder, and send the finished files to a chat if you like.",
+   "a": "Yes, in the app for Windows, macOS and Linux. Open Downloads and press Add a torrent, or press Open the torrent under a .torrent file in a chat. Choose the folder, and send the finished files to a chat if you like. In app version 1.6 or newer you can also press Watch to play a film or song without keeping it.",
    "k": "torrent magnet seed peers qbittorrent folder"
   },
   "search": {

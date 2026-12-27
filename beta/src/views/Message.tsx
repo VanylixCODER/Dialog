@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Check, CheckCheck, Clock, Copy, CornerUpLeft, Download, Ellipsis, EyeOff, FileText, Flag, Forward, Link2, Lock, Pencil, Phone, PhoneMissed, PhoneOff, Pin, PinOff, RotateCw, SmilePlus, Star, StarOff, Trash2, X } from "lucide-react";
+import { Check, CheckCheck, Clock, Copy, CornerUpLeft, Download, Ellipsis, EyeOff, FileText, Flag, Forward, Link2, Lock, Pencil, Phone, PhoneMissed, PhoneOff, Pin, PinOff, RotateCw, SmilePlus, Star, StarOff, Trash2, X, ImageIcon } from "lucide-react";
 import { act, discard, emit, on, patchRoom, preview, retry, toast, useStore } from "../lib/store";
 import { api } from "../lib/api";
 import { go } from "../lib/router";
@@ -16,6 +16,7 @@ import { addTorrent } from "../files/torrents";
 import { Voice } from "./Voice";
 import { openDialog } from "./Dialogs";
 import { openMedia } from "./Lightbox";
+import { heavy, smallOf } from "../lib/picture";
 import { openEmoji } from "./Emoji";
 import type { Mode } from "./Composer";
 
@@ -92,7 +93,7 @@ function Body({ m, me, room, big }: { m: Msg; me: string; room: string; big: boo
   const up = m.state === "sending" && m.progress !== undefined ? <Progress p={m.progress} id={m.localId!} /> : null;
   switch (m.type) {
     case "e2e": return <Secret env={m.text} me={me} />;
-    case "image": case "gif": return <><div className="pic"><button type="button" aria-label={t("photo")} onClick={() => openMedia(room, m.id || 0, src)}><img src={src} alt={m.mediaName || t("photo")} loading="lazy" decoding="async" /></button>{up}</div>{cap}</>;
+    case "image": case "gif": return <><div className="pic"><button type="button" aria-label={t("photo")} onClick={() => openMedia(room, m.id || 0, src)}><Photo m={m} src={src} /></button>{up}</div>{cap}</>;
     case "sticker": return <img className="stick" src={src} alt={m.mediaName || t("sticker")} loading="lazy" />;
     case "video": return <><div className="pic"><video src={src} controls preload="metadata" playsInline />{up}</div>{cap}</>;
     case "audio": return m.mediaName === "voice" ? <><Voice src={src} id={m.id} />{up}</> : <><div className="song"><b>{m.mediaName}</b><audio src={src} controls preload="none" />{up}</div>{cap}</>;
@@ -100,6 +101,11 @@ function Body({ m, me, room, big }: { m: Msg; me: string; room: string; big: boo
     default: if (src.startsWith("share:")) return <><ShareCard m={m} room={room} mine={m.fromLogin === me} />{cap}</>;
       return <><div className="doc">{up || <a className="doc-ic" href={src} onClick={() => note(m, useStore.getState().rooms[room]?.link || "")} download={m.mediaName || "file"} aria-label={`${t("download")} ${m.mediaName || ""}`}><FileText size={22} className="a" /><Download size={20} className="b" /></a>}<span><b>{m.mediaName || t("file")}</b><small>{size(m.mediaSize)}{up && (m.mediaSize || 0) > useStore.getState().maxFile && ` · ${t("big_prep")} ${Math.round((m.progress || 0) * 100)}%`}</small>{m.id > 0 && /\.torrent$/i.test(m.mediaName || "") && <button type="button" className="btn small" onClick={() => addTorrent({ url: src })}>{t("tor_open")}</button>}</span></div>{cap}</>;
   }
+}
+// A heavy picture shows its smaller copy. Without one (sent by something else) it waits for a press.
+function Photo({ m, src }: { m: Msg; src: string }) {
+  const t = useT(), [none, setNone] = useState(false), alt = m.mediaName || t("photo"); if (m.blob || !heavy(m)) return <img src={src} alt={alt} loading="lazy" decoding="async" />;
+  return none ? <span className="pic-big"><ImageIcon size={26} />{size(m.mediaSize)}</span> : <img src={smallOf(m)} alt={alt} loading="lazy" decoding="async" onError={() => setNone(true)} />;
 }
 function Progress({ p, id }: { p: number; id: string }) {
   const t = useT(), r = 17, c = 2 * Math.PI * r;

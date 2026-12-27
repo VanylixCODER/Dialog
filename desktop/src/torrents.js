@@ -38,7 +38,7 @@ const calls = {
     peeked.set(r.key, r.file); return { key: r.key, name: r.name, size: r.size, files: r.files, have: all().has(r.key), folder: files.folder() };
   },
   async add(key, folder) {
-    const file = peeked.get(key); if (!file) throw new Error("peek first"); const had = all().get(key); if (had) { if (had.paused) await calls.resume(key); return; } const { name, size, files: l } = await ask("peek", { file });
+    const file = peeked.get(key); if (!file) throw new Error("peek first"); await calls.unwatch(key); const had = all().get(key); if (had) { if (had.paused) await calls.resume(key); return; } const { name, size, files: l } = await ask("peek", { file });
     const dir = folder === undefined ? files.folder() : chosen.get(folder); if (!dir) throw new Error("folder"); await fsp.mkdir(root(), { recursive: true }); await fsp.writeFile(fileOf(key), Buffer.from(file, "base64")); peeked.delete(key);
     const x = { key, name, size, files: l, dir, at: Date.now(), got: 0, done: false, paused: false, sent: 0 }; all().set(key, x); flush(); tell(x); void start(x);
   },
@@ -52,17 +52,39 @@ const calls = {
     for (const f of x.files) { const p = path.resolve(base, f.path); if (!p.startsWith(base + path.sep)) continue; await fsp.rm(p, { force: true }).catch(() => {}); for (let d = path.dirname(p); d !== base && d.startsWith(base + path.sep); d = path.dirname(d)) dirs.add(d); }
     for (const d of [...dirs].sort((a, b) => b.length - a.length)) await fsp.rmdir(d).catch(() => {});
   },
+  // Playing one file while it arrives. A torrent from the list goes on as it is; any other is only watched: its
+  // pieces lie in a folder of their own until the player closes.
+  async watch(key, i) {
+    const x = all().get(String(key)); i = Number(i);
+    if (x) { const f = x.files[i]; if (!f) throw new Error("no such file"); if (x.done) return { url: files.url(await files.adopt(path.resolve(x.dir, f.path))), name: f.name, size: f.size }; if (x.paused) await calls.resume(key); for (let n = 0; n < 60 && !(await ask("stat", { key, i })); n++) { if (x.error) throw new Error(x.error); await new Promise((r) => setTimeout(r, 500)); } return { url: `${files.SCHEME}://torrent/${key}/${i}`, name: f.name, size: f.size }; }
+    const file = peeked.get(key); if (!file) throw new Error("peek first"); const f = (await ask("peek", { file })).files[i]; if (!f) throw new Error("no such file");
+    for (const k of [...watched]) if (k !== key) await calls.unwatch(k); watched.add(key); await fsp.mkdir(path.join(watchDir(), key), { recursive: true }); await ask("watch", { key, file, dir: path.join(watchDir(), key) });
+    return { url: `${files.SCHEME}://torrent/${key}/${i}`, name: f.name, size: f.size };
+  },
+  stat: (key, i) => (proc && HASH.test(String(key)) ? ask("stat", { key, i: Number(i) }) : null),
+  async unwatch(key) { if (!watched.delete(key)) return; if (proc) await ask("unwatch", { key }).catch(() => {}); await fsp.rm(path.join(watchDir(), key), { recursive: true, force: true, maxRetries: 3 }).catch(() => {}); },
   async open(key) { const x = get(key); if (x.files.length > 1) return !(await shell.openPath(top(x))); return files.openPath(top(x)); },
   async show(key) { shell.showItemInFolder(top(get(key))); },
   // One of its finished files as a token for the page, or the .torrent itself.
   async file(key, i) { const x = get(key), f = x.files[i]; if (!x.done || !f) throw new Error("not ready"); const p = path.resolve(x.dir, f.path); return { token: await files.adopt(p), name: path.basename(p), size: f.size }; },
   async torrent(key) { get(key); const b = await fsp.readFile(fileOf(key)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); },
 };
+const watched = new Set(), watchDir = () => path.join(root(), "watching");
+// What the page's player reads from: any stretch of a file, sent on as the pieces come in.
+async function stream(req) {
+  const [, key, n] = new URL(req.url).pathname.split("/"), i = Number(n), st = HASH.test(key) && (await calls.stat(key, i).catch(() => null)), x = all().get(key), type = st && files.typeOf(x ? x.files[i]?.name : (await ask("name", { key, i }))); if (!type) return new Response("", { status: 404 });
+  const r = files.range(req, st.size); if (!r) return new Response("", { status: 416, headers: { "Content-Range": `bytes */${st.size}` } });
+  const id = await ask("open", { key, i, start: r.a, end: r.b });
+  const body = new ReadableStream({ async pull(c) { try { const b = await ask("next", { id }); b ? c.enqueue(new Uint8Array(b)) : c.close(); } catch (e) { c.error(e); } }, cancel() { void ask("shut", { id }).catch(() => {}); } }, { highWaterMark: 1 });
+  return new Response(body, r.answer(type));
+}
 const chosen = new Map();   // id → folder picked for one torrent
 function setup({ mine, win, toPage }) {
-  send = (x) => toPage("torrent", x);
+  send = (x) => toPage("torrent", x); files.streams.torrent = stream; void fsp.rm(watchDir(), { recursive: true, force: true }).catch(() => {});   // left over from a crash
   ipcMain.handle("torrent", async (e, what, ...a) => { if (!mine(e) || !Object.hasOwn(calls, what)) throw new Error("no"); return calls[what](...a); });
   ipcMain.handle("torrent-folder", async (e) => { if (!mine(e)) return null; const p = await files.chooseFolder(win(), files.folder()); if (!p) return null; const id = String(++seq); chosen.set(id, p); return { id, path: p }; });
   setTimeout(resumeAll, 4000);
 }
-module.exports = { setup, flush };
+// The app is closing: what was only watched is not kept.
+function clean() { if (watched.size) try { proc?.kill(); fs.rmSync(watchDir(), { recursive: true, force: true }); } catch { /* next start */ } }
+module.exports = { setup, flush, clean };

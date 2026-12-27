@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Check, FileText, HardDriveUpload, ImageIcon, Keyboard, Lock, Paperclip, Pencil, Reply, SendHorizontal, Smile, X } from "lucide-react";
 import { ui } from "../lib/sound";
-import { act, emit, fail, preview, reload, send, setAtBottom, toast, useStore } from "../lib/store";
+import { limitOf, act, emit, fail, preview, reload, send, setAtBottom, toast, useStore } from "../lib/store";
 import { api, ApiError } from "../lib/api";
 import { useT, type Key } from "../lib/i18n";
 import { size } from "../lib/format";
@@ -71,7 +71,7 @@ function Box({ room, mode, setMode }: { room: Room; mode: Mode; setMode: (m: Mod
     setFiles((p) => [...p, ...ok.map((file) => ({ id: ++pid, file, url: /^(image|video)\//.test(file.type) ? URL.createObjectURL(file) : undefined }))].slice(0, 20)); area.current?.focus();
   }
   const remove = (id: number) => setFiles((p) => p.filter((f) => { if (f.id === id && f.url) URL.revokeObjectURL(f.url); return f.id !== id; }));
-  const big = files.some((f) => f.file.size > maxFile);
+  const big = files.some((f) => f.file.size > limitOf(f.file, raw));
   function submit(sure?: unknown) {
     const s = text.trim(); if (big && !edit && sure !== true && localStorage.getItem("dialog_big_ok") !== "1") return setWarn(true);
     if (edit) { if (s && s !== edit.text) emit("msg-edit", { id: edit.id, text: s }); drafts.set(room.room, ""); setMode(null); return; }

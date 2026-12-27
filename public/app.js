@@ -4178,7 +4178,7 @@ function renderMessage(m, scroll = true, ping = false, instant = false) {
     else if (m.type === "text") inner += `<div class="bubble">${formatMessage(m.text)}</div>`;
     // Stickers deliberately have no bubble chrome — the art is the message.
     else if (m.type === "sticker") inner += `<div class="bubble sticker"><img src="${m.media}" alt="${escapeHtml(m.mediaName || "")}" loading="lazy" decoding="async"></div>`;
-    else if (m.type === "image" || m.type === "gif") inner += `<div class="bubble media${m.text ? " has-cap" : ""}"><img src="${m.media}" alt="" loading="lazy" decoding="async"><div class="media-ov"><button class="media-btn media-dl" data-name="${escapeHtml(m.mediaName || "image.png")}" title="${t("download")}">${window.ICON.download || "⬇"}</button></div>${m.text ? `<div class="media-cap">${formatMessage(m.text)}</div>` : ""}</div>`;
+    else if (m.type === "image" || m.type === "gif") inner += `<div class="bubble media${m.text ? " has-cap" : ""}"><img src="${smallPic(m)}" data-full="${m.media}" alt="" loading="lazy" decoding="async"><div class="media-ov"><button class="media-btn media-dl" data-name="${escapeHtml(m.mediaName || "image.png")}" title="${t("download")}">${window.ICON.download || "⬇"}</button></div>${m.text ? `<div class="media-cap">${formatMessage(m.text)}</div>` : ""}</div>`;
     else if (m.type === "video") inner += `<div class="bubble media${m.text ? " has-cap" : ""}"><video src="${m.media}" controls preload="none"></video><div class="media-ov"><button class="media-btn media-expand" data-name="${escapeHtml(m.mediaName || "video.mp4")}" title="${t("fullscreen")}">${window.ICON.maximize || "⛶"}</button><button class="media-btn media-dl" data-name="${escapeHtml(m.mediaName || "video.mp4")}" title="${t("download")}">${window.ICON.download || "⬇"}</button></div>${m.text ? `<div class="media-cap">${formatMessage(m.text)}</div>` : ""}</div>`;
     else if (m.type === "audio") inner += voiceBubbleHTML(m);
     else if (m.type === "file" && String(m.media).startsWith("share:")) {   // comes from a person's device: only the new app can fetch it
@@ -4667,10 +4667,10 @@ messagesEl.addEventListener("click", (e) => {
   }
   // Media overlay buttons (download / fullscreen) — check before the plain image click.
   const dlb = e.target.closest(".media-dl");
-  if (dlb) { const mediaEl = dlb.closest(".bubble.media")?.querySelector("img,video"); if (mediaEl) downloadMedia(mediaEl.currentSrc || mediaEl.src, dlb.dataset.name || "file"); return; }
+  if (dlb) { const mediaEl = dlb.closest(".bubble.media")?.querySelector("img,video"); if (mediaEl) downloadMedia(mediaEl.dataset.full || mediaEl.currentSrc || mediaEl.src, dlb.dataset.name || "file"); return; }
   const exp = e.target.closest(".media-expand");
   if (exp) { const v = exp.closest(".bubble.media")?.querySelector("video"); if (v) openLightbox(v.currentSrc || v.src, exp.dataset.name || "video.mp4", true); return; }
-  const img = e.target.closest(".bubble.media img"); if (img) { openLightbox(img.src, "image.png", false); return; }
+  const img = e.target.closest(".bubble.media img"); if (img) { openLightbox(img.dataset.full || img.src, "image.png", false); return; }
 });
 function downloadMedia(src, name) {
   const a = document.createElement("a"); a.href = src; a.download = name || "file";
@@ -5025,6 +5025,8 @@ function setMyActivity(kind) {
 // ---------- Медиа / файлы / прогресс ----------
 const MAX_FILE_SIZE_MB = 75;
 const MAX_FILE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024;
+// Photos are shrunk before they are sent, so one over the limit is fine as long as the result fits.
+const overLimit = (f) => f.size > (COMPRESSIBLE.test(f.type || "") ? 300 * 1024 * 1024 : MAX_FILE_BYTES);
 let uploadingCount = 0;
 
 function formatFileSize(bytes) {
@@ -5102,7 +5104,7 @@ function sendFile(file, caption) {
   if (!file || !file.size || !myRoom) return null;
   const blocked = spamBlock("", true); // файлы — только анти-флуд, без проверки дублей
   if (blocked) { spamNotify(blocked); return "spam"; }
-  if (file.size > MAX_FILE_BYTES) {
+  if (overLimit(file)) {
     notify(t("file_too_big_alert", { mb: MAX_FILE_SIZE_MB }));
     return "too_big";
   }
@@ -5111,7 +5113,10 @@ function sendFile(file, caption) {
   const cap = (type === "image" || type === "gif" || type === "video") ? String(caption || "").trim().slice(0, 1024) : "";
   const localId = ++localIdCounter;
   uploadingCount++; fileSendIds.add(localId); setMyActivity("file");
-  (type === "image" ? compressImage(file) : Promise.resolve(file)).then((f) => readFileForSend(f, type, cap, localId));
+  (type === "image" ? compressImage(file) : Promise.resolve(file)).then((f) => {
+    if (f.size <= MAX_FILE_BYTES) return readFileForSend(f, type, cap, localId);
+    fileSent(localId); uploadingCount = Math.max(0, uploadingCount - 1); notify(t("file_too_big_alert", { mb: MAX_FILE_SIZE_MB }));   // couldn't be shrunk
+  });
   return null;
 }
 // "Sending a file…" lasts until the server has the file (its ack), not just until we've read it.
@@ -5172,7 +5177,7 @@ $("msgInput").addEventListener("paste", (e) => {
       const file = item.getAsFile();
       if (!file) break;
       if (!file.name) Object.defineProperty(file, "name", { value: "clipboard." + mimeToExt(file.type), writable: true });
-      if (file.size > MAX_FILE_BYTES) { notify(t("file_too_big_alert", { mb: MAX_FILE_SIZE_MB })); break; }
+      if (overLimit(file)) { notify(t("file_too_big_alert", { mb: MAX_FILE_SIZE_MB })); break; }
       showClipPreview(file);
       return;
     }
@@ -5244,7 +5249,7 @@ function handleDrop(e) {
   if (!files.length) return;
   let rejected = 0; const ok = [];
   for (const f of files) {
-    if (f.size > MAX_FILE_BYTES) { rejected++; continue; }
+    if (overLimit(f)) { rejected++; continue; }
     ok.push(f);
   }
   if (ok.length) queueFiles(ok); // preview before sending
@@ -5276,6 +5281,9 @@ let vpAudio = null, vpCur = null, vpRaf = 0;
 let vpRate = parseFloat(localStorage.getItem("dialog_vp_rate")) || 1;
 // Voice notes (recorded here, mediaName "voice") and audio FILES (an mp3 someone attached) share
 // the player but not the look: a file shows a music icon + its name; both can be downloaded.
+// Heavy pictures (they can be up to 300 MB) have a smaller copy next to them; older ones don't, those load as they are.
+const smallPic = (m) => (m.type === "image" && m.mediaSize > 8 * 1048576 && /^\/uploads\/[a-f0-9]{64}\./.test(m.media) ? m.media.replace(/\.\w+$/, ".thumb") : m.media);
+document.addEventListener("error", (e) => { const i = e.target; if (i?.tagName === "IMG" && i.dataset.full && i.getAttribute("src") !== i.dataset.full) i.src = i.dataset.full; }, true);
 function voiceBubbleHTML(m) {
   const src = m.media || "", isVoice = !m.mediaName || m.mediaName === "voice";
   const ext = (/^data:audio\/([a-z0-9]+)/i.exec(src) || [])[1] || (src.split(".").pop() || "webm").slice(0, 5);

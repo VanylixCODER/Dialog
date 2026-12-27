@@ -10,6 +10,7 @@ One repository holds a server, two web clients, two apps and the public website.
 | `db.js` | MySQL: the tables (`initSchema`, safe to run again) and every query. No SQL anywhere else |
 | `v2.js` | `/api/v2` for the new client |
 | `shares.js` | Files over the upload limit: names, fingerprints, who has one right now, and the relay for devices that can't connect directly. The bytes are never stored |
+| `pictures.js` | Is an upload really a picture, and how many pixels: pictures may be up to 300 MB, other files 75 |
 | `links.js` | `/go/...` links: who may follow them and which client opens |
 | `auth.js` | Passwords (scrypt), sessions, two-step codes |
 | `cache.js` | Redis |

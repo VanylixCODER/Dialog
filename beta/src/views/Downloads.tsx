@@ -1,17 +1,18 @@
 import { useEffect, useMemo, useState } from "react";
-import { Archive, CloudDownload, Download, EllipsisVertical, FileText, FolderOpen, Forward, HardDriveDownload, ImageIcon, MessageCircle, Magnet, Music2, Pause, Play, Share2, Trash2, Video, X } from "lucide-react";
+import { Archive, CirclePlay, CloudDownload, Download, EllipsisVertical, FileText, FolderOpen, Forward, HardDriveDownload, ImageIcon, MessageCircle, Magnet, Music2, Pause, Play, Share2, Trash2, Video, X } from "lucide-react";
 import { go } from "../lib/router";
 import { t as tr, useT, type Key } from "../lib/i18n";
 import { clock, dayKey, dayName, size } from "../lib/format";
 import { confirm, cx, Empty, IconBtn, openMenu, type Item as MenuItem } from "../ui/ui";
 import { SkRows } from "../ui/Skeleton";
 import { localFile, shell, toFile } from "../files/disk";
-import { addTorrent, more, torrents } from "../files/torrents";
-import { forward, send, useStore } from "../lib/store";
+import { addTorrent, canWatch, more, torrents, watchTorrent } from "../files/torrents";
+import { forward, limitOf, send, toast } from "../lib/store";
 import { openDialog } from "./Dialogs";
 import { useFiles, type Item } from "../files/library";
 import { pause, remove, resume, shareAgain, useSeen } from "../files/swarm";
-import { ext, kindOf, openItem, plays, saveItem } from "../files/open";
+import { ext, kindOf, openItem, plays, saveItem, streams } from "../files/open";
+import { canStream, watchItem } from "../files/stream";
 import { part, Refind, stateText } from "./ShareCard";
 import { useUrl } from "./Viewer";
 
@@ -19,9 +20,10 @@ const ICON = { image: ImageIcon, video: Video, audio: Music2, torrent: Magnet, a
 const TABS = { all: "all", in: "dl_tab_in", out: "dl_tab_out", tor: "tor" } as const;
 // Something from this list into a chat. A torrent's file is on the disk, so it is sent like any other from here.
 async function sendFile(room: string, key: string, i: number) {
-  const f = localFile(await torrents()!.file(key, i)), max = useStore.getState().maxFile, k = kindOf({ name: f.name, mime: "" });
+  const f = localFile(await torrents()!.file(key, i)), k = kindOf({ name: f.name, mime: "" });
+  f.type = ["image", "video", "audio"].includes(k) ? `${k}/${({ mp3: "mpeg", jpg: "jpeg", m4a: "mp4", mov: "mp4", m4v: "mp4" } as Record<string, string>)[ext(f)] || ext(f)}` : ""; const max = limitOf(f);
   if (f.size > max && localStorage.getItem("dialog_big_ok") !== "1" && !(await confirm(tr("big_text", { n: Math.round(max / 1048576) }) + " " + tr("big_text2"), tr("big_go"), false))) return false;
-  f.type = ["image", "video", "audio"].includes(k) ? `${k}/${({ mp3: "mpeg", jpg: "jpeg", m4a: "mp4", mov: "mp4", m4v: "mp4" } as Record<string, string>)[ext(f)] || ext(f)}` : ""; send(room, { file: f.size > max ? f : await toFile(f), name: f.name }); return true;
+  send(room, { file: f.size > max ? f : await toFile(f), name: f.name }); return true;
 }
 const toChat = (run: (room: string) => Promise<unknown>) => openDialog({ kind: "forward", run });
 function sharing(x: Item): MenuItem | null {
@@ -51,6 +53,9 @@ export function Downloads() {
 function Song({ x }: { x: Item }) { const u = useUrl(x); return u ? <audio className="dl-song" src={u} controls autoPlay /> : null; }
 function Row({ x }: { x: Item }) {
   const t = useT(), seen = useSeen((s) => s[x.id]), [song, setSong] = useState(false), tor = x.dir === "torrent", key = x.id.slice(1), k = tor ? "torrent" : kindOf(x), Icon = ICON[k], run = x.state === "on" && (tor || x.dir === "in"), has = x.state === "done" || x.dir === "out", lost = x.state === "lost", mine = x.dir === "out", own = tor || (!!x.token && !!shell()), hold = () => void (tor ? torrents()!.pause(key) : pause(x.id)), go2 = () => void (tor ? torrents()!.resume(key) : resume(x.id)), send = sharing(x);
+  // Films and music in a torrent, or in a file still on its way.
+  const inside = tor ? (more.get(key)?.files || []).map((f, i) => ({ f, i })).filter(({ f }) => canWatch(key, f.name)) : [], early = tor ? inside.length > 0 : x.dir === "in" && !has && !lost && streams(x) && canStream(), hear = tor ? inside.every(({ f }) => kindOf({ name: f.name, mime: "" }) === "audio") : k === "audio";
+  const watch = () => { if (!tor) return watchItem(x); if (inside.length > 1) return addTorrent({ key }); void watchTorrent(key, inside[0].i, x.name).catch(() => toast({ kind: "error", title: t("tor_bad") })); };
   const open = () => { if (!has || lost) return; if (tor) void torrents()!.open(key); else if (k === "audio") setSong(!song); else void openItem(x); };
   const drop = async () => { if (mine ? await confirm(t("dl_stop_q", { name: x.name }), t("dl_stop")) : await confirm(t("dl_del_q", { name: x.name }), t("del"))) void remove(x, true); };
   const menu = (e: React.MouseEvent<HTMLElement>) => openMenu(e.currentTarget, [
@@ -65,6 +70,7 @@ function Row({ x }: { x: Item }) {
       <button type="button" className={cx("dl-main")} onClick={open} disabled={!has || lost}><span className="dl-ic" data-kind={k}><Icon size={21} /></span>
         <span><b>{x.name}</b><small>{tor ? "Torrent" : mine ? t("dl_by_you") : t("dl_from", { name: x.fromName })} · {clock(x.at)} · {size(x.size)}{!tor && ext(x) && ` · ${ext(x).toUpperCase()}`}</small>
           {(x.dir !== "plain" && (x.state !== "done" || !!x.up || tor)) && <small className="st-line" data-bad={lost || x.state === "error" || undefined}>{stateText(x, seen)}</small>}</span></button>
+      {early && <IconBtn label={t(hear ? "play" : "view_watch")} onClick={watch}><CirclePlay size={21} /></IconBtn>}
       {lost ? <Refind x={x} /> : run ? <IconBtn label={t("pause")} onClick={hold}><Pause size={19} /></IconBtn> : x.state === "paused" || x.state === "error" ? <IconBtn label={t("dl_resume")} onClick={go2}>{x.state === "error" ? <CloudDownload size={19} /> : <Play size={19} />}</IconBtn> : mine ? <Share2 size={17} className="dl-mark" aria-hidden="true" /> : <IconBtn label={t(k === "audio" || plays(x) ? "play" : own ? "open" : "dl_save")} onClick={open}>{plays(x) ? <Play size={19} /> : own ? <FolderOpen size={19} /> : <Download size={19} />}</IconBtn>}
       <IconBtn label={t("more")} onClick={menu}><EllipsisVertical size={19} /></IconBtn>
       {(x.dir === "in" || tor) && !has && <i className="dl-bar" role="progressbar" aria-valuenow={Math.round(part(x) * 100)}><i style={{ width: `${part(x) * 100}%` }} /></i>}{song && <Song x={x} />}

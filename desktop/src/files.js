@@ -51,12 +51,20 @@ const canOpen = (p) => { if (RUNS.test(p)) return false; try { return process.pl
 async function openPath(p) { if (!(await here(p))) return false; if (!canOpen(p)) { shell.showItemInFolder(p); return true; } return !(await shell.openPath(p)); }
 
 const MIME = { mp4: "video/mp4", m4v: "video/mp4", mov: "video/mp4", webm: "video/webm", mkv: "video/x-matroska", ogv: "video/ogg", mp3: "audio/mpeg", ogg: "audio/ogg", oga: "audio/ogg", opus: "audio/ogg", wav: "audio/wav", m4a: "audio/mp4", aac: "audio/aac", flac: "audio/flac", weba: "audio/webm", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", avif: "image/avif", bmp: "image/bmp" };
+const typeOf = (name) => MIME[path.extname(String(name || "")).slice(1).toLowerCase()];
+// The stretch a player asks for ("Range"), and the head of the answer; null if there is no such place in the file.
+function range(req, size) {
+  const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.get("range") || ""), part = !!m && !!(m[1] || m[2]); let a = 0, b = size - 1;
+  if (part) { if (m[1]) { a = Number(m[1]); if (m[2]) b = Math.min(b, Number(m[2])); } else a = Math.max(0, size - Number(m[2])); if (a > b) return null; }
+  return { a, b, answer: (type) => ({ status: part ? 206 : 200, headers: { "Content-Type": type, "Content-Length": String(b - a + 1), "Accept-Ranges": "bytes", "X-Content-Type-Options": "nosniff", ...(part ? { "Content-Range": `bytes ${a}-${b}/${size}` } : {}) } }) };
+}
+const streams = {};   // other sources by host name: src/torrents.js
 async function serve(req) {
+  const host = new URL(req.url).hostname; if (Object.hasOwn(streams, host)) return streams[host](req).catch(() => new Response("", { status: 500 }));
   const none = () => new Response("", { status: 404 }); let x; try { x = get(new URL(req.url).pathname.slice(1)); } catch { return none(); }
-  const type = MIME[path.extname(x.path).slice(1).toLowerCase()]; if (!type || !(x.done || x.own) || !(await here(x.path))) return none();
-  const size = (await fsp.stat(x.path)).size, m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.get("range") || ""); let a = 0, b = size - 1;
-  if (m && (m[1] || m[2])) { if (m[1]) { a = Number(m[1]); if (m[2]) b = Math.min(b, Number(m[2])); } else a = Math.max(0, size - Number(m[2])); if (a > b) return new Response("", { status: 416, headers: { "Content-Range": `bytes */${size}` } }); }
-  return new Response(Readable.toWeb(fs.createReadStream(x.path, { start: a, end: Math.max(a, b) })), { status: m ? 206 : 200, headers: { "Content-Type": type, "Content-Length": String(b - a + 1), "Accept-Ranges": "bytes", "X-Content-Type-Options": "nosniff", ...(m ? { "Content-Range": `bytes ${a}-${b}/${size}` } : {}) } });
+  const type = typeOf(x.path); if (!type || !(x.done || x.own) || !(await here(x.path))) return none();
+  const { size } = await fsp.stat(x.path), r = range(req, size); if (!r) return new Response("", { status: 416, headers: { "Content-Range": `bytes */${size}` } });
+  return new Response(size ? Readable.toWeb(fs.createReadStream(x.path, { start: r.a, end: r.b })) : "", r.answer(type));
 }
 
 const MAX_READ = 32 * 1048576;
@@ -87,4 +95,4 @@ function setup({ mine, win }) {
 }
 // A file that is already here (from a torrent), handed to the page as a token.
 async function adopt(p) { const s = await fsp.stat(p), had = [...all()].find(([, x]) => x.own && x.path === p && x.size === s.size && x.mtime === s.mtimeMs); return had ? had[0] : add({ path: p, size: s.size, own: true, mtime: s.mtimeMs, done: true }); }
-module.exports = { setup, flush, adopt, folder, chooseFolder, safeName, openPath };
+module.exports = { setup, flush, adopt, folder, chooseFolder, safeName, openPath, typeOf, range, streams, SCHEME, url: calls.url };

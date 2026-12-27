@@ -40,17 +40,17 @@
   },
   "files": {
    "q": "¿Cómo de grande puede ser un archivo?",
-   "a": "Hasta 75 MB se guardan en el servidor y se pueden descargar cuando quieras. Los más grandes no tienen límite y salen directamente de tu dispositivo. Suéltalo en el chat, pégalo o pulsa el clip.",
+   "a": "Hasta 75 MB se guardan en el servidor y se pueden descargar cuando quieras. Las imágenes pueden pesar hasta 300 MB. Los más grandes no tienen límite y salen directamente de tu dispositivo. Suéltalo en el chat, pégalo o pulsa el clip.",
    "k": "foto vídeo imagen enviar adjuntar tamaño límite"
   },
   "big": {
    "k": "grande enorme límite descargar directo no disponible sin conexión gigabyte",
    "q": "¿Cómo funcionan los archivos de más de 75 MB?",
-   "a": "Van de tu dispositivo directamente a la otra persona. Si no estás en línea o Dialog está cerrado, la descarga espera. Quien ya tiene el archivo también lo comparte. Todo está en la página Descargas."
+   "a": "Van de tu dispositivo directamente a la otra persona. Si no estás en línea o Dialog está cerrado, la descarga espera. Quien ya tiene el archivo también lo comparte. Todo está en la página Descargas. Las películas y la música se pueden reproducir con Ver o Reproducir mientras todavía llegan."
   },
   "torrent": {
    "q": "¿Puedo descargar torrents?",
-   "a": "Sí, en la aplicación para Windows, macOS y Linux. Abre Descargas y pulsa Añadir un torrent, o pulsa Descargar con Dialog debajo de un archivo .torrent en un chat. Elige la carpeta y, si quieres, envía los archivos a un chat.",
+   "a": "Sí, en la aplicación para Windows, macOS y Linux. Abre Descargas y pulsa Añadir un torrent, o pulsa Abrir el torrent debajo de un archivo .torrent en un chat. Elige la carpeta y, si quieres, envía los archivos a un chat. Desde la versión 1.6 de la aplicación también puedes pulsar Ver para reproducir una película o canción sin guardarla.",
    "k": "torrent magnet semillas pares carpeta"
   },
   "search": {

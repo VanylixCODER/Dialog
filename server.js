@@ -26,7 +26,7 @@ import { Server } from "socket.io";
 import { fileURLToPath } from "url";
 import { dirname, join } from "path";
 import { readFileSync, existsSync, mkdirSync, writeFileSync } from "fs";
-import { statfs, readdir, unlink } from "fs/promises";
+import { statfs, readdir, rm, unlink } from "fs/promises";
 import { exec } from "child_process";
 import { networkInterfaces, totalmem, freemem, loadavg, availableParallelism, uptime as osUptime } from "os";
 import crypto from "crypto";
@@ -392,7 +392,7 @@ try { mkdirSync(UPLOAD_DIR, { recursive: true }); } catch (e) { console.error("[
 // execute script on our own origin.
 const UPLOAD_TYPES = {
   png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif",
-  webp: "image/webp", avif: "image/avif", bmp: "image/bmp",
+  webp: "image/webp", avif: "image/avif", bmp: "image/bmp", thumb: "image/jpeg",   // thumb: a heavy picture's small copy (v2.js)
   mp4: "video/mp4", webm: "video/webm", mov: "video/quicktime", mkv: "video/x-matroska",
   mp3: "audio/mpeg", ogg: "audio/ogg", oga: "audio/ogg", opus: "audio/ogg",
   wav: "audio/wav", m4a: "audio/mp4", weba: "audio/webm",
@@ -455,7 +455,7 @@ const sweepFiles = (list) => {
     for (const media of list) {
       if (!/^\/uploads\/[a-f0-9]{64}\.[a-z0-9]{1,5}$/.test(media)) continue;
       if (waitingUploads.some((f) => f(media))) { setTimeout(() => sweepFiles([media]), 65 * 60e3).unref(); continue; }
-      try { if (!(await mediaInUse(media))) await unlink(join(UPLOAD_DIR, media.slice(9))); }
+      try { if (!(await mediaInUse(media))) { await rm(join(UPLOAD_DIR, media.slice(9).replace(/\.\w+$/, ".thumb")), { force: true }); await unlink(join(UPLOAD_DIR, media.slice(9))); } }
       catch (e) { if (e.code !== "ENOENT") console.error("[uploads] sweep", e.message); }
     }
   });

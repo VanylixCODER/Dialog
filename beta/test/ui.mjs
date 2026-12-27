@@ -1,9 +1,10 @@
 // The app in real browsers: messages, files, voice, links and calls (new↔new, new↔old design,
 // group, screen share). Same rules as api.mjs: a local server on a THROWAWAY database.
-//   BASE_URL=https://localhost:3999 node beta/test/ui.mjs [messages|links|calls|mic|mixed|screens|desk|files|doing|tongues|leaving|all] [folder for screenshots]
+//   BASE_URL=https://localhost:3999 node beta/test/ui.mjs [messages|links|calls|mic|mixed|screens|desk|files|watch|doing|tongues|leaving|all] [folder for screenshots]
 // Each part stands alone, so `npm run test:ui` runs them side by side.
 import { chromium } from "playwright";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "fs";
+import { execFileSync } from "child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "fs";
 import { createHash, randomBytes } from "crypto";
 import { tmpdir } from "os";
 process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0"; process.removeAllListeners("warning"); process.on("warning", () => {});
@@ -21,7 +22,7 @@ for (const [x, y] of [[A, B], [A, C], [B, C]]) { await x.api("/api/friend", { ta
 const G = await A.api("/api/groups", { name: "Weekend trip" });
 for (const u of [B, C]) { await A.api(`/api/groups/${G.id}/members`, { add: [u.login] }); const i = (await u.api("/api/v2/boot")).people.invites[0]; await u.api(`/api/group-invites/${i.id}/accept`, {}); }
 
-const br = await chromium.launch({ executablePath: process.env.CHROMIUM || "/usr/bin/chromium", args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--auto-select-desktop-capture-source=Entire screen", "--autoplay-policy=no-user-gesture-required", "--disable-features=WebRtcHideLocalIpsWithMdns"] });
+const br = await chromium.launch({ executablePath: process.env.CHROMIUM || "/usr/bin/chromium", args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--auto-select-desktop-capture-source=Entire screen", "--autoplay-policy=no-user-gesture-required", "--disable-features=WebRtcHideLocalIpsWithMdns", ...(part("watch") ? ["--ignore-certificate-errors"] : [])] });   // or there is no service worker with a home-made certificate
 const errs = [];
 async function open(u, path = "/app", { extraCookies, ...o } = {}) {
   const ctx = await br.newContext({ ignoreHTTPSErrors: true, viewport: { width: 1280, height: 800 }, locale: "en-GB", permissions: ["microphone", "camera", "clipboard-read", "clipboard-write"], ...o });
@@ -379,6 +380,35 @@ await step("the Android app: a notification with name, amount and bar; saving in
   await c.goto(BASE + "/app/downloads"); await c.locator(".dl-row .ib").last().click(); await c.locator(".menu button", { hasText: "Save to this device" }).click(); await c.locator(".toast", { hasText: "Saved" }).waitFor(); const end = (await c.evaluate(() => window.__said)).at(-1); await gone(c); return end[1] === two.length ? true : end; });
 await step("deleting a download frees the space", async () => { await b.goto(BASE + "/app/downloads"); const r = b.locator(".dl-row", { hasText: "second.mp4" }); await r.locator(".ib").last().click(); await b.locator(".menu button", { hasText: "Delete the file" }).click(); await b.locator(".ask .danger").click(); await r.waitFor({ state: "detached" }); await b.waitForTimeout(300); return (await got(b)).length === 0; });
 await gone(a); await gone(b); rmSync(dir, { recursive: true });
+}
+if (part("watch")) {
+console.log("watching while it arrives, heavy pictures");
+// A film with its index at the end (the hard case for a player), about 100 MB, and pictures that are and aren't what they say.
+const dir = mkdtempSync(tmpdir() + "/dlg-watch-"), MB = 1048576, ff = (...x) => execFileSync("ffmpeg", ["-v", "error", "-y", ...x]);
+ff("-f", "lavfi", "-i", "testsrc2=s=640x360:r=25:d=60", "-f", "lavfi", "-i", "sine=440:d=60", "-c:v", "libx264", "-preset", "ultrafast", "-b:v", "14M", "-minrate", "14M", "-maxrate", "14M", "-bufsize", "14M", "-x264-params", "nal-hrd=cbr", "-pix_fmt", "yuv420p", "-c:a", "aac", dir + "/film.mp4");
+const film = readFileSync(dir + "/film.mp4"); if (film.length < 80 * MB) console.log("  (the film is only", film.length, "bytes)");
+const slow = (p) => p.context().addInitScript(() => { const s = crypto.subtle, d = s.digest.bind(s); let q = Promise.resolve(); s.digest = (...a) => (q = q.then(() => new Promise((ok) => setTimeout(ok, 250))).then(() => d(...a))); });
+const a = await open(A, "/app/dm/" + B.login), b = await open(B, "/app/dm/" + A.login); await a.locator(".composer textarea").waitFor(); await b.locator(".composer textarea").waitFor(); await slow(b); await b.reload(); await b.locator(".composer textarea").waitFor(); await b.waitForFunction(() => navigator.serviceWorker.controller);
+const v = b.locator(".viewer video"), at = () => v.evaluate((x) => [x.currentTime, x.duration, x.error?.message, x.videoWidth]), got = () => b.locator(".viewer header small").innerText();
+await step("a big film plays before it has arrived", async () => {
+  await a.locator('.composer input[type=file]:not([accept])').setInputFiles(dir + "/film.mp4"); await a.locator(".tray-big").waitFor(); await a.keyboard.press("Enter"); await a.locator(".big-warn .primary").click();
+  await b.getByRole("button", { name: "Watch" }).waitFor({ timeout: 20000 }); await shot(b, "watch-card"); await b.getByRole("button", { name: "Watch" }).click(); await v.waitFor(); await b.waitForFunction(() => document.querySelector(".viewer video")?.currentTime > 1.5, null, { timeout: 25000 }); const s = await got(), x = await at(); await shot(b, "watch-playing"); return / \/ /.test(s) && Math.round(x[1]) === 60 && x[3] === 640 ? true : [s, x]; });
+await step("a jump to the end fetches the end first", async () => { const before = Date.now(); await v.evaluate((x) => { x.currentTime = 50; }); await b.waitForFunction(() => { const x = document.querySelector(".viewer video"); return x.currentTime > 50.8 && !x.seeking; }, null, { timeout: 15000 }); const s = await got(); return / \/ /.test(s) ? true : ["was over already", s, Date.now() - before]; });
+await step("it plays on when the last piece is in, and the copy is exact", async () => {
+  await v.evaluate((x) => { x.currentTime = 5; x.loop = true; }); await b.waitForFunction(() => !/ \/ /.test(document.querySelector(".viewer header small").innerText), null, { timeout: 50000 }); const t = (await at())[0]; await b.waitForTimeout(1500); await v.evaluate((x) => { x.currentTime = 30; }); await b.waitForFunction(() => document.querySelector(".viewer video").currentTime > 30.5, null, { timeout: 9000 }); const x = await at(); if (x[2] || !t) return x;
+  const h = await b.evaluate(async () => { const r = await navigator.storage.getDirectory(); for await (const [, f] of r) return [...new Uint8Array(await crypto.subtle.digest("SHA-256", await (await f.getFile()).arrayBuffer()))].map((y) => y.toString(16).padStart(2, "0")).join(""); }); await b.keyboard.press("Escape"); await b.locator(".viewer").waitFor({ state: "detached" }); return h === createHash("sha256").update(film).digest("hex") ? true : h; });
+// ---- pictures
+ff("-f", "lavfi", "-i", "nullsrc=s=7200x4800,geq=random(1)*255:random(2)*255:random(3)*255", "-frames:v", "1", "-pix_fmt", "rgb24", "-compression_level", "0", dir + "/huge.png"); const big = readFileSync(dir + "/huge.png");
+await step(`a picture of ${Math.round(big.length / MB)} MB is sent as a picture, chats show a small copy`, async () => {
+  if (big.length < 80 * MB) return "too small to test"; await a.locator('.composer input[type=file][accept]').first().setInputFiles(dir + "/huge.png"); await a.locator(".tray-it").waitFor(); if (await a.locator(".tray-big").count()) return "says it goes from the device"; await a.keyboard.press("Enter");
+  const i = b.locator(".msg .pic img").last(); await i.waitFor({ timeout: 40000 }); await b.waitForFunction(() => [...document.querySelectorAll(".msg .pic img")].at(-1)?.naturalWidth > 0); const s = await i.evaluate((x) => [x.src, x.naturalWidth]); await shot(b, "picture-chat"); if (!s[0].endsWith(".thumb") || s[1] !== 2048) return s;
+  await i.click(); await b.locator(".lb-hd").waitFor(); await shot(b, "picture-small"); const href = await b.locator('.lb a[download]').getAttribute("href"); await b.locator(".lb-hd").click(); await b.waitForFunction(() => document.querySelector(".lb > img")?.naturalWidth === 7200, null, { timeout: 25000 }); await b.keyboard.press("Escape"); return href.endsWith(".png") ? true : href; });
+const post = async (body, q) => { const r = await fetch(BASE + "/api/v2/upload?" + new URLSearchParams(q), { method: "POST", headers: { Authorization: "Bearer " + A.token, "Content-Type": "application/octet-stream" }, body }).catch((e) => ({ status: 0, json: () => ({ error: e.message }) })); return [r.status, await r.json().catch(() => null)]; };
+await step("what only claims to be a big picture is refused, in every disguise", async () => {
+  const png = big.subarray(0, 33), padded = Buffer.concat([png.subarray(0, 16), Buffer.from([0, 0, 0, 64, 0, 0, 0, 64]), Buffer.alloc(80 * MB)]), bomb = Buffer.concat([png.subarray(0, 16), Buffer.from([0, 0, 0xff, 0xff, 0, 0, 0xff, 0xff]), Buffer.alloc(80 * MB)]);
+  const r = [await post(film, { type: "image/png", name: "film.png" }), await post(padded, { type: "image/png", name: "pad.png" }), await post(bomb, { type: "image/png", name: "bomb.png" }), await post(big, { type: "image/png", file: "1" })], small = await post(bomb.subarray(0, 5000), { type: "image/png", name: "bomb.png" });
+  return r.slice(0, 3).every((x) => (x[0] === 415 && x[1]?.error === "not_picture") || x[0] === 0) && [413, 0].includes(r[3][0]) && small[1]?.type === "file" && small[1].media.endsWith(".bin") ? true : [r, small]; });
+await a.context().close(); await b.context().close(); rmSync(dir, { recursive: true });
 }
 if (part("leaving")) {
 console.log("terms, and deleting an account");

@@ -40,17 +40,17 @@
   },
   "files": {
    "q": "Bir dosya ne kadar büyük olabilir?",
-   "a": "75 MB'a kadar olan dosya sunucuda kalır ve istediğin zaman indirilir. Daha büyüklerde sınır yok, doğrudan senin cihazından gider. Sohbete sürükle, yapıştır ya da ataca bas.",
+   "a": "75 MB'a kadar olan dosya sunucuda kalır ve istediğin zaman indirilir. Resimler 300 MB'a kadar olabilir. Daha büyüklerde sınır yok, doğrudan senin cihazından gider. Sohbete sürükle, yapıştır ya da ataca bas.",
    "k": "dosya fotoğraf video resim gönder ekle boyut sınır"
   },
   "big": {
    "k": "büyük dev sınır indir doğrudan kullanılamıyor çevrimdışı gigabayt",
    "q": "75 MB üzeri dosyalar nasıl çalışıyor?",
-   "a": "Cihazından doğrudan karşı tarafa gider. Çevrimdışıysan veya Dialog kapalıysa indirme bekler. Dosyayı alan herkes onu paylaşmaya başlar. İndirdiğin ve paylaştığın her şey İndirilenler sayfasında."
+   "a": "Cihazından doğrudan karşı tarafa gider. Çevrimdışıysan veya Dialog kapalıysa indirme bekler. Dosyayı alan herkes onu paylaşmaya başlar. İndirdiğin ve paylaştığın her şey İndirilenler sayfasında. Filmler ve müzikler daha gelirken İzle ya da Oynat ile açılabilir."
   },
   "torrent": {
    "q": "Torrent indirebilir miyim?",
-   "a": "Evet, Windows, macOS ve Linux uygulamasında. İndirilenler'i aç ve Torrent ekle'ye bas ya da sohbetteki bir .torrent dosyasının altındaki Dialog ile indir'e bas. Klasörü seç, biten dosyaları istersen bir sohbete gönder.",
+   "a": "Evet, Windows, macOS ve Linux uygulamasında. İndirilenler'i aç ve Torrent ekle'ye bas ya da sohbetteki bir .torrent dosyasının altındaki Torrenti aç'e bas. Klasörü seç, biten dosyaları istersen bir sohbete gönder. Uygulamanın 1.6 ve sonraki sürümlerinde İzle'ye basarak bir filmi ya da şarkıyı saklamadan oynatabilirsin.",
    "k": "torrent magnet paylaşım eş klasör"
   },
   "search": {

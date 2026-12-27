@@ -40,17 +40,17 @@
   },
   "files": {
    "q": "Quelle taille peut faire un fichier ?",
-   "a": "Jusqu'à 75 Mo, le fichier reste sur le serveur et se télécharge à tout moment. Au-delà, il n'y a pas de limite et il part directement de votre appareil. Déposez-le dans la discussion, collez-le ou appuyez sur le trombone.",
+   "a": "Jusqu'à 75 Mo, le fichier reste sur le serveur et se télécharge à tout moment. Les images peuvent peser jusqu'à 300 Mo. Au-delà, il n'y a pas de limite et il part directement de votre appareil. Déposez-le dans la discussion, collez-le ou appuyez sur le trombone.",
    "k": "fichier photo vidéo image envoyer joindre taille limite"
   },
   "big": {
    "k": "gros énorme limite télécharger direct indisponible hors ligne gigaoctet",
    "q": "Comment marchent les fichiers de plus de 75 Mo ?",
-   "a": "Ils vont de votre appareil directement à l'autre personne. Si vous êtes hors ligne ou si Dialog est fermé, le téléchargement attend. Ceux qui ont le fichier le partagent aussi. Tout se trouve sur la page Téléchargements."
+   "a": "Ils vont de votre appareil directement à l'autre personne. Si vous êtes hors ligne ou si Dialog est fermé, le téléchargement attend. Ceux qui ont le fichier le partagent aussi. Tout se trouve sur la page Téléchargements. Les films et la musique peuvent être lancés avec Regarder ou Lire pendant qu'ils arrivent."
   },
   "torrent": {
    "q": "Puis-je télécharger des torrents ?",
-   "a": "Oui, dans l'application pour Windows, macOS et Linux. Ouvrez Téléchargements et appuyez sur Ajouter un torrent, ou sur Télécharger avec Dialog sous un fichier .torrent dans une discussion. Choisissez le dossier, puis envoyez les fichiers dans une discussion si vous le souhaitez.",
+   "a": "Oui, dans l'application pour Windows, macOS et Linux. Ouvrez Téléchargements et appuyez sur Ajouter un torrent, ou sur Ouvrir le torrent sous un fichier .torrent dans une discussion. Choisissez le dossier, puis envoyez les fichiers dans une discussion si vous le souhaitez. À partir de la version 1.6 de l'application, Regarder lance aussi un film ou une chanson sans les conserver.",
    "k": "torrent magnet partage pairs dossier"
   },
   "search": {

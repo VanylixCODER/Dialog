@@ -8,7 +8,8 @@ import { cx } from "../ui/ui";
 import { shell } from "../files/disk";
 import { useFiles, type Item } from "../files/library";
 import { allow, download, pause, refind, resume, shareOf, useSeen, watch } from "../files/swarm";
-import { openItem, plays } from "../files/open";
+import { kindOf, openItem, plays, streams } from "../files/open";
+import { canStream, watchItem } from "../files/stream";
 import type { Msg } from "../lib/types";
 
 export function Ring({ p }: { p: number }) { const r = 17, c = 2 * Math.PI * r; return <svg className="dl-ring" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r={r} /><circle cx="20" cy="20" r={r} style={{ strokeDasharray: c, strokeDashoffset: c * (1 - Math.max(0.02, p)) }} /></svg>; }
@@ -43,12 +44,14 @@ export function ShareCard({ m, room, mine }: { m: Msg; room: string; mine: boole
   const act = !here || x.state === "error" ? () => download(m, chat) : done ? () => openItem(x) : x.state === "paused" ? () => resume(id) : () => pause(id);
   const lost = here && x.state === "lost", label = !here || x.state === "error" ? t("download") : done ? t(plays(x) ? "play" : "open") : t(x.state === "paused" ? "dl_resume" : "pause");
   const Icon = !here || x.state === "error" ? Download : done ? (plays(x) ? Play : shell() ? FolderOpen : x.dir === "out" ? FileIcon : Save) : x.state === "paused" ? Play : Pause;
+  const watchNow = async () => { if (!here || x.state === "error") await download(m, chat); const y = useFiles.getState().items[id]; if (y) watchItem(y); };
   return (
     <div className="doc share" ref={box} data-share={id} data-state={here ? x.state : off ? "off" : "new"}>
       <button type="button" className={cx("doc-ic", off && "dimmed")} aria-label={`${label} ${m.mediaName || ""}`} onClick={act} disabled={!!off || lost}>{here && !done && x.state !== "error" && <Ring p={part(x)} />}<Icon size={20} className="on" /></button>
       <span><b>{m.mediaName || t("file")}</b><small>{size(m.mediaSize)}{!here && <> · {off ? t("dl_none") : t("dl_direct")}</>}</small>
         {here && <small className="st-line" data-up={!!x.up || undefined}>{stateText(x, seen)}</small>}
         {off && <small className="st-line">{mine ? t("dl_own_off") : t("dl_ask_friend", { name })}</small>}
+        {!done && !off && !lost && streams({ name: m.mediaName || "" }) && canStream() && <button type="button" className="btn small" onClick={() => void watchNow()}><Play size={14} /> {t(kindOf({ name: m.mediaName || "", mime: "" }) === "audio" ? "play" : "view_watch")}</button>}
         {lost && <Refind x={x} />}{here && x.state === "error" && <button type="button" className="btn small" onClick={() => download(m, chat)}><RotateCw size={14} /> {t("retry")}</button>}</span>
     </div>
   );

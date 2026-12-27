@@ -40,17 +40,17 @@
   },
   "files": {
    "q": "Qual o tamanho máximo de um arquivo?",
-   "a": "Até 75 MB o arquivo fica no servidor e pode ser baixado a qualquer hora. Os maiores não têm limite e vão direto do seu dispositivo. Solte na conversa, cole ou aperte o clipe.",
+   "a": "Até 75 MB o arquivo fica no servidor e pode ser baixado a qualquer hora. Imagens podem ter até 300 MB. Os maiores não têm limite e vão direto do seu dispositivo. Solte na conversa, cole ou aperte o clipe.",
    "k": "arquivo foto vídeo imagem enviar anexar limite"
   },
   "big": {
    "k": "grande enorme limite baixar direto indisponível offline gigabyte",
    "q": "Como funcionam os arquivos com mais de 75 MB?",
-   "a": "Eles vão do seu dispositivo direto para a outra pessoa. Se você estiver offline ou o Dialog estiver fechado, o download espera. Quem já tem o arquivo também o compartilha. Tudo fica na página Downloads."
+   "a": "Eles vão do seu dispositivo direto para a outra pessoa. Se você estiver offline ou o Dialog estiver fechado, o download espera. Quem já tem o arquivo também o compartilha. Tudo fica na página Downloads. Filmes e músicas podem ser abertos com Assistir ou Reproduzir enquanto ainda estão chegando."
   },
   "torrent": {
    "q": "Posso baixar torrents?",
-   "a": "Sim, no aplicativo para Windows, macOS e Linux. Abra Downloads e aperte Adicionar torrent, ou aperte Baixar com o Dialog embaixo de um arquivo .torrent na conversa. Escolha a pasta e, se quiser, envie os arquivos prontos para uma conversa.",
+   "a": "Sim, no aplicativo para Windows, macOS e Linux. Abra Downloads e aperte Adicionar torrent, ou aperte Abrir o torrent embaixo de um arquivo .torrent na conversa. Escolha a pasta e, se quiser, envie os arquivos prontos para uma conversa. A partir da versão 1.6 do aplicativo, você também pode apertar Assistir para reproduzir um filme ou uma música sem guardar.",
    "k": "torrent magnet semear pares pasta"
   },
   "search": {

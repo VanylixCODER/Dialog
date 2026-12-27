@@ -2,6 +2,22 @@
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 
+// Playing a big file while it is still arriving (beta/src/files/stream.ts): the player asks for a stretch of
+// /app/stream/<id>, the tab that is downloading the file hands over the bytes as soon as it has them.
+self.addEventListener("fetch", (event) => {
+  const u = new URL(event.request.url), m = u.origin === self.location.origin && /^\/app\/stream\/([\w-]{22})$/.exec(u.pathname);
+  if (m) event.respondWith(stretch(m[1], event.request.headers.get("range")));
+});
+async function stretch(id, range) {
+  const at = Number((/^bytes=(\d+)-/.exec(range || "") || [])[1] || 0), end = Number((/^bytes=\d+-(\d+)$/.exec(range || "") || [])[1] || 0), tabs = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+  const r = await new Promise((ok) => {
+    const late = setTimeout(() => ok(null), 240000);   // the browser gives up on us at five minutes
+    for (const c of tabs) { const p = new MessageChannel(); p.port1.onmessage = (e) => { clearTimeout(late); ok(e.data); }; c.postMessage({ type: "stream", id, at, end }, [p.port2]); }
+  });
+  if (!r || !r.buf) return new Response("", { status: r && r.size ? 416 : 503, headers: r && r.size ? { "Content-Range": `bytes */${r.size}` } : {} });
+  return new Response(r.buf, { status: 206, headers: { "Content-Type": r.type, "Content-Length": String(r.buf.byteLength), "Content-Range": `bytes ${at}-${at + r.buf.byteLength - 1}/${r.size}`, "Accept-Ranges": "bytes", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
+}
+
 self.addEventListener("push", (event) => {
   let data = {}; try { data = event.data.json(); } catch {}
   const isCall = data.kind === "call";

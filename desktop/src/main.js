@@ -501,5 +501,5 @@ if (gotLock) app.whenReady().then(() => {
   app.on("activate", showMainWindow);
 });
 
-app.on("before-quit", () => { app.isQuitting = true; store.flush(); files.flush(); torrents.flush(); activity.stop(); void sound.stop(); });
+app.on("before-quit", () => { app.isQuitting = true; store.flush(); files.flush(); torrents.flush(); torrents.clean(); activity.stop(); void sound.stop(); });
 app.on("window-all-closed", () => { if (app.isQuitting) app.quit(); });     // otherwise stay in the tray

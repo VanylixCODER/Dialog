@@ -2,7 +2,8 @@
 // the messages of mine it hasn't confirmed yet (the outbox).
 import { create } from "zustand";
 import { io, type Socket } from "socket.io-client";
-import { api, ApiError, getBearer, setBearer, upload, whenSignedOut, type Uploaded } from "./api";
+import { HEAVY, smaller } from "./picture";
+import { api, ApiError, getBearer, setBearer, upload, uploadPreview, whenSignedOut, type Uploaded } from "./api";
 import { errText, t, type Key } from "./i18n";
 import { getRoute, getUnder, go } from "./router";
 import { messageSound, ui } from "./sound";
@@ -12,7 +13,7 @@ import type { Chat, Me, Msg, Notif, People, Prefs, Push, Room, Status } from "./
 
 export type Toast = { id: number; kind: "info" | "error" | "ok" | "message"; title: string; body?: string; link?: string; login?: string; action?: { label: string; run: () => void } };
 type State = {
-  phase: "loading" | "auth" | "ready" | "down"; me: Me | null; chats: Chat[]; people: People; prefs: Prefs; push: Push; pushKey: string; maxFile: number;
+  phase: "loading" | "auth" | "ready" | "down"; me: Me | null; chats: Chat[]; people: People; prefs: Prefs; push: Push; pushKey: string; maxFile: number; maxImage: number;
   alerts: number; notifs: Notif[] | null; notifsMore: boolean; warnings: { id: number; text: string }[];
   live: boolean; everLive: boolean; todo: number;   // todo: open reports and new feedback, admins only
   room: string; rooms: Record<string, Room>; roomError: { key: string; code: string; data: any } | null;
@@ -20,7 +21,7 @@ type State = {
 };
 const EMPTY: People = { friends: [], incoming: [], sent: [], blocked: [], invites: [] };
 export const useStore = create<State>(() => ({
-  phase: "loading", me: null, chats: [], people: EMPTY, prefs: { friendReq: "everyone", groupAdd: true, readReceipts: true, dmOpen: false }, push: {}, pushKey: "", maxFile: 75 * 1048576,
+  phase: "loading", me: null, chats: [], people: EMPTY, prefs: { friendReq: "everyone", groupAdd: true, readReceipts: true, dmOpen: false }, push: {}, pushKey: "", maxFile: 75 * 1048576, maxImage: 300 * 1048576,
   alerts: 0, notifs: null, notifsMore: false, warnings: [], live: false, everLive: false, todo: 0, room: "", rooms: {}, roomError: null, typing: {}, toasts: [], ava: {},
 }));
 const get = useStore.getState, set = useStore.setState;
@@ -45,7 +46,7 @@ export async function boot(first = false) {
   try {
     const b = await api("/api/v2/boot"); dispatchEvent(new CustomEvent("dialog-boot", { detail: b }));
     set((s) => ({
-      phase: "ready", me: b.me, people: b.people, prefs: b.prefs, push: b.push, pushKey: b.pushKey, maxFile: b.maxFile, alerts: b.alerts, todo: b.todo || 0, warnings: b.warnings,
+      phase: "ready", me: b.me, people: b.people, prefs: b.prefs, push: b.push, pushKey: b.pushKey, maxFile: b.maxFile, maxImage: b.maxImage || b.maxFile, alerts: b.alerts, todo: b.todo || 0, warnings: b.warnings,
       chats: b.chats.map((c: Chat) => ({ ...c, mention: s.chats.find((o) => o.room === c.room)?.mention && c.unread > 0 })),
     }));
     if (first) { connect(); remember(b.me); void import("./push").then((p) => p.pushRefresh()); }
@@ -196,10 +197,12 @@ const outbox = new Map<string, Out>();
 const kindOf = (d: Draft) => (d.gif ? "gif" : d.sticker ? "sticker" : d.file ? (d.voice ? "audio" : !d.asFile && /^(image|video|audio)\//.test(d.file.type) ? d.file.type.split("/")[0] : "file") : "text");
 const setMsg = (o: Out, p: Partial<Msg>) => { o.msg = { ...o.msg, ...p }; patchRoom(o.msg.room, (r) => ({ msgs: r.msgs.map((m) => (m.localId === o.msg.localId && !m.id ? o.msg : m)) })); };
 
+// Pictures may be bigger than other files (the server checks that they are pictures); sent "as a file" they are files.
+export const limitOf = (f: { type: string }, asFile?: boolean) => (!asFile && /^image\/(png|jpeg|gif|webp|avif|bmp)$/.test(f.type) ? get().maxImage : get().maxFile);
 export function send(room: string, d: Draft) {
   const me = get().me; if (!me) return;
   // Over the limit it stays on this device and goes from here to whoever downloads it (src/files).
-  const big = !!d.file && d.file.size > get().maxFile; if (big && !("name" in d.file!)) return fail(new ApiError("file_too_big", 0, null));
+  const big = !!d.file && d.file.size > limitOf(d.file, d.asFile); if (big && !("name" in d.file!)) return fail(new ApiError("file_too_big", 0, null));
   if (d.file && !d.file.size) return fail(new ApiError("empty", 0, null));
   const localId = crypto.randomUUID(), blob = d.file && !big && !d.asFile && /^(image|video|audio)\//.test(d.file.type) ? URL.createObjectURL(d.file as Blob) : undefined;
   const msg: Msg = {
@@ -228,7 +231,9 @@ async function deliver(o: Out) {
     } else if (o.d.file && !o.big && !o.up) {
       let shown = 0;
       const u = upload(o.d.file as Blob, { name: o.msg.mediaName || "file", voice: o.d.voice, asFile: o.d.asFile, onProgress: (p) => { if (p - shown > 0.02 || p === 1) { shown = p; setMsg(o, { progress: p }); } } });
-      o.cancel = u.cancel; o.up = await u.done; o.cancel = undefined;
+      o.cancel = u.cancel; const up = await u.done; o.cancel = undefined;
+      if (up.type === "image" && up.size > HEAVY) { const small = await smaller(o.d.file as Blob); if (small && (await uploadPreview(up.id, small)) && o.msg.blob) { URL.revokeObjectURL(o.msg.blob); const blob = URL.createObjectURL(small); setMsg(o, { blob, media: blob }); } }
+      o.up = up;
       setMsg(o, { progress: undefined });
     }
     const body: any = { room: o.msg.room, localId: o.msg.localId, text: o.msg.text, replyTo: o.msg.replyTo || undefined, upload: o.up?.id, share: o.share, gif: o.d.gif, sticker: o.d.sticker, name: o.d.stickerName };

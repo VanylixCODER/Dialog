@@ -40,17 +40,17 @@
   },
   "files": {
    "q": "Quanto può essere grande un file?",
-   "a": "Fino a 75 MB il file resta sul server e si scarica quando vuoi. Oltre non c'è limite e parte direttamente dal tuo dispositivo. Trascinalo nella chat, incollalo o premi la graffetta.",
+   "a": "Fino a 75 MB il file resta sul server e si scarica quando vuoi. Le immagini possono arrivare a 300 MB. Oltre non c'è limite e parte direttamente dal tuo dispositivo. Trascinalo nella chat, incollalo o premi la graffetta.",
    "k": "foto video immagine inviare allegare dimensione limite"
   },
   "big": {
    "k": "grande enorme limite scaricare diretto non disponibile offline gigabyte",
    "q": "Come funzionano i file oltre 75 MB?",
-   "a": "Vanno dal tuo dispositivo direttamente all'altra persona. Se sei offline o Dialog è chiuso, il download aspetta. Chi ha già il file lo condivide a sua volta. Trovi tutto nella pagina Download."
+   "a": "Vanno dal tuo dispositivo direttamente all'altra persona. Se sei offline o Dialog è chiuso, il download aspetta. Chi ha già il file lo condivide a sua volta. Trovi tutto nella pagina Download. Film e musica si possono avviare con Guarda o Riproduci mentre stanno ancora arrivando."
   },
   "torrent": {
    "q": "Posso scaricare torrent?",
-   "a": "Sì, nell'app per Windows, macOS e Linux. Apri Download e premi Aggiungi un torrent, oppure premi Scarica con Dialog sotto un file .torrent in una chat. Scegli la cartella e, se vuoi, invia i file finiti in una chat.",
+   "a": "Sì, nell'app per Windows, macOS e Linux. Apri Download e premi Aggiungi un torrent, oppure premi Apri il torrent sotto un file .torrent in una chat. Scegli la cartella e, se vuoi, invia i file finiti in una chat. Dalla versione 1.6 dell'app puoi anche premere Guarda per riprodurre un film o una canzone senza conservarli.",
    "k": "torrent magnet condivisione peer cartella"
   },
   "search": {

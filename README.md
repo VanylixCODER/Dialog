@@ -12,7 +12,7 @@
 
 ## What it does
 
-**Chats.** Direct chats, groups and channels, with replies, reactions, edits, voice messages, GIFs, pinned messages, search, drafts and files of any size: up to 75 MB on the server, bigger ones straight from one device to another. Pictures can be cropped and turned before they are sent.
+**Chats.** Direct chats, groups and channels, with replies, reactions, edits, voice messages, GIFs, pinned messages, search, drafts and files of any size: up to 75 MB (pictures up to 300 MB) on the server, bigger ones straight from one device to another. Big films and music play while they are still arriving. Pictures can be cropped and turned before they are sent.
 
 **Calls.** Voice, video and screen sharing for one person or a group. Sound and picture travel directly between the people in the call. A relay steps in only when two networks can't reach each other, and it forwards encrypted data it can't read.
 

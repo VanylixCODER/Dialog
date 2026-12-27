@@ -74,7 +74,7 @@ export const welcomeLetter = (name) => ({
       `<img src="${IMG}/call.jpg" width="494" alt="A group call in Dialog with a shared screen" style="display:block;width:100%;height:auto;border:0;border-radius:12px;margin:30px 0 26px">` +
       `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">` +
       row("Call the whole group", "Voice, video and screen sharing, right from the chat.") +
-      row("Send big files", "Anything over 75 MB goes from your device to theirs and is never stored on our server.") +
+      row("Send big files", "Files over 75 MB go from your device to theirs and are never stored on our server.") +
       row("Take it with you", `Works in the browser, or <a href="${SITE}/download" style="color:${C.link}">get the app</a> for Windows, macOS, Linux and Android.`) + `</table>` +
       `<p style="margin:6px 0 0;font-size:15px;line-height:1.5;color:${C.muted}">Stuck? Press <strong style="color:${C.text}">Ctrl+B</strong> in Dialog and ask Buddy, the green one up there.</p>`,
     foot: "You got this email because someone signed up for Dialog with this address." })

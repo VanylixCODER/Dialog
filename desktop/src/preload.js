@@ -59,7 +59,7 @@ contextBridge.exposeInMainWorld("dialogDesktop", {
   },
   // src/torrents.js
   torrents: {
-    ...Object.fromEntries(["peek", "add", "list", "pause", "resume", "remove", "open", "show", "file", "torrent"].map((k) => [k, torrent(k)])),
+    ...Object.fromEntries(["peek", "add", "list", "pause", "resume", "remove", "open", "show", "file", "torrent", "watch", "unwatch", "stat"].map((k) => [k, torrent(k)])),
     folder: () => ipcRenderer.invoke("torrent-folder"),
     on: (f) => { ipcRenderer.on("torrent", (_e, x) => f(x)); }
   },

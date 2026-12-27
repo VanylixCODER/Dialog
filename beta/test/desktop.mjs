@@ -4,8 +4,8 @@
 //   APP=desktop/dist/linux-unpacked/dialog-desktop.bin tests a packaged one
 import { _electron, chromium } from "playwright";
 import { createHash, randomBytes } from "crypto";
-import { spawn } from "child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "fs";
+import { execFileSync, spawn } from "child_process";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import path from "path";
 process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0"; process.removeAllListeners("warning"); process.on("warning", () => {});
@@ -20,6 +20,7 @@ const tmp = mkdtempSync(tmpdir() + "/dlg-desk-"), dl = tmp + "/My downloads", da
 
 // A small swarm on this computer: a tracker and one person with the files.
 const film = randomBytes(30e6), note = Buffer.from("hello from the torrent"); mkdirSync(tmp + "/seed/Holiday/notes", { recursive: true }); writeFileSync(tmp + "/seed/Holiday/film.bin", film); writeFileSync(tmp + "/seed/Holiday/notes/readme.txt", note);
+const ff = (...x) => execFileSync("ffmpeg", ["-v", "error", "-y", ...x]); ff("-f", "lavfi", "-i", "testsrc2=s=640x360:r=25:d=40", "-f", "lavfi", "-i", "sine=440:d=40", "-c:v", "libx264", "-preset", "ultrafast", "-b:v", "6M", "-minrate", "6M", "-maxrate", "6M", "-bufsize", "6M", "-x264-params", "nal-hrd=cbr", "-pix_fmt", "yuv420p", "-c:a", "aac", tmp + "/seed/Holiday/movie.mkv"); ff("-f", "lavfi", "-i", "sine=330:d=8", tmp + "/seed/Holiday/tone.mp3");
 const { default: WebTorrent } = await import(D + "/node_modules/webtorrent/index.js"), { Server } = await import(D + "/node_modules/bittorrent-tracker/index.js");
 const tr = new Server({ udp: false, ws: false, stats: false }); await new Promise((r) => tr.listen(0, "127.0.0.1", r)); const quiet = { dht: false, lsd: false, utp: false, natUpnp: false, natPmp: false }, announce = [`http://127.0.0.1:${tr.http.address().port}/announce`];
 const seeder = new WebTorrent(quiet), seed = await new Promise((r) => seeder.seed(tmp + "/seed/Holiday", { announce }, r)); writeFileSync(tmp + "/holiday.torrent", seed.torrentFile);
@@ -65,8 +66,15 @@ await step("a big file sent from here stays readable after a restart", async () 
   await b.locator(".msg:not(.mine) .doc.share .doc-ic").last().click(); await b.locator(".msg:not(.mine) .doc.share[data-state=done]").last().waitFor({ timeout: 30000 }); });
 await step("a .torrent sent in a chat opens with one press; the list of files, the folder", async () => {
   await b.locator('.composer input[type=file]:not([accept])').setInputFiles(tmp + "/holiday.torrent"); await b.locator(".tray-it").waitFor(); await b.keyboard.press("Enter"); await p.goto(BASE + "/app/dm/" + B.login);
-  await p.getByRole("button", { name: "Download with Dialog" }).click(); await p.locator(".tor-list li").nth(1).waitFor(); await shot("torrent-add"); const s = await p.locator(".tor-add").innerText(); return /Holiday/.test(s) && /My downloads/.test(s) && /film\.bin/.test(s) ? true : s; });
+  await p.getByRole("button", { name: "Open the torrent" }).click(); await p.locator(".tor-list li").nth(1).waitFor(); await shot("torrent-add"); const s = await p.locator(".tor-add").innerText(); return /Holiday/.test(s) && /My downloads/.test(s) && /film\.bin/.test(s) ? true : s; });
+await step("a film in it plays at once, without being kept; music has its own button", async () => {
+  await p.locator(".tor-list li", { hasText: "movie.mkv" }).getByRole("button", { name: "Watch" }).waitFor(); await p.locator(".tor-list li", { hasText: "tone.mp3" }).getByRole("button", { name: "Play" }).waitFor(); if (await p.locator(".tor-list li", { hasText: "readme" }).locator("button").count()) return "a text file can be played";
+  seeder.throttleUpload(3e6); await p.locator(".tor-list li", { hasText: "movie.mkv" }).getByRole("button", { name: "Watch" }).click(); await p.waitForFunction(() => document.querySelector(".viewer video")?.currentTime > 1, null, { timeout: 25000 }); await p.evaluate(() => { document.querySelector(".viewer video").currentTime = 25; }); await p.waitForFunction(() => { const v = document.querySelector(".viewer video"); return v.currentTime > 25.5 && !v.seeking; }, null, { timeout: 15000 }); await p.waitForTimeout(600);
+  const w = data + "/torrents/watching", there = existsSync(w) && readdirSync(w).length === 1, s = await p.locator(".viewer header small").innerText(); await shot("torrent-watching"); seeder.throttleUpload(-1); await p.keyboard.press("Escape"); await p.locator(".viewer").waitFor({ state: "detached" }); await p.waitForTimeout(1500); if (!(await p.locator(".tor-list").isVisible())) return "the list is gone";
+  return (there && / \/ /.test(s) && !readdirSync(w).length && !existsSync(dl + "/Holiday") && !(await p.locator(".dl-row").count())) || [there, readdirSync(w), s]; });
 await step("it downloads, byte for byte, and seeds", async () => { await p.locator(".tor-add .primary").click(); await p.locator(".dl-row", { hasText: "Seeding" }).waitFor({ timeout: 40000 }); await shot("torrent-done"); return sum(readFileSync(dl + "/Holiday/film.bin")) === sum(film) && readFileSync(dl + "/Holiday/notes/readme.txt").equals(note); });
+await step("in the list a torrent shows what is inside and plays it from the disk", async () => {
+  await p.locator(".dl-row", { hasText: "Holiday" }).getByRole("button", { name: "Watch" }).click(); await p.locator(".tor-list li", { hasText: "tone.mp3" }).getByRole("button", { name: "Play" }).click(); await p.waitForFunction(() => document.querySelector(".viewer audio")?.currentTime > 0.6); await shot("torrent-inside"); await p.keyboard.press("Escape"); await p.locator(".viewer").waitFor({ state: "detached" }); await p.keyboard.press("Escape"); await p.locator(".tor-list").waitFor({ state: "detached" }); });
 await step("a file from the torrent goes into a chat", async () => {
   const row = p.locator(".dl-row", { hasText: "Holiday" }); await row.locator(".ib").last().click(); await p.locator(".menu button", { hasText: "Send to a chat" }).click(); await p.locator(".menu button", { hasText: "film.bin" }).click(); await p.locator(".dlg-forward .person").first().click(); await b.locator(".doc", { hasText: "film.bin" }).waitFor({ timeout: 20000 });
   const got = await b.evaluate(async () => { const d = [...document.querySelectorAll(".doc")].find((x) => x.textContent.includes("film.bin")), r = await fetch(d.querySelector("a").href); return [...new Uint8Array(await crypto.subtle.digest("SHA-256", await r.arrayBuffer()))].map((x) => x.toString(16).padStart(2, "0")).join(""); }); await p.keyboard.press("Escape"); return got === sum(film) ? true : got; });

@@ -47,7 +47,7 @@ on("share-state", ({ id, all, some }) => { useSeen.setState({ [id]: { all, some 
 type Peer = { link: Link; all: boolean; bits: Uint8Array; wait: Map<number, number>; at: number; in: { i: number; buf: Uint8Array; got: number } | null; out: number[]; busy: boolean; bad: number };
 const working = new Map<string, Work>();
 class Work {
-  peers = new Map<string, Peer>(); sink: Sink | null = null; read!: Reader; hashes!: Uint8Array; bits!: Uint8Array; n: number; left = 0; timer = 0; ended = false; shun = new Map<string, number>(); tries = 0; down = 0; up = 0; shown = performance.now(); un = () => {}; saving = new Set<number>(); announced = false; soonT = 0; finish!: () => void; over = new Promise<void>((ok) => { this.finish = ok; });
+  peers = new Map<string, Peer>(); sink: Sink | null = null; read!: Reader; hashes!: Uint8Array; bits!: Uint8Array; n: number; left = 0; timer = 0; ended = false; shun = new Map<string, number>(); tries = 0; down = 0; up = 0; shown = performance.now(); un = () => {}; saving = new Set<number>(); announced = false; soonT = 0; wants = new Map<number, (() => void)[]>(); head = -1; headAt = 0; finish!: () => void; over = new Promise<void>((ok) => { this.finish = ok; });
   constructor(public x: Item) { this.n = count(x); }
   get done() { return this.left === 0; }
   async start() {
@@ -116,7 +116,9 @@ class Work {
     if (this.ended || this.done || !this.sink) return;
     const most = Math.max(2, Math.min(12, Math.floor(AHEAD / this.x.piece / Math.max(1, this.peers.size)))), now = Date.now(), asked = new Map<number, number>();
     for (const q of this.peers.values()) for (const [i, at] of q.wait) asked.set(i, Math.max(asked.get(i) || 0, at));
-    while (p.wait.size < most && this.saving.size < most) {   // a slow disk holds the asking back, not the memory
+    const live = this.head >= 0 && now - this.headAt < 60000, lane = live ? Math.min(most, Math.max(2, Math.ceil((4 * MB) / this.x.piece))) : most;   // short queues, so that a jump in the film is answered soon
+    while (p.wait.size < lane + (this.wants.size ? 1 : 0) && this.saving.size < most) {
+      if (live) { const i = this.next(p, asked, now); if (i >= 0) { p.wait.set(i, now); asked.set(i, now); this.post(p, { t: "get", i }); continue; } if (p.wait.size >= lane) return; }   // a slow disk holds the asking back, not the memory
       let best = -1, few = Infinity, seen = 0; const from = Math.floor(Math.random() * this.n);
       for (let k = 0; k < this.n && seen < 40; k++) {
         const i = (from + k) % this.n; if (has(this.bits, i) || this.saving.has(i) || p.wait.has(i) || !(p.all || has(p.bits, i)) || (asked.has(i) && (this.left > 20 || now - asked.get(i)! < 8000))) continue;
@@ -125,20 +127,34 @@ class Work {
       if (best < 0) return; p.wait.set(best, now); asked.set(best, now); this.post(p, { t: "get", i: best });
     }
   }
+  // Somebody is watching: these bytes next, and what follows them.
+  async bytes(at: number, end: number): Promise<ArrayBuffer | null> {
+    const { size: all, piece } = this.x; if (!(at >= 0) || at >= all) return null; const i = Math.floor(at / piece), to = Math.min(all, (i + 1) * piece, at + 4 * MB, end > at ? end + 1 : all);
+    if (!this.done && !has(this.bits, i)) { this.head = i; this.headAt = Date.now(); await new Promise<void>((ok) => { this.wants.set(i, [...(this.wants.get(i) || []), ok]); this.fill(); }); if (this.ended) throw new Error("ended"); }
+    else if (!this.done) { this.head = i; this.headAt = Date.now(); this.fill(); }
+    return this.read(at, to - at);
+  }
+  // The next piece the player needs that this person has and nobody was just asked for. A slow answer is asked for again elsewhere.
+  next(p: Peer, asked: Map<number, number>, now: number): number {
+    const can = (i: number) => i < this.n && !has(this.bits, i) && !this.saving.has(i) && !p.wait.has(i) && (p.all || has(p.bits, i)) && !(asked.has(i) && now - asked.get(i)! < 4000);
+    for (const i of this.wants.keys()) if (can(i)) return i;
+    const far = Math.max(3, Math.ceil((32 * MB) / this.x.piece)); for (let i = this.head; i < this.head + far; i++) if (can(i)) return i; return -1;
+  }
   async keep(p: Peer, i: number, buf: ArrayBuffer) {
     p.wait.delete(i); if (this.ended || has(this.bits, i) || this.saving.has(i)) return this.ask(p);
     this.saving.add(i); this.ask(p);
     try {
       const h = await sha(buf); for (let k = 0; k < 32; k++) if (h[k] !== this.hashes[i * 32 + k]) { this.shun.set(p.link.sid, Date.now() + (++p.bad > 1 ? 36e5 : 5000)); p.link.close(); return; }
       if (this.ended) return; await this.sink!.write(i * this.x.piece, buf); if (this.ended) return;
-      mark(this.bits, i); this.left--; for (const q of this.peers.values()) if (!q.all && !has(q.bits, i)) this.post(q, { t: "has", i });
+      mark(this.bits, i); this.left--; this.wants.get(i)?.forEach((f) => f()); this.wants.delete(i); for (const q of this.peers.values()) if (!q.all && !has(q.bits, i)) this.post(q, { t: "has", i });
       patch(this.x.id, { bits: this.bits.slice(), got: Math.min(this.x.size, (item(this.x.id)?.got || 0) + lenOf(this.x, i)) }, true);
       if (!this.left) await this.complete();
     } catch (e) { if (this.ended) return; patch(this.x.id, { state: "error", error: /quota|full|ENOSPC|space/i.test(String(e)) ? "space" : "disk" }); stop(this.x.id); } finally { this.saving.delete(i); this.fill(); }
   }
   async complete() {
+    const wait = new Promise<void>((ok) => { this.gap = ok; }); this.read = async (at, len) => { await wait; if (this.ended) throw new Error("ended"); return this.read(at, len); };   // between the two files
     await this.sink?.close(true); this.sink = null; patch(this.x.id, { state: "done", bits: undefined, got: this.x.size, doneAt: Date.now() }); this.x = item(this.x.id) || this.x;
-    const r = await readerOf(this.x); if (!r) return this.missing(); this.read = r;
+    const r = await readerOf(this.x); if (!r) return this.missing(); this.read = r; this.gap?.();
     for (const p of this.peers.values()) { p.wait.clear(); if (p.all) p.link.close(); else this.post(p, { t: "all" }); }
     void this.announce(); android?.fileDone?.(t("dl_done"), this.x.name); ui("good"); toast({ kind: "ok", title: t("dl_done"), body: this.x.name, link: "/app/downloads" });
   }
@@ -147,10 +163,12 @@ class Work {
     const mix = (a: number, b: number) => { const v = a * 0.7 + (b / s) * 0.3; return v < 500 ? 0 : Math.round(v); }, live = { speed: mix(x.speed || 0, this.down), up: mix(x.up || 0, this.up), peers: this.peers.size }; this.down = this.up = 0;
     if (live.speed !== (x.speed || 0) || live.up !== (x.up || 0) || live.peers !== (x.peers || 0)) patch(x.id, live);
     for (const p of [...this.peers.values()]) if (p.wait.size && Date.now() - p.at > 30000) p.link.close();
+    if (this.wants.size) this.fill();
     if (!this.done && ++this.tries % 10 === 0) { void this.find(); this.fill(); }
   }
+  gap: (() => void) | null = null;
   async end() {
-    if (this.ended) return; this.ended = true; clearInterval(this.timer); clearTimeout(this.soonT); this.un(); if (working.get(this.x.id) === this) working.delete(this.x.id);
+    if (this.ended) return; this.ended = true; this.gap?.(); for (const l of this.wants.values()) l.forEach((f) => f()); this.wants.clear(); clearInterval(this.timer); clearTimeout(this.soonT); this.un(); if (working.get(this.x.id) === this) working.delete(this.x.id);
     for (const p of [...this.peers.values()]) p.link.close(); this.peers.clear(); if (socket()?.connected) void tell("share-drop", { ids: [this.x.id] });
     while (this.saving.size) await new Promise((r) => setTimeout(r, 20)); await this.sink?.close().catch(() => {}); patchItem(this.x.id, { speed: 0, up: 0, peers: 0 }); this.finish();
   }
@@ -180,6 +198,11 @@ export async function resume(id: string) { patch(id, { state: "on", error: undef
 const run2 = async (id: string) => { await stop(id); void run(id); };
 export async function remove(x: Item, file: boolean) { say({ gone: x.id }); await stop(x.id); forgetPicked(x.id); if (file && x.dir === "in") await wipe(x).catch(() => {}); await forget(x.id); }
 
+// For the player (stream.ts): some bytes of a file this tab works on; null if it doesn't.
+export async function stretch(id: string, at: number, end: number): Promise<{ buf?: ArrayBuffer; size: number; name: string } | null> {
+  for (let n = 0; n < 40 && !working.has(id) && lines.has(id); n++) await new Promise((r) => setTimeout(r, 250));   // just starting
+  const w = working.get(id); if (!w) return null; return { buf: (await w.bytes(at, end)) || undefined, size: w.x.size, name: w.x.name };
+}
 export const shareOf = (m: { media?: string | null }) => (m.media?.startsWith("share:") ? m.media.slice(6) : "");
 export async function download(m: Msg, chat: string) {
   const id = shareOf(m), had = item(id); if (!id) return; if (had && had.state !== "error" && had.state !== "lost") return had.state === "paused" ? resume(id) : undefined;
