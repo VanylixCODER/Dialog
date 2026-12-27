@@ -119,7 +119,7 @@
       ],
       "icon": "assets/icon.icns",
       "artifactName": "${productName}-${version}-mac.${ext}",
-      "x64ArchFiles": "**/prebuilds/darwin-*/*.node",
+      "x64ArchFiles": "**/prebuilds/darwin-*/*",
       "category": "public.app-category.social-networking",
       "extendInfo": {
         "NSMicrophoneUsageDescription": "Dialog needs the microphone for voice and video calls.",
