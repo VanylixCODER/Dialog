@@ -11,6 +11,7 @@ import type { Chat, Person } from "../lib/types";
 import { Avatar, confirm, cx, Empty, IconBtn, openMenu, useHold, usePhone, type Item } from "../ui/ui";
 import { SkRows } from "../ui/Skeleton";
 import { CallBar, useCallMode } from "./CallPanel";
+import { Pull } from "../ui/Pull";
 import { openDialog } from "./Dialogs";
 
 export function useSorted() {
@@ -19,7 +20,7 @@ export function useSorted() {
 }
 export function Sidebar() {
   const t = useT(), mode = useCallMode(), phone = usePhone(), me = useStore((s) => s.me)!, live = useStore((s) => s.live), was = useStore((s) => s.everLive), all = useSorted(), [tab, setTab] = useState<"all" | "unread" | "groups">("all");
-  const [q, setQ] = useState(""), [hit, setHit] = useState(0), box = useRef<HTMLInputElement>(null), count = useRef(0), x = q.trim().toLowerCase().replace(/^@/, "");
+  const [q, setQ] = useState(""), [hit, setHit] = useState(0), box = useRef<HTMLInputElement>(null), nav = useRef<HTMLElement>(null), count = useRef(0), x = q.trim().toLowerCase().replace(/^@/, "");
   // "/" goes to the search from anywhere that isn't a text field.
   useEffect(() => { const f = (e: KeyboardEvent) => { if (e.key !== "/" || e.ctrlKey || e.metaKey || document.querySelector(".scrim, .adm") || (e.target as HTMLElement).matches?.("input, textarea, [contenteditable]")) return; e.preventDefault(); box.current?.focus(); }; addEventListener("keydown", f); return () => removeEventListener("keydown", f); }, []);
   const keys = (e: React.KeyboardEvent) => {
@@ -40,9 +41,9 @@ export function Sidebar() {
       {x ? <Hits q={x} at={hit} setCount={(n) => { count.current = n; }} done={() => { if (phone) return; setQ(""); }} /> : <><div className="tabs" role="tablist">
         {(["all", "unread", "groups"] as const).map((k) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{tab === k && <motion.i layoutId="list-tab" className="tab-ind" transition={{ type: "spring", stiffness: 500, damping: 38 }} />}<span>{t(k)}</span></button>)}
       </div>
-      <nav className="list" aria-label={t("chats")}>
+      <div className="pull-box">{phone && <Pull list={nav} />}<nav className="list" ref={nav} aria-label={t("chats")}>
         {list.length ? list.map((c) => <Row key={c.room} c={c} />) : <Empty title={t(tab === "all" ? "no_chats" : "nothing_found")} sub={tab === "all" ? t("no_chats_sub") : undefined} />}
-      </nav></>}
+      </nav></div></>}
       <AnimatePresence>{!phone && (mode === "mini" || mode === "window") && <CallBar />}</AnimatePresence>
       <Dock />
     </aside>

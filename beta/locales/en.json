@@ -1,4 +1,8 @@
 {
+ "reloading": "Reloading…",
+ "reloaded": "Reloaded",
+ "pull_let_go": "Release to reload",
+ "pull_more": "Pull to reload",
  "chats": "Chats",
  "people": "People",
  "alerts": "Alerts",

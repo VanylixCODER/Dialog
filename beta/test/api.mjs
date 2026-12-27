@@ -246,6 +246,31 @@ let boss;
   x.sock.disconnect();
 }
 
+console.log("files from a device");
+{
+  const x = await user("sa"), y = await user("sb"), z = await user("sc"), room = dm(x, y); await x.api("/api/friend", { target: y.login, action: "request" }); await y.api("/api/friend", { target: x.login, action: "accept" }); await x.join(room); await y.join(room);
+  const make = (u, q, body) => fetch(BASE + "/api/v2/share?" + new URLSearchParams(q), { method: "POST", headers: { Authorization: "Bearer " + u.token, "Content-Type": "application/octet-stream" }, body });
+  const MB = 1048576, hashes = crypto.randomBytes(32 * 3), id = (await (await make(x, { name: "../big.iso", type: "video/mp4", size: 2 * MB + 5, piece: MB }, hashes)).json()).id;
+  check("a file is announced by its fingerprints", /^[\w-]{22}$/.test(id), id);
+  check("nonsense is refused", (await make(x, { size: 5 * MB, piece: MB }, hashes)).status === 400 && (await make(x, { size: MB, piece: 77 }, hashes)).status === 400 && (await make(x, { size: 2 * MB + 5, piece: MB }, crypto.randomBytes(32 * 4))).status === 400);
+  check("nobody else may see it before it is sent", (await y.api("/api/v2/share/" + id)).status === 404 && (await y.emit("share-have", { ids: [id], all: true })).no?.length === 1);
+  check("someone else can't send it", (await z.send(dm(z, x), { share: id })).error);
+  const sent = await x.send(room, { share: id, text: "here" }); check("it goes out as a file with its size", sent.ok && sent.msg.type === "file" && sent.msg.media === "share:" + id && sent.msg.mediaSize === 2 * MB + 5 && sent.msg.mediaName === ".._big.iso", sent);
+  const info = (await y.api("/api/v2/share/" + id)).data, h = Buffer.from(await (await fetch(BASE + `/api/v2/share/${id}/hashes`, { headers: { Authorization: "Bearer " + y.token } })).arrayBuffer());
+  check("the receiver gets the fingerprints, a stranger nothing", info?.owner === x.login && h.equals(hashes) && (await z.api("/api/v2/share/" + id)).status === 404 && (await z.api(`/api/v2/share/${id}/hashes`)).status === 404, info);
+  const w = await y.emit("share-watch", { ids: [id] }); check("nobody has it online yet", w.state?.[0]?.all === 0, w);
+  await x.emit("share-have", { ids: [id], all: true }); await wait(400); check("the receiver hears when the sender is there", y.got("share-state", (s) => s.id === id && s.all === 1).length === 1);
+  await y.emit("share-have", { ids: [id], all: false }); const ps = (await y.emit("share-peers", { id })).peers; check("the two find each other", ps?.length === 1 && ps[0].sid === x.sock.id && ps[0].all === true, ps);
+  await y.emit("share-signal", { id, to: ps[0].sid, data: { hi: 1 } }); await wait(80); check("a signal arrives with its sender", x.got("share-signal", (s) => s.from === y.sock.id && s.data.hi === 1).length === 1);
+  let took = null; x.sock.on("share-relay", (from, data, ok) => { took = [from, data]; setTimeout(ok, 150); }); const t0 = Date.now(), relay = (to, data) => new Promise((r) => y.sock.emit("share-relay", { id, to }, data, r));
+  const r1 = await relay(ps[0].sid, Buffer.alloc(200000, 7)); check("pieces pass through when nothing else works, no faster than they're taken", !r1.gone && took?.[1]?.length === 200000 && Date.now() - t0 >= 140, r1);
+  check("not too much at once, and not to a stranger", (await relay(ps[0].sid, Buffer.alloc(400000))).error === "too_long" && (await relay(z.sock.id, "x")).gone === true && (await new Promise((r) => z.sock.emit("share-relay", { id, to: x.sock.id }, "x", r))).gone === true);
+  x.sock.disconnect(); await wait(450); check("…and hears when the sender leaves", y.got("share-state", (s) => s.id === id && s.all === 0 && s.some === 1).length >= 1);
+  await x.connect(); await x.join(room); const two = (await (await make(x, { name: "b", size: 9, piece: MB }, crypto.randomBytes(32))).json()).id, m2 = await x.send(room, { share: two }); x.sock.emit("msg-delete", { id: m2.msg.id }); await wait(300);
+  check("deleting the message takes the right away", (await y.api("/api/v2/share/" + two)).status === 404 && (await x.api("/api/v2/share/" + two)).status === 200);
+  for (const u of [x, y, z]) u.sock.disconnect();
+}
+
 console.log("medals");
 {
   const x = await user("md"), y = await user("me"), un = await boss("/api/v2/admin/medals", { name: "Ring " + x.login, icon: "💍", color: "#a05bff", tier: 5, description: "one" }), id = un.data?.id;

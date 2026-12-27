@@ -465,6 +465,14 @@ export async function initSchema() {
     KEY idx_notif_login (login, id),
     KEY idx_notif_unread (login, read_at)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`);
+  // Files that go straight between people's devices (shares.js): what they are, never what's in them.
+  await pool.query(`CREATE TABLE IF NOT EXISTS shares (
+    id CHAR(22) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY, owner VARCHAR(24) NOT NULL, name VARCHAR(255) NOT NULL, size BIGINT NOT NULL,
+    mime VARCHAR(100) NOT NULL DEFAULT '', piece INT NOT NULL, hashes MEDIUMBLOB NOT NULL, at BIGINT NOT NULL, KEY idx_shares_owner (owner, at)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS share_msgs (
+    share CHAR(22) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, msg BIGINT NOT NULL, PRIMARY KEY (share, msg)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`);
   // Ideas, problems and questions people send from Settings → Feedback.
   await pool.query(`CREATE TABLE IF NOT EXISTS feedback (
     id INT AUTO_INCREMENT PRIMARY KEY,
@@ -1735,6 +1743,17 @@ export async function touchDm(room, a, aName, b, bName, ts) {
 }
 export async function hideDm(login, room) { await execute("DELETE FROM user_dms WHERE login=? AND chat_key=?", [login, room]); }
 
+// ---------- files shared from a device ----------
+export const addShare = (s) => execute("INSERT INTO shares (id, owner, name, size, mime, piece, hashes, at) VALUES (?,?,?,?,?,?,?,?)", [s.id, s.owner, s.name, s.size, s.mime, s.piece, s.hashes, Date.now()]);
+export async function getShare(id) {
+  const [r] = await query("SELECT s.id, s.owner, u.name AS ownerName, s.name, s.size, s.mime, s.piece, s.at FROM shares s LEFT JOIN users u ON u.login = s.owner WHERE s.id=?", [id]);
+  return r ? { ...r, size: Number(r.size), at: Number(r.at) } : null;
+}
+export const getShareHashes = async (id) => ((await query("SELECT hashes FROM shares WHERE id=?", [id]))[0] || {}).hashes || Buffer.alloc(0);
+export const linkShare = (id, msg) => execute("INSERT IGNORE INTO share_msgs (share, msg) VALUES (?,?)", [id, msg]);
+// Where it was sent and hasn't been deleted: those chats' people may have it.
+export const shareRooms = async (id) => (await query("SELECT DISTINCT m.room FROM share_msgs x JOIN messages m ON m.id = x.msg WHERE x.share=?", [id])).map((r) => r.room);
+export const sharesSince = async (owner, at) => Number((await query("SELECT COUNT(*) AS n FROM shares WHERE owner=? AND at>?", [owner, at]))[0].n);
 export async function namesFor(logins) {
   const list = [...new Set(logins)]; if (!list.length) return new Map();
   const r = await query("SELECT login, name, is_bot AS bot FROM users WHERE login IN (?)", [list]);

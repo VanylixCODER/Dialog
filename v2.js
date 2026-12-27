@@ -15,6 +15,7 @@ import {
   addFeedback, feedbackSince, feedbackOf, getFeedback, setFeedback, adminFeedback, adminReports, adminUsers, adminTrends, adminStats, reportMediaSummary, countPendingReports,
   listAwards, createAward, updateAward, deleteAward, grantAward, revokeAward, userAwards, awardOwners, shownAwards, setShownAwards, listAwardCodes, addAwardCode, dropAwardCode, redeemAwardCode, mutualFriends,
 } from "./db.js";
+import { mountShares } from "./shares.js";
 import { parseLink, parseRoom, partnerOf, linkTo, toNew, toClassic } from "./links.js";
 
 const PAGE = 40;
@@ -33,6 +34,8 @@ export function mountV2(app, io, d) {
       if (!res.headersSent) res.status(500).json({ error: "server_error" });
     }
   });
+
+  const shares = mountShares(route, io, d);   // files too big for this server
 
   // ---------- links ----------
   const wantsNew = (req) => d.parseCookies(req).dlg_ui !== "classic";
@@ -349,6 +352,9 @@ export function mountV2(app, io, d) {
       const up = uploads.get(String(msg.upload));
       if (!up || up.login !== m.login || up.exp < Date.now()) return { error: "upload_gone" };
       Object.assign(out, { type: up.type, media: up.media, mediaName: up.name, mediaSize: up.size });
+    } else if (msg.share) {
+      const s = await shares.attach(m.login, String(msg.share)); if (!s) return { error: "upload_gone" };
+      Object.assign(out, s);
     } else if (msg.gif || msg.sticker) {
       const media = d.safeMedia(msg.gif || msg.sticker), ok = media && (msg.gif ? media.startsWith("https://") : media.startsWith("/uploads/"));
       if (!ok) return { error: "bad_media" };
@@ -362,8 +368,10 @@ export function mountV2(app, io, d) {
     if (out.type === "text" && out.text.length > 4000) return { error: "too_long" };
     const spam = d.spamReason(socket, out.text, !!out.media);
     if (spam) return { error: spam };
+    const share = shares.idOf(out.media); if (share) shares.before(share, room);
     const p = await d.deliverMessage({ ...out, room, fromLogin: m.login, name: m.name, from: socket.id, localId: String(msg.localId), replyTo: msg.replyTo });
     if (!p) return { error: "save_failed" };
+    if (share) await shares.after(share, p.id);
     d.deliverToOnline(room, m.login, p.id);
     return { ok: true, msg: p };
   }
