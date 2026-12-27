@@ -925,7 +925,7 @@ app.post("/api/chat-previews", async (req, res) => {
     const myGroups = new Set((await getUserGroups(me.login)).map((g) => "@grp:" + g.id));
     const rooms = asked.filter((r) => (r.startsWith("@dm:") && r.slice(4).split("~").includes(me.login)) || myGroups.has(r));
     const out = {};
-    for (const m of await lastMessagesFor(rooms)) out[m.room] = { type: m.type, text: m.type === "e2e" ? "" : m.text || "", mediaName: m.mediaName, ts: Number(m.ts) };
+    for (const m of await lastMessagesFor(rooms)) out[m.room] = { type: m.type, text: m.type === "e2e" ? "" : m.text || "", mediaName: m.mediaName, ts: Number(m.ts), ...(m.type === "call_started" && { name: m.name, from: m.fromLogin }) };
     res.json(out);
   } catch (e) { console.error("chat previews", e.message); res.status(500).json({ error: "server error" }); }
 });
@@ -2200,7 +2200,7 @@ async function saveSystemMessage(room, fromLogin, name, type, text) {
   } catch {}
   // A call can be the first thing in a chat: it has to be in both people's lists, like a message.
   if (room.startsWith("@dm:")) { try { const [a, b] = await Promise.all(recips.map(getUser)); if (a && b) await touchDm(room, a.login, a.name, b.login, b.name, ts); } catch (e) { console.error("touchDm", e.message); } }
-  for (const login of recips) notifyUser(login, "chat-preview", { room, ts, last: { type, text: payload.text } });
+  for (const login of recips) notifyUser(login, "chat-preview", { room, ts, last: { type, text: payload.text, name, from: fromLogin } });
 }
 
 // Save + broadcast + notify a message into a room, then fan out to any bot participants.

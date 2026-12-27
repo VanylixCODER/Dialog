@@ -31,6 +31,9 @@ window.Play = (function () {
   }
   function tick(f = 900, vol = 0.05, len = 0.035) { if (mute || !navigator.userActivation?.hasBeenActive) return; const c = audio(), o = c.createOscillator(), g = c.createGain(); o.type = "triangle"; o.frequency.setValueAtTime(f, c.currentTime); o.frequency.exponentialRampToValueAtTime(f * 0.5, c.currentTime + len); g.gain.setValueAtTime(vol, c.currentTime); g.gain.exponentialRampToValueAtTime(1e-4, c.currentTime + len); o.connect(g).connect(c.destination); o.start(); o.stop(c.currentTime + len); }
 
+  // Buddy's own sound (js/buddy.js)
+  async function squeak(kind, force) { if (mute || !navigator.userActivation?.hasBeenActive) return; try { const c = audio(), { plush } = await import("/js/buddy.js"); plush(c, kind, force, 0.8); } catch { /* no sound is fine */ } }
+
   // ── Slingshot: pull the logo back and let go. It flies over all of `world`, bounces off its edges, lands on the
   // `solid` elements and stays where it stops, ready for the next throw. While it's held, a thin outline is drawn from
   // where it was picked up. `words` swing when it passes, `targets` are hit. Scroll back to its place and it's there again.
@@ -117,9 +120,9 @@ window.Play = (function () {
 
   // ── Eyes: the three dots of the mark look at the pointer
   const eyes = [];
-  function buddy(el) {
+  function buddy(el, voice = true) {
     el.classList.add("buddy"); el.innerHTML = '<img src="/src/site/buddy.webp" alt="" width="420" height="480" loading="lazy"><i></i><i></i><i></i>'; eyes.push(el);
-    el.addEventListener("click", () => { el.classList.remove("hop"); void el.offsetWidth; el.classList.add("hop"); sfx("message", 0.25, 0.9 + Math.random() * 0.35); });
+    el.addEventListener("click", () => { el.classList.remove("hop"); void el.offsetWidth; el.classList.add("hop"); if (voice) squeak("tap"); });
     return el;
   }
   if (!still) { let at = null, r = 0; addEventListener("pointermove", (e) => { at = e; if (!r) r = requestAnimationFrame(() => { r = 0; for (const el of eyes) { const b = el.getBoundingClientRect(); if (b.bottom < -200 || b.top > innerHeight + 200) continue; const dx = at.clientX - (b.left + b.width / 2), dy = at.clientY - (b.top + b.height * 0.24), d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / 120) * b.width * 0.019; for (const i of $$("i", el)) i.style.transform = `translate(${dx / d * k}px, ${dy / d * k}px)`; } }); }, { passive: true }); }
@@ -165,5 +168,5 @@ window.Play = (function () {
     $$("#yr").forEach((e) => (e.textContent = new Date().getFullYear())); $$("[data-ic]").forEach((e) => { e.classList.add("ic"); e.innerHTML = icon(e.dataset.ic); });
     const code = ["ArrowUp", "ArrowUp", "ArrowDown", "ArrowDown", "ArrowLeft", "ArrowRight", "ArrowLeft", "ArrowRight", "b", "a"]; let i = 0; addEventListener("keydown", (e) => { i = e.key === code[i] ? i + 1 : e.key === code[0] ? 1 : 0; if (i === code.length) location.href = "/dialos"; });
   });
-  return { $, $$, still, clamp, store, theme, setTheme, onTheme, THEMES, sfx, tick, audio, sling, buddy, compare, dock, tilt, roll, icon, copy, get mute() { return mute; }, setMute(v) { mute = v; store.set("dialog_site_mute", v ? "1" : "0"); } };
+  return { $, $$, still, clamp, store, theme, setTheme, onTheme, THEMES, sfx, tick, squeak, audio, sling, buddy, compare, dock, tilt, roll, icon, copy, get mute() { return mute; }, setMute(v) { mute = v; store.set("dialog_site_mute", v ? "1" : "0"); } };
 })();

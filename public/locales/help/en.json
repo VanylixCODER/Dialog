@@ -120,7 +120,7 @@
   },
   "buddy": {
    "q": "Who is Buddy?",
-   "a": "The one with three eyes. Ctrl+B calls him and sends him away. You can pick him up and throw him, he doesn't mind.",
+   "a": "The one with three eyes. Ctrl+B calls him and sends him away. You can pick him up and throw him, he doesn't mind. Close his window and he stays: he climbs on messages and calls, and dances when music plays in Dialog.",
    "k": "buddy clippy eyes throw who are you hello hi"
   }
  },

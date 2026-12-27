@@ -120,7 +120,7 @@
   },
   "buddy": {
    "q": "Kim jest Buddy?",
-   "a": "To ten z trzema oczami. Ctrl+B go przywołuje i odsyła. Możesz go podnieść i rzucić, nie ma nic przeciwko.",
+   "a": "To ten z trzema oczami. Ctrl+B go przywołuje i odsyła. Możesz go podnieść i rzucić, nie ma nic przeciwko. Zamknij jego okno, a on zostanie: wspina się na wiadomości i rozmowy i tańczy, gdy w Dialogu gra muzyka.",
    "k": "buddy oczy rzucić kim jesteś cześć"
   }
  },

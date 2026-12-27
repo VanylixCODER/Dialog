@@ -1,5 +1,5 @@
 export type Status = "online" | "dnd" | "invisible" | "offline";
-export type Last = { type: string; text: string; mediaName: string | null; ts?: number };
+export type Last = { type: string; text: string; mediaName: string | null; ts?: number; name?: string; from?: string };   // name, from: who started a call
 export type Chat = { room: string; link: string; kind: "dm" | "group" | "channel"; name: string; login?: string; id?: string; bot?: boolean; status?: Status; owner?: boolean; last: Last | null; ts: number; unread: number; mention?: boolean; pinned: boolean; muted: boolean; call: number };
 export type Person = { login: string; name: string; bot?: boolean; status?: Status };
 export type Invite = { id: number; groupId: string; name: string; channel: boolean; from: string; fromName: string };

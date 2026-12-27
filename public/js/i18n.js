@@ -318,7 +318,7 @@ const I18N = {
     copy_message: "Copy content", copy_selected: "Copy selected", cut: "Cut", paste: "Paste",
     leave_group: "Leave group", leave_channel: "Leave channel",
     delete_chat_title: "Delete chat?", delete_for_me: "Delete for me", delete_for_everyone: "Delete for everyone",
-    call_started: "Call started", call_ended: "Call ended", call_missed: "Missed call",
+    call_started: "Call started", call_started_by: "{name} started a call", call_ended: "Call ended", call_missed: "Missed call",
     joined_chat: "joined the chat", left_chat: "left the chat",
 
     back: "Back", minimize: "Minimize",
@@ -743,7 +743,7 @@ const I18N = {
     copy_message: "Копировать текст", copy_selected: "Копировать выделенное", cut: "Вырезать", paste: "Вставить",
     leave_group: "Выйти из группы", leave_channel: "Покинуть канал",
     delete_chat_title: "Удалить чат?", delete_for_me: "Удалить у меня", delete_for_everyone: "Удалить у всех",
-    call_started: "Звонок начат", call_ended: "Звонок завершён", call_missed: "Пропущенный звонок",
+    call_started: "Звонок начат", call_started_by: "{name} начинает звонок", call_ended: "Звонок завершён", call_missed: "Пропущенный звонок",
     joined_chat: "вошёл(а) в чат", left_chat: "вышел(ла) из чата",
 
     back: "Назад", minimize: "Свернуть",

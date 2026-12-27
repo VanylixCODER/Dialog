@@ -18,7 +18,7 @@ import type { Mode } from "./Composer";
 
 export function SysLine({ m, k }: { m: Msg; k: string }) {
   const t = useT(), Icon = m.type === "call_missed" ? PhoneMissed : m.type === "call_ended" ? PhoneOff : m.type === "call_started" ? Phone : null;
-  const text = m.type === "join" ? t("sys_join", { name: m.name }) : m.type === "leave" ? t("sys_leave", { name: m.name }) : m.type === "call_started" ? t("sys_call_started") : m.type === "call_missed" ? t("sys_call_missed") : t("sys_call_ended", { t: m.text });
+  const text = m.type === "join" ? t("sys_join", { name: m.name }) : m.type === "leave" ? t("sys_leave", { name: m.name }) : m.type === "call_started" ? (m.fromLogin === useStore.getState().me?.login ? t("sys_call_you") : t("sys_call_started", { name: m.name })) : m.type === "call_missed" ? t("sys_call_missed") : t("sys_call_ended", { t: m.text });
   return <div className="sys" data-k={k} data-id={m.id} data-bad={m.type === "call_missed" || undefined}>{Icon && <Icon size={14} />}<span>{text}</span><time>{clock(m.ts)}</time></div>;
 }
 

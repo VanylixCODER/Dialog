@@ -252,14 +252,14 @@ docker compose -f docker-compose.prod.yml up -d</pre><button id="copy" data-t="c
   $("#fileIn").onchange = (e) => weigh(e.target.files[0]); f.ondragover = (e) => { e.preventDefault(); f.classList.add("over"); }; f.ondragleave = () => f.classList.remove("over"); f.ondrop = (e) => { e.preventDefault(); f.classList.remove("over"); weigh(e.dataTransfer.files[0]); };
 
   $("#copy").onclick = async (e) => { if (await Play.copy($("#cmd").textContent)) { e.target.textContent = T.copied; setTimeout(() => (e.target.textContent = T.copy), 1600); } };
-  $$("#crew button").forEach(Play.buddy);
+  $$("#crew button").forEach((b) => Play.buddy(b));
 
   const os = DialogDownloads.detectOS(), P = DialogDownloads.PLATFORMS[os];
   DialogI18n.init("landing", (l, d) => {
     T = d; msg.placeholder = d.ePh; if (P) for (const id of ["#dl", "#dl2"]) $(id).textContent = d.bFor.replace("{p}", P.label); label(); show(); settle();
     const old = $(".sling"); if (old) old.remove(); sl = Play.sling($("main"), { home: $("#home"), src: "/src/landing/boot.webp", size: 470, words: words(), label: d.ball,
       solid: () => $$(document.documentElement.dataset.theme === "aero" ? ".hero-tx, #win, .pane, .cell" : "#win, #screen, .hear, #srv, .cell, #cmd, .faq"),
-      targets: $$("#crew button"), hit: (b) => { b.classList.remove("hop"); void b.offsetWidth; b.classList.add("hop"); Play.sfx("message", 0.3, 0.9 + Math.random() * 0.35); } });
+      targets: $$("#crew button"), hit: (b) => { b.classList.remove("hop"); void b.offsetWidth; b.classList.add("hop"); Play.squeak("hit", 0.8); } });
   });
 })();
 </script>

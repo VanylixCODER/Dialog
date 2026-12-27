@@ -82,9 +82,9 @@
   q.oninput = () => { document.body.classList.toggle("asking", !!q.value.trim()); filter(); if (innerWidth > 900) scrollTo({ top: 0 }); }; addEventListener("hashchange", jump); DialogI18n.init("help", draw);
 
   // Buddy stands under the search box; throw him, he comes down again.
-  const b = Play.buddy($("#bud")), stand = $("#stand"); b.style.top = "0";
-  const th = throwable(b, { still, room: () => ({ w: stand.clientWidth, h: stand.clientHeight, top: -stand.offsetTop, floor: () => stand.clientHeight }), onTap: () => th.hop(), onHit: (v) => Play.tick(130 + v / 9, 0.12, 0.05) });
-  b.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") th.hop(); }; new ResizeObserver(() => th.wake()).observe(stand); th.place(20, 0);
+  const b = Play.buddy($("#bud"), false), stand = $("#stand"); b.style.top = "0";
+  const th = throwable(b, { still, room: () => ({ w: stand.clientWidth, h: stand.clientHeight, top: -stand.offsetTop, floor: () => stand.clientHeight }), onTap: () => th.hop(), onHit: (v) => Play.squeak("hit", Math.min(1, v / 2200)), onSqueeze: (down) => Play.squeak(down ? "squeeze" : "release") });
+  b.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { Play.squeak("tap"); th.hop(); } }; new ResizeObserver(() => th.wake()).observe(stand); th.place(20, 0);
 </script>
 </body>
 </html>

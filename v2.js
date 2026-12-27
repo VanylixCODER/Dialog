@@ -77,7 +77,7 @@ export function mountV2(app, io, d) {
     const people = dms.filter((x) => partnerOf(x.key, me.login) === x.login);   // the classic client writes this list itself
     const rooms = [...people.map((x) => x.key), ...groups.map((g) => "@grp:" + g.id)];
     const [names, lasts, unread] = await Promise.all([namesFor(people.map((x) => x.login)), rooms.length ? lastMessagesFor(rooms) : [], unreadCounts(me.login, rooms)]);
-    const last = new Map(lasts.map((m) => [m.room, { type: m.type, text: m.type === "e2e" ? "" : String(m.text || "").slice(0, 120), mediaName: m.mediaName || null, ts: Number(m.ts) }]));
+    const last = new Map(lasts.map((m) => [m.room, { type: m.type, text: m.type === "e2e" ? "" : String(m.text || "").slice(0, 120), mediaName: m.mediaName || null, ts: Number(m.ts), ...(m.type === "call_started" && { name: m.name, from: m.fromLogin }) }]));
     const pinned = new Set(pins), muted = push.muted || {};
     const common = (room) => {
       const until = muted[room], l = last.get(room) || null;

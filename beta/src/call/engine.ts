@@ -81,7 +81,7 @@ function ensure(login: string, name?: string): P | null {
   const pc = new RTCPeerConnection(cfg(ice || [{ urls: "stun:stun.l.google.com:19302" }]));
   const p: P = { login, name: name || login, pc, polite: me() > login, making: false, ignore: false, queue: [], fails: 0, restartT: 0, stuckT: 0, told: false, tracks: new Map(), screenId: null, camTrack: null, screenSenders: [], voice: el(), screenAudio: el(), chain: Promise.resolve() };
   peers.set(login, p);
-  p.voice.volume = volumeOf(login); p.voice.muted = p.screenAudio.muted = get().deaf; sink(p.voice); sink(p.screenAudio);
+  p.screenAudio.dataset.screen = "1"; p.voice.volume = volumeOf(login); p.voice.muted = p.screenAudio.muted = get().deaf; sink(p.voice); sink(p.screenAudio);
   clearTimeout(ringT); stopLoop("ringback"); if (!get().answeredAt) set({ answeredAt: Date.now(), declinedBy: "" });
   if (Date.now() - joinedAt > 1500) sfx.join();
   for (const tr of local?.getTracks() || []) pc.addTrack(tr.kind === "audio" ? outMic() || tr : tr, local!);
@@ -246,6 +246,7 @@ export async function flipCam() {
 function attachScreen(p: P) { for (const tr of screen!.getTracks()) p.screenSenders.push(p.pc.addTrack(tr, screen!)); }
 let screenFrom: Window | null = null;
 // A blank window's capture dies with it, so say so to the others instead of freezing.
+export const myScreenSound = () => (screen?.getAudioTracks().some((x) => x.readyState === "live") ? screen : null);
 export function stopScreenOf(w: Window) { if (screen && screenFrom === w) void toggleScreen(); }
 export async function toggleScreen(sound = false, from: Window = window) {
   if (screen) {

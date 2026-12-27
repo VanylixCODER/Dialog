@@ -1,6 +1,7 @@
 // Same sounds, same slots, same volumes as the classic app: files in /src/sounds named after the
 // slot, with built-in tones for slots that have none.
 import { currentCallActive } from "../call/state";
+import { plush, type Plush } from "../../../public/js/buddy.js";
 import { schedule, SOUNDS, type SoundName } from "../bencho/sounds";
 
 const DIR = "/src/sounds/";
@@ -57,6 +58,12 @@ export function ui(k: keyof typeof UI) {
   const p = soundPrefs(); if (!p.sound || !p.sndUi || currentCallActive()) return;
   const now = performance.now(), c = audioCtx(); if (!c || now - (last.get("ui") || -1e9) < 45) return; last.set("ui", now);
   schedule(c, SOUNDS[UI[k][0]], c.currentTime + 0.004, 0.8, UI[k][1]);
+}
+// Buddy's squeaks and thumps, under the same switch.
+export function squeak(kind: Plush, force?: number) {
+  const p = soundPrefs(); if (!p.sound || !p.sndUi || currentCallActive()) return;
+  const now = performance.now(), c = audioCtx(); if (!c || (kind === "hit" && now - (last.get("plush") || -1e9) < 60)) return; last.set("plush", now);
+  plush(c, kind, force, 0.8);
 }
 addEventListener("click", (e) => { const b = (e.target as Element | null)?.closest?.("[role=tab]"); if (b && b.getAttribute("aria-selected") !== "true") ui("tab"); }, true);
 // The rules for a message sound: the open-chat switch, "quiet during a call"; a mention always pings.

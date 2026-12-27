@@ -328,12 +328,12 @@ on("force-logout", () => { signedOut(); void boot(true); });
 on("auth-error", (m) => { if (m === "Session expired") void boot(); });
 on("award", (a) => { ui("medal"); toast({ kind: "ok", title: `${a.icon} ${t("md_got", { name: a.auto ? t(("ma_" + a.code) as Key) : a.name })}`, body: a.auto ? t(("ma_" + a.code + "_d") as Key) : a.description, link: "/app/settings/medals" }); dispatchEvent(new Event("dialog-medal")); });
 
-export function preview(l: { type: string; text?: string | null; mediaName?: string | null } | null): string {
+export function preview(l: { type: string; text?: string | null; mediaName?: string | null; name?: string; from?: string } | null): string {
   if (!l) return "";
   const x = l.text ? " · " + l.text : "";
   switch (l.type) {
     case "text": return l.text || ""; case "e2e": return t("encrypted"); case "image": return t("photo") + x; case "gif": return "GIF"; case "video": return t("video") + x; case "sticker": return t("sticker");
-    case "audio": return l.mediaName === "voice" ? t("voice_msg") : l.mediaName || t("audio"); case "call_started": return t("sys_call_started"); case "call_ended": return t("sys_call_ended", { t: l.text || "" }); case "call_missed": return t("sys_call_missed");
+    case "audio": return l.mediaName === "voice" ? t("voice_msg") : l.mediaName || t("audio"); case "call_started": return !l.name ? t("call") : l.from === get().me?.login ? t("sys_call_you") : t("sys_call_started", { name: l.name }); case "call_ended": return t("sys_call_ended", { t: l.text || "" }); case "call_missed": return t("sys_call_missed");
     case "join": case "leave": return ""; default: return l.mediaName || t("file");
   }
 }

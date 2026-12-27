@@ -120,7 +120,7 @@
   },
   "buddy": {
    "q": "Chi è Buddy?",
-   "a": "Quello con tre occhi. Ctrl+B lo chiama e lo manda via. Puoi prenderlo e lanciarlo, non gli dispiace.",
+   "a": "Quello con tre occhi. Ctrl+B lo chiama e lo manda via. Puoi prenderlo e lanciarlo, non gli dispiace. Chiudi la sua finestra e lui resta: si arrampica su messaggi e chiamate e balla quando c'è musica in Dialog.",
    "k": "buddy occhi lanciare chi sei ciao"
   }
  },

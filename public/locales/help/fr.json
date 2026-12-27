@@ -120,7 +120,7 @@
   },
   "buddy": {
    "q": "Qui est Buddy ?",
-   "a": "Celui qui a trois yeux. Ctrl+B l'appelle et le renvoie. Vous pouvez l'attraper et le lancer, ça ne le dérange pas.",
+   "a": "Celui qui a trois yeux. Ctrl+B l'appelle et le renvoie. Vous pouvez l'attraper et le lancer, ça ne le dérange pas. Fermez sa fenêtre et il reste : il grimpe sur les messages et les appels, et danse quand il y a de la musique dans Dialog.",
    "k": "buddy yeux lancer qui es-tu bonjour"
   }
  },

@@ -830,7 +830,7 @@ export async function regenGroupHook(id, secret) { await execute("UPDATE chat_gr
 export async function lastMessagesFor(rooms) {
   if (!rooms.length) return [];
   return await query(
-    `SELECT m.room, m.type, LEFT(m.text, 120) AS text, m.media_name AS mediaName, m.ts FROM messages m
+    `SELECT m.room, m.type, m.from_login AS fromLogin, m.name, LEFT(m.text, 120) AS text, m.media_name AS mediaName, m.ts FROM messages m
      JOIN (SELECT room, MAX(id) AS id FROM messages WHERE room IN (${rooms.map(() => "?").join(",")}) GROUP BY room) x ON x.id = m.id`,
     rooms
   );

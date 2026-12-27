@@ -1,1 +1,0 @@
-import{H as e,_t as t}from"./store-O09m4gUt.js";var n=t(()=>({open:!1,used:!1})),r=()=>n.setState({open:!1});addEventListener(`keydown`,t=>{(t.metaKey||t.ctrlKey)&&!t.altKey&&!t.shiftKey&&t.code===`KeyK`&&e.getState().phase===`ready`&&(t.preventDefault(),n.setState(e=>({open:!e.open,used:!0})))});export{n,r as t};

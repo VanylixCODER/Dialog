@@ -171,7 +171,7 @@ function TileView({ x, r, pip, focused, onFocus }: { x: Tile; r: Rect; pip: bool
     openMenu(e, [{ icon: <MessageSquare size={17} />, label: t("message"), run: () => { useCall.setState((c) => ({ view: c.view === "full" || matchMedia("(max-width: 760px)").matches ? "mini" : c.view })); go("/app/dm/" + x.login); } }, ...(owner ? [{ icon: <MicOff size={17} />, label: t("mute_person", { name: x.name }), run: () => mod("mute", x.login) }, { icon: <UserX size={17} />, label: t("kick_call"), danger: true, run: () => mod("kick", x.login) }] as Item[] : [])], <Vol login={x.login} name={x.name} />);
   };
   return (
-    <div className="tile" data-rev={rev} data-screen={x.screen || undefined} data-pip={pip || undefined} data-video={!!show || undefined} data-focus={focused || undefined} data-wait={x.wait || undefined} style={{ translate: `${r.x}px ${r.y}px`, width: r.w, height: r.h }} onContextMenu={menu}>
+    <div className="tile" data-login={x.screen ? undefined : x.login} data-rev={rev} data-screen={x.screen || undefined} data-pip={pip || undefined} data-video={!!show || undefined} data-focus={focused || undefined} data-wait={x.wait || undefined} style={{ translate: `${r.x}px ${r.y}px`, width: r.w, height: r.h }} onContextMenu={menu}>
       <button type="button" className="tile-go" aria-label={x.name} aria-pressed={focused} onClick={onFocus} />
       {show ? <Video track={show} mirror={self && !x.screen} /> : <span className="tile-ava"><Avatar login={x.login} name={x.name} size={Math.max(36, Math.min(120, Math.min(r.w, r.h) * 0.42))} /></span>}
       <span className="tile-name">{muted && !x.screen && <MicOff size={13} aria-label={t("mic_off")} />}{!x.screen && !x.wait && !muted && <Wave login={x.login} />}{!small && <span>{x.name}</span>}</span>

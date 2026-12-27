@@ -1368,7 +1368,7 @@ function preview(m) {
   if (m.type === "audio") return "🎤 " + t("pv_voice");
   if (m.type === "file") return "📎 " + (m.mediaName || t("pv_file"));
   // System events (call/join/leave) were falling through to the literal "media".
-  if (m.type === "call_started") return "📞 " + t("call_started");
+  if (m.type === "call_started") return "📞 " + (m.name ? t("call_started_by", { name: m.name }) : t("call_started"));
   if (m.type === "call_ended")   return "📞 " + t("call_ended");
   if (m.type === "call_missed")  return "📞 " + t("call_missed");
   if (m.type === "join")  return "→ " + (m.name ? m.name + " " : "") + t("joined_chat");
@@ -4153,7 +4153,7 @@ function renderMessage(m, scroll = true, ping = false, instant = false) {
   if (sysType) {
     wrap.classList.add("sys");
     const name = escapeHtml(m.name);
-    if (m.type === "call_started") inner += `<div class="sys-line call">📞 ${t("call_started")}</div>`;
+    if (m.type === "call_started") inner += `<div class="sys-line call">📞 ${t("call_started_by", { name })}</div>`;
     else if (m.type === "call_ended") inner += `<div class="sys-line call">📞 ${t("call_ended")} — ${escapeHtml(m.text)}</div>`;
     else if (m.type === "call_missed") inner += `<div class="sys-line call missed">📞 ${t("call_missed")} (${escapeHtml(m.text)})</div>`;
     const who = m.fromLogin ? `<span class="sys-who" data-profile="${escapeHtml(m.fromLogin)}" role="button" tabindex="0">${name}</span>` : name;

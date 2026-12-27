@@ -69,7 +69,7 @@ function Box({ room, mode, setMode }: { room: Room; mode: Mode; setMode: (m: Mod
     if (!s && !files.length) return;
     setAtBottom(true); setPick(false);
     ui("send");
-    if (files.length) files.forEach((f, i) => { send(room.room, { file: f.file, name: f.file.name, asFile: raw, text: i === files.length - 1 ? s : "", reply: i ? null : reply }); if (f.url) URL.revokeObjectURL(f.url); });
+    if (files.length) files.forEach((f, i) => { send(room.room, { file: f.file, name: f.file.name, asFile: raw && !f.file.type.startsWith("audio/"), text: i === files.length - 1 ? s : "", reply: i ? null : reply }); if (f.url) URL.revokeObjectURL(f.url); });
     else send(room.room, { text: s, reply });
     setText(""); setFiles([]); setRaw(false); setMode(null); stop();
   }
