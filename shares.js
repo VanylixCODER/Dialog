@@ -78,6 +78,6 @@ export function mountShares(route, io, { canAccessRoom }) {
     // A message is about to carry this file: its fields, or null if the sender has no right to it.
     async attach(login, id) { return (await may(login, id)) ? getShare(id).then((s) => ({ type: "file", media: "share:" + id, mediaName: s.name, mediaSize: s.size })) : null; },
     before(id, room) { forget(id); const s = fresh.get(id) || new Set(); s.add(room); fresh.set(id, s); setTimeout(() => fresh.delete(id), 60e3).unref(); },
-    after: (id, msg) => linkShare(id, msg),
+    async after(id, msg) { await linkShare(id, msg); fresh.delete(id); forget(id); },
   };
 }
