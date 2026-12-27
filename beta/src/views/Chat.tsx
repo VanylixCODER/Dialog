@@ -59,15 +59,16 @@ function Closed({ err }: { err: { code: string; data: any } }) {
 }
 
 function Head({ room, panel, setPanel }: { room: Room; panel: string; setPanel: (p: "" | "info" | "search") => void }) {
-  const acts = useAct(doing(room.kind === "dm" ? room.login : "")), t = useT(), me = useStore((s) => s.me!.login), chat = useStore((s) => s.chats.find((c) => c.room === room.room)), typing = useStore((s) => s.typing[room.room]), inCall = useCall((s) => s.phase !== "idle" && s.room === room.room), who = typing ? Object.values(typing) : [], secret = isSecret(room.room);
-  const sub: ReactNode = who.length ? <em className="typing">{room.kind === "dm" ? t(who[0].kind === "voice" ? "recording" : who[0].kind === "file" ? "sending_file" : "typing") : t("typing_n", { names: who.slice(0, 3).map((w) => w.name).join(", ") })}<Dots /></em>
-    : room.kind === "dm" ? (room.bot ? t("bot") : acts[0] ? <ActLine a={acts[0]} /> : t((room.status || "offline") as Key)) : <>{plural(room.members?.length || 0, "members_one", "members_few", "members_many")}{room.kind === "group" && <> · {t("online_n", { n: room.members?.filter((m) => !m.bot && (m.login === me ? true : m.status !== "offline" && m.status !== "invisible")).length || 1 })}</>}</>;
+  const acts = useAct(doing(room.kind === "dm" ? room.login : "")), t = useT(), cut = useStore((s) => !s.live && (s.everLive || s.stale)), me = useStore((s) => s.me!.login), chat = useStore((s) => s.chats.find((c) => c.room === room.room)), typing = useStore((s) => s.typing[room.room]), inCall = useCall((s) => s.phase !== "idle" && s.room === room.room), who = typing ? Object.values(typing) : [], secret = isSecret(room.room);
+  // Without a connection nobody knows who is online.
+  const sub: ReactNode = cut && room.kind === "dm" ? (room.bot ? t("bot") : t("reconnecting")) : who.length && !cut ? <em className="typing">{room.kind === "dm" ? t(who[0].kind === "voice" ? "recording" : who[0].kind === "file" ? "sending_file" : "typing") : t("typing_n", { names: who.slice(0, 3).map((w) => w.name).join(", ") })}<Dots /></em>
+    : room.kind === "dm" ? (room.bot ? t("bot") : acts[0] ? <ActLine a={acts[0]} /> : t((room.status || "offline") as Key)) : <>{plural(room.members?.length || 0, "members_one", "members_few", "members_many")}{room.kind === "group" && !cut && <> · {t("online_n", { n: room.members?.filter((m) => !m.bot && (m.login === me ? true : m.status !== "offline" && m.status !== "invisible")).length || 1 })}</>}</>;
   const live = chat?.call || 0;
   return (
     <header className="chat-head">
       <Back />
       <button type="button" className="chat-who" onClick={() => setPanel(panel === "info" ? "" : "info")} aria-expanded={panel === "info"}>
-        <Avatar login={room.login} group={room.id} channel={room.kind === "channel"} name={room.name} size={42} status={room.kind === "dm" && !room.bot ? room.status : undefined} />
+        <Avatar login={room.login} group={room.id} channel={room.kind === "channel"} name={room.name} size={42} status={room.kind === "dm" && !room.bot && !cut ? room.status : undefined} />
         <span><b>{secret && <Lock size={13} aria-label={t("secret")} />}{room.name}</b><small>{sub}</small></span>
       </button>
       {inCall && <IconBtn label={t("hang_up")} className="hang" onClick={() => endCall()}><PhoneOff size={19} /></IconBtn>}

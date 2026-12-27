@@ -43,7 +43,7 @@ export function App() {
 }
 
 function Shell() {
-  const now = useRoute(), below = useUnder(), t = useT(), phone = usePhone(), over = !phone && now.view === "settings", r = over ? below : now, live = useStore((s) => s.live), was = useStore((s) => s.everLive), pal = usePalette((s) => s.used), buddy = useBuddy((s) => s.here), mode = useCallMode(), win = useWin(), [side, setSide] = useWidth("side", Math.min(372, Math.max(290, win.w * 0.26)), 250, Math.min(520, win.w * 0.4)), [call, setCall] = useWidth("call", Math.min(460, win.w * 0.27), 330, Math.max(330, win.w - side - 380)), [tall, setTall] = useWidth("calltop", Math.min(400, win.h * 0.42), 230, Math.max(230, win.h - 320)), at = useSide((s) => s.at), dock = mode === "dock", top = dock && at === "top";
+  const now = useRoute(), below = useUnder(), t = useT(), phone = usePhone(), over = !phone && now.view === "settings", r = over ? below : now, live = useStore((s) => s.live), was = useStore((s) => s.everLive || s.stale), pal = usePalette((s) => s.used), buddy = useBuddy((s) => s.here), mode = useCallMode(), win = useWin(), [side, setSide] = useWidth("side", Math.min(372, Math.max(290, win.w * 0.26)), 250, Math.min(520, win.w * 0.4)), [call, setCall] = useWidth("call", Math.min(460, win.w * 0.27), 330, Math.max(330, win.w - side - 380)), [tall, setTall] = useWidth("calltop", Math.min(400, win.h * 0.42), 230, Math.max(230, win.h - 320)), at = useSide((s) => s.at), dock = mode === "dock", top = dock && at === "top";
   const key = r.view === "chat" ? r.key : "", path = r.view === "chat" ? r.path : "";
   useEffect(() => { if (path) void openPath(path, key); else leaveRoom(); }, [path, key]);
   useEffect(() => { if (!over) maybeRead(); }, [over]);   // messages that came while settings covered the chat

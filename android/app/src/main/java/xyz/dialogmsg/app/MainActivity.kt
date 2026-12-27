@@ -105,12 +105,10 @@ class MainActivity : AppCompatActivity() {
         loader.setStatus(BootLoader.Status.CONNECTING)
 
         target = startUrl(intent)
-        if (isOnline()) {
-            webView.loadUrl(target)
-        } else {
-            loader.setStatus(BootLoader.Status.OFFLINE)
-            scheduleReload()
-        }
+        // Without a connection too: with "Offline mode" on, the site's service worker opens the kept chats.
+        // Without it the load fails and the error page waits for the connection.
+        if (!isOnline()) { connected = false; loader.setStatus(BootLoader.Status.OFFLINE) }
+        webView.loadUrl(target)
     }
 
     // App opened while already running (singleTask): a notification, an answered call, a link.

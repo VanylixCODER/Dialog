@@ -66,3 +66,14 @@ npm run build
 
 Read the changes with `git diff locales/` before committing. For another language, add it to
 `gt.config.json` and to `LANGS` in `src/lib/i18n.ts`.
+
+## Offline mode
+
+Off until somebody turns it on (Settings, General), separately for each account and device. `src/lib/copy.ts` is the
+storage (IndexedDB `dialog-copy-<login>`, caches `dialog-app` and `dialog-media`), `src/lib/offline.ts` fills it while
+Dialog is open: the 50 newest chats, 200 messages each, pictures and voice messages up to 300 MB, no videos, and only
+text on mobile data. `public/sw.js` answers from those caches when there is no connection. If the caches don't exist
+it does nothing, so nobody else is affected. Signing out deletes the copy. The desktop and Android apps can start
+without a connection from version 1.6.0 on.
+
+Checks: `node beta/test/ui.mjs offline`, and `PART=offline node beta/test/desktop.mjs` for the desktop app.

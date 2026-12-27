@@ -5,7 +5,7 @@ import { accountGone, accounts, loadAccounts, MAX_ACCOUNTS, act, boot, dropAccou
 import { api, ApiError, upload } from "../lib/api";
 import { back, go, useUnder } from "../lib/router";
 import { getLang, LANGS, setLang, errText, t as t0, useT, type Key, type Lang } from "../lib/i18n";
-import { fullDate, when } from "../lib/format";
+import { fullDate, size, when } from "../lib/format";
 import { preview, setSoundPrefs, soundPrefs, type SoundPrefs, type VolKey } from "../lib/sound";
 import { devices, level, noise, noiseOn, ptt, setDevice, setPtt, testMic } from "../call/engine";
 import { pushOff, pushOn, pushState } from "../lib/push";
@@ -23,11 +23,13 @@ import { Medals } from "./Medals";
 import { copy } from "./Message";
 import { callBuddy } from "./buddy-open";
 import { ActSettings } from "./Activity";
+import { turn, useOffline } from "../lib/offline";
+import { possible } from "../lib/copy";
 
 type Tab = "general" | "profile" | "medals" | "account" | "look" | "sound" | "notifications" | "privacy" | "devices" | "feedback";
 const TABS: [Tab, Key, typeof Bell, number][] = [["general", "tab_general", LayoutGrid, 210], ["profile", "tab_profile", UserRound, 160], ["medals", "tab_medals", Medal, 60], ["account", "tab_account", KeyRound, 40], ["look", "tab_look", Palette, 285], ["sound", "tab_sound", Volume2, 330], ["notifications", "tab_notifications", Bell, 4], ["privacy", "tab_privacy", Shield, 130], ["devices", "tab_devices", MonitorSmartphone, 235], ["feedback", "tab_feedback", MessageSquareHeart, 350]];
 // What the search box knows: a setting's name and the page it is on.
-const FIND: [Tab, Key[]][] = [["general", ["language", "ui_scale", "shortcuts", "k_buddy", "old_ui"]], ["profile", ["change_photo", "change_banner", "display_name", "about", "activity"]], ["medals", ["md_shown", "md_inv", "md_code", "md_locked"]], ["account", ["accounts", "add_account", "change_password", "change_email", "twofa", "export", "del_acc"]], ["look", ["theme", "studio", "workshop", "wallpaper", "ui_scale", "text_size", "dense", "ava_shape", "motion"]],
+const FIND: [Tab, Key[]][] = [["general", ["language", "ui_scale", "shortcuts", "k_buddy", "offl", "old_ui"]], ["profile", ["change_photo", "change_banner", "display_name", "about", "activity"]], ["medals", ["md_shown", "md_inv", "md_code", "md_locked"]], ["account", ["accounts", "add_account", "change_password", "change_email", "twofa", "export", "del_acc"]], ["look", ["theme", "studio", "workshop", "wallpaper", "ui_scale", "text_size", "dense", "ava_shape", "motion"]],
   ["sound", ["snd_all", "snd_ui", "snd_msg", "snd_mention", "snd_ring", "snd_call", "microphone", "speaker", "camera", "ring_place", "noise", "ptt"]], ["notifications", ["nt_push", "nt_dm", "nt_group", "nt_mention", "nt_call", "nt_preview", "nt_quiet", "alerts_show"]], ["privacy", ["pv_friend", "pv_group", "pv_dm", "pv_receipts", "blocked", "rp_title", "rp_hide"]], ["devices", ["devices_others"]], ["feedback", ["fb_idea", "fb_problem", "fb_question", "fb_person"]]];
 const PANES = { general: General, profile: Profile, medals: Medals, account: Account, look: Look, sound: Sound, notifications: Notifications, privacy: Privacy, devices: Devices, feedback: Feedback };
 const open = (tab: string, replace = false) => go("/app/settings/" + tab, { replace });
@@ -77,6 +79,12 @@ function Who() {
   );
 }
 
+// Keeping the latest chats on this device. Off until somebody wants it.
+function OfflineCard() {
+  const t = useT(), o = useOffline(), ok = possible();
+  const sub = !ok ? t("offl_no") : !o.on ? t("offl_d") : `${t("offl_have", { n: o.msgs, s: size(o.bytes) || "0 B" })} · ${o.busy ? t("offl_busy") : o.at ? t("offl_at", { t: when(o.at) }) : t("offl_busy")}`;
+  return <Card title={t("offl_title")}><Row title={t("offl")} sub={sub}><Switch on={o.on} disabled={!ok} label={t("offl")} onChange={(on) => void turn(on)} /></Row></Card>;
+}
 const APPS = "/download";
 function General() {
   const t = useT(), phone = usePhone(), me = useStore((s) => s.me!), [ban, setBan] = useState(true), [snd, setSnd] = useState(() => soundPrefs().sound), [lang, setL] = useState(getLang), up = useUpdate();
@@ -89,6 +97,7 @@ function General() {
       <Card title={t("status")}><div className="seg" role="radiogroup" aria-label={t("status")}>{(["online", "dnd", "invisible"] as const).map((s) => <button key={s} type="button" role="radio" aria-checked={me.status === s} onClick={() => setStatus(s)}><i className="st in" data-st={s === "invisible" ? "offline" : s} />{t(s)}</button>)}</div></Card>
       <Card title={t("shortcuts")}><div className="tiles-g">{tiles.map(([k, Icon, h, run]) => <button key={k} type="button" onClick={run}><Tile h={h}><Icon size={19} /></Tile><span>{t(k)}</span></button>)}</div></Card>
       <Card title={t("language")}><div className="langs" role="radiogroup" aria-label={t("language")}>{(Object.entries(LANGS) as [Lang, string][]).map(([k, n]) => <button key={k} type="button" role="radio" lang={k} aria-checked={lang === k} onClick={() => { setL(k); void setLang(k); }}><small>{k.slice(0, 2).toUpperCase()}</small><span>{n}</span></button>)}</div></Card>
+      <OfflineCard />
       <Card title={t("quick")}><Scale /><Row title={t("snd_all")}><Switch on={snd} label={t("snd_all")} onChange={(sound) => { setSoundPrefs({ sound }); setSnd(sound); }} /></Row><Row title={t("old_ui")} sub={t("old_ui_d")}><button type="button" className="btn small" onClick={async () => { if (await act(api("/api/v2/ui", { classic: true }))) location.href = "/app"; }}>{t("old_ui_go")}</button></Row></Card>
       {!phone && <Card title={t("keys")}>{([["k_search", mod + " K"], ["settings", mod + " ,"], ["k_buddy", mod + " B"], ["k_edit", "↑"], ["k_close", "Esc"]] as [Key, string][]).map(([k, x]) => <Row key={k} title={t(k)}><span className="row">{x.split(" ").map((y) => <kbd key={y}>{y}</kbd>)}</span></Row>)}</Card>}
       <Card title="Dialog">{appVersion && <Row title={t("version", { v: appVersion })} sub={autoUpdates() ? t("up_auto") : undefined}><button type="button" className="btn small" onClick={() => void checkUpdate(true)}>{t("check_update")}</button></Row>}<a className="set-btn" href="/help" target="_blank" rel="noopener"><CircleHelp size={18} />{t("buddy_more")}</a></Card>

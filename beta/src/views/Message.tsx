@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Check, CheckCheck, Clock, Copy, CornerUpLeft, Download, Ellipsis, EyeOff, FileText, Flag, Forward, Link2, Lock, Pencil, Phone, PhoneMissed, PhoneOff, Pin, PinOff, RotateCw, SmilePlus, Star, StarOff, Trash2, X, ImageIcon } from "lucide-react";
+import { Check, CheckCheck, Clock, Copy, CornerUpLeft, Download, Ellipsis, EyeOff, FileText, Flag, Forward, Link2, Lock, Pencil, Phone, PhoneMissed, PhoneOff, Pin, PinOff, RotateCw, SmilePlus, Star, StarOff, Trash2, Video, X, ImageIcon } from "lucide-react";
 import { act, discard, emit, on, patchRoom, preview, retry, toast, useStore } from "../lib/store";
 import { api } from "../lib/api";
 import { go } from "../lib/router";
@@ -95,7 +95,7 @@ function Body({ m, me, room, big }: { m: Msg; me: string; room: string; big: boo
     case "e2e": return <Secret env={m.text} me={me} />;
     case "image": case "gif": return <><div className="pic"><button type="button" aria-label={t("photo")} onClick={() => openMedia(room, m.id || 0, src)}><Photo m={m} src={src} /></button>{up}</div>{cap}</>;
     case "sticker": return <img className="stick" src={src} alt={m.mediaName || t("sticker")} loading="lazy" />;
-    case "video": return <><div className="pic"><video src={src} controls preload="metadata" playsInline />{up}</div>{cap}</>;
+    case "video": return <><div className="pic"><Clip m={m} src={src} />{up}</div>{cap}</>;
     case "audio": return m.mediaName === "voice" ? <><Voice src={src} id={m.id} />{up}</> : <><div className="song"><b>{m.mediaName}</b><audio src={src} controls preload="none" />{up}</div>{cap}</>;
     case "text": return <><div className={cx("txt", big && "big")}>{format(m.text, me)}</div>{!big && m.id > 0 && <LinkCard text={m.text} />}</>;
     default: if (src.startsWith("share:")) return <><ShareCard m={m} room={room} mine={m.fromLogin === me} />{cap}</>;
@@ -104,8 +104,13 @@ function Body({ m, me, room, big }: { m: Msg; me: string; room: string; big: boo
 }
 // A heavy picture shows its smaller copy. Without one (sent by something else) it waits for a press.
 function Photo({ m, src }: { m: Msg; src: string }) {
-  const t = useT(), [none, setNone] = useState(false), alt = m.mediaName || t("photo"); if (m.blob || !heavy(m)) return <img src={src} alt={alt} loading="lazy" decoding="async" />;
-  return none ? <span className="pic-big"><ImageIcon size={26} />{size(m.mediaSize)}</span> : <img src={smallOf(m)} alt={alt} loading="lazy" decoding="async" onError={() => setNone(true)} />;
+  const t = useT(), [none, setNone] = useState(false), alt = m.mediaName || t("photo"), live = useStore((s) => s.live), big = heavy(m); useEffect(() => { if (live) setNone(false); }, [live]); if (m.blob) return <img src={src} alt={alt} loading="lazy" decoding="async" />;
+  return none ? <span className="pic-big"><ImageIcon size={26} />{size(m.mediaSize)}</span> : <img src={big ? smallOf(m) : src} alt={alt} loading="lazy" decoding="async" onError={() => setNone(true)} />;
+}
+// Videos are not kept for offline: without a connection a card says so instead of a player that loads forever.
+function Clip({ m, src }: { m: Msg; src: string }) {
+  const [bad, setBad] = useState(false), live = useStore((s) => s.live); useEffect(() => { if (live) setBad(false); }, [live]);
+  return bad && !live ? <span className="pic-big"><Video size={26} />{size(m.mediaSize)}</span> : <video src={src} controls preload="metadata" playsInline onError={() => setBad(true)} />;
 }
 function Progress({ p, id }: { p: number; id: string }) {
   const t = useT(), r = 17, c = 2 * Math.PI * r;

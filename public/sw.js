@@ -6,8 +6,49 @@ self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 // /app/stream/<id>, the tab that is downloading the file hands over the bytes as soon as it has them.
 self.addEventListener("fetch", (event) => {
   const u = new URL(event.request.url), m = u.origin === self.location.origin && /^\/app\/stream\/([\w-]{22})$/.exec(u.pathname);
-  if (m) event.respondWith(stretch(m[1], event.request.headers.get("range")));
+  if (m) return event.respondWith(stretch(m[1], event.request.headers.get("range")));
+  const r = event.request; if (r.method !== "GET") return;
+  if (u.origin !== self.location.origin) { if (/^fonts\.(googleapis|gstatic)\.com$/.test(u.hostname)) event.respondWith(kept(r, true)); return; }
+  if (r.mode === "navigate") { if (/^\/(app|go)(\/|$)/.test(u.pathname)) event.respondWith(page(r, u)); }
+  else if (u.pathname.startsWith("/beta/assets/") && !u.pathname.endsWith("/files.json")) event.respondWith(kept(r, true));
+  else if (/^\/uploads\/[a-f0-9]{64}\.(png|jpg|jpeg|gif|webp|avif|bmp|thumb|mp3|ogg|oga|opus|wav|m4a|weba)$/.test(u.pathname)) event.respondWith(media(r, u));
+  else if (/^\/(src|js)\/|^\/(help\.json|ringtone\.mp3|manifest\.json)$|^\/api\/(avatar|group-avatar)\//.test(u.pathname) && !r.headers.get("range")) event.respondWith(kept(r, false, u.pathname));
 });
+
+// ---------- without a connection ----------
+// Only for people who turned on "Offline mode" (beta/src/lib/copy.ts, offline.ts). Until then the caches don't exist
+// and everything goes to the network as before. "dialog-app": the app's own files; "dialog-media": pictures and voice.
+const APP = "dialog-app", MEDIA = "dialog-media", SHELL = "/app-shell";
+const box = async () => ((await caches.has(APP)) ? caches.open(APP) : null);
+self.addEventListener("message", (e) => { if (e.data?.type === "offline") e.waitUntil(e.data.on ? pack().catch(() => {}) : caches.delete(APP)); });
+// The page and every file of the same version. The page is written last: a half-made set is never started.
+let packing = null;
+const pack = () => (packing ||= (async () => {
+  const res = await fetch("/app", { cache: "no-store" }), html = await res.text(); if (!res.ok || !html.includes("/beta/assets/")) return;   // the old design is chosen
+  const c = await caches.open(APP), old = await c.match(SHELL); if (old && (await old.text()) === html) return;
+  const list = await (await fetch("/beta/assets/files.json", { cache: "no-store" })).json(); if ((html.match(/\/beta\/assets\/[^"]+/g) || []).some((f) => !list.includes(f))) return;   // caught in the middle of an update
+  await Promise.all(list.map(async (f) => { if (await c.match(f)) return; const r = await fetch(f); if (!r.ok) throw new Error(f); await c.put(f, r); }));
+  for (const f of ["/js/e2e.js", "/js/emoji.js", "/src/lil_dialog.webp"]) if (!(await c.match(f))) await fetch(f).then((r) => r.ok && c.put(f, r));
+  await c.put(SHELL, new Response(html, { headers: res.headers }));
+  for (const k of await c.keys()) { const p = new URL(k.url).pathname; if (p.startsWith("/beta/assets/") && !list.includes(p)) await c.delete(k); }
+})().finally(() => { packing = null; }));
+async function page(r, u) {
+  const c = await box(), shell = c && (await c.match(SHELL)); if (!shell) return fetch(r);
+  const go = /^\/go\/((?:dm|g)\/.+)$/.exec(u.pathname), copy = () => (u.pathname.startsWith("/go") ? Response.redirect(go ? "/app/" + go[1] + u.search : "/app") : shell);
+  let late; const net = fetch(r).then((x) => (x.status >= 502 && x.status <= 504 ? copy() : x), copy);
+  try { return await Promise.race([net, new Promise((ok) => { late = setTimeout(() => ok(copy()), 5000); })]); } finally { clearTimeout(late); }
+}
+// first: these never change under one name, so the copy is as good as the server's.
+async function kept(r, first, key = r) {
+  const c = await box(); if (!c) return fetch(r); const had = first && (await c.match(key)); if (had) return had;
+  try { const x = await fetch(r); if (x.status === 200 || x.type === "opaque") await c.put(key, x.clone()).catch(() => {}); return x; } catch (e) { const y = await c.match(key); if (y) return y; throw e; }
+}
+async function media(r, u) {
+  const had = (await caches.has(MEDIA)) && (await (await caches.open(MEDIA)).match(u.pathname)); if (!had) return fetch(r);
+  const m = /^bytes=(\d+)-(\d*)$/.exec(r.headers.get("range") || ""); if (!m) return had;
+  const b = await had.blob(), a = Number(m[1]), z = Math.min(b.size - 1, m[2] ? Number(m[2]) : b.size - 1); if (a > z) return new Response("", { status: 416, headers: { "Content-Range": `bytes */${b.size}` } });
+  return new Response(b.slice(a, z + 1), { status: 206, headers: { "Content-Type": had.headers.get("Content-Type") || "", "Content-Length": String(z - a + 1), "Content-Range": `bytes ${a}-${z}/${b.size}`, "Accept-Ranges": "bytes" } });
+}
 async function stretch(id, range) {
   const at = Number((/^bytes=(\d+)-/.exec(range || "") || [])[1] || 0), end = Number((/^bytes=\d+-(\d+)$/.exec(range || "") || [])[1] || 0), tabs = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
   const r = await new Promise((ok) => {

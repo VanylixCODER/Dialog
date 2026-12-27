@@ -1,12 +1,13 @@
 // The desktop app's files and torrents, in the real app (Electron) against a local server on a throwaway database.
 //   BASE_URL=https://localhost:3999 node beta/test/desktop.mjs [folder for screenshots]
-//   PART=look|files runs one half: side by side they take half the time
+//   PART=look|files|offline runs one part: side by side they take less time
 //   APP=desktop/dist/linux-unpacked/dialog-desktop.bin tests a packaged one
 import { _electron, chromium } from "playwright";
 import { createHash, randomBytes } from "crypto";
 import { execFileSync, spawn } from "child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
+import net from "net";
 import path from "path";
 process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0"; process.removeAllListeners("warning"); process.on("warning", () => {});
 const BASE = process.env.BASE_URL || "https://localhost:3999", OUT = process.argv[2], ROOT = path.resolve(import.meta.dirname, "../.."), D = ROOT + "/desktop", APP = process.env.APP;
@@ -16,7 +17,7 @@ const check = (n, ok, i) => { ok ? pass++ : fail++; console.log((ok ? "  ok   " 
 const step = async (n, f) => { try { const r = await f(); check(n, r === undefined || r === true, r); } catch (e) { check(n, false, String(e.message).split("\n").slice(0, 4).join(" ")); } };
 const reg = async (tag, name) => { const login = "u_" + run + tag, r = await (await fetch(BASE + "/api/register", { method: "POST", headers: { "Content-Type": "application/json", "X-Forwarded-For": ip }, body: JSON.stringify({ login, name, password: "secret12", email: login + "@example.invalid" }) })).json(); return { login, name, token: r.token, api: async (p, b) => (await fetch(BASE + p, { method: b ? "POST" : "GET", headers: { Authorization: "Bearer " + r.token, "Content-Type": "application/json" }, body: b && JSON.stringify(b) })).json() }; };
 const A = await reg("a", "Anna Fox"), B = await reg("b", "Boris"); await A.api("/api/friend", { target: B.login, action: "request" }); await B.api("/api/friend", { target: A.login, action: "accept" });
-const tmp = mkdtempSync(tmpdir() + "/dlg-desk-"), dl = tmp + "/My downloads", data = tmp + "/data", sum = (b) => createHash("sha256").update(b).digest("hex"); mkdirSync(dl); mkdirSync(data); writeFileSync(data + "/shell.json", JSON.stringify({ folder: dl, tray: false, ...(process.env.PART === "files" && { activity: { asked: true } }) }));
+const tmp = mkdtempSync(tmpdir() + "/dlg-desk-"), dl = tmp + "/My downloads", data = tmp + "/data", sum = (b) => createHash("sha256").update(b).digest("hex"); mkdirSync(dl); mkdirSync(data); writeFileSync(data + "/shell.json", JSON.stringify({ folder: dl, tray: false, ...(["files", "offline"].includes(process.env.PART) && { activity: { asked: true } }) }));
 
 // A small swarm on this computer: a tracker and one person with the files.
 const film = randomBytes(30e6), note = Buffer.from("hello from the torrent"); mkdirSync(tmp + "/seed/Holiday/notes", { recursive: true }); writeFileSync(tmp + "/seed/Holiday/film.bin", film); writeFileSync(tmp + "/seed/Holiday/notes/readme.txt", note);
@@ -29,11 +30,11 @@ const seeder = new WebTorrent(quiet), seed = await new Promise((r) => seeder.see
 // computer listens to is not looked at.
 mkdirSync(tmp + "/bin"); writeFileSync(tmp + "/bin/busctl", "#!/bin/sh\nexit 1\n", { mode: 0o755 });
 mkdirSync(tmp + "/home/.local/share/Steam/steamapps", { recursive: true }); writeFileSync(tmp + "/home/.local/share/Steam/steamapps/appmanifest_620.acf", '"AppState"\n{\n"appid" "620"\n"name" "Portal 2"\n"installdir" "Portal 2"\n}');
-// PART=look or PART=files runs one half; without it, everything.
+// PART=look, files or offline runs one part; without it, everything.
 const part = (n) => !process.env.PART || process.env.PART === n;
-const start = async () => {
-  const app = await _electron.launch({ executablePath: APP || D + "/node_modules/electron/dist/electron", args: [...(APP ? ["--ignore-certificate-errors"] : [D, "--dev"]), "--user-data-dir=" + data, "--no-sandbox", "--ozone-platform=headless"], env: { ...process.env, DIALOG_URL: BASE, ELECTRON_RUN_AS_NODE: undefined, HOME: tmp + "/home", PATH: tmp + "/bin:" + process.env.PATH }, timeout: 30000 });
-  let p; for (let i = 0; i < 100 && !p; i++) { p = app.windows().find((w) => w.url().startsWith(BASE)); if (!p) await new Promise((r) => setTimeout(r, 200)); } p.setDefaultTimeout(12000); return { app, p };
+const start = async (at = BASE) => {
+  const app = await _electron.launch({ executablePath: APP || D + "/node_modules/electron/dist/electron", args: [...(APP ? ["--ignore-certificate-errors"] : [D, "--dev"]), "--user-data-dir=" + data, "--no-sandbox", "--ozone-platform=headless"], env: { ...process.env, DIALOG_URL: at, ELECTRON_RUN_AS_NODE: undefined, HOME: tmp + "/home", PATH: tmp + "/bin:" + process.env.PATH }, timeout: 30000 });
+  let p; for (let i = 0; i < 100 && !p; i++) { p = app.windows().find((w) => w.url().startsWith(at)); if (!p) await new Promise((r) => setTimeout(r, 200)); } p.setDefaultTimeout(12000); return { app, p };
 };
 let { app, p } = await start(); const via = (url, range) => app.evaluate(async ({ net }, [u, r]) => { const x = await net.fetch(u, { headers: r ? { Range: r } : {} }); return [x.status, Buffer.from(await x.arrayBuffer()).toString("base64")]; }, [url, range]);
 const shot = (n) => OUT && p.screenshot({ path: `${OUT}/${n}.png` });
@@ -82,5 +83,15 @@ await step("a magnet link works too; paused torrents stay paused after a restart
   const row = () => p.locator(".dl-row", { hasText: "Holiday" }); await row().locator(".ib").last().click(); await p.locator(".menu button", { hasText: "Delete the file" }).click(); await p.locator(".ask .danger").click(); await row().waitFor({ state: "detached" }); await new Promise((r) => setTimeout(r, 800)); if (existsSync(dl + "/Holiday")) return "files are still there"; if (!existsSync(dl + "/clip.mp4")) return "deleted too much";
   await p.getByRole("button", { name: "Add a torrent" }).first().click(); await p.locator(".tor-add input.plain").fill(seed.magnetURI); await p.keyboard.press("Enter"); await p.locator(".tor-list li").first().waitFor({ timeout: 40000 }); await p.locator(".tor-add .primary").click(); await row().getByRole("button", { name: "Pause" }).click(); await p.locator('.dl-row[data-state="paused"]').waitFor(); await new Promise((r) => setTimeout(r, 3500)); await app.close(); ({ app, p } = await start()); await p.locator(".dock:visible").first().waitFor({ timeout: 25000 }); await p.goto(BASE + "/app/downloads"); await p.locator('.dl-row[data-state="paused"]').waitFor();
   await row().getByRole("button", { name: "Continue" }).click(); await p.locator(".dl-row", { hasText: "Seeding" }).waitFor({ timeout: 40000 }); await shot("downloads-desktop"); return sum(readFileSync(dl + "/Holiday/film.bin")) === sum(film); });
+}
+if (part("offline")) {
+// The app reaches the server through a door of ours; closing it is the internet going away.
+await step("the app starts without internet and shows the kept chats", async () => {
+  const to = new URL(BASE), open = new Set(), door = net.createServer((c) => { const s = net.connect(to.port, to.hostname); for (const x of [c, s]) { open.add(x); x.on("error", () => {}); x.on("close", () => { open.delete(x); c.destroy(); s.destroy(); }); } c.pipe(s).pipe(c); });
+  await new Promise((r) => door.listen(0, "localhost", r)); const port = door.address().port, at = `https://localhost:${port}`;
+  await b.locator(".composer textarea").fill("kept on this computer"); await b.keyboard.press("Enter"); await app.close(); ({ app, p } = await start(at)); await p.locator(".dock:visible").first().waitFor(); await p.goto(at + "/app/settings/general"); await p.getByRole("switch", { name: "Offline mode" }).click(); await p.waitForFunction(() => /Messages: [1-9].*updated/.test(document.body.innerText), null, { timeout: 30000 }); await p.waitForTimeout(500);
+  await app.close(); door.close(); for (const x of open) x.destroy(); ({ app, p } = await start(at)); await p.locator(".chat-row", { hasText: "Boris" }).first().click({ timeout: 25000 }); await p.locator(".msg", { hasText: "kept on this computer" }).waitFor(); await shot("desktop-offline");
+  let up = false; for (let i = 0; i < 40 && !up; i++) { up = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length === 1 && BrowserWindow.getAllWindows()[0].isVisible()); await p.waitForTimeout(250); } if (!up) return "the window stayed hidden behind the splash";
+  await p.locator(".composer textarea").fill("written without internet"); await p.locator(".ib.send").click(); await p.locator(".mine", { hasText: "written without internet" }).waitFor(); await new Promise((r) => door.listen(port, "localhost", r)); await b.locator(".msg", { hasText: "written without internet" }).waitFor({ timeout: 30000 }); await app.close(); door.close(); for (const x of open) x.destroy(); });
 }
 console.log(`\n${pass} passed, ${fail} failed`); await app.close().catch(() => {}); await br.close(); seeder.destroy(); tr.close(); rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); process.exit(fail ? 1 : 0);

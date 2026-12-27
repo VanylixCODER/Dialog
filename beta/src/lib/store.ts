@@ -2,6 +2,7 @@
 // the messages of mine it hasn't confirmed yet (the outbox).
 import { create } from "zustand";
 import { io, type Socket } from "socket.io-client";
+import { allOut, dropOut, getKv, keepOut, roomAt, wanted, wipe } from "./copy";
 import { HEAVY, smaller } from "./picture";
 import { api, ApiError, getBearer, setBearer, upload, uploadPreview, whenSignedOut, type Uploaded } from "./api";
 import { errText, t, type Key } from "./i18n";
@@ -15,6 +16,7 @@ export type Toast = { id: number; kind: "info" | "error" | "ok" | "message"; tit
 type State = {
   phase: "loading" | "auth" | "ready" | "down"; me: Me | null; chats: Chat[]; people: People; prefs: Prefs; push: Push; pushKey: string; maxFile: number; maxImage: number;
   alerts: number; notifs: Notif[] | null; notifsMore: boolean; warnings: { id: number; text: string }[];
+  stale: boolean;   // drawn from the copy on this device, the server hasn't answered yet
   live: boolean; everLive: boolean; todo: number;   // todo: open reports and new feedback, admins only
   room: string; rooms: Record<string, Room>; roomError: { key: string; code: string; data: any } | null;
   typing: Record<string, Record<string, { name: string; kind: string; at: number }>>; toasts: Toast[]; ava: Record<string, number>;
@@ -22,7 +24,7 @@ type State = {
 const EMPTY: People = { friends: [], incoming: [], sent: [], blocked: [], invites: [] };
 export const useStore = create<State>(() => ({
   phase: "loading", me: null, chats: [], people: EMPTY, prefs: { friendReq: "everyone", groupAdd: true, readReceipts: true, dmOpen: false }, push: {}, pushKey: "", maxFile: 75 * 1048576, maxImage: 300 * 1048576,
-  alerts: 0, notifs: null, notifsMore: false, warnings: [], live: false, everLive: false, todo: 0, room: "", rooms: {}, roomError: null, typing: {}, toasts: [], ava: {},
+  alerts: 0, notifs: null, notifsMore: false, warnings: [], stale: false, live: false, everLive: false, todo: 0, room: "", rooms: {}, roomError: null, typing: {}, toasts: [], ava: {},
 }));
 const get = useStore.getState, set = useStore.setState;
 
@@ -42,30 +44,41 @@ export function fail(e: unknown) {
 export async function act(p: Promise<unknown>, okText?: string) { try { await p; if (okText) toast({ kind: "ok", title: okText }); return true; } catch (e) { fail(e); return false; } }
 
 // ---------- session ----------
+// No answer: the chats kept on this device, if there are any (copy.ts).
+async function fromCopy() {
+  const l = accounts()[0]?.login; if (get().phase !== "loading" || !wanted(l)) return false;
+  const b = await getKv<any>(l, "boot"); if (!b || get().phase !== "loading") return false;
+  const off = <T extends { status?: Status }>(x: T): T => (x.status ? { ...x, status: "offline" } : x);
+  set({ ...b, phase: "ready", stale: true, me: { ...b.me, admin: false }, warnings: [], chats: b.chats.map((c: Chat) => ({ ...off(c), call: 0 })), people: { ...b.people, friends: b.people.friends.map(off) } });
+  await restoreOut(); return true;
+}
+let retryT = 0;
 export async function boot(first = false) {
+  const slow = first ? setTimeout(() => void fromCopy(), 4000) : 0; if (first) clearTimeout(retryT);
   try {
-    const b = await api("/api/v2/boot"); dispatchEvent(new CustomEvent("dialog-boot", { detail: b }));
+    const b = await api("/api/v2/boot"); clearTimeout(slow); dispatchEvent(new CustomEvent("dialog-boot", { detail: b }));
     set((s) => ({
       phase: "ready", me: b.me, people: b.people, prefs: b.prefs, push: b.push, pushKey: b.pushKey, maxFile: b.maxFile, maxImage: b.maxImage || b.maxFile, alerts: b.alerts, todo: b.todo || 0, warnings: b.warnings,
       chats: b.chats.map((c: Chat) => ({ ...c, mention: s.chats.find((o) => o.room === c.room)?.mention && c.unread > 0 })),
     }));
-    if (first) { connect(); remember(b.me); void import("./push").then((p) => p.pushRefresh()); }
+    if (first) { connect(); remember(b.me); void restoreOut(); void import("./push").then((p) => p.pushRefresh()); }
   } catch (e) {
-    if (e instanceof ApiError && e.status === 401) return signedOut();
-    if (get().phase === "loading") { set({ phase: "down" }); setTimeout(() => boot(first), 3000); }
+    clearTimeout(slow); if (e instanceof ApiError && e.status === 401) return signedOut();
+    if (!first) return; if (get().phase === "loading" && !(await fromCopy()) && get().phase === "loading") set({ phase: "down" });
+    if (get().phase !== "auth" && !sock) retryT = window.setTimeout(() => void boot(true), 3000);
   }
 }
 let bootT = 0;
 export const refresh = () => { clearTimeout(bootT); bootT = window.setTimeout(() => boot(), 250); };
 export function signedOut() {
   if (get().phase === "auth") return;
-  setBearer(null); sock?.disconnect(); sock = null; outbox.clear();
+  clearTimeout(retryT); setBearer(null); sock?.disconnect(); sock = null; outbox.clear(); restored = false;
   dispatchEvent(new Event("dialog-signed-out"));
-  set({ phase: "auth", me: null, chats: [], rooms: {}, room: "", people: EMPTY, notifs: null, alerts: 0, live: false, everLive: false, warnings: [] });
+  set({ phase: "auth", me: null, chats: [], rooms: {}, room: "", people: EMPTY, notifs: null, alerts: 0, live: false, everLive: false, stale: false, warnings: [] });
   const r = getRoute(), here = location.pathname + location.search;
   if (r.view !== "auth") go("/app/login" + (r.view === "home" ? "" : "?next=" + encodeURIComponent(here)), { replace: true });
 }
-whenSignedOut(signedOut);
+whenSignedOut(() => { void wipe(get().me?.login || accounts()[0]?.login); signedOut(); });   // ended from another device, or run out: the copy here goes too
 export async function signedIn(token: string, next: string) {
   setBearer(token); set({ phase: "loading" });
   go(next.startsWith("/app") ? next : "/app", { replace: true });
@@ -73,8 +86,8 @@ export async function signedIn(token: string, next: string) {
   if (next.startsWith("/go/")) { const { openLink } = await import("./router"); void openLink(next); }
 }
 // The server has already deleted it and ended its sessions; this device forgets it and opens what's left.
-export async function accountGone() { dispatchEvent(new Event("dialog-signing-out")); const l = get().me?.login; keepAccounts(accounts().filter((a) => a.login !== l)); go("/app", { replace: true }); signedOut(); toast({ kind: "ok", title: t("del_acc_done") }); await boot(true); }
-export async function signOut() { dispatchEvent(new Event("dialog-signing-out")); const l = get().me?.login; await act(api("/api/logout", {})); keepAccounts(accounts().filter((a) => a.login !== l)); signedOut(); await boot(true); }
+export async function accountGone() { dispatchEvent(new Event("dialog-signing-out")); const l = get().me?.login; await wipe(l); keepAccounts(accounts().filter((a) => a.login !== l)); go("/app", { replace: true }); signedOut(); toast({ kind: "ok", title: t("del_acc_done") }); await boot(true); }
+export async function signOut() { dispatchEvent(new Event("dialog-signing-out")); const l = get().me?.login; await act(api("/api/logout", {})); await wipe(l); keepAccounts(accounts().filter((a) => a.login !== l)); signedOut(); await boot(true); }
 
 // Accounts used on this device (names only; the sessions are HttpOnly cookies). Shared with the classic app.
 export type Acc = { login: string; name: string; token?: string };
@@ -94,7 +107,7 @@ export async function loadAccounts(): Promise<Acc[]> {
   } catch {}
   return accounts();
 }
-export async function dropAccount(login: string) { await act(api("/api/session/signout", { login })); keepAccounts(accounts().filter((x) => x.login !== login)); }
+export async function dropAccount(login: string) { await act(api("/api/session/signout", { login })); await wipe(login); keepAccounts(accounts().filter((x) => x.login !== login)); }
 
 // ---------- live connection ----------
 let sock: Socket | null = null;
@@ -110,8 +123,8 @@ function connect() {
   sock?.disconnect();
   const s = (sock = io({ transports: ["websocket", "polling"], reconnectionDelay: 500, reconnectionDelayMax: 5000 }));
   s.on("connect", () => s.emit("identify", { token: getBearer() || undefined }, () => {
-    const again = get().everLive;
-    set({ live: true, everLive: true });
+    const again = get().everLive || get().stale;
+    set({ live: true, everLive: true, stale: false });
     tellAway(true);
     if (get().room) joinRoom(get().room);
     readyHooks.forEach((f) => f());
@@ -121,7 +134,7 @@ function connect() {
   s.on("disconnect", () => set({ live: false }));
   for (const [ev, f] of listeners) s.on(ev, f);
 }
-addEventListener("online", () => { if (sock && !sock.connected) sock.connect(); });
+addEventListener("online", () => { if (sock && !sock.connected) sock.connect(); else if (!sock && (get().stale || get().phase === "down")) void boot(true); });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { if (sock && !sock.connected) sock.connect(); maybeRead(); } });
 addEventListener("focus", () => { tellAway(); maybeRead(); }); addEventListener("blur", () => tellAway()); document.addEventListener("visibilitychange", () => tellAway());
 // The server only skips the phone's notification for a chat somebody is really looking at.
@@ -139,8 +152,9 @@ let openSeq = 0;
 // is drawn from memory at once and replaced by the fresh answer when it lands.
 export async function openPath(path: string, key: string) {
   const seq = ++openSeq, known = Object.values(get().rooms).find((r) => r.link === key), msg = Number(new URL(path, location.origin).searchParams.get("m")) || 0;
-  set({ roomError: null });
-  if (known) {
+  set({ roomError: null }); const me = get().me?.login, gone = !get().live && (get().stale || get().everLive), copy = !known && gone && wanted(me) ? await roomAt(me!, key) : undefined; if (seq !== openSeq) return;
+  if (copy) set((s) => ({ room: copy.room, rooms: { ...s.rooms, [copy.room]: { ...copy, msgs: withPending(copy.msgs, copy.room), ...(msg && copy.msgs.some((m) => m.id === msg) ? { focus: msg, focusTick: 1 } : {}) } } }));
+  else if (known) {
     if (get().room !== known.room) { set({ room: known.room }); joinRoom(known.room); }
     if (msg && known.msgs.some((m) => m.id === msg)) patchRoom(known.room, (r) => ({ focus: msg, focusTick: (r.focusTick || 0) + 1 }));
   } else if (get().room) set({ room: "" });
@@ -155,8 +169,8 @@ export async function openPath(path: string, key: string) {
     maybeRead();
   } catch (e) {
     if (seq !== openSeq) return;
-    if (e instanceof ApiError && e.status !== 0 && e.status !== 401) { if (known) set((s) => { const rooms = { ...s.rooms }; delete rooms[known.room]; return { rooms, room: "" }; }); set({ roomError: { key, code: e.code, data: e.data } }); }
-    else if (!known) setTimeout(() => { if (seq === openSeq) void openPath(path, key); }, 2500);
+    if (e instanceof ApiError && e.status !== 0 && e.status !== 401 && !(e.status >= 502 && e.status <= 504)) { if (known) set((s) => { const rooms = { ...s.rooms }; delete rooms[known.room]; return { rooms, room: "" }; }); set({ roomError: { key, code: e.code, data: e.data } }); }
+    else if (!known && !copy) setTimeout(() => { if (seq === openSeq) void openPath(path, key); }, 2500);
   }
 }
 // Where the "new messages" line goes: the id of the last message already read.
@@ -192,7 +206,7 @@ export function maybeRead() {
 
 // ---------- sending ----------
 export type Draft = { text?: string; file?: File | Blob | Local; name?: string; voice?: boolean; asFile?: boolean; gif?: string; sticker?: string; stickerName?: string; forwardOf?: number; reply?: Msg | null };
-type Out = { msg: Msg; d: Draft; up?: Uploaded; big?: boolean; share?: string; envelope?: string; busy: boolean; cancel?: () => void };
+type Out = { msg: Msg; d: Draft; up?: Uploaded; big?: boolean; share?: string; envelope?: string; busy: boolean; cancel?: () => void; kept?: boolean };   // kept: also in the copy on this device, so closing the app loses nothing
 const outbox = new Map<string, Out>();
 const kindOf = (d: Draft) => (d.gif ? "gif" : d.sticker ? "sticker" : d.file ? (d.voice ? "audio" : !d.asFile && /^(image|video|audio)\//.test(d.file.type) ? d.file.type.split("/")[0] : "file") : "text");
 const setMsg = (o: Out, p: Partial<Msg>) => { o.msg = { ...o.msg, ...p }; patchRoom(o.msg.room, (r) => ({ msgs: r.msgs.map((m) => (m.localId === o.msg.localId && !m.id ? o.msg : m)) })); };
@@ -211,7 +225,21 @@ export function send(room: string, d: Draft) {
   };
   const o: Out = { msg, d, big, busy: false }; outbox.set(localId, o);
   patchRoom(room, (r) => ({ msgs: [...r.msgs, msg] }));
-  void deliver(o);
+  void store(o).then(() => deliver(o));
+}
+// Secret texts are left out: they could only be kept unencrypted. So are files that go from device to device.
+async function store(o: Out) {
+  const l = get().me?.login; if (!wanted(l) || o.big || isSecret(o.msg.room) || (o.d.file && o.d.file.size > 25 * 1048576)) return;
+  const { blob, ...msg } = o.msg; o.kept = await keepOut(l!, { localId: msg.localId!, msg: blob ? { ...msg, media: null } : msg, d: o.d }); if (!outbox.has(msg.localId!)) void dropOut(l!, msg.localId!);
+}
+let restored = false;
+async function restoreOut() {
+  const l = get().me?.login; if (restored || !wanted(l)) return; restored = true;
+  for (const w of (await allOut(l!)).sort((a, b) => a.msg.ts - b.msg.ts)) {
+    if (outbox.has(w.localId)) continue; const f = w.d.file as File | undefined, blob = f && w.msg.type !== "file" ? URL.createObjectURL(f) : undefined;
+    const o: Out = { msg: { ...w.msg, state: "sending", error: undefined, ...(blob ? { blob, media: blob } : {}) }, d: w.d, busy: false, kept: true }; outbox.set(w.localId, o); patchRoom(o.msg.room, (r) => ({ msgs: [...r.msgs, o.msg] }));
+  }
+  if (get().live) flush();
 }
 export async function forward(room: string, id: number) {
   const localId = crypto.randomUUID();
@@ -255,21 +283,28 @@ async function deliver(o: Out) {
     setMsg(o, { state: "failed", progress: undefined, error: code === "secret" ? t("secret_fail") : errText(code).replace("{n}", String(Math.round(get().maxFile / 1048576))) });
   } finally { o.busy = false; }
 }
-function flush() { for (const o of outbox.values()) if (o.msg.state === "sending") void deliver(o); }
+// What waited goes out one after the other within a chat, so it arrives in the order it was written.
+const flushing = new Set<string>();
+function flush() {
+  for (const room of new Set([...outbox.values()].map((o) => o.msg.room))) {
+    if (flushing.has(room)) continue; flushing.add(room);
+    void (async () => { for (const o of [...outbox.values()]) if (o.msg.room === room && o.msg.state === "sending" && outbox.has(o.msg.localId!)) await deliver(o); })().finally(() => flushing.delete(room));
+  }
+}
 // An upload can fail while the socket stays up; try those again too.
 setInterval(() => { if (get().live && outbox.size) flush(); }, 8000);
 export function retry(localId: string) { const o = outbox.get(localId); if (o) { setMsg(o, { state: "sending", error: undefined }); void deliver(o); } }
 export function discard(localId: string) {
   const o = outbox.get(localId); if (!o) return;
-  outbox.delete(localId); o.cancel?.(); if (o.msg.blob) URL.revokeObjectURL(o.msg.blob);
+  outbox.delete(localId); if (o.kept) void dropOut(get().me!.login, localId); o.cancel?.(); if (o.msg.blob) URL.revokeObjectURL(o.msg.blob);
   patchRoom(o.msg.room, (r) => ({ msgs: r.msgs.filter((m) => m.localId !== localId || m.id) }));
 }
-addEventListener("beforeunload", (e) => { if ([...outbox.values()].some((o) => o.msg.state === "sending")) e.preventDefault(); });
+addEventListener("beforeunload", (e) => { if ([...outbox.values()].some((o) => o.msg.state === "sending" && !(o.kept && !get().live))) e.preventDefault(); });
 
 // A confirmed message: replaces my pending copy, or joins the end of the chat.
 function take(m: Msg, localId = m.localId) {
   const o = localId ? outbox.get(localId) : undefined;
-  if (o) { outbox.delete(localId!); if (o.msg.blob) setTimeout(() => URL.revokeObjectURL(o.msg.blob!), 60000); }
+  if (o) { outbox.delete(localId!); if (o.kept) void dropOut(get().me!.login, localId!); if (o.msg.blob) setTimeout(() => URL.revokeObjectURL(o.msg.blob!), 60000); }
   patchRoom(m.room, (r) => {
     const msg: Msg = { ...m, id: Number(m.id), ts: Number(m.ts), reactions: m.reactions || {}, localId: localId || undefined, blob: o?.msg.blob };
     const i = r.msgs.findIndex((x) => x.id === msg.id || (localId && x.localId === localId && !x.id));
@@ -339,7 +374,7 @@ on("notif-read", async (w) => {
 on("notif-gone", (w: { id?: number; all?: boolean; unread: number }) => set((s) => ({ alerts: w.unread, notifs: w.all ? [] : s.notifs?.filter((n) => n.id !== w.id) || null, notifsMore: !w.all && s.notifsMore })));
 for (const ev of ["new-report", "admin-news"]) on(ev, () => { refresh(); dispatchEvent(new Event("dialog-admin-news")); });
 on("warning", () => refresh()); on("user-warning", () => refresh());
-on("force-logout", () => { signedOut(); void boot(true); });
+on("force-logout", () => { void wipe(get().me?.login); signedOut(); void boot(true); });
 on("auth-error", (m) => { if (m === "Session expired") void boot(); });
 on("award", (a) => { ui("medal"); toast({ kind: "ok", title: `${a.icon} ${t("md_got", { name: a.auto ? t(("ma_" + a.code) as Key) : a.name })}`, body: a.auto ? t(("ma_" + a.code + "_d") as Key) : a.description, link: "/app/settings/medals" }); dispatchEvent(new Event("dialog-medal")); });
 

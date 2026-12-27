@@ -290,9 +290,12 @@ function scheduleReload() {
   }, 3000);
 }
 
-// Probe connectivity before loading; hold on the loader if offline.
+// Probe connectivity before loading; hold on the loader if offline. The first time it is tried anyway: with
+// "Offline mode" on, the site's service worker opens the chats kept on this computer.
+let triedOffline = false;
 async function loadAppWhenOnline() {
   const online = await probeConnectivity();
+  if (!online && !triedOffline) { triedOffline = true; setStatus("offline"); site?.webContents.loadURL(config.APP_URL).catch(() => {}); return; }
   if (!online) {
     setStatus("offline");
     scheduleReload();

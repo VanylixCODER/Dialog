@@ -10,6 +10,7 @@ import "./styles/buddy.css";
 import "./call/engine";
 import "./lib/native";
 import "./lib/invite";
+import "./lib/offline";
 import { App } from "./views/App";
 import { boot, useStore } from "./lib/store";
 import { applyTheme, currentTheme, motionOff, userTokens } from "./lib/theme";

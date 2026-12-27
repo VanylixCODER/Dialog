@@ -22,7 +22,7 @@ export function useSorted() {
   return useMemo(() => [...chats].sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.ts - a.ts), [chats]);
 }
 export function Sidebar() {
-  const t = useT(), mode = useCallMode(), phone = usePhone(), me = useStore((s) => s.me)!, live = useStore((s) => s.live), was = useStore((s) => s.everLive), all = useSorted(), [tab, setTab] = useState<"all" | "unread" | "groups">("all");
+  const t = useT(), mode = useCallMode(), phone = usePhone(), me = useStore((s) => s.me)!, live = useStore((s) => s.live), was = useStore((s) => s.everLive || s.stale), all = useSorted(), [tab, setTab] = useState<"all" | "unread" | "groups">("all");
   const [q, setQ] = useState(""), [hit, setHit] = useState(0), box = useRef<HTMLInputElement>(null), nav = useRef<HTMLElement>(null), count = useRef(0), x = q.trim().toLowerCase().replace(/^@/, "");
   // "/" goes to the search from anywhere that isn't a text field.
   useEffect(() => { const f = (e: KeyboardEvent) => { if (e.key !== "/" || e.ctrlKey || e.metaKey || document.querySelector(".scrim, .adm") || (e.target as HTMLElement).matches?.("input, textarea, [contenteditable]")) return; e.preventDefault(); box.current?.focus(); }; addEventListener("keydown", f); return () => removeEventListener("keydown", f); }, []);

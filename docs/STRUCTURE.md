@@ -28,7 +28,7 @@ One repository holds a server, two web clients, two apps and the public website.
 | `js/icons.js` | Lucide icons as `window.ICON` |
 | `js/e2e.js` | Secret chats |
 | `js/activities.js`, `js/games-*.js` | Things to do in a call |
-| `js/imgedit.js`, `js/router.js`, `sw.js` | Picture editor, addresses, browser notifications |
+| `js/imgedit.js`, `js/router.js`, `sw.js` | Picture editor, addresses, browser notifications. `sw.js` also plays files that are still arriving and serves offline mode |
 
 **The app**, in `beta/` (React, TypeScript), served at `/app`. The folder keeps its first name; old `/beta/…` links still work. Its built files are committed in `public/beta/`: never edit those by hand. See [beta/README.md](../beta/README.md).
 
