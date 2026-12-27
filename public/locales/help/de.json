@@ -132,6 +132,11 @@
    "q": "Wer ist Buddy?",
    "a": "Der mit den drei Augen. Strg+B ruft ihn und schickt ihn wieder weg. Du kannst ihn hochheben und werfen, das stört ihn nicht. Schließ sein Fenster, und er bleibt: Er klettert auf Nachrichten und Anrufe und tanzt, wenn in Dialog Musik läuft.",
    "k": "buddy augen werfen wer bist du hallo"
+  },
+  "playing": {
+   "q": "Wie sehen Freunde, was ich spiele oder höre?",
+   "a": "Die App für Computer erkennt Spiele aus Steam, Epic Games, GOG und andere bekannte sowie Musik aus Spotify, YouTube Music und anderen Playern. Sie fragt vorher. Was wem gezeigt wird, steht in den Einstellungen unter Privatsphäre.",
+   "k": "aktivität spiel spielen hören musik spotify rich presence discord"
   }
  },
  "title": "Hilfe",

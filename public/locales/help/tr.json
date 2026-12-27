@@ -132,6 +132,11 @@
    "q": "Buddy kim?",
    "a": "Üç gözlü olan. Ctrl+B onu çağırır ve gönderir. Onu tutup fırlatabilirsin, aldırmaz. Penceresini kapatırsan o kalır: mesajların ve aramaların üstüne tırmanır, Dialog'da müzik çalınca dans eder.",
    "k": "buddy göz fırlat kimsin merhaba"
+  },
+  "playing": {
+   "q": "Arkadaşlarım ne oynadığımı veya dinlediğimi nasıl görür?",
+   "a": "Bilgisayar uygulaması Steam, Epic Games, GOG ve bilinen diğer oyunları, ayrıca Spotify, YouTube Music ve diğer oynatıcılardaki müziği fark eder. Göstermeden önce sorar. Neyin kime gösterileceği Ayarlar, Gizlilik bölümündedir.",
+   "k": "etkinlik oyun oynuyor müzik dinliyor spotify rich presence discord"
   }
  },
  "title": "Yardım",

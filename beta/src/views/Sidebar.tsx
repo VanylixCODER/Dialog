@@ -14,6 +14,7 @@ import { SkRows } from "../ui/Skeleton";
 import { CallBar, useCallMode } from "./CallPanel";
 import { Pull } from "../ui/Pull";
 import { openDialog } from "./Dialogs";
+import { ActSign } from "./Activity";
 
 export function useSorted() {
   const chats = useStore((s) => s.chats);
@@ -98,7 +99,7 @@ function Row({ c }: { c: Chat }) {
     <a href={c.link} className="chat-row" data-on={on || undefined} aria-current={on ? "page" : undefined} {...hold} onClick={(e) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); go(c.link, { replace: r.view === "chat" }); }}>
       <Avatar login={c.login} group={c.id} channel={c.kind === "channel"} name={c.name} size={46} status={c.kind === "dm" && !c.bot ? c.status : undefined} />
       <span className="row-main">
-        <span className="row-top"><b>{c.name}</b>{c.muted && <BellOff size={13} aria-label={t("mute")} />}<time>{when(c.ts)}</time></span>
+        <span className="row-top"><b>{c.name}</b>{c.kind === "dm" && <ActSign login={c.login} />}{c.muted && <BellOff size={13} aria-label={t("mute")} />}<time>{when(c.ts)}</time></span>
         <span className="row-sub">
           {c.call > 0 ? <em className="live"><Phone size={13} /> {t("on_call")}{here ? "" : ` · ${c.call}`}</em> : who ? <em className="typing">{c.kind === "dm" ? "" : who.name + " "}{t(who.kind === "voice" ? "recording" : who.kind === "file" ? "sending_file" : "typing")}<Dots /></em> : <span>{preview(c.last)}</span>}
           {c.unread > 0 ? <motion.i key={c.unread > 0 ? 1 : 0} initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 600, damping: 24 }} className={cx("badge", c.muted && !c.mention && "quiet")}>{c.mention ? "@" : ""}{c.unread > 99 ? "99+" : c.unread}</motion.i> : c.pinned && <Pin size={13} className="pinned" aria-label={t("pin")} />}

@@ -1791,7 +1791,7 @@ app.get("/api/app-version", async (_req, res) => {
       const r = await fetch("https://api.github.com/repos/VanylixCODER/Dialog/releases/latest", { headers: { "User-Agent": "dialog-server", Accept: "application/vnd.github+json" } });
       if (r.ok) {
         const j = await r.json(), apk = (j.assets || []).find((a) => /\.apk$/i.test(a.name));
-        _relCache = { at: Date.now(), data: { version: String(j.tag_name || "").replace(/^v/, ""), apk: apk ? apk.browser_download_url : "", notes: String(j.body || "").slice(0, 600) } };
+        _relCache = { at: Date.now(), data: { version: String(j.tag_name || "").replace(/^v/, ""), apk: apk ? apk.browser_download_url : "", notes: String(j.body || "").slice(0, 4000) } };
       }
     }
     res.set("Cache-Control", "no-store").json(_relCache.data || { version: "", apk: "" });
@@ -2215,7 +2215,7 @@ const GROUP_MENTIONS = {
   all: () => true,
   online: (l) => effectiveStatus(l) === "online" || effectiveStatus(l) === "dnd",
   offline: (l) => effectiveStatus(l) === "offline",
-  ingame: (l) => { const a = richPresence.get(l); return !!a && a.type === "playing"; },
+  ingame: (l) => !!richPresence.get(l)?.acts.some((a) => a.type === "playing"),
   incall: (l) => { for (const c of callRooms.values()) for (const v of c.values()) if (v.login === l) return true; return false; },
 };
 function resolveMentions(text, recips, fromLogin, room) {
@@ -2511,7 +2511,8 @@ function endActivityIfHost(room, login) {
   if (cur && cur.host === login) { roomActivity.delete(room); io.to(room).emit("activity", null); }
 }
 
-// login -> { type, name, detail, since } — what someone is playing/listening to right now.
+// login -> { sid, acts: [{ type, name, detail, since, … }] } — what someone is playing and listening
+// to right now, a game first. `sid` is the connection that reports it: when that one goes, so does this.
 // Deliberately in memory only: it's ephemeral by nature and worthless after a disconnect.
 const richPresence = new Map();
 // Who must not see it: the master switch plus the per-person list. Cached because presence is
@@ -2535,26 +2536,39 @@ function deviceFromUa(ua) {
   if (/Electron/i.test(u)) return "desktop";
   return "web";
 }
+// What `viewer` may see of it: nothing from someone who appears offline ("Invisible" included),
+// nothing if they switched it off or left this person out. You always see your own.
+async function activitiesFor(login, viewer) {
+  const r = richPresence.get(login); if (!r) return [];
+  if (viewer !== login && effectiveStatus(login) === "offline") return [];
+  try { const p = await rpSettings(login); return p.on && !p.hidden.has(viewer) ? r.acts : []; } catch { return []; }
+}
 async function broadcastPresence(login) {
-  const status = effectiveStatus(login);
+  const status = effectiveStatus(login), device = userDevice.get(login) || null;
   let friends = []; try { friends = await getFriendLogins(login); } catch {}
-  const act = richPresence.get(login) || null;
-  let rp = { on: true, hidden: new Set() };
-  if (act) { try { rp = await rpSettings(login); } catch {} }
-  for (const f of friends) {
-    // The activity is filtered per recipient — the status itself always goes out.
-    const activity = act && rp.on && !rp.hidden.has(f) ? act : null;
-    notifyUser(f, "presence", { login, status, activity, device: userDevice.get(login) || null });
+  for (const f of new Set([...friends, login])) {
+    const activities = await activitiesFor(login, f);
+    notifyUser(f, "presence", { login, status, activity: activities[0] || null, activities, device });
   }
 }
 // The client pushes what it's doing (a game, a track, watching together). Anything else is
-// rejected: this is a presence line, not a free-form broadcast channel.
+// rejected: this is a presence line, not a free-form broadcast channel. Pictures are named by a
+// Steam number or a Spotify cover id, never by an address of the sender's choice.
 function normalizeActivity(a) {
   if (!a || typeof a !== "object") return null;
   const type = ["playing", "listening", "watching"].includes(a.type) ? a.type : null;
-  const name = String(a.name || "").slice(0, 64).trim();
+  const line = (v, n) => String(v || "").replace(/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/g, "").slice(0, n).trim();
+  const name = line(a.name, 64) || (type === "listening" ? "Music" : "");
   if (!type || !name) return null;
-  return { type, name, detail: String(a.detail || "").slice(0, 96), since: Number(a.since) || Date.now() };
+  const now = Date.now(), n = (v, max) => { v = Number(v); return Number.isFinite(v) && v > 0 && v <= max ? Math.round(v) : 0; };
+  // `ago` counts from the sender's own clock, so a wrong clock there doesn't matter.
+  const since = a.ago !== undefined ? now - n(a.ago, 7 * 864e5) : Math.min(now, n(a.since, now) || now);
+  const o = { type, name, detail: line(a.detail, 96), since };
+  if (n(a.len, 864e5)) o.len = n(a.len, 864e5);
+  if (a.by) o.by = line(a.by, 96);
+  if (n(a.steam, 4294967295)) o.steam = n(a.steam, 4294967295);
+  if (/^[0-9a-f]{32,64}$/.test(a.cover || "")) o.cover = a.cover;
+  return o;
 }
 
 // ---------- Курсоры доставки/просмотра ----------
@@ -2849,11 +2863,14 @@ io.on("connection", (socket) => {
     io.to(currentRoom).emit("activity-msg", stamped);
   });
 
-  // Rich presence in/out. Sending null clears it.
+  // Rich presence in/out: one activity or a list. null or [] clears it.
+  let rpFrom = 0, rpCount = 0;
   socket.on("presence-activity", async (a) => {
     if (!userLogin) return;
-    const act = normalizeActivity(a);
-    if (act) richPresence.set(userLogin, act); else richPresence.delete(userLogin);
+    const now = Date.now(); if (now - rpFrom > 60000) { rpFrom = now; rpCount = 0; } if (++rpCount > 40) return;
+    const acts = (Array.isArray(a) ? a.slice(0, 3) : [a]).map(normalizeActivity).filter(Boolean);
+    // An empty report only clears what this same connection reported: a second computer has nothing to say about the first.
+    if (acts.length) richPresence.set(userLogin, { sid: socket.id, acts }); else if (richPresence.get(userLogin)?.sid === socket.id) richPresence.delete(userLogin); else return;
     broadcastPresence(userLogin).catch(() => {});
   });
 
@@ -3108,7 +3125,8 @@ io.on("connection", (socket) => {
     doLeave();
     if (userLogin) {
       removeUserSocket(userLogin, socket.id);
-      if (!userSockets.has(userLogin)) { richPresence.delete(userLogin); broadcastPresence(userLogin); }
+      const mine = richPresence.get(userLogin)?.sid === socket.id; if (mine) richPresence.delete(userLogin);
+      if (mine || !userSockets.has(userLogin)) broadcastPresence(userLogin);
     }
   });
 });
@@ -3661,7 +3679,7 @@ setInterval(async () => {
 }, 30000);
 
 mountV2(app, io, {
-  authUser, sessionToken, notifyUser, isUserInRoom, effectiveStatus, canAccessRoom, postGate, mayReach, forwardOf, deliverMessage, deliverToOnline,
+  authUser, sessionToken, notifyUser, isUserInRoom, effectiveStatus, activitiesFor, canAccessRoom, postGate, mayReach, forwardOf, deliverMessage, deliverToOnline,
   applyWatermarkBump, getRoomWatermarkSnapshot, callStatePayload, prefsFor, spamReason, canFriendRequest, safeMedia, saveSystemMessage,
   savePushPrefs: async (login, p) => { await setPushPrefs(login, p); pushPrefs.set(login, p); }, parseCookies, appendCookie, isAdmin: auth.isAdmin,
   adminLogins: auth.ADMIN_LOGINS, onlineLogins: () => userSockets, clearPushed, alertUser, evaluateAwards, awardProgress,

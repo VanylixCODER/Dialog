@@ -17,6 +17,8 @@ import { chatMenu, Dots } from "./Sidebar";
 import { Bubble, SysLine } from "./Message";
 import { Composer, type Mode } from "./Composer";
 import { Info } from "./Info";
+import { ActLine } from "./Activity";
+import { doing, useAct } from "../lib/activity";
 
 export function ChatView({ link, wantCall }: { link: string; wantCall: boolean }) {
   const room = useStore((s) => Object.values(s.rooms).find((r) => r.link === link)), err = useStore((s) => (s.roomError?.key === link ? s.roomError : null));
@@ -57,9 +59,9 @@ function Closed({ err }: { err: { code: string; data: any } }) {
 }
 
 function Head({ room, panel, setPanel }: { room: Room; panel: string; setPanel: (p: "" | "info" | "search") => void }) {
-  const t = useT(), me = useStore((s) => s.me!.login), chat = useStore((s) => s.chats.find((c) => c.room === room.room)), typing = useStore((s) => s.typing[room.room]), inCall = useCall((s) => s.phase !== "idle" && s.room === room.room), who = typing ? Object.values(typing) : [], secret = isSecret(room.room);
+  const acts = useAct(doing(room.kind === "dm" ? room.login : "")), t = useT(), me = useStore((s) => s.me!.login), chat = useStore((s) => s.chats.find((c) => c.room === room.room)), typing = useStore((s) => s.typing[room.room]), inCall = useCall((s) => s.phase !== "idle" && s.room === room.room), who = typing ? Object.values(typing) : [], secret = isSecret(room.room);
   const sub: ReactNode = who.length ? <em className="typing">{room.kind === "dm" ? t(who[0].kind === "voice" ? "recording" : who[0].kind === "file" ? "sending_file" : "typing") : t("typing_n", { names: who.slice(0, 3).map((w) => w.name).join(", ") })}<Dots /></em>
-    : room.kind === "dm" ? (room.bot ? t("bot") : t((room.status || "offline") as Key)) : <>{plural(room.members?.length || 0, "members_one", "members_few", "members_many")}{room.kind === "group" && <> · {t("online_n", { n: room.members?.filter((m) => !m.bot && (m.login === me ? true : m.status !== "offline" && m.status !== "invisible")).length || 1 })}</>}</>;
+    : room.kind === "dm" ? (room.bot ? t("bot") : acts[0] ? <ActLine a={acts[0]} /> : t((room.status || "offline") as Key)) : <>{plural(room.members?.length || 0, "members_one", "members_few", "members_many")}{room.kind === "group" && <> · {t("online_n", { n: room.members?.filter((m) => !m.bot && (m.login === me ? true : m.status !== "offline" && m.status !== "invisible")).length || 1 })}</>}</>;
   const live = chat?.call || 0;
   return (
     <header className="chat-head">

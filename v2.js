@@ -109,7 +109,8 @@ export function mountV2(app, io, d) {
   route("get", "/api/v2/boot", async (req, res, me) => {
     const [chats, people, card, prefs, push, alerts, warnings] = await Promise.all([
       chatsOf(me), peopleOf(me), getProfileCard(me.login), getPrefs(me.login), d.prefsFor(me.login), unreadNotifications(me.login), pendingWarnings(me.login)]);
-    res.json({ me: { login: me.login, name: card.name, description: card.description || "", status: card.status, activity: card.activity, accountStatus: card.accountStatus, admin: d.isAdmin(me.login) },
+    const playing = Object.fromEntries((await Promise.all([me.login, ...people.friends.map((f) => f.login)].map(async (l) => [l, await d.activitiesFor(l, me.login)]))).filter((x) => x[1].length));
+    res.json({ now: Date.now(), playing, me: { login: me.login, name: card.name, description: card.description || "", status: card.status, activity: card.activity, accountStatus: card.accountStatus, admin: d.isAdmin(me.login) },
       chats, people, prefs, push, alerts, warnings, todo: d.isAdmin(me.login) ? await adminTodo() : 0, pushKey: d.vapidPublic, maxFile: d.MAX_FILE_BYTES });
   });
 

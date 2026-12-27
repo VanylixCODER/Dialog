@@ -1,7 +1,7 @@
 {
   "name": "dialog-desktop",
   "productName": "Dialog",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "Dialog — cross-platform desktop client (Chat · Group calls · Screen share)",
   "desktopName": "dialog-desktop.desktop",
   "homepage": "https://dialogmsg.xyz",
@@ -45,6 +45,9 @@
       "!node_modules/**/{test,tests,docs,examples,example}/**",
       "!node_modules/**/*.bare",
       "!node_modules/webtorrent/dist/**"
+    ],
+    "asarUnpack": [
+      "src/activity-win.ps1"
     ],
     "afterPack": "scripts/after-pack.js",
     "publish": [
@@ -126,6 +129,7 @@
         "NSMicrophoneUsageDescription": "Dialog needs the microphone for voice and video calls.",
         "NSCameraUsageDescription": "Dialog needs the camera for video calls.",
         "NSScreenCaptureUsageDescription": "Dialog needs screen access for screen sharing.",
+        "NSAppleEventsUsageDescription": "Dialog asks Spotify and Music which song is playing, to show it to your friends.",
         "NSAudioCaptureUsageDescription": "Dialog needs the computer's sound to share it with your screen."
       }
     },

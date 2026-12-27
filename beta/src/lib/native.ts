@@ -22,8 +22,11 @@ export type DesktopShell = {
     close(t: string): Promise<void>; done(t: string): Promise<void>; remove(t: string): Promise<void>; free(): Promise<number>; url(t: string): Promise<string>; openFile(t: string): Promise<boolean>; show(t: string): Promise<void>; folder(choose?: boolean): Promise<string>;
   };
   torrents?: import("../files/torrents").TorrentShell;
+  activity?: import("./activity").ActShell;                                  // from 1.5: games and music
+  update?: { on: (f: (s: UpState, ask?: boolean) => void) => void; act: (id: "install" | "site" | "seen") => void };   // from 1.5: updates drawn here
   callWin?: (what: "focus" | "pin" | "min" | "max" | "touch", on?: boolean) => Promise<boolean>;
 };
+export type UpState = { phase: "idle" | "checking" | "loading" | "ready" | "manual" | "latest" | "failed" | "flatpak" | "done"; v?: string; notes?: string; ask?: boolean; pct?: number; done?: number; total?: number; speed?: number };
 export type AndroidShell = {
   getFcmToken?: () => void; incomingCall?: (room: string, name: string, login: string, title: string, group: boolean) => void; cancelIncomingCall?: () => void; callStarted?: (title: string, sub: string) => void;
   callUpdate?: (title: string, sub: string, mic: boolean, since: number, room: string) => void; callEnded?: () => void; appVersion?: () => string; installUpdate?: (url: string) => void; autoUpdates?: () => boolean; clear?: (room: string) => void;
@@ -57,14 +60,19 @@ if (!desktop && /Electron/.test(navigator.userAgent)) {
   useStore.subscribe((s) => { const c = s.chats.reduce((a, x) => a + (x.muted ? 0 : x.unread), 0); if (c !== n) tell("dialog-unread", { count: (n = c) }); if (s.me && s.me.status !== st) tell("dialog-presence", { status: (st = s.me.status) }); });
 }
 
+// The computer app's updates (desktop/src/updater.js), drawn by views/Update.tsx. The window opens when asked
+// for, and once after an update, to say what's new. While something loads by itself nobody is bothered.
+export const useDesk = create<{ s: UpState; open: boolean }>(() => ({ s: { phase: "idle" }, open: false }));
+desktop?.update?.on((s, ask) => useDesk.setState((x) => ({ s, open: x.open || !!ask || s.phase === "done" })));
+
 // ---------- Android ----------
-export const useUpdate = create<{ version: string; apk: string; state: "" | "downloading" | "installing" | "needperm" | "error"; pct: number; ask: boolean }>(() => ({ version: "", apk: "", state: "", pct: 0, ask: false }));
+export const useUpdate = create<{ version: string; apk: string; state: "" | "downloading" | "installing" | "needperm" | "error"; pct: number; ask: boolean; notes: string }>(() => ({ notes: "", version: "", apk: "", state: "", pct: 0, ask: false }));
 export const autoUpdates = () => { try { return !!android?.autoUpdates?.(); } catch { return false; } };
 const newer = (a: string, b: string) => { const x = a.split(".").map(Number), y = b.split(".").map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
 export async function checkUpdate(byHand = false) {
-  if (desktop) return desktop.checkUpdate?.();
+  if (desktop) { if (desktop.update) useDesk.setState({ open: true }); return desktop.checkUpdate?.(); }
   if (!android?.installUpdate || !appVersion || useUpdate.getState().state === "downloading") return;
-  try { const r = await api<{ version: string; apk: string }>("/api/app-version"); const is = !!r.version && !!r.apk && newer(r.version, appVersion); useUpdate.setState(is ? { version: r.version, apk: r.apk, state: "", ask: byHand || !autoUpdates() } : { version: "" }); if (byHand && !is) toast({ kind: "ok", title: t("up_latest") }); } catch { /* next time */ }
+  try { const r = await api<{ version: string; apk: string; notes?: string }>("/api/app-version"); const is = !!r.version && !!r.apk && newer(r.version, appVersion); useUpdate.setState(is ? { version: r.version, apk: r.apk, notes: r.notes || "", state: "", ask: byHand || !autoUpdates() } : { version: "" }); if (byHand && !is) toast({ kind: "ok", title: t("up_latest") }); } catch { /* next time */ }
 }
 if (android) {
   let told = "";

@@ -2163,6 +2163,11 @@ function setActivity(type, name, detail) {
   socket.emit("presence-activity", myRichPresence);
 }
 window.dialogSetActivity = setActivity;   // native shells / mini-apps can report a game or track
+// The computer app (1.5+) finds games and music itself, if that was allowed in the new design's settings.
+if (window.dialogDesktop && window.dialogDesktop.activity) {
+  const say = (l) => { myRichPresence = (l && l[0]) || null; socket.emit("presence-activity", l || []); }, look = () => window.dialogDesktop.activity.do("watch", true).then((l) => { if (l && l.length) say(l); }).catch(() => {});
+  window.dialogDesktop.activity.on(say); socket.on("connect", () => setTimeout(look, 3000)); setTimeout(look, 3000);
+}
 // Friends' activities, for the chat list and profiles.
 const activities = new Map();             // login -> {type,name,detail,since}
 // Logins known to be bots. A bot is an account but not a user, so it never counts toward

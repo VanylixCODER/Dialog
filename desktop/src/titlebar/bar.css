@@ -16,10 +16,29 @@ button:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
 .m2 { display: none; } body.max .m1 { display: none; } body.max .m2 { display: inline; }
 body.blur .brand, body.blur .btns, body.blur .where { opacity: .55; }
 
-/* "Dialog 2003" brings its own window frame. */
-body.xp { background: linear-gradient(180deg, #0997ff 0%, #0053ee 8%, #0050ee 40%, #06f 88%, #06f 93%, #005bff 95%, #003dd7 96%, #003dd7 100%); color: #fff; font-family: "Trebuchet MS", Tahoma, Verdana, sans-serif; text-shadow: 1px 1px 1px #0f1089; }
-body.xp .brand b { opacity: 1; font-size: 13.5px; } body.xp .where { display: none; }
-body.xp .btns { gap: 2px; padding: 5px 5px 5px 0; }
-body.xp .btns button { width: 22px; height: 22px; opacity: 1; border: 1px solid #fff; border-radius: 3px; background: linear-gradient(145deg, #7ba6f7, #3c81f3 35%, #1c4fd0 80%, #3f77e6); }
-body.xp .btns #close { background: linear-gradient(145deg, #f0a28c, #e35a35 35%, #c22c10 80%, #da5a30); } body.xp .btns button:hover { filter: brightness(1.18); } body.xp svg { stroke-width: 1.9; }
-body.xp.blur { background: linear-gradient(180deg, #a5bff0, #7a99e2 10%, #7a96df 90%, #6d87d0); }
+/* The 2003 theme: the blue "Luna" caption, the three glass buttons, and the blue frame around the window.
+   Windows drew the caption from a strip of colours one pixel high each; these are the same steps. */
+body.xp { background: #0831d9; font-family: "Trebuchet MS", "Fira Sans", "Open Sans", Tahoma, sans-serif; }
+body.xp::before { content: ""; position: fixed; inset: 0; box-shadow: inset 1px 0 #0019cf, inset 2px 0 #0831d9, inset 3px 0 #166aee, inset -1px 0 #00138c, inset -2px 0 #001ea0, inset -3px 0 #0441d8, inset 0 -1px #00138c, inset 0 -2px #001ea0, inset 0 -3px #0441d8; }
+body.xp header { padding: 0 2px 0 1px; color: #fff; background: linear-gradient(180deg, #0a5fe0 0, #3f97ff 3%, #2a86f8 6%, #0f68ea 10%, #0058e6 15%, #0054e3 25%, #0055e5 45%, #005cf2 65%, #0066ff 82%, #0065fd 88%, #0053e0 93%, #0041c4 97%, #003ab5 100%); }
+body.xp header::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(0, 20, 120, .55), transparent 5px calc(100% - 5px), rgba(0, 15, 100, .6)); }
+body.xp .brand { gap: 5px; padding-left: 6px; min-width: 0; flex: 0 1 auto; } body.xp .brand img { width: 18px; height: 18px; filter: drop-shadow(1px 1px 0 rgba(0, 20, 110, .6)); }
+body.xp .brand b { opacity: 1; font: 700 13.5px/1.3 "Trebuchet MS", "Fira Sans", "Open Sans", Tahoma, sans-serif; letter-spacing: 0; text-shadow: 1px 1px 1px #0f1089; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body.xp .where { display: none; }
+body.xp .up { width: 26px; color: #fff; filter: drop-shadow(1px 1px 0 #0f1089); }
+body.xp .btns { gap: 2px; align-items: center; padding: 0 5px 0 6px; } body.xp .up:not([hidden]) + .btns { margin-left: 0; }
+body.xp .btns button { position: relative; width: 21px; height: 21px; opacity: 1; border: 1px solid #fff; border-radius: 3px; overflow: hidden; transition: none;
+  background: radial-gradient(circle at 92% 92%, #4fc3ff99, transparent 58%), radial-gradient(circle at 12% 8%, #ffffff80, transparent 42%), linear-gradient(135deg, #6a9cf4 0, #3b74ea 30%, #2258d8 62%, #2f6bea 100%); box-shadow: inset 0 -1px 2px 1px #1a46be, inset 0 1px 2px 1px #5b90f0; }
+body.xp .btns #close { background: radial-gradient(circle at 92% 92%, #ff9b6a99, transparent 58%), radial-gradient(circle at 12% 8%, #ffffff80, transparent 42%), linear-gradient(135deg, #ee9478 0, #e0582f 32%, #cb3a12 62%, #e0561f 100%); box-shadow: inset 0 -1px 2px 1px #a62c07, inset 0 1px 2px 1px #ef9273; }
+body.xp .btns button:hover { filter: brightness(1.22) saturate(1.05); } body.xp .btns button:active { filter: brightness(.76); }
+body.xp .btns button:focus-visible { box-shadow: 0 0 0 1px #fac761; }
+/* drawn like the originals: thick, square, with a hard shadow */
+body.xp .btns svg { display: none; } body.xp .btns button::before, body.xp .btns button::after { content: ""; position: absolute; }
+body.xp #min::before { left: 4px; bottom: 4px; width: 7px; height: 3px; background: #fff; box-shadow: 1px 1px 0 #0a2a8c; }
+body.xp:not(.max) #max::before { inset: 4px; border: 1px solid #fff; border-top-width: 3px; box-shadow: 1px 1px 0 #0a2a8c, inset 1px 1px 0 #0a2a8c55; }
+body.xp.max #max::before { left: 7px; top: 3px; width: 9px; height: 8px; border: 1px solid #fff; border-top-width: 2px; } body.xp.max #max::after { left: 3px; top: 7px; width: 9px; height: 8px; border: 1px solid #fff; border-top-width: 2px; background: #2d63de; box-shadow: 1px 1px 0 #0a2a8c; }
+body.xp #close::before, body.xp #close::after { left: 3px; top: 8px; width: 13px; height: 2.6px; border-radius: 1px; background: #fff; box-shadow: 0 0 1px #7a1d00; } body.xp #close::before { rotate: 45deg; } body.xp #close::after { rotate: -45deg; }
+/* another window is in front: everything goes pale, as it did */
+body.xp.blur { background: #7a96df; } body.xp.blur::before { box-shadow: inset 1px 0 #6f87d2, inset 2px 0 #7b98e0, inset -1px 0 #6a80c8, inset -2px 0 #7b98e0, inset 0 -1px #6a80c8, inset 0 -2px #7b98e0; }
+body.xp.blur header { background: linear-gradient(180deg, #7a96df 0, #a3b9ee 4%, #93abe8 8%, #809de2 14%, #7b98e0 30%, #7f9ce4 60%, #86a4ec 84%, #7e9be2 92%, #6f8ad4 100%); } body.xp.blur header::after { opacity: .3; }
+body.xp.blur .brand b { text-shadow: none; color: #d8e4f8; } body.xp.blur .brand, body.xp.blur .btns { opacity: 1; } body.xp.blur .btns button:not(:hover) { filter: saturate(.62) brightness(1.12); opacity: .75; }

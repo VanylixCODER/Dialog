@@ -21,6 +21,7 @@ If `ELECTRON_RUN_AS_NODE` is set in your terminal (VS Code does this), start it 
 | `src/preload.js` | `window.dialogDesktop`, the bridge for the page |
 | `src/loader/` | The start screen: rotating logo, "Starting Dialog", and the update |
 | `src/updater.js` | Updates, see below |
+| `src/activity.js`, `src/games.js`, `src/activity-win.ps1` | Rich presence, see below |
 | `src/sound.js` | Shared sound on Linux, see below |
 | `src/notify.js` | Every notification |
 | `src/links.js` | What stays in the window and what opens in the browser |
@@ -37,6 +38,8 @@ The page's side of the bridge is `beta/src/lib/native.ts` and the `SHELL` block 
 
 At the start Dialog looks for a new version on GitHub, shows it, downloads it, installs it and starts again. Nobody has to press anything, and *Not now* skips it. If there is no answer within 6 seconds, the app opens anyway. While it runs it looks every 3 hours and offers a restart in the title bar.
 
+Once Dialog is open, the page draws all of it (`beta/src/views/Update.tsx`): what's new, how much is loaded, *Restart now*. `updater.js` sends every change as `update`, and the page says `hello` when it can show it. The old design can't, so it gets the small start window. After an update the page shows the news once. The text is the GitHub release's description, so write that for users: one point per paragraph, starting with `**a few words.**`
+
 | Installed as | What happens |
 |---|---|
 | Windows installer, AppImage | Replaces itself |
@@ -45,6 +48,20 @@ At the start Dialog looks for a new version on GitHub, shows it, downloads it, i
 | Flatpak | Flatpak does it |
 
 The program reads `latest.yml`, `latest-linux.yml` or `latest-mac.yml` from the newest release. Without those files nobody gets an update.
+
+## Rich presence
+
+Friends see the game that runs and the song that plays. The page asks once per computer (`views/Activity.tsx`), and nothing is looked at before a yes. Only the finished line leaves this program, never the list of programs.
+
+| | Games | Music |
+|---|---|---|
+| Linux | `/proc` | MPRIS, through `busctl` |
+| Windows | `activity-win.ps1`, one hidden PowerShell that ends with Dialog | the same script, the system's media controls |
+| macOS | `ps` | AppleScript, only Spotify and Music |
+
+`games.js` has the rules: Steam, Epic and GOG by their own files, a short list of other games, and what the person added. A browser plays everything there is, so only a music site, or something with both an artist and an album, is passed on. The server decides who sees it (`activitiesFor` in `server.js`). Test: `node beta/test/activity.mjs`.
+
+In the *Dialog 2003* theme the title bar is Windows XP's, and `layout()` leaves room for the blue frame.
 
 ## Shared sound without the call
 

@@ -16,6 +16,7 @@ import { Coin, medalName, medalText, owned, Pill, tierName, type MedalT } from "
 import { copy } from "./Message";
 import { openDialog } from "./Dialogs";
 import { block } from "./Info";
+import { ActCards } from "./Activity";
 
 type Card = { login: string; name: string; bot: boolean; about: string; activity: string; since: number; status: Status; relation: "me" | "blocked" | "friend" | "incoming" | "sent" | "none"; groups: { id: number; name: string; channel: number }[]; friends: { login: string; name: string; status: Status }[]; medals: MedalT[]; shown: number[]; commands: { command?: string; name?: string; description?: string }[] };
 const seed = (s: string) => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 7);
@@ -52,6 +53,7 @@ export function Profile({ login, shut, side }: { login: string; shut: () => void
       </div>
       <div className="pf-card">
         <div className="pf-id"><h3>{p.name}{main && <span title={`${t("md_main")}: ${medalName(main)}`}><Coin m={main} size={24} /></span>}</h3><p><b>@{login}</b><i>·</i>{p.bot ? t("bot") : t((st === "invisible" ? "offline" : st) as Key)}</p>{p.activity && <p className="pf-act">{p.activity}</p>}</div>
+        <ActCards login={login} />
         {p.medals.length > 0 && <div className="pf-med">
           {top.map((m) => <Pill key={m.id} m={m} onClick={() => setAll((x) => !x)} />)}
           <button type="button" className="medal more" aria-expanded={all} onClick={() => setAll(!all)}>{t("md_all")} · {p.medals.length}<ChevronDown size={14} /></button>

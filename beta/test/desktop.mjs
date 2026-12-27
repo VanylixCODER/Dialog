@@ -1,8 +1,10 @@
 // The desktop app's files and torrents, in the real app (Electron) against a local server on a throwaway database.
 //   BASE_URL=https://localhost:3999 node beta/test/desktop.mjs [folder for screenshots]
+//   PART=look|files runs one half: side by side they take half the time
 //   APP=desktop/dist/linux-unpacked/dialog-desktop.bin tests a packaged one
 import { _electron, chromium } from "playwright";
 import { createHash, randomBytes } from "crypto";
+import { spawn } from "child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import path from "path";
@@ -14,7 +16,7 @@ const check = (n, ok, i) => { ok ? pass++ : fail++; console.log((ok ? "  ok   " 
 const step = async (n, f) => { try { const r = await f(); check(n, r === undefined || r === true, r); } catch (e) { check(n, false, String(e.message).split("\n").slice(0, 4).join(" ")); } };
 const reg = async (tag, name) => { const login = "u_" + run + tag, r = await (await fetch(BASE + "/api/register", { method: "POST", headers: { "Content-Type": "application/json", "X-Forwarded-For": ip }, body: JSON.stringify({ login, name, password: "secret12", email: login + "@example.invalid" }) })).json(); return { login, name, token: r.token, api: async (p, b) => (await fetch(BASE + p, { method: b ? "POST" : "GET", headers: { Authorization: "Bearer " + r.token, "Content-Type": "application/json" }, body: b && JSON.stringify(b) })).json() }; };
 const A = await reg("a", "Anna Fox"), B = await reg("b", "Boris"); await A.api("/api/friend", { target: B.login, action: "request" }); await B.api("/api/friend", { target: A.login, action: "accept" });
-const tmp = mkdtempSync(tmpdir() + "/dlg-desk-"), dl = tmp + "/My downloads", data = tmp + "/data", sum = (b) => createHash("sha256").update(b).digest("hex"); mkdirSync(dl); mkdirSync(data); writeFileSync(data + "/shell.json", JSON.stringify({ folder: dl, tray: false }));
+const tmp = mkdtempSync(tmpdir() + "/dlg-desk-"), dl = tmp + "/My downloads", data = tmp + "/data", sum = (b) => createHash("sha256").update(b).digest("hex"); mkdirSync(dl); mkdirSync(data); writeFileSync(data + "/shell.json", JSON.stringify({ folder: dl, tray: false, ...(process.env.PART === "files" && { activity: { asked: true } }) }));
 
 // A small swarm on this computer: a tracker and one person with the files.
 const film = randomBytes(30e6), note = Buffer.from("hello from the torrent"); mkdirSync(tmp + "/seed/Holiday/notes", { recursive: true }); writeFileSync(tmp + "/seed/Holiday/film.bin", film); writeFileSync(tmp + "/seed/Holiday/notes/readme.txt", note);
@@ -22,14 +24,31 @@ const { default: WebTorrent } = await import(D + "/node_modules/webtorrent/index
 const tr = new Server({ udp: false, ws: false, stats: false }); await new Promise((r) => tr.listen(0, "127.0.0.1", r)); const quiet = { dht: false, lsd: false, utp: false, natUpnp: false, natPmp: false }, announce = [`http://127.0.0.1:${tr.http.address().port}/announce`];
 const seeder = new WebTorrent(quiet), seed = await new Promise((r) => seeder.seed(tmp + "/seed/Holiday", { announce }, r)); writeFileSync(tmp + "/holiday.torrent", seed.torrentFile);
 
+// A home of its own with one Steam game, and a busctl that knows nothing: what the person at this
+// computer listens to is not looked at.
+mkdirSync(tmp + "/bin"); writeFileSync(tmp + "/bin/busctl", "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+mkdirSync(tmp + "/home/.local/share/Steam/steamapps", { recursive: true }); writeFileSync(tmp + "/home/.local/share/Steam/steamapps/appmanifest_620.acf", '"AppState"\n{\n"appid" "620"\n"name" "Portal 2"\n"installdir" "Portal 2"\n}');
+// PART=look or PART=files runs one half; without it, everything.
+const part = (n) => !process.env.PART || process.env.PART === n;
 const start = async () => {
-  const app = await _electron.launch({ executablePath: APP || D + "/node_modules/electron/dist/electron", args: [...(APP ? ["--ignore-certificate-errors"] : [D, "--dev"]), "--user-data-dir=" + data, "--no-sandbox", "--ozone-platform=headless"], env: { ...process.env, DIALOG_URL: BASE, ELECTRON_RUN_AS_NODE: undefined }, timeout: 30000 });
+  const app = await _electron.launch({ executablePath: APP || D + "/node_modules/electron/dist/electron", args: [...(APP ? ["--ignore-certificate-errors"] : [D, "--dev"]), "--user-data-dir=" + data, "--no-sandbox", "--ozone-platform=headless"], env: { ...process.env, DIALOG_URL: BASE, ELECTRON_RUN_AS_NODE: undefined, HOME: tmp + "/home", PATH: tmp + "/bin:" + process.env.PATH }, timeout: 30000 });
   let p; for (let i = 0; i < 100 && !p; i++) { p = app.windows().find((w) => w.url().startsWith(BASE)); if (!p) await new Promise((r) => setTimeout(r, 200)); } p.setDefaultTimeout(12000); return { app, p };
 };
 let { app, p } = await start(); const via = (url, range) => app.evaluate(async ({ net }, [u, r]) => { const x = await net.fetch(u, { headers: r ? { Range: r } : {} }); return [x.status, Buffer.from(await x.arrayBuffer()).toString("base64")]; }, [url, range]);
 const shot = (n) => OUT && p.screenshot({ path: `${OUT}/${n}.png` });
 const br = await chromium.launch({ executablePath: process.env.CHROMIUM || "/usr/bin/chromium" }), ctx = await br.newContext({ ignoreHTTPSErrors: true }); await ctx.addCookies([{ name: "dlg_sess_" + B.login, value: B.token, url: BASE }, { name: "dlg_active", value: B.login, url: BASE }]); const b = await ctx.newPage(); b.setDefaultTimeout(12000); await b.goto(BASE + "/app/dm/" + A.login); await b.locator(".composer textarea").waitFor();
 await step("signs in", async () => { await p.waitForURL(/\/app\/login|\/login/); await p.fill('input[name="login"]', A.login); await p.fill('input[name="password"]', "secret12"); await p.click("form .btn.primary"); await p.locator(".dock:visible").first().waitFor(); });
+if (part("look")) {
+if (process.platform === "linux") await step("a running game reaches the friend's screen, once allowed, and leaves it when closed", async () => {
+  const game = spawn("python3", ["-c", "import os,sys;os.execv(sys.executable,['/x/reaper','-c','import time;time.sleep(90)','SteamLaunch','AppId=620','--'])"], { stdio: "ignore" }), line = b.locator(".chat-who .act-line");
+  try { await p.locator(".act-ask").waitFor({ timeout: 15000 }); if (await line.count()) return "shown before the answer"; await p.locator(".act-ask .btn.primary").click(); await line.waitFor({ timeout: 15000 }); if ((await line.innerText()) !== "Playing Portal 2") return line.innerText(); } finally { game.kill(); }
+  await line.waitFor({ state: "detached", timeout: 20000 }); });
+await step("the 2003 theme: a blue frame around the window, its own buttons; other themes have none", async () => {
+  const at = () => app.evaluate(({ BrowserWindow }) => { const w = BrowserWindow.getAllWindows().find((x) => x.contentView.children.length); return [w.isMaximized(), w.contentView.children.at(-1).getBounds().x]; }), bar = app.windows().find((w) => w.url().includes("titlebar")), wear = async (k) => { await p.evaluate((x) => localStorage.setItem("dialog_theme", x), k); await p.reload(); await p.locator(".dock:visible").first().waitFor(); await bar.waitForFunction((x) => document.body.classList.contains("xp") === (x === "aero"), k); await p.waitForTimeout(300); return at(); };
+  const xp = await wear("aero"); if (OUT) await bar.screenshot({ path: OUT + "/xp-window.png" }); await bar.evaluate(() => document.getElementById("max").click()); await p.waitForTimeout(400); const big = await at(); await bar.evaluate(() => document.getElementById("max").click()); await p.waitForTimeout(300); const plain = await wear("matrix"); return (xp[1] === 4 && plain[1] === 0 && (!big[0] || big[1] === 0)) || { xp, big, plain }; });
+await step("the check for updates opens inside the app", async () => { await p.goto(BASE + "/app/settings/general"); await p.locator(".btn", { hasText: "Check for updates" }).click(); await p.locator(".upd-desk").waitFor(); await p.keyboard.press("Escape"); });
+}
+if (part("files")) {
 const give = async (q, file) => { await q.locator('.composer input[type=file]:not([accept])').setInputFiles(file); await q.locator(".tray-big").waitFor(); await q.locator(".ib.send").click(); await q.locator(".big-warn .primary").click(); };
 const big = randomBytes(80 * 1048576 + 5); writeFileSync(tmp + "/clip.mp4", big);
 await step("a big file lands in the folder as a real file, half-done ones are marked", async () => {
@@ -55,4 +74,5 @@ await step("a magnet link works too; paused torrents stay paused after a restart
   const row = () => p.locator(".dl-row", { hasText: "Holiday" }); await row().locator(".ib").last().click(); await p.locator(".menu button", { hasText: "Delete the file" }).click(); await p.locator(".ask .danger").click(); await row().waitFor({ state: "detached" }); await new Promise((r) => setTimeout(r, 800)); if (existsSync(dl + "/Holiday")) return "files are still there"; if (!existsSync(dl + "/clip.mp4")) return "deleted too much";
   await p.getByRole("button", { name: "Add a torrent" }).first().click(); await p.locator(".tor-add input.plain").fill(seed.magnetURI); await p.keyboard.press("Enter"); await p.locator(".tor-list li").first().waitFor({ timeout: 40000 }); await p.locator(".tor-add .primary").click(); await row().getByRole("button", { name: "Pause" }).click(); await p.locator('.dl-row[data-state="paused"]').waitFor(); await new Promise((r) => setTimeout(r, 3500)); await app.close(); ({ app, p } = await start()); await p.locator(".dock:visible").first().waitFor({ timeout: 25000 }); await p.goto(BASE + "/app/downloads"); await p.locator('.dl-row[data-state="paused"]').waitFor();
   await row().getByRole("button", { name: "Continue" }).click(); await p.locator(".dl-row", { hasText: "Seeding" }).waitFor({ timeout: 40000 }); await shot("downloads-desktop"); return sum(readFileSync(dl + "/Holiday/film.bin")) === sum(film); });
-console.log(`\n${pass} passed, ${fail} failed`); await app.close().catch(() => {}); await br.close(); seeder.destroy(); tr.close(); rmSync(tmp, { recursive: true, force: true }); process.exit(fail ? 1 : 0);
+}
+console.log(`\n${pass} passed, ${fail} failed`); await app.close().catch(() => {}); await br.close(); seeder.destroy(); tr.close(); rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); process.exit(fail ? 1 : 0);

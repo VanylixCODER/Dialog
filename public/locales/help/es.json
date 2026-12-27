@@ -132,6 +132,11 @@
    "q": "¿Quién es Buddy?",
    "a": "El de los tres ojos. Ctrl+B lo llama y lo despide. Puedes cogerlo y lanzarlo, no le importa. Cierra su ventana y se queda: trepa por los mensajes y las llamadas, y baila cuando suena música en Dialog.",
    "k": "buddy ojos lanzar quién eres hola"
+  },
+  "playing": {
+   "q": "¿Cómo ven mis amigos a qué juego o qué escucho?",
+   "a": "La app para ordenador detecta juegos de Steam, Epic Games, GOG y otros conocidos, y la música de Spotify, YouTube Music y otros reproductores. Pregunta antes de mostrar nada. Qué se muestra y a quién se elige en Ajustes, Privacidad.",
+   "k": "actividad juego jugando escuchando música spotify rich presence discord"
   }
  },
  "title": "Ayuda",

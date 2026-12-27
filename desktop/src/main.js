@@ -16,6 +16,7 @@ const updater = require("./updater");
 const sound = require("./sound");
 const files = require("./files");
 const torrents = require("./torrents");
+const activity = require("./activity");
 
 const isDev = !app.isPackaged && process.argv.includes("--dev");
 const startHidden = process.argv.includes("--hidden");
@@ -113,12 +114,15 @@ function sendLoader(s) {
 // Main app window — created hidden, revealed once the page is ready.
 // ---------------------------------------------------------------------------
 const look = () => store.all().look || { bg: "rgb(0, 0, 0)", fg: "rgb(207, 233, 220)", accent: "rgb(0, 255, 136)", xp: false };
-let updateReady = false;
+let updateReady = false, updatesInPage = false;       // does the page draw updates itself? It says so.
+const toPage = (ch, ...x) => { if (site && !site.webContents.isDestroyed()) site.webContents.send(ch, ...x); };
 
 function layout() {
   if (!mainWin || mainWin.isDestroyed() || !site) return;
-  const [w, h] = mainWin.getContentSize(), bar = mainWin.isFullScreen() ? 0 : config.BAR;
-  site.setBounds({ x: 0, y: bar, width: w, height: Math.max(0, h - bar) });
+  const [w, h] = mainWin.getContentSize(), full = mainWin.isFullScreen(), bar = full ? 0 : config.BAR;
+  // The 2003 theme has the blue frame around the window too; our title bar's page shows through there.
+  const edge = config.BAR && look().xp && !full && !mainWin.isMaximized() ? config.XP_EDGE : 0;
+  site.setBounds({ x: edge, y: bar, width: Math.max(0, w - edge * 2), height: Math.max(0, h - bar - edge) });
 }
 function sendBar() {
   if (!config.BAR || !mainWin || mainWin.isDestroyed()) return;
@@ -200,6 +204,7 @@ function createMainWindow() {
   wc.on("did-start-navigation", (_e, url, inPage, isMainFrame) => {
     if (inPage || !isMainFrame) return;
     appReady = false; void sound.stop();
+    updatesInPage = false; activity.unwatch();
     if (lastStatus !== "offline") setStatus("connecting");
   });
   wc.on("did-finish-load", () => {
@@ -400,11 +405,13 @@ function setupIpc() {
     store.set({ look: { bg: l.bg, fg: l.fg, accent: l.accent, xp: l.xp === true }, lang: String(l.lang || "").slice(0, 8) });
     mainWin.setBackgroundColor(l.bg); site.setBackgroundColor(l.bg);
     if (text.setLang(l.lang)) updateTrayState({});
-    sendBar();
+    layout(); sendBar();
   });
   const mine = (e) => !!site && e.sender === site.webContents && ours(e.senderFrame?.url || ""), win = () => mainWin;
   files.setup({ mine, win });
-  torrents.setup({ mine, win, toPage: (ch, x) => { if (site && !site.webContents.isDestroyed()) site.webContents.send(ch, x); } });
+  torrents.setup({ mine, win, toPage });
+  activity.setup({ mine, win, tell: (l) => toPage("activity", l) }, ipcMain);
+  on("update", (id) => { if (id === "hello") { updatesInPage = true; toPage("update", updater.state()); } else updater.act(id); });
   ipcMain.on("version", (e) => { e.returnValue = app.getVersion(); });
   ipcMain.handle("prefs", (e, p) => (site && e.sender === site.webContents ? (p ? setPrefs(p) : store.prefs()) : null));
 
@@ -417,7 +424,7 @@ function setupIpc() {
     if (what === "min") mainWin.minimize();
     else if (what === "max") { if (mainWin.isMaximized()) mainWin.unmaximize(); else mainWin.maximize(); }
     else if (what === "close") return mainWin.close();
-    else if (what === "update") return updater.install();
+    else if (what === "update") { if (updatesInPage) toPage("update", updater.state(), true); else return updater.install(); }
     sendBar();
     site.webContents.focus();
   });
@@ -470,7 +477,7 @@ if (gotLock) app.whenReady().then(() => {
     onMute: (muted) => setPrefs({ notify: !muted }),
     onStartup: (on) => setPrefs({ startup: on }),
     onPresence: (v) => { if (site) site.webContents.send("set-presence", v); },
-    onUpdate: () => updater.checkNow(),
+    onUpdate: () => { if (updatesInPage) { showMainWindow(); toPage("update", updater.state(), true); } updater.checkNow(); },
     onInstall: () => updater.install(),
     startup: () => store.prefs().startup,
     getMainWindow: () => mainWin
@@ -479,6 +486,7 @@ if (gotLock) app.whenReady().then(() => {
 
   updater.setup({
     splash: createLoader, show: sendLoader, atStart: !startHidden, auto: !isDev,
+    inPage: () => updatesInPage && appReady, page: (s) => toPage("update", s),
     done: () => { if (appReady) showApp(); else setStatus(lastStatus || "connecting"); },
     onReady: () => { updateReady = true; updateTrayState({ update: true }); sendBar(); }
   });
@@ -486,5 +494,5 @@ if (gotLock) app.whenReady().then(() => {
   app.on("activate", showMainWindow);
 });
 
-app.on("before-quit", () => { app.isQuitting = true; store.flush(); files.flush(); torrents.flush(); void sound.stop(); });
+app.on("before-quit", () => { app.isQuitting = true; store.flush(); files.flush(); torrents.flush(); activity.stop(); void sound.stop(); });
 app.on("window-all-closed", () => { if (app.isQuitting) app.quit(); });     // otherwise stay in the tray

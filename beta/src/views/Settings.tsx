@@ -22,12 +22,13 @@ import { Look, Scale } from "./Look";
 import { Medals } from "./Medals";
 import { copy } from "./Message";
 import { callBuddy } from "./buddy-open";
+import { ActSettings } from "./Activity";
 
 type Tab = "general" | "profile" | "medals" | "account" | "look" | "sound" | "notifications" | "privacy" | "devices" | "feedback";
 const TABS: [Tab, Key, typeof Bell, number][] = [["general", "tab_general", LayoutGrid, 210], ["profile", "tab_profile", UserRound, 160], ["medals", "tab_medals", Medal, 60], ["account", "tab_account", KeyRound, 40], ["look", "tab_look", Palette, 285], ["sound", "tab_sound", Volume2, 330], ["notifications", "tab_notifications", Bell, 4], ["privacy", "tab_privacy", Shield, 130], ["devices", "tab_devices", MonitorSmartphone, 235], ["feedback", "tab_feedback", MessageSquareHeart, 350]];
 // What the search box knows: a setting's name and the page it is on.
 const FIND: [Tab, Key[]][] = [["general", ["language", "ui_scale", "shortcuts", "k_buddy", "old_ui"]], ["profile", ["change_photo", "change_banner", "display_name", "about", "activity"]], ["medals", ["md_shown", "md_inv", "md_code", "md_locked"]], ["account", ["accounts", "add_account", "change_password", "change_email", "twofa", "export"]], ["look", ["theme", "studio", "workshop", "wallpaper", "ui_scale", "text_size", "dense", "ava_shape", "motion"]],
-  ["sound", ["snd_all", "snd_ui", "snd_msg", "snd_mention", "snd_ring", "snd_call", "microphone", "speaker", "camera", "ring_place", "noise", "ptt"]], ["notifications", ["nt_push", "nt_dm", "nt_group", "nt_mention", "nt_call", "nt_preview", "nt_quiet", "alerts_show"]], ["privacy", ["pv_friend", "pv_group", "pv_dm", "pv_receipts", "blocked"]], ["devices", ["devices_others"]], ["feedback", ["fb_idea", "fb_problem", "fb_question", "fb_person"]]];
+  ["sound", ["snd_all", "snd_ui", "snd_msg", "snd_mention", "snd_ring", "snd_call", "microphone", "speaker", "camera", "ring_place", "noise", "ptt"]], ["notifications", ["nt_push", "nt_dm", "nt_group", "nt_mention", "nt_call", "nt_preview", "nt_quiet", "alerts_show"]], ["privacy", ["pv_friend", "pv_group", "pv_dm", "pv_receipts", "blocked", "rp_title", "rp_hide"]], ["devices", ["devices_others"]], ["feedback", ["fb_idea", "fb_problem", "fb_question", "fb_person"]]];
 const PANES = { general: General, profile: Profile, medals: Medals, account: Account, look: Look, sound: Sound, notifications: Notifications, privacy: Privacy, devices: Devices, feedback: Feedback };
 const open = (tab: string, replace = false) => go("/app/settings/" + tab, { replace });
 const leave = async () => { if (await confirm(t0("sign_out_q"), t0("sign_out"))) void signOut(); };
@@ -207,6 +208,7 @@ function Privacy() {
   return (
     <>
       <Card><Row title={t("pv_friend")}><select value={p.friendReq} aria-label={t("pv_friend")} onChange={(e) => put({ friendReq: e.target.value as Prefs["friendReq"] })}><option value="everyone">{t("pv_everyone")}</option><option value="fof">{t("pv_fof")}</option><option value="nobody">{t("pv_nobody")}</option></select></Row><Row title={t("pv_group")}><Switch on={p.groupAdd} label={t("pv_group")} onChange={(groupAdd) => put({ groupAdd })} /></Row><Row title={t("pv_dm")}><Switch on={p.dmOpen} label={t("pv_dm")} onChange={(dmOpen) => put({ dmOpen })} /></Row><Row title={t("pv_receipts")} sub={t("pv_receipts_d")}><Switch on={p.readReceipts} label={t("pv_receipts")} onChange={(readReceipts) => put({ readReceipts })} /></Row></Card>
+      <ActSettings />
       <Card><button type="button" className="set-btn" onClick={() => go("/app/people/blocked")}>{t("blocked")}<ChevronRight size={17} /></button></Card>
     </>
   );

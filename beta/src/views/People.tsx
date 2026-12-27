@@ -10,6 +10,8 @@ import type { Person } from "../lib/types";
 import { Avatar, Empty, IconBtn } from "../ui/ui";
 import { SkCards, SkRows } from "../ui/Skeleton";
 import { openDialog } from "./Dialogs";
+import { ActLine } from "./Activity";
+import { useAct } from "../lib/activity";
 
 export const friend = (target: string, action: string, ok?: string) => act(api("/api/friend", { target, action }), ok);
 export function People({ tab }: { tab: string }) {
@@ -23,14 +25,14 @@ export function People({ tab }: { tab: string }) {
     </section>
   );
 }
-function Line({ p, sub, children }: { p: Person; sub?: string; children?: React.ReactNode }) {
+function Line({ p, sub, children }: { p: Person; sub?: React.ReactNode; children?: React.ReactNode }) {
   return <div className="person"><button type="button" className="person-go" onClick={() => openDialog({ kind: "profile", login: p.login })}><Avatar login={p.login} name={p.name} size={44} status={p.bot ? undefined : p.status} /><span><b>{p.name}</b><small>{sub || "@" + p.login}</small></span></button>{children}</div>;
 }
 export const callTo = (p: Person) => { const me = useStore.getState().me!.login; go("/app/dm/" + p.login); void joinCall("@dm:" + [me, p.login].sort().join("~"), p.name, "dm"); };
 function Friends() {
-  const t = useT(), l = useStore((s) => s.people.friends), order = { online: 0, dnd: 1, invisible: 2, offline: 3 }, list = [...l].sort((a, b) => order[a.status || "offline"] - order[b.status || "offline"] || a.name.localeCompare(b.name));
+  const acts = useAct((s) => s.acts), t = useT(), l = useStore((s) => s.people.friends), order = { online: 0, dnd: 1, invisible: 2, offline: 3 }, list = [...l].sort((a, b) => order[a.status || "offline"] - order[b.status || "offline"] || a.name.localeCompare(b.name));
   if (!list.length) return <Empty icon={<Users size={28} />} title={t("no_friends")} sub={t("no_chats_sub")} />;
-  return <>{list.map((p) => <Line key={p.login} p={p} sub={p.bot ? t("bot") : t((p.status || "offline") as Key)}><IconBtn label={t("message")} onClick={() => go("/app/dm/" + p.login)}><MessageCircle size={19} /></IconBtn>{!p.bot && <IconBtn label={t("call")} onClick={() => callTo(p)}><Phone size={18} /></IconBtn>}</Line>)}</>;
+  return <>{list.map((p) => <Line key={p.login} p={p} sub={acts[p.login] ? <ActLine a={acts[p.login][0]} /> : p.bot ? t("bot") : t((p.status || "offline") as Key)}><IconBtn label={t("message")} onClick={() => go("/app/dm/" + p.login)}><MessageCircle size={19} /></IconBtn>{!p.bot && <IconBtn label={t("call")} onClick={() => callTo(p)}><Phone size={18} /></IconBtn>}</Line>)}</>;
 }
 function Requests() {
   const t = useT(), p = useStore((s) => s.people);

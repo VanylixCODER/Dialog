@@ -43,7 +43,7 @@ export async function act(p: Promise<unknown>, okText?: string) { try { await p;
 // ---------- session ----------
 export async function boot(first = false) {
   try {
-    const b = await api("/api/v2/boot");
+    const b = await api("/api/v2/boot"); dispatchEvent(new CustomEvent("dialog-boot", { detail: b }));
     set((s) => ({
       phase: "ready", me: b.me, people: b.people, prefs: b.prefs, push: b.push, pushKey: b.pushKey, maxFile: b.maxFile, alerts: b.alerts, todo: b.todo || 0, warnings: b.warnings,
       chats: b.chats.map((c: Chat) => ({ ...c, mention: s.chats.find((o) => o.room === c.room)?.mention && c.unread > 0 })),

@@ -1,11 +1,13 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useState, type FormEvent } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { api, ApiError } from "../lib/api";
 import { errText, useT, type Key } from "../lib/i18n";
 import { LangPicker } from "../ui/LangPicker";
 import { go, useRoute } from "../lib/router";
 import { accounts, signedIn, switchAccount } from "../lib/store";
-import { Avatar } from "../ui/ui";
+import { Avatar, useMedia } from "../ui/ui";
+import { currentTheme, doorTheme, leaveDoor, THEMES } from "../lib/theme";
+import { Terminal, type TermRow } from "./Terminal";
 import { Field } from "../bencho/Field";
 import { Code } from "../bencho/Code";
 
@@ -30,10 +32,13 @@ export function Auth() {
       if (c === "totp_required") setCode(1); else if (c === "totp_invalid") { setCode((n) => n + 1); setErr({ code: c }); } else setErr({ code: c, at: mode === "signup" ? FIELD[c] : undefined });
     } finally { setBusy(false); }
   }
+  const wide = useMedia("(min-width: 1000px) and (min-height: 560px)"), row = (k: string, label: Key, mask?: boolean): TermRow => ({ k, label: t(label), mask });
+  const rows = mode === "signup" ? [row("name", "display_name"), row("login", "username"), row("email", "email"), row("password", "password", true), row("again", "password_again", true)] : mode === "forgot" ? [row("email", "email")] : [row("login", "username"), row("password", "password", true)];
   const title = code ? t("code_title") : mode === "signup" ? t("reg_title") : mode === "forgot" ? t("forgot") : t("auth_title");
   return (
     <div className="auth">
-      <LangPicker className="auth-lang" />
+      <div className="auth-top"><ThemeTabs /><LangPicker className="auth-lang" /></div>
+      <div className="auth-stage">
       <div className="auth-card">
         <img src="/src/lil_dialog.webp" alt="Dialog" width={64} height={64} />
         <AnimatePresence mode="wait" initial={false}>
@@ -60,6 +65,15 @@ export function Auth() {
           </motion.div>
         </AnimatePresence>
       </div>
+      {wide && <Terminal cmd={code ? "verify" : mode === "signup" ? "signup" : mode === "forgot" ? "recover" : "login"} rows={code || sent ? [] : rows} f={f} set={(k, v) => { setF((x) => ({ ...x, [k]: v })); if (err?.at === k) setErr(null); }} enter={() => document.querySelector<HTMLFormElement>(".auth-card form")?.requestSubmit()} log={err ? text(err.code) : busy ? t("loading") : sent ? t("forgot_done") : code ? t("code_sub") : ""} bad={!!err} />}
+      </div>
     </div>
   );
+}
+// Only the built-in themes: a theme of one's own belongs to the account behind this page.
+function ThemeTabs() {
+  const t = useT(), [cur, setCur] = useState(currentTheme);
+  useLayoutEffect(() => { doorTheme(); setCur(currentTheme()); return leaveDoor; }, []);
+  useEffect(() => { const o = new MutationObserver(() => setCur(currentTheme())); o.observe(document.body, { attributes: true, attributeFilter: ["data-theme"] }); return () => o.disconnect(); }, []);
+  return <div className="auth-themes" role="radiogroup" aria-label={t("theme")}>{THEMES.map((x) => <button key={x.key} type="button" role="radio" aria-checked={cur === x.key} aria-label={t(x.name)} title={t(x.name)} onClick={() => doorTheme(x.key)}><i style={{ background: `linear-gradient(135deg, ${x.swatch[0]} 50%, ${x.swatch[1]} 50%)` }} /><span>{t(x.name)}</span></button>)}</div>;
 }

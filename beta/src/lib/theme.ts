@@ -86,6 +86,19 @@ export function applyTheme(key: string, tokens?: Partial<Tokens> | null, animate
   };
   if (animate && document.startViewTransition && !motionOff()) document.startViewTransition(swap); else swap();
 }
+// The sign-in page is always dressed in one of the four built-in themes. Whoever uses one of them sees it
+// there too, and changing it there changes it. A theme of one's own stays with the account: signed out,
+// the page shows the one picked for it (or Matrix), and the own theme is back after signing in.
+const own = () => localStorage.getItem("dialog_theme") || "matrix"; let door = false;
+export function doorTheme(pick?: string) {
+  door = true; const custom = own() === "user";
+  if (pick && !custom) return applyTheme(pick, null, true);
+  if (pick) localStorage.setItem("dialog_login_theme", pick);
+  const k = custom ? localStorage.getItem("dialog_login_theme") || "" : own(), to = THEMES.some((x) => x.key === k) ? k : "matrix", swap = () => { document.body.dataset.theme = to; derive(); };
+  if (pick && document.startViewTransition && !motionOff()) document.startViewTransition(swap); else swap();
+}
+export function leaveDoor() { door = false; const k = own(); if (currentTheme() !== k) applyTheme(k, k === "user" ? userTokens() : null); }
+
 // Size, avatar shape, motion: per-device preferences shared with the classic app.
 export function applyDisplay() {
   const z = parseFloat(localStorage.getItem("dialog_ui_scale") || ""), zf = Number.isFinite(z) ? Math.min(2, Math.max(0.8, z)) : autoScale();
@@ -123,7 +136,7 @@ export function wallpaperFor(room: string): string {
 }
 { const k = localStorage.getItem("dialog_theme") || "matrix"; applyTheme(k, k === "user" ? userTokens() : null); applyDisplay(); }
 // Changed in the other client or tab → follow along.
-addEventListener("storage", (e) => { if (e.key === "dialog_theme" || e.key === "dialog_user_theme") { const k = localStorage.getItem("dialog_theme") || "matrix"; applyTheme(k, k === "user" ? userTokens() : null); } if (/^dialog_(ui_scale|ava_shape|beta_(text|dense|motion))$/.test(e.key || "")) applyDisplay(); });
+addEventListener("storage", (e) => { if (e.key === "dialog_theme" || e.key === "dialog_user_theme") { const k = localStorage.getItem("dialog_theme") || "matrix"; if (door) doorTheme(); else applyTheme(k, k === "user" ? userTokens() : null); } if (/^dialog_(ui_scale|ava_shape|beta_(text|dense|motion))$/.test(e.key || "")) applyDisplay(); });
 
 // ---------- Theme Studio ----------
 const hex = (n: number[]) => "#" + n.map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0")).join("");

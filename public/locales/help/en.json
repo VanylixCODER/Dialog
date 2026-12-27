@@ -132,6 +132,11 @@
    "q": "Who is Buddy?",
    "a": "The one with three eyes. Ctrl+B calls him and sends him away. You can pick him up and throw him, he doesn't mind. Close his window and he stays: he climbs on messages and calls, and dances when music plays in Dialog.",
    "k": "buddy clippy eyes throw who are you hello hi"
+  },
+  "playing": {
+   "q": "How do friends see what I'm playing or listening to?",
+   "a": "The computer app notices games from Steam, Epic Games, GOG and other well-known ones, and music from Spotify, YouTube Music and other players. It asks before showing anything. What is shown, and to whom, is in Settings, Privacy.",
+   "k": "rich presence game playing listening music spotify status activity discord"
   }
  },
  "title": "Help",

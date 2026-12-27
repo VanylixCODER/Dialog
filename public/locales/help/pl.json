@@ -132,6 +132,11 @@
    "q": "Kim jest Buddy?",
    "a": "To ten z trzema oczami. Ctrl+B go przywołuje i odsyła. Możesz go podnieść i rzucić, nie ma nic przeciwko. Zamknij jego okno, a on zostanie: wspina się na wiadomości i rozmowy i tańczy, gdy w Dialogu gra muzyka.",
    "k": "buddy oczy rzucić kim jesteś cześć"
+  },
+  "playing": {
+   "q": "Jak znajomi widzą, w co gram lub czego słucham?",
+   "a": "Aplikacja na komputer rozpoznaje gry ze Steam, Epic Games, GOG i inne znane oraz muzykę ze Spotify, YouTube Music i innych odtwarzaczy. Najpierw pyta o zgodę. Co i komu pokazywać, wybierasz w Ustawieniach, w sekcji Prywatność.",
+   "k": "aktywność gra gram słucham muzyka spotify rich presence discord"
   }
  },
  "title": "Pomoc",

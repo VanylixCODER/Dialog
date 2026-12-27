@@ -63,6 +63,13 @@ contextBridge.exposeInMainWorld("dialogDesktop", {
     folder: () => ipcRenderer.invoke("torrent-folder"),
     on: (f) => { ipcRenderer.on("torrent", (_e, x) => f(x)); }
   },
+  // src/activity.js: what this person plays or listens to, once they said yes.
+  activity: {
+    do: (what, x) => ipcRenderer.invoke("activity", String(what), x),
+    on: (f) => { ipcRenderer.on("activity", (_e, l) => f(l)); }
+  },
+  // src/updater.js, drawn by the page.
+  update: { on: (f) => { ipcRenderer.on("update", (_e, s, ask) => f(s, ask)); ipcRenderer.send("update", "hello"); }, act: (id) => ipcRenderer.send("update", String(id)) },
   isDesktop: true,
   version: ipcRenderer.sendSync("version"),
   ready: () => ipcRenderer.send("app-ready"),

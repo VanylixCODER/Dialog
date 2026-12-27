@@ -19,6 +19,8 @@ module.exports = {
   MARKETING_PATHS: ["/", "/landing.html", "/download", "/downloads", "/download.html"],
   // Our own title bar (Windows and Linux; macOS keeps the native window frame).
   BAR: process.platform === "darwin" ? 0 : 32,
+  // Width of the blue window frame in the 2003 theme.
+  XP_EDGE: 4,
 
   // The small window at the start: the turning logo, and updates.
   LOADER: { width: 320, height: 372 },
