@@ -43,6 +43,7 @@
       "assets/**/*",
       "!node_modules/{utp-native,bufferutil,utf-8-validate}/**",
       "!node_modules/**/{test,tests,docs,examples,example}/**",
+      "!node_modules/**/*.bare",
       "!node_modules/webtorrent/dist/**"
     ],
     "afterPack": "scripts/after-pack.js",
