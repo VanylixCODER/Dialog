@@ -16,6 +16,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.view.View
 import android.webkit.WebView
 import androidx.activity.result.contract.ActivityResultContracts
@@ -78,8 +79,24 @@ class MainActivity : AppCompatActivity() {
     // The start: did this attempt fail, and was it the person who asked for it without a connection?
     private var failed = false
     private var anyway = false
-    private val slow = Runnable { if (!pageReady && !failed) loader.setStatus(BootLoader.Status.NO_ANSWER) }
+    private val slow = Runnable { if (!pageReady && !failed) loader.setStatus(problem()) }
     private val again = Runnable { retry() }
+    private var loadedOnce = false
+    private var since = 0L
+
+    // A load that fails inside the site's service worker (public/sw.js) reaches neither onReceivedError nor
+    // onPageFinished. So while the start screen is up, look for the browser's error page, or for no page at all.
+    private val watch = object : Runnable {
+        override fun run() {
+            if (pageReady || failed) return
+            webView.evaluateJavascript("window.__old ? '' : location.protocol") { p ->
+                if (pageReady || failed) return@evaluateJavascript
+                val none = p == null || p == "null" || p == "\"\"" || p.contains("about:")
+                if (p?.contains("chrome-error") == true || (none && SystemClock.elapsedRealtime() - since > 30000)) loadFailed()
+                else { main.removeCallbacks(this); main.postDelayed(this, 1000) }
+            }
+        }
+    }
 
     private val connectivityManager by lazy {
         getSystemService(ConnectivityManager::class.java)
@@ -118,7 +135,23 @@ class MainActivity : AppCompatActivity() {
         failed = false; anyway = byHand && !connected
         loader.setStatus(if (anyway) BootLoader.Status.OPENING else BootLoader.Status.STARTING)
         main.removeCallbacks(again); main.removeCallbacks(slow); main.postDelayed(slow, 15000)
-        webView.loadUrl(target)
+        openTarget()
+    }
+
+    private fun openTarget() {
+        failed = false; since = SystemClock.elapsedRealtime()
+        main.removeCallbacks(watch)
+        // The page of the last try stays until the new one comes: it is marked, so watch doesn't take it for the new one.
+        if (loadedOnce) webView.evaluateJavascript("window.__old = 1") { if (!pageReady) { webView.loadUrl(target); main.postDelayed(watch, 1000) } }
+        else { loadedOnce = true; webView.loadUrl(target); main.postDelayed(watch, 1000) }
+    }
+
+    private fun problem() = when { anyway -> BootLoader.Status.NOTHING_KEPT; connected -> BootLoader.Status.NO_ANSWER; else -> BootLoader.Status.OFFLINE }
+
+    private fun loadFailed() {
+        failed = true; main.removeCallbacks(slow); main.removeCallbacks(watch)
+        loader.setStatus(problem())
+        main.removeCallbacks(again); main.postDelayed(again, 4000)
     }
 
     // App opened while already running (singleTask): a notification, an answered call, a link.
@@ -211,13 +244,7 @@ class MainActivity : AppCompatActivity() {
                 }
             },
             onError = {
-                if (pageReady) false
-                else {
-                    failed = true; main.removeCallbacks(slow)
-                    loader.setStatus(when { anyway -> BootLoader.Status.NOTHING_KEPT; connected -> BootLoader.Status.NO_ANSWER; else -> BootLoader.Status.OFFLINE })
-                    main.removeCallbacks(again); main.postDelayed(again, 4000)
-                    true
-                }
+                if (pageReady) false else { loadFailed(); true }
             }
         )
     }
@@ -227,7 +254,7 @@ class MainActivity : AppCompatActivity() {
     private fun injectNotificationShim() {
         val js = """
             (function(){
-              if (window.__dialogShim) return; window.__dialogShim = true;
+              if (window.__dialogShim || location.protocol === 'chrome-error:') return; window.__dialogShim = true;
               try {
                 var N = window.Notification;
                 function Wrapped(title, opts){
@@ -251,7 +278,7 @@ class MainActivity : AppCompatActivity() {
     private fun onPageReady() {
         if (pageReady) return
         pageReady = true
-        main.removeCallbacks(slow); main.removeCallbacks(again)
+        main.removeCallbacks(slow); main.removeCallbacks(again); main.removeCallbacks(watch)
         if (pendingCall.isNotEmpty()) {
             val room = pendingCall; pendingCall = ""
             main.postDelayed({ evalJs("window.__dialogCall && window.__dialogCall.answerRoom(${js(room)})") }, 1500)
@@ -308,8 +335,8 @@ class MainActivity : AppCompatActivity() {
     private fun retry() {
         if (pageReady) return
         if (!isOnline()) { main.postDelayed(again, 4000); return }
-        connected = true; failed = false; anyway = false
-        webView.loadUrl(target)
+        connected = true; anyway = false
+        openTarget()
     }
 
     // Action-based back: ask the web app to dismiss the topmost overlay / exit a chat.
@@ -326,6 +353,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        main.removeCallbacksAndMessages(null)
         webView.destroy()
         super.onDestroy()
     }
