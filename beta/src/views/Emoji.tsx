@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Plus, Star } from "lucide-react";
+import { Delete, Plus, Star } from "lucide-react";
 import { act, fail } from "../lib/store";
 import { api, ApiError } from "../lib/api";
 import { t as tr, useT, type Key } from "../lib/i18n";
@@ -12,14 +12,14 @@ const recent = (): string[] => { try { return JSON.parse(localStorage.getItem("d
 const DEF = ["👍", "❤️", "😂", "🔥", "🎉", "😮", "😢", "🙏"];
 
 const GIFSK = [110, 76, 92, 130, 84, 104, 72, 118].map((h, i) => <i key={i} className="sk" style={{ height: h, display: "block", marginBottom: 6 }} />);
-export function EmojiGrid({ onPick }: { onPick: (e: string) => void }) {
+export function EmojiGrid({ onPick, erase }: { onPick: (e: string) => void; erase?: () => void }) {
   const [all, setAll] = useState<Record<string, string[]> | null>(null), box = useRef<HTMLDivElement>(null), first = useMemo(() => [...recent(), ...DEF.filter((e) => !recent().includes(e))].slice(0, 24), []);
   useEffect(() => { void load().then(setAll); }, []);
   const pick = (e: string) => { localStorage.setItem("dialog_beta_emoji", JSON.stringify([e, ...recent().filter((x) => x !== e)].slice(0, 24))); onPick(e); };
   const groups: [string, string[]][] = [["🕒", first], ...Object.entries(all || {})];
   return (
     <div className="emo">
-      <div className="emo-tabs">{groups.map(([k], i) => <button key={k} type="button" aria-label={k} onClick={() => { const b = box.current!, g = b.children[i] as HTMLElement; b.scrollTo({ top: g.offsetTop - b.offsetTop, behavior: "smooth" }); }}>{k}</button>)}</div>
+      <div className="emo-tabs">{groups.map(([k], i) => <button key={k} type="button" aria-label={k} onClick={() => { const b = box.current!, g = b.children[i] as HTMLElement; b.scrollTo({ top: g.offsetTop - b.offsetTop, behavior: "smooth" }); }}>{k}</button>)}{erase && <button type="button" className="emo-del" aria-label={tr("remove")} onClick={erase}><Delete size={20} /></button>}</div>
       <div className="emo-box" ref={box}>{groups.map(([k, l]) => <div key={k} className="emo-grid">{l.map((e) => <button key={e} type="button" onClick={() => pick(e)}>{e}</button>)}</div>)}</div>
     </div>
   );
@@ -27,12 +27,12 @@ export function EmojiGrid({ onPick }: { onPick: (e: string) => void }) {
 export const openEmoji = (el: HTMLElement, pick: (e: string) => void) => openMenu(el, [], <div className="emo-pop"><EmojiGrid onPick={(e) => { closeMenu(); pick(e); }} /></div>);
 
 type Pick = { emoji: (e: string) => void; gif: (url: string) => void; sticker: (media: string, name: string) => void };
-export function Picker({ pick, only }: { pick: Pick; only?: boolean }) {
+export function Picker({ pick, only, erase }: { pick: Pick; only?: boolean; erase?: () => void }) {
   const t = useT(), [tab, setTab] = useState<"emoji" | "gifs" | "stickers">("emoji");
   return (
     <div className="picker">
       {!only && <div className="tabs" role="tablist">{(["emoji", "gifs", "stickers"] as Key[]).map((k) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k as any)}>{tab === k && <i className="tab-ind" />}<span>{t(k)}</span></button>)}</div>}
-      {tab === "emoji" ? <EmojiGrid onPick={pick.emoji} /> : tab === "gifs" ? <Gifs onPick={pick.gif} /> : <Stickers onPick={pick.sticker} />}
+      {tab === "emoji" ? <EmojiGrid onPick={pick.emoji} erase={erase} /> : tab === "gifs" ? <Gifs onPick={pick.gif} /> : <Stickers onPick={pick.sticker} />}
     </div>
   );
 }

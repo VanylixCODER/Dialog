@@ -93,7 +93,7 @@ W.__dialogCall = {
 };
 // Android's Back button: close what's on top, else go back a screen; false = leave the app.
 W.dialogOnBack = () => {
-  const top = [...document.querySelectorAll<HTMLElement>(".menu-wrap, .lb, .sheet, .buddy-say")].at(-1);
+  const top = [...document.querySelectorAll<HTMLElement>(".pick-key, .menu-wrap, .lb, .sheet, .buddy-say")].at(-1);
   if (top) { (top.contains(document.activeElement) ? document.activeElement! : top).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); return true; }
   if (useCall.getState().phase !== "idle" && useCall.getState().view === "full") { useCall.setState({ view: "mini" }); return true; }
   if (getRoute().view === "home" || getRoute().view === "auth") return false;

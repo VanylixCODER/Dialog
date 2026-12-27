@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Check, FileText, ImageIcon, Lock, Paperclip, Pencil, Reply, SendHorizontal, Smile, X } from "lucide-react";
+import { Check, FileText, ImageIcon, Keyboard, Lock, Paperclip, Pencil, Reply, SendHorizontal, Smile, X } from "lucide-react";
 import { ui } from "../lib/sound";
 import { act, emit, fail, preview, reload, send, setAtBottom, toast, useStore } from "../lib/store";
 import { api, ApiError } from "../lib/api";
@@ -15,6 +15,10 @@ import { MicButton, RecBar, useRecorder } from "./Recorder";
 export type Mode = { kind: "reply" | "edit"; m: Msg } | null;
 type Pend = { id: number; file: File; url?: string };
 let pid = 0;
+// How tall the phone's own keyboard is, so that the emoji panel takes exactly its place.
+let tallest = { w: 0, h: 0 };
+const keyboard = { get h() { return Math.max(240, Math.min(innerHeight * 0.55, Number(localStorage.getItem("dialog_kb")) || 290)); }, watch() { const v = visualViewport; if (!v || v.scale > 1.01) return; if (tallest.w !== v.width) tallest = { w: v.width, h: 0 }; tallest.h = Math.max(tallest.h, v.height); const k = tallest.h - v.height; if (k > 180 && document.activeElement?.matches("textarea, input")) localStorage.setItem("dialog_kb", String(Math.round(k))); } };
+visualViewport?.addEventListener("resize", keyboard.watch); keyboard.watch();
 // Unsent text survives switching chats and reloading the tab.
 const drafts = { get: (r: string) => sessionStorage.getItem("draft:" + r) || "", set: (r: string, v: string) => (v ? sessionStorage.setItem("draft:" + r, v) : sessionStorage.removeItem("draft:" + r)) };
 
@@ -77,6 +81,9 @@ function Box({ room, mode, setMode }: { room: Room; mode: Mode; setMode: (m: Mod
   const change = (v: string, c: number) => { setText(v); setCaret(c); setSel(0); setShut(""); if (!v.trim()) return stop(); if (!edit && Date.now() - typed.current > 2500) { typed.current = Date.now(); emit("typing", "text"); } };
   const put = (s: string) => { const a = area.current!, i = a.selectionStart ?? text.length, j = a.selectionEnd ?? i; change(text.slice(0, i) + s + text.slice(j), i + s.length); requestAnimationFrame(() => { a.setSelectionRange(i + s.length, i + s.length); if (!phone) a.focus(); }); };
 
+  // The emoji panel's own backspace: one whole emoji at a time.
+  function erase() { const a = area.current!, i = a.selectionStart ?? text.length, j = a.selectionEnd ?? i, head = text.slice(0, i), cut = i !== j ? i : i - ([...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(head)].at(-1)?.segment.length || 0); change(text.slice(0, cut) + text.slice(j), cut); requestAnimationFrame(() => a.setSelectionRange(cut, cut)); }
+
   // @people in groups, /commands with a bot.
   const word = /(?:^|\s)([@/][\w]*)$/.exec(text.slice(0, caret))?.[1] || "";
   const sugs = useMemo((): Sug[] => {
@@ -101,12 +108,13 @@ function Box({ room, mode, setMode }: { room: Room; mode: Mode; setMode: (m: Mod
   }
   const paste = (e: React.ClipboardEvent) => { const l = [...e.clipboardData.files]; if (l.length) { e.preventDefault(); add(l); } };
   const attach = (e: React.MouseEvent<HTMLElement>) => openMenu(e.currentTarget, [{ icon: <ImageIcon size={17} />, label: t("attach_media"), run: () => media.current?.click() }, { icon: <FileText size={17} />, label: t("attach_file"), run: () => any.current?.click() }]);
+  const picker = <Picker only={secret} erase={phone ? erase : undefined} pick={{ emoji: put, gif: (gif) => { send(room.room, { gif, reply }); setPick(false); setMode(null); }, sticker: (sticker, stickerName) => { send(room.room, { sticker, stickerName, reply }); setPick(false); setMode(null); } }} />;
   const full = !!text.trim() || !!files.length || !!edit, busy = !!rec.state && rec.state !== "asking";
   return (
     <div className="composer" ref={root}>
       <AnimatePresence>{over && <motion.div className="drop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}><Paperclip size={26} />{t(secret ? "secret_text_only" : "drop_here")}</motion.div>}</AnimatePresence>
       <AnimatePresence>{sugs.length > 0 && <motion.div className="sugs" role="listbox" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 8 }} transition={{ duration: 0.12 }}>{sugs.map((s, i) => <button key={s.key} type="button" role="option" aria-selected={i === sel} onPointerDown={(e) => e.preventDefault()} onPointerEnter={() => setSel(i)} onClick={() => take(s)}>{s.login && <Avatar login={s.login} name={s.label} size={28} />}<b>{s.label}</b><span>{s.sub}</span></button>)}</motion.div>}</AnimatePresence>
-      <AnimatePresence>{pick && <motion.div className="pick-pop" initial={{ opacity: 0, y: 14, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 10, scale: 0.98, transition: { duration: 0.1 } }} transition={{ type: "spring", stiffness: 480, damping: 36 }}><Picker only={secret} pick={{ emoji: put, gif: (gif) => { send(room.room, { gif, reply }); setPick(false); setMode(null); }, sticker: (sticker, stickerName) => { send(room.room, { sticker, stickerName, reply }); setPick(false); setMode(null); } }} /></motion.div>}</AnimatePresence>
+      <AnimatePresence>{pick && !phone && <motion.div className="pick-pop" initial={{ opacity: 0, y: 14, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 10, scale: 0.98, transition: { duration: 0.1 } }} transition={{ type: "spring", stiffness: 480, damping: 36 }}>{picker}</motion.div>}</AnimatePresence>
       <div className="comp-box" data-secret={secret || undefined}>
         <AnimatePresence initial={false}>{mode && <motion.div key={mode.m.id} className="comp-mode" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.14 }}><div>{edit ? <Pencil size={17} /> : <Reply size={17} />}<span><b>{edit ? t("editing") : t("replying", { name: mode.m.name })}</b><span>{preview(mode.m)}</span></span><IconBtn label={t("cancel")} tip={false} className="small" onClick={() => setMode(null)}><X size={16} /></IconBtn></div></motion.div>}</AnimatePresence>
         {files.length > 0 && <div className="tray"><div>{files.map((f) => <span key={f.id} className="tray-it">{f.url && !raw ? (f.file.type.startsWith("video") ? <video src={f.url} muted /> : <img src={f.url} alt="" />) : <FileText size={22} />}<small>{f.file.name}<br />{size(f.file.size)}</small><button type="button" aria-label={`${t("remove")} ${f.file.name}`} onClick={() => remove(f.id)}><X size={14} /></button></span>)}</div>{files.some((f) => f.url) && <label className="tray-raw"><input type="checkbox" checked={raw} onChange={(e) => setRaw(e.target.checked)} /> {t("as_file")}</label>}</div>}
@@ -114,13 +122,14 @@ function Box({ room, mode, setMode }: { room: Room; mode: Mode; setMode: (m: Mod
           {busy ? <RecBar r={rec} /> : <>
             {!secret && !edit ? <IconBtn label={t("attach")} onClick={attach}><Paperclip size={20} /></IconBtn> : secret ? <span className="ib comp-lock" title={t("secret_on")}><Lock size={17} /></span> : null}
             <textarea ref={area} rows={1} value={text} maxLength={4000} placeholder={t(files.length ? "caption_ph" : "message_ph")} aria-label={t("message_ph")} enterKeyHint={phone ? "enter" : "send"} onChange={(e) => change(e.target.value, e.target.selectionStart)} onSelect={(e) => setCaret(e.currentTarget.selectionStart)} onKeyDown={key} onPaste={paste} onBlur={stop} onFocus={() => phone && setPick(false)} />
-            <IconBtn label={t("emoji")} aria-expanded={pick} onClick={() => setPick(!pick)}><Smile size={20} /></IconBtn></>}
+            <IconBtn label={t("emoji")} aria-expanded={pick} onClick={() => { if (!phone) return setPick(!pick); if (pick) area.current?.focus(); else { area.current?.blur(); setPick(true); } }}>{phone && pick ? <Keyboard size={20} /> : <Smile size={20} />}</IconBtn></>}
           <span className={cx("comp-go")}>
             {full && !busy ? <motion.button key="s" type="button" className="ib send" aria-label={t(edit ? "save" : "send")} onPointerDown={(e) => e.preventDefault()} onClick={submit} initial={{ scale: 0.5, rotate: -30 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 600, damping: 26 }}>{edit ? <Check size={20} /> : <SendHorizontal size={20} />}</motion.button>
               : secret ? <button type="button" className="ib send" disabled aria-label={t("send")}><SendHorizontal size={20} /></button> : <MicButton r={rec} />}
           </span>
         </div>
       </div>
+      {pick && phone && <div className="pick-key" style={{ height: `calc(${Math.round(keyboard.h)}px / var(--zf, 1))` }} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setPick(false); } }}>{picker}</div>}
       <input ref={media} type="file" hidden multiple accept="image/*,video/*" onChange={(e) => { add([...(e.target.files || [])]); e.target.value = ""; }} /><input ref={any} type="file" hidden multiple onChange={(e) => { add([...(e.target.files || [])], true); e.target.value = ""; }} />
     </div>
   );
