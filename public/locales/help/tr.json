@@ -110,7 +110,7 @@
   },
   "data": {
    "q": "Verilerimi nasıl alır veya hesabımı nasıl silerim?",
-   "a": "Ayarlar, Hesap bölümünde “Verilerimi indir” var. Hesabın silinmesi için bize yaz: Ayarlar, Geri bildirim.",
+   "a": "İkisi de Ayarlar, Hesap bölümünde. “Verilerimi indir” sana bir kopya verir. “Hesabı sil” parolanı sorar ve her şeyi hemen siler. Bu geri alınamaz.",
    "k": "hesap sil veri indir"
   },
   "old": {

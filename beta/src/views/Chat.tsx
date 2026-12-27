@@ -120,9 +120,9 @@ function List({ room, setMode }: { room: Room; setMode: (m: Mode) => void }) {
     const b = box.current!, p = prev.current, k = keyOf(last);
     if (p.last && p.last !== k && inner.current) {
       const old = inner.current.querySelector<HTMLElement>(`[data-k="${CSS.escape(p.last)}"]`), now = inner.current.querySelector<HTMLElement>(`[data-k="${CSS.escape(k)}"]`);
-      const own = last!.fromLogin === me.login && !p.newer, stick = !p.newer && Math.abs(b.scrollTop) < 90;
+      const own = last?.fromLogin === me.login && !p.newer, stick = !p.newer && Math.abs(b.scrollTop) < 90;
       if (own || stick) b.scrollTop = 0;
-      else if (old && now) { const d = now.getBoundingClientRect().bottom - old.getBoundingClientRect().bottom; if (d > 0) b.scrollTop -= d; if (!p.newer && last!.fromLogin !== me.login) setFresh((n) => n + 1); }
+      else if (old && now) { const d = now.getBoundingClientRect().bottom - old.getBoundingClientRect().bottom; if (d > 0) b.scrollTop -= d; if (!p.newer && last && last.fromLogin !== me.login) setFresh((n) => n + 1); }
     }
     prev.current = { last: k, newer: room.newer, room: room.room };
   }, [msgs, room.newer]);

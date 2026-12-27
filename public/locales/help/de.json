@@ -110,7 +110,7 @@
   },
   "data": {
    "q": "Wie bekomme ich meine Daten oder lösche mein Konto?",
-   "a": "Unter Einstellungen, Konto steht „Meine Daten herunterladen“. Damit wir das Konto löschen, schreib uns unter Einstellungen, Feedback.",
+   "a": "Beides findest du in den Einstellungen unter Konto. „Meine Daten herunterladen“ gibt dir eine Kopie. „Konto löschen“ fragt nach deinem Passwort und entfernt sofort alles. Das lässt sich nicht rückgängig machen.",
    "k": "konto löschen daten exportieren"
   },
   "old": {

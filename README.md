@@ -4,7 +4,7 @@
 
 **A free, open source messenger. Calls and shared screens go straight between you and your friends.**
 
-[Open in the browser](https://dialogmsg.xyz/login) | [Download the app](https://dialogmsg.xyz/download) | [Bot API](https://dialogmsg.xyz/bots) | [Privacy](https://dialogmsg.xyz/privacy)
+[Open in the browser](https://dialogmsg.xyz/login) | [Download the app](https://dialogmsg.xyz/download) | [Bot API](https://dialogmsg.xyz/bots) | [Terms](https://dialogmsg.xyz/terms) | [Privacy](https://dialogmsg.xyz/privacy)
 
 <img src="public/src/site/chat-matrix.webp" width="820" alt="A group chat in Dialog with a photo, reactions and a voice message" />
 

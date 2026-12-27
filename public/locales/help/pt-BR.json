@@ -110,7 +110,7 @@
   },
   "data": {
    "q": "Como pego meus dados ou excluo minha conta?",
-   "a": "Configurações, Conta tem “Baixar meus dados”. Para excluirmos a conta, escreva para nós em Configurações, Feedback.",
+   "a": "Os dois ficam em Configurações, Conta. “Baixar meus dados” gera uma cópia. “Excluir conta” pede sua senha e apaga tudo na hora. Não dá para desfazer.",
    "k": "excluir apagar conta dados exportar"
   },
   "old": {

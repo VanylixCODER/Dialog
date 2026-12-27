@@ -110,7 +110,7 @@
   },
   "data": {
    "q": "Come ottengo i miei dati o elimino l'account?",
-   "a": "In Impostazioni, Account c'è «Scarica i miei dati». Per far eliminare l'account, scrivici in Impostazioni, Feedback.",
+   "a": "Trovi entrambi in Impostazioni, Account. “Scarica i miei dati” ti dà una copia. “Elimina account” chiede la password e cancella subito tutto. Non si può annullare.",
    "k": "eliminare cancellare account dati esportare"
   },
   "old": {

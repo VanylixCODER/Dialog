@@ -1,4 +1,5 @@
 import mysql from "mysql2/promise";
+import { createHash } from "crypto";
 import { cacheGet, cacheSet, cacheDel } from "./cache.js";
 import { config as dotenvConfig } from "dotenv";
 
@@ -151,6 +152,7 @@ export async function initSchema() {
   try { await pool.query("ALTER TABLE messages ADD COLUMN pinned TINYINT NOT NULL DEFAULT 0"); } catch {}
   // Byte size of an offloaded attachment (the row no longer carries the bytes to measure).
   try { await pool.query("ALTER TABLE messages ADD COLUMN media_size BIGINT NULL"); } catch {}
+  try { await pool.query("CREATE INDEX idx_messages_media ON messages (media(80))"); } catch {}   // "does anything still use this file?"
   try { await pool.query("CREATE INDEX idx_messages_pinned ON messages (room, pinned)"); } catch {}
 
   await pool.query(`CREATE TABLE IF NOT EXISTS sessions (
@@ -473,6 +475,10 @@ export async function initSchema() {
   await pool.query(`CREATE TABLE IF NOT EXISTS share_msgs (
     share CHAR(22) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, msg BIGINT NOT NULL, PRIMARY KEY (share, msg)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`);
+  // Usernames of deleted accounts, as a hash: nobody can take one over and pose as that person.
+  await pool.query(`CREATE TABLE IF NOT EXISTS gone_logins (
+    h CHAR(64) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY, at BIGINT NOT NULL
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`);
   // Ideas, problems and questions people send from Settings → Feedback.
   await pool.query(`CREATE TABLE IF NOT EXISTS feedback (
     id INT AUTO_INCREMENT PRIMARY KEY,
@@ -773,15 +779,30 @@ export async function getPinned(room) {
   return r[0] || null;
 }
 export async function deleteMessage(id, login) {
-  const r = await query("SELECT room FROM messages WHERE id=? AND from_login=?", [id, login]);
+  const r = await query("SELECT room, IF(media LIKE '/uploads/%', media, NULL) AS media FROM messages WHERE id=? AND from_login=?", [id, login]);
   if (!r.length) return null;
   await execute("DELETE FROM messages WHERE id=?", [id]);
   await cacheDel("hist:" + r[0].room);
+  mediaFreed(r.map((x) => x.media));
   return r[0].room;
 }
 export async function deleteRoomMessages(room) {
+  const media = await query("SELECT DISTINCT media FROM messages WHERE room=? AND media LIKE '/uploads/%'", [room]);
   await execute("DELETE FROM messages WHERE room=?", [room]);
   await cacheDel("hist:" + room);
+  mediaFreed(media.map((x) => x.media));
+}
+// Files are shared by content (a forward, a sticker), so deleting a message only says "maybe free".
+// server.js checks and removes them (see sweepFiles).
+let mediaFreed = () => {};
+export const onMediaFreed = (f) => { mediaFreed = (l) => { l = [...new Set(l.filter(Boolean))]; if (l.length) f(l); }; };
+export async function mediaInUse(media) {
+  const file = media.slice(9);   // without /uploads/
+  for (const [sql, v] of [
+    ["SELECT 1 FROM messages WHERE media=? LIMIT 1", media], ["SELECT 1 FROM stickers WHERE media=? LIMIT 1", media], ["SELECT 1 FROM sticker_favs WHERE media=? LIMIT 1", media],
+    ["SELECT 1 FROM feedback WHERE media=? LIMIT 1", media], ["SELECT 1 FROM news_posts WHERE media=? LIMIT 1", media], ["SELECT 1 FROM themes WHERE LOCATE(?, tokens) LIMIT 1", file],
+  ]) if ((await query(sql, [v])).length) return true;
+  return false;
 }
 export async function editMessage(id, login, text) {
   const r = await query("SELECT room FROM messages WHERE id=? AND from_login=? AND type='text'", [id, login]);
@@ -892,10 +913,9 @@ export async function isGroupPublic(id) { const r = await query("SELECT 1 FROM c
 // кому-то из оставшихся, иначе все owner-only маршруты начнут возвращать 403.
 export async function setGroupOwner(id, owner) { await execute("UPDATE chat_groups SET owner=? WHERE id=?", [owner, id]); }
 export async function deleteGroup(id) {
+  await deleteRoomMessages("@grp:" + id);
   await execute("DELETE FROM group_members WHERE group_id=?", [id]);
   await execute("DELETE FROM chat_groups WHERE id=?", [id]);
-  try { await execute("DELETE FROM messages WHERE room=?", ["@grp:" + id]); } catch {}
-  await cacheDel("hist:@grp:" + id);
   // Каскадно чистим заявки и активные коды удалённой группы.
   try { await execute("DELETE FROM group_pending WHERE group_id=?", [id]); } catch {}
   try { await execute("DELETE FROM group_invites WHERE group_id=?", [id]); } catch {}
@@ -1466,15 +1486,108 @@ export async function exportAccount(login) {
     `SELECT g.id, g.name, g.owner, g.channel FROM chat_groups g
      JOIN group_members m ON m.group_id=g.id WHERE m.login=?`, [login]
   );
+  const devices = await query("SELECT ua AS browser, ip, last_seen AS lastSeen, UNIX_TIMESTAMP(created_at)*1000 AS signedInAt FROM sessions WHERE login=?", [login]);
+  const feedback = await query("SELECT kind, text, status, reply, created_at AS at FROM feedback WHERE login=?", [login]);
+  const reports = await query("SELECT target, reason, description, msg_preview AS message, status, created_at AS at FROM reports WHERE reporter=?", [login]);
+  const warnings = await query("SELECT text, created_at AS at FROM warnings WHERE login=?", [login]);
   const contacts = await query("SELECT login, target, type FROM relations WHERE login=? OR (target=? AND type<>'block')", [login, login]);
   const messages = await query(
     `SELECT id, room, from_login AS fromLogin, name, ts, type, text, media_name AS mediaName,
             CASE WHEN media LIKE 'data:%' THEN '[inline media omitted]' ELSE media END AS media
      FROM messages WHERE from_login=? ORDER BY id ASC LIMIT 20000`, [login]
   );
-  return { exportedAt: Date.now(), user, groups, contacts, messages };
+  return { exportedAt: Date.now(), user, devices, groups, contacts, feedback, reports, warnings, messages };
 }
 
+
+// ---------- Deleting an account ----------
+const loginHash = (login) => createHash("sha256").update("dialog-gone:" + login).digest("hex");
+export async function isGoneLogin(login) { return (await query("SELECT 1 FROM gone_logins WHERE h=?", [loginHash(login)])).length > 0; }
+
+// Removes a person and their bots for good, all or nothing. What goes and what stays is promised in
+// public/privacy.html ("Deleting your account"): a new table with a login in it belongs here too.
+//   Direct chats: gone for both people, as "delete chat" does. Groups: only their messages go.
+//   Groups they own: pass to another person, or go when nobody else is in them.
+//   Stays: reports against them, and a hash of the username so that nobody can take it.
+// Returns what the caller has to clean up outside the database.
+export async function eraseAccount(login) {
+  const c = await pool.getConnection();
+  const q = async (sql, params) => (await c.query(sql, params))[0];
+  const out = { tokens: [], groups: [], goneGroups: [], partners: [], rooms: [], media: [], bots: [] };
+  try {
+    await c.beginTransaction();
+    if (!(await q("SELECT login FROM users WHERE login=? AND is_bot=0 FOR UPDATE", [login])).length) { await c.rollback(); return null; }
+    out.bots = (await q("SELECT login FROM users WHERE is_bot=1 AND bot_owner=?", [login])).map((r) => r.login);
+    const all = [login, ...out.bots], media = new Set(), rooms = new Set();
+    out.tokens = (await q("SELECT token FROM sessions WHERE login IN (?)", [all])).map((r) => r.token);
+    const wipe = async (where, params) => {
+      for (const r of await q(`SELECT DISTINCT room FROM messages WHERE ${where}`, params)) rooms.add(r.room);
+      for (const r of await q(`SELECT DISTINCT media FROM messages WHERE ${where} AND media LIKE '/uploads/%'`, params)) media.add(r.media);
+      await q(`DELETE x FROM share_msgs x JOIN messages ON messages.id = x.msg WHERE ${where}`, params);
+      await q(`DELETE x FROM msg_favs x JOIN messages ON messages.id = x.message_id WHERE ${where}`, params);
+      await q(`DELETE FROM messages WHERE ${where}`, params);
+    };
+    // Groups first: who is left decides whether one goes or passes on.
+    const mine = await q("SELECT DISTINCT g.id, g.owner FROM chat_groups g LEFT JOIN group_members m ON m.group_id=g.id WHERE g.owner=? OR m.login IN (?)", [login, all]);
+    await q("DELETE FROM group_members WHERE login IN (?)", [all]);
+    for (const g of mine) {
+      const left = await q("SELECT u.login, u.is_bot FROM group_members m JOIN users u ON u.login=m.login WHERE m.group_id=? ORDER BY u.is_bot, u.name", [g.id]);
+      if (!left.some((u) => !u.is_bot)) {
+        await wipe("messages.room=?", ["@grp:" + g.id]);
+        for (const t of ["group_members", "group_pending", "group_invites", "group_add_requests"]) await q(`DELETE FROM ${t} WHERE group_id=?`, [g.id]);
+        for (const t of ["watermarks", "notifications", "scheduled_posts"]) await q(`DELETE FROM ${t} WHERE room=?`, ["@grp:" + g.id]);
+        await q("DELETE FROM pinned_chats WHERE chat_key=?", ["@grp:" + g.id]);
+        await q("DELETE FROM chat_groups WHERE id=?", [g.id]);
+        out.goneGroups.push({ id: g.id, members: left.map((u) => u.login) });
+      } else {
+        if (g.owner === login) await q("UPDATE chat_groups SET owner=? WHERE id=?", [left[0].login, g.id]);
+        out.groups.push({ id: g.id, members: left.map((u) => u.login) });
+      }
+    }
+    for (const l of all) {
+      const e = l.replace(/_/g, "\\_"), dm = [`@dm:${e}~%`, `@dm:%~${e}`];
+      const inDm = (col) => `(${col} LIKE ? OR ${col} LIKE ?)`;
+      for (const r of await q(`SELECT DISTINCT login FROM user_dms WHERE target_login=? UNION SELECT DISTINCT target_login FROM user_dms WHERE login=? UNION SELECT login FROM relations WHERE target=? UNION SELECT target FROM relations WHERE login=?`, [l, l, l, l])) out.partners.push(r.login);
+      await wipe("messages.from_login=?", [l]);
+      await wipe(inDm("messages.room"), dm);
+      await q("UPDATE messages SET fwd_from=NULL, fwd_name='Deleted account' WHERE fwd_from=?", [l]);
+      for (const m of await q("SELECT id, room, reactions FROM messages WHERE LOCATE(?, reactions)", [`"${l}"`])) {
+        let map; try { map = JSON.parse(m.reactions); } catch { continue; }
+        for (const k of Object.keys(map)) { map[k] = [].concat(map[k]).filter((x) => x !== l); if (!map[k].length) delete map[k]; }
+        await q("UPDATE messages SET reactions=? WHERE id=?", [JSON.stringify(map), m.id]); rooms.add(m.room);
+      }
+      for (const [t, col] of [["user_dms", "chat_key"], ["pinned_chats", "chat_key"], ["watermarks", "room"], ["dm_settings", "room"], ["notifications", "room"], ["scheduled_posts", "room"]])
+        await q(`DELETE FROM ${t} WHERE login_col=? OR ${inDm(col)}`.replace("login_col", t === "scheduled_posts" ? "from_login" : "login"), [l, ...dm]);
+      await q("DELETE FROM user_dms WHERE target_login=?", [l]);
+      await q("DELETE FROM notifications WHERE actor=?", [l]);
+      for (const t of ["sessions", "email_tokens", "push_subs", "fcm_tokens", "e2e_devices", "user_awards", "award_show", "msg_favs", "sticker_favs", "warnings"]) await q(`DELETE FROM ${t} WHERE login=?`, [l]);
+      for (const t of ["relations", "presence_hidden"]) await q(`DELETE FROM ${t} WHERE login=? OR target=?`, [l, l]);
+      await q("DELETE FROM group_pending WHERE login=? OR invited_by=?", [l, l]);
+      await q("DELETE FROM group_add_requests WHERE from_login=? OR to_login=?", [l, l]);
+      await q("DELETE FROM group_invites WHERE creator_login=?", [l]);
+      for (const [t, col] of [["stickers", "owner"], ["feedback", "login"], ["news_posts", "author_login"]]) {
+        for (const r of await q(`SELECT media FROM ${t} WHERE ${col}=? AND media LIKE '/uploads/%'`, [l])) media.add(r.media);
+        if (t === "news_posts") await q("DELETE c FROM news_comments c JOIN news_posts p ON p.id=c.post_id WHERE p.author_login=?", [l]);
+        await q(`DELETE FROM ${t} WHERE ${col}=?`, [l]);
+      }
+      await q("DELETE FROM news_comments WHERE author_login=?", [l]);
+      for (const r of await q("SELECT tokens FROM themes WHERE owner=?", [l])) for (const u of String(r.tokens).match(/\/uploads\/[a-f0-9]{64}\.[a-z0-9]{1,5}/g) || []) media.add(u);
+      await q("DELETE FROM themes WHERE owner=?", [l]);
+      await q("DELETE x FROM share_msgs x JOIN shares s ON s.id=x.share WHERE s.owner=?", [l]);
+      await q("DELETE FROM shares WHERE owner=?", [l]);
+      await q("DELETE FROM bot_updates WHERE bot_login=?", [l]);
+      await q("UPDATE reports SET reporter='-' WHERE reporter=?", [l]);
+      await q("INSERT IGNORE INTO gone_logins (h, at) VALUES (?,?)", [loginHash(l), Date.now()]);
+    }
+    await q("DELETE FROM users WHERE login IN (?)", [all]);
+    await c.commit();
+    out.partners = [...new Set(out.partners)].filter((l) => !all.includes(l)); out.rooms = [...rooms]; out.media = [...media];
+  } catch (e) { try { await c.rollback(); } catch {} throw e; } finally { c.release(); }
+  for (const r of out.rooms) await cacheDel("hist:" + r);
+  for (const tk of out.tokens) await cacheDel("sess:" + tk);
+  mediaFreed(out.media);
+  return out;
+}
 
 // ---------- Group add requests (invitation → consent) ----------
 export async function createGroupAddRequest(groupId, fromLogin, toLogin) {

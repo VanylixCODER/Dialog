@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Privacy Policy | Dialog</title>
-  <meta name="description" content="How Dialog handles your data: accounts, messages, calls and more." />
+  <meta name="description" content="What Dialog knows about you, why, who else sees it, how long it is kept, and how to delete it." />
   <meta name="theme-color" content="#060a08" />
   <link rel="icon" href="/src/lil_dialog.webp" />
   <script>try{document.documentElement.dataset.theme=localStorage.dialog_site_theme||"matrix"}catch{}</script>
@@ -32,132 +32,129 @@
 
   <header class="page-head doc-head">
     <div class="wrap">
-      <h1 data-aos="fade-up" data-aos-delay="80">Privacy Policy</h1>
-      <div class="updated" data-aos="fade-up" data-aos-delay="160">Last updated 26 December 2026</div>
+      <h1>Privacy Policy</h1>
+      <div class="updated">Last updated 27 December 2026</div>
     </div>
   </header>
 
   <main class="doc">
-    <p>Dialog ("Dialog", "we", "us") is a messenger for chat, group voice &amp; video
-      calls, and screen sharing, available in the browser and as desktop and Android
-      apps. This policy explains what data we collect, why, and your choices. By using
-      Dialog you agree to this policy.</p>
+<p>This page says what Dialog at dialogmsg.xyz knows about you, what it is used for, who else gets it, and how you can see it or delete it. It covers the website, the desktop app and the Android app.</p>
+<div class="note"><strong>In short.</strong> No ads, no trackers, no selling of data. Secret chats are end-to-end encrypted. Other chats are stored on our server in a form we could technically read. In calls and direct file transfers, the other people's devices can see your IP address. You can download your data and delete your account yourself.</div>
+<div class="toc"><b>On this page</b><ol><li><a href="#who">Who is responsible</a></li><li><a href="#what">What we store</a></li><li><a href="#encryption">What is encrypted</a></li><li><a href="#why">Why we use it</a></li><li><a href="#others-see">What other people see</a></li><li><a href="#services">Services we use</a></li><li><a href="#device">What is kept on your device</a></li><li><a href="#how-long">How long we keep it</a></li><li><a href="#deleting">Deleting your account</a></li><li><a href="#rights">Your rights</a></li><li><a href="#children">Children</a></li><li><a href="#security">Security</a></li><li><a href="#changes">Changes to this page</a></li></ol></div>
 
-    <div class="note">Dialog is open source (AGPL-3.0). Anyone can read the code,
-      verify how data is handled, or self-host their own instance. In that case the
-      operator of that instance, not us, is the data controller.</div>
+<h2 id="who">1. Who is responsible</h2>
+<p>Dialog is run by Vanylix, a private person. For data protection law that person is the controller of your data. Contact: <a href="mailto:vanylix@proton.me">vanylix@proton.me</a>.</p>
+<p>Dialog is open source. If you use a copy that someone else runs, that person is responsible, and this page does not describe what they do.</p>
 
-    <h2 data-aos="fade-up">1. Information we collect</h2>
-    <ul>
-      <li><strong>Account data</strong>: your username (login), display name, password, and
-        email address (used to confirm the account and to reset a lost password). Passwords are stored only as a salted hash; we never store or see
-        your plaintext password.</li>
-      <li><strong>Profile</strong>: optional avatar, description, and status
-        (online / do not disturb / invisible).</li>
-      <li><strong>Messages &amp; media</strong>: the content of messages you send
-        (text, images, voice notes, GIFs, files, reactions, edits) and the chats/groups
-        they belong to. These are stored so your conversations sync across devices.</li>
-      <li><strong>Contacts &amp; groups</strong>: your friend relationships, blocks,
-        and group memberships.</li>
-      <li><strong>Technical data</strong>: connection metadata needed to operate the
-        service (e.g. delivery/read receipts, presence, and standard server logs such as
-        IP address and timestamps). For each place you are signed in we keep the device type,
-        IP address and time last used, so you can see the list and sign a device out.</li>
-      <li><strong>Push subscriptions</strong>: if you enable notifications, the push
-        endpoint and keys your browser or device provides.</li>
-      <li><strong>Feedback and reports</strong>: what you write when you send feedback or
-        report a message, so that we can act on it.</li>
-    </ul>
+<h2 id="what">2. What we store</h2>
+<div class="tbl-wrap"><table>
+<tr><th>What</th><th>Details</th></tr>
+<tr><td><strong>Account</strong></td><td>Username, display name, email address, and your password as a salted hash. We never store the password itself. If you turn on two-factor sign-in, also its secret.</td></tr>
+<tr><td><strong>Profile</strong></td><td>What you choose to add: picture, banner, description, status, medals, themes, stickers.</td></tr>
+<tr><td><strong>Messages</strong></td><td>Text, pictures, voice messages, files up to 75 MB, reactions, edits, pins and stars, who sent them, and when they were delivered and read.</td></tr>
+<tr><td><strong>Bigger files</strong></td><td>Only the name, size, type and checksums. The file itself goes from device to device.</td></tr>
+<tr><td><strong>People and groups</strong></td><td>Friends, requests, blocks, groups, invitations, and your notifications.</td></tr>
+<tr><td><strong>Devices</strong></td><td>For each place you are signed in: browser or app type, IP address, and when it was last used. Also the address your notifications are sent to, if you turned them on, and the public keys of secret chats.</td></tr>
+<tr><td><strong>Settings</strong></td><td>Privacy, notification and chat settings that apply on all your devices.</td></tr>
+<tr><td><strong>Calls</strong></td><td>That a call took place, who started it, and how long it lasted, as a line in the chat. Never the sound or picture.</td></tr>
+<tr><td><strong>Reports and feedback</strong></td><td>What you write to us, a copy of up to 400 characters of a reported message, our decision, and warnings or bans. Feedback also includes your app and browser version.</td></tr>
+</table></div>
+<p>You need a username, a display name, an email address and a password for an account. Everything else is up to you. We do not buy data about you or collect it from elsewhere.</p>
 
-    <h2 data-aos="fade-up">2. Encryption: what is and isn't end-to-end</h2>
-    <p><strong>Secret DMs are end-to-end encrypted.</strong> Turn on a secret chat in a
-      one-to-one conversation and messages are encrypted on your device and only
-      decryptable on the participants' devices. The server stores an opaque blob it
-      cannot read. The private keys are generated on your device and never leave it, so
-      no one, including us, can decrypt those messages. Because the keys are device-only,
-      a new device or a cleared browser cannot read a secret chat's earlier messages, and
-      losing all your devices loses that history. That is the trade-off for the server
-      never holding a key.</p>
-    <p><strong>Everything else is not end-to-end encrypted.</strong> Normal chats, group
-      chats, channels and anything involving a bot travel over TLS and are stored on the
-      server, which means whoever operates it can technically read them (us on the hosted
-      instance; you if you self-host). Encryption at rest for that stored content is on
-      the roadmap.</p>
-    <p><strong>Encryption hides content, not metadata.</strong> Even for a secret DM, the
-      server still sees who is talking to whom, when, and roughly how much, the same
-      limitation every messenger has. And the crypto is our own implementation pending an
-      independent audit; the code is public, so verify it rather than take our word.</p>
+<h2 id="encryption">3. What is encrypted</h2>
+<p><strong>Secret chats are end-to-end encrypted.</strong> The keys are made on your devices and stay there, so we cannot read these messages. If you lose the keys, for example by clearing your browser, the old messages cannot be read again. We wrote this encryption ourselves and it has not been checked by independent experts yet. The code is public.</p>
+<p><strong>All other chats are not end-to-end encrypted.</strong> They are encrypted on the way and stored readable on our server. That means the person who runs the server could technically read them. We do so only when it is needed to handle a report, fix a fault, or because the law requires it.</p>
+<p>Pictures, voice messages and files in normal chats have long addresses that nobody can guess without having the file. Anyone who knows such an address can open the file without signing in, so treat it like the file itself.</p>
+<p>In every chat, secret ones too, the server knows who writes to whom, when, and how much.</p>
 
-    <h2 data-aos="fade-up">3. Local storage on your device</h2>
-    <p>A sign-in cookie that scripts on the page cannot read keeps you signed in, and your
-      preferences and the keys of secret chats are kept in your browser's storage. The desktop
-      and Android apps are thin wrappers around the same web app and store the same data
-      locally on your device; the apps also keep the sign-in token. We do not use third-party
-      advertising or tracking cookies.</p>
+<h2 id="why">4. Why we use it</h2>
+<div class="tbl-wrap"><table>
+<tr><th>Purpose</th><th>Legal basis (GDPR)</th></tr>
+<tr><td>Running your account, delivering and storing messages, connecting calls and file transfers, sending the emails that go with your account</td><td>Our contract with you (Art. 6(1)(b))</td></tr>
+<tr><td>Keeping Dialog safe: device list, IP addresses, limits against spam and password guessing, reports, warnings and bans</td><td>Our legitimate interest in a safe service that works, and yours (Art. 6(1)(f))</td></tr>
+<tr><td>Reading your feedback and fixing problems</td><td>Our legitimate interest in improving Dialog (Art. 6(1)(f))</td></tr>
+<tr><td>Notifications, showing what you play or listen to, microphone, camera and screen</td><td>Your consent (Art. 6(1)(a)). You can take it back in Settings or on your device.</td></tr>
+<tr><td>Answering authorities, and handling reports of illegal content</td><td>Legal duties (Art. 6(1)(c))</td></tr>
+</table></div>
+<p>We do not show ads, build advertising profiles, sell your data, or use your messages to train AI. No decision with legal effects for you is made by a machine alone.</p>
 
-    <h2 data-aos="fade-up">4. Calls &amp; screen sharing</h2>
-    <p>Voice/video calls and screen sharing are <strong>peer-to-peer</strong>: audio and
-      video flow directly between participants over WebRTC. No media server sits in the
-      middle, and no third party receives the stream. Dialog's server only relays the
-      small signalling messages needed to set the connection up. If two participants
-      cannot reach each other directly (strict NAT or firewall), the connection falls
-      back to a TURN relay, which forwards encrypted packets without being able to read
-      them.</p>
+<h2 id="others-see">5. What other people see</h2>
+<ul>
+  <li><strong>Your profile</strong> can be seen by everyone who uses Dialog. Your email address and IP address are not shown there.</li>
+  <li><strong>Your status, and that you have read a message</strong>, can be seen by the people you talk to. You can turn off read receipts and set your status to invisible.</li>
+  <li><strong>What you play or listen to</strong> is shown only if you said yes to it in the desktop app. Your computer works out the game or song. Only that result is sent, it is not kept in our database, and you can hide it from chosen people.</li>
+  <li><strong>Your IP address in calls and direct file transfers.</strong> These connect your device straight to the other people's devices, so their devices can see your IP address. It can show roughly where you are and who your internet provider is. Do not call or swap big files with people who should not know that.</li>
+  <li><strong>Your IP address in torrents.</strong> Everyone in the same torrent, and its trackers, can see it. They are strangers.</li>
+  <li><strong>Bots and Mini Apps</strong> get what you send them, plus your username and name. In a group, a bot sees commands and mentions, or all messages if its maker turned group privacy off. Other people run them, under their own rules.</li>
+</ul>
 
-    <h2 data-aos="fade-up">5. Third-party services</h2>
-    <p>To provide certain features, limited data is shared with:</p>
-    <ul>
-      <li><strong>TURN/relay providers</strong>: used only as a fallback, to route
-        call and screen-share media.</li>
-      <li><strong>Giphy</strong>: when you search for GIFs, your search query is sent to
-        Giphy to return results.</li>
-      <li><strong>Link previews</strong>: when a link is shared, our server may fetch that
-        URL to generate a preview (title/image).</li>
-      <li><strong>Web Push services</strong>: your browser/OS push provider (e.g. Mozilla,
-        Apple, Google) delivers notifications you've enabled.</li>
-    </ul>
+<h2 id="services">6. Services we use</h2>
+<p>These companies receive the data named here because a feature needs it:</p>
+<div class="tbl-wrap"><table>
+<tr><th>Service</th><th>What for</th><th>What it gets</th></tr>
+<tr><td><strong>Oracle Cloud</strong></td><td>Our server, in Frankfurt, Germany</td><td>Holds everything listed under "What we store"</td></tr>
+<tr><td><strong>Resend</strong></td><td>Emails to confirm your address or reset your password</td><td>Your email address, name, and the email</td></tr>
+<tr><td><strong>Google (Firebase)</strong></td><td>Notifications in the Android app</td><td>A device token and the text of the notification</td></tr>
+<tr><td><strong>Your browser's push service</strong> (Google, Mozilla, Apple or Microsoft)</td><td>Notifications in the browser</td><td>Encrypted notifications</td></tr>
+<tr><td><strong>Cloudflare, Metered, Google</strong></td><td>Finding a way between two devices for calls and big files, and passing on encrypted data when there is no direct way</td><td>Your IP address. They cannot see the content</td></tr>
+<tr><td><strong>Giphy</strong></td><td>GIFs</td><td>Your search goes through our server. The GIFs load from Giphy, so it sees your IP address</td></tr>
+<tr><td><strong>Steam and Spotify</strong></td><td>Pictures of games and albums on profiles</td><td>Your IP address when such a picture loads</td></tr>
+<tr><td><strong>Linked websites</strong></td><td>Link previews</td><td>Our server fetches the page. The preview picture loads from that site, so it sees your IP address</td></tr>
+<tr><td><strong>GitHub</strong></td><td>App downloads and updates</td><td>Your IP address and which version you download</td></tr>
+<tr><td><strong>YouTube, Google Fonts, esm.sh</strong></td><td>Only in the old design: watching videos together, a font, and noise or background filters</td><td>Your IP address, and what you watch on YouTube</td></tr>
+</table></div>
+<p>Some of these companies are in the USA or work worldwide. When one of them handles your data outside the European Economic Area, it does so under the safeguards the law provides for that, such as the EU-US Data Privacy Framework or the EU's standard contractual clauses. Ask us if you want to know more.</p>
+<p>We give data to authorities only when the law obliges us to, and no more than it asks for.</p>
 
-    <h2 data-aos="fade-up">6. How we use your data</h2>
-    <ul>
-      <li>To operate the messenger: deliver messages, sync chats, place calls, and show
-        presence.</li>
-      <li>To authenticate you and keep your account secure.</li>
-      <li>To send notifications you've opted into.</li>
-      <li>To maintain reliability and prevent abuse/spam.</li>
-    </ul>
-    <p>We do <strong>not</strong> sell your data or use your messages for advertising.</p>
+<h2 id="device">7. What is kept on your device</h2>
+<p>We use cookies only to keep you signed in and to remember which design you use. There are no advertising or statistics cookies, so there is no cookie banner. Your browser or app also stores your preferences, the keys of secret chats, and the list of your downloads. Clearing the browser's data for this site, or removing the app, deletes them.</p>
 
-    <h2 data-aos="fade-up">7. Storage &amp; security</h2>
-    <p>Data is stored in a MySQL database with a Redis cache, on servers located in the
-      EU (Frankfurt region). Traffic is encrypted in transit (HTTPS/WSS). Passwords are
-      hashed. No method of storage or transmission is 100% secure, but we take reasonable
-      measures to protect your data.</p>
+<h2 id="how-long">8. How long we keep it</h2>
+<ul>
+  <li><strong>Messages and files</strong> until you delete them or your account. When you delete a message, its file goes too, unless it is still used elsewhere, for example because someone forwarded it. Deleting a direct chat deletes it for both people.</li>
+  <li><strong>Account, profile and settings</strong> until you change them or delete the account.</li>
+  <li><strong>Devices and their IP addresses</strong> until you sign out there, or end that session in Settings. The IP address of your last sign-in is kept with your account.</li>
+  <li><strong>Notifications</strong> for 60 days.</li>
+  <li><strong>Reports, and blocked IP addresses</strong> for as long as we need them to protect people from repeated abuse and to answer appeals.</li>
+  <li><strong>Feedback</strong> until you delete your account, or until it is no longer useful to us.</li>
+  <li><strong>What you play, who is online, and technical logs of the app</strong> are held in memory and disappear when the server restarts at the latest.</li>
+</ul>
 
-    <h2 data-aos="fade-up">8. Data retention</h2>
-    <p>We keep your account and messages until you delete them or your account. Deleting a
-      message or leaving/clearing a chat removes it from our active database. Backups and
-      logs are retained only as long as needed to operate the service.</p>
+<h2 id="deleting">9. Deleting your account</h2>
+<p>Open <strong>Settings, Account, Delete account</strong> and enter your password. It happens at once and cannot be undone, so you may want to press <strong>Download my data</strong> first.</p>
+<p><strong>What goes:</strong> your account, email address, profile, settings, sessions, contacts, stickers, themes and feedback. Everything you wrote in groups. Your direct chats as a whole, for the other person too. Your bots, and groups with nobody else in them. Your files, unless someone else still uses them.</p>
+<p><strong>What stays:</strong></p>
+<ul>
+  <li>groups you own that have other people in them. One of those people becomes the owner;</li>
+  <li>copies other people saved or forwarded. A forwarded message no longer shows your name;</li>
+  <li>reports against you, with your username and the reported text, and reports you made, without your name;</li>
+  <li>a one-way code made from your username. It lets us refuse the name to anyone who wants to pass as you, and it is used for nothing else.</li>
+</ul>
+<p>If you cannot sign in, write to <a href="mailto:vanylix@proton.me">vanylix@proton.me</a> from the address on your account.</p>
 
-    <h2 data-aos="fade-up">9. Your rights</h2>
-    <p>You can view and edit your profile, delete individual messages, clear chats, and
-      request deletion of your account and associated data. Depending on your location
-      (e.g. the EU/GDPR), you may have rights to access, correct, export, or erase your
-      data. To exercise these, contact us below.</p>
+<h2 id="rights">10. Your rights</h2>
+<p>Wherever you live, you can:</p>
+<ul>
+  <li>see and download your data: <strong>Settings, Account, Download my data</strong>;</li>
+  <li>correct your profile and email address in Settings;</li>
+  <li>delete messages, chats or the whole account;</li>
+  <li>take back a permission, such as notifications. What happened before that stays lawful.</li>
+</ul>
+<p>Under the GDPR and similar laws you can also ask us to limit how we use your data, object to uses based on our legitimate interest, and ask for a copy in a common format. Write to <a href="mailto:vanylix@proton.me">vanylix@proton.me</a>. It is free, and we answer within one month. We may ask you to write from your account's email address so that nobody else gets your data.</p>
+<p>You can also complain to a data protection authority. In the EU, that can be the one where you live, where you work, or where you think the problem happened.</p>
 
-    <h2 data-aos="fade-up">10. Children</h2>
-    <p>Dialog is not directed to children under 13 (or the minimum age required in your
-      country). We do not knowingly collect data from children below that age.</p>
+<h2 id="children">11. Children</h2>
+<p>Dialog is not for children under 13. In the EU, the age at which you can agree to the use of your data on your own is between 13 and 16, depending on the country. Below it, a parent or guardian has to agree. If you think a child uses Dialog without that, write to us and we will delete the account.</p>
 
-    <h2 data-aos="fade-up">11. Changes to this policy</h2>
-    <p>We may update this policy from time to time. Material changes will be reflected by
-      updating the "Last updated" date above.</p>
+<h2 id="security">12. Security</h2>
+<p>Connections are encrypted, passwords are hashed, sign-in attempts are limited, and you can turn on two-factor sign-in and see every device that is signed in. No system is perfectly safe. If something happens to your data that puts you at high risk, we will tell you and the authority responsible, as the law requires.</p>
 
-    <h2 data-aos="fade-up">12. Contact</h2>
-    <p>Questions or data requests: <a href="mailto:vanylix@proton.me">vanylix@proton.me</a>.</p>
+<h2 id="changes">13. Changes to this page</h2>
+<p>If something important changes, we will tell you in the app or by email before it applies. The date at the top shows the latest version, and older versions are in the <a href="https://github.com/VanylixCODER/Dialog/commits/main/public/privacy.html" target="_blank" rel="noopener">public history</a> of this page.</p>
 
     <div class="btn-row">
-      <a class="btn btn-accent" href="/guidelines">Community guidelines</a>
-      <a class="btn btn-line" href="/">Back to the site</a>
+      <a class="btn btn-accent" href="/terms">Terms of service</a>
+      <a class="btn btn-line" href="/guidelines">Community guidelines</a>
     </div>
   </main>
 
@@ -169,6 +166,7 @@
         <a href="/download">Downloads</a>
         <a href="/help">Help</a>
         <a href="/bots">Bots</a>
+        <a href="/terms">Terms</a>
         <a href="/guidelines">Guidelines</a>
         <a href="/login">Sign in</a>
       </div>

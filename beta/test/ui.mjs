@@ -1,6 +1,6 @@
 // The app in real browsers: messages, files, voice, links and calls (new↔new, new↔old design,
 // group, screen share). Same rules as api.mjs: a local server on a THROWAWAY database.
-//   BASE_URL=https://localhost:3999 node beta/test/ui.mjs [messages|links|calls|mixed|screens|desk|files|doing|tongues|all] [folder for screenshots]
+//   BASE_URL=https://localhost:3999 node beta/test/ui.mjs [messages|links|calls|mixed|screens|desk|files|doing|tongues|leaving|all] [folder for screenshots]
 // Each part stands alone, so `npm run test:ui` runs them side by side.
 import { chromium } from "playwright";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "fs";
@@ -340,6 +340,26 @@ await step("the Android app: a notification with name, amount and bar; saving in
   await c.goto(BASE + "/app/downloads"); await c.locator(".dl-row .ib").last().click(); await c.locator(".menu button", { hasText: "Save to this device" }).click(); await c.locator(".toast", { hasText: "Saved" }).waitFor(); const end = (await c.evaluate(() => window.__said)).at(-1); await gone(c); return end[1] === two.length ? true : end; });
 await step("deleting a download frees the space", async () => { await b.goto(BASE + "/app/downloads"); const r = b.locator(".dl-row", { hasText: "second.mp4" }); await r.locator(".ib").last().click(); await b.locator(".menu button", { hasText: "Delete the file" }).click(); await b.locator(".ask .danger").click(); await r.waitFor({ state: "detached" }); await b.waitForTimeout(300); return (await got(b)).length === 0; });
 await gone(a); await gone(b); rmSync(dir, { recursive: true });
+}
+if (part("leaving")) {
+console.log("terms, and deleting an account");
+const n = await open(null, "/app/signup", { extraHTTPHeaders: { "X-Forwarded-For": ip } });
+await step("signing up names the terms, the age and the privacy policy, and both open", async () => {
+  const line = n.locator(".auth-agree"); await line.waitFor(); await shot(n, "signup-agree"); const hrefs = await line.locator("a").evaluateAll((l) => l.map((a) => a.getAttribute("href")));
+  const pages = await Promise.all(hrefs.map(async (h) => (await fetch(BASE + h)).status)); return (hrefs.join() === "/terms,/privacy" && pages.every((c) => c === 200) && /\b13\b/.test(await line.innerText()) && !(await line.innerText()).includes("{")) || { hrefs, pages }; });
+await n.context().close();
+const old = await open(null, "/login", { extraHTTPHeaders: { "X-Forwarded-For": ip }, extraCookies: [{ name: "dlg_ui", value: "classic", url: BASE }] });
+await step("the old design says it too", async () => { await old.locator('[data-mode="register"]').first().click(); await old.locator('#registerForm a[href="/terms"]').waitFor(); await old.waitForTimeout(900); await shot(old, "signup-agree-classic"); });
+await old.context().close();
+const b = await open(B, "/app/dm/" + A.login), a = await open(A, "/app/dm/" + B.login); await say(a, "from Anna"); await has(b, "from Anna"); const g = await open(C, "/app/g/" + G.id); await g.locator(".chat-who").waitFor();
+await a.goto(BASE + "/app/g/" + G.id); await a.locator(".composer textarea").waitFor(); await say(a, "Anna in the group"); await has(g, "Anna in the group"); await say(g, "Clara stays"); await has(g, "Clara stays");
+await a.goto(BASE + "/app/settings/account"); const del = a.locator(".set-btn.danger"), sheet = a.locator("form", { has: a.locator(".del-list") });
+await step("the page says what will happen before it asks", async () => { await del.click(); await sheet.locator(".del-list li").nth(2).waitFor(); await a.waitForTimeout(400); await shot(a, "delete-account"); return (await sheet.locator(".btn.danger").isDisabled()); });
+await step("a wrong password is said at the field and nothing happens", async () => { await sheet.locator('input[type="password"]').fill("not-this"); await sheet.locator(".btn.danger").click(); await sheet.locator(".field-err").waitFor(); return (await A.api("/api/me")).profile.login === A.login; });
+await step("with the right one the account is gone and the sign-in page opens", async () => { await sheet.locator('input[type="password"]').fill("secret12"); await sheet.locator(".btn.danger").click(); await a.locator(".auth-card").waitFor(); await a.locator(".toast").first().waitFor(); await shot(a, "deleted"); return !(await a.evaluate((l) => (localStorage.dialog_accounts || "").includes(l), A.login)); });
+await step("the open group loses their messages and keeps the rest, live", async () => { await g.locator(".bub", { hasText: "Anna in the group" }).waitFor({ state: "detached" }); return (await g.locator(".bub", { hasText: "Clara stays" }).count()) === 1; });
+await step("the other person's open chat is emptied, and leaves the list", async () => { await b.locator(".bub", { hasText: "from Anna" }).waitFor({ state: "detached" }); await b.waitForTimeout(500); await shot(b, "deleted-other-side"); return (await b.locator(".side, aside, nav").count()) > 0 && (await b.locator(`a[href="/app/dm/${A.login}"], [data-link="/app/dm/${A.login}"]`).count()) === 0; });
+for (const p of [a, b, g]) await p.context().close();
 }
 check("no script errors or blocked resources", errs.length === 0, errs.slice(0, 5));
 console.log(`\n${pass} passed, ${fail} failed`); await br.close(); process.exit(fail ? 1 : 0);

@@ -110,7 +110,7 @@
   },
   "data": {
    "q": "How do I get my data or delete my account?",
-   "a": "Settings, Account has “Download my data”. To have the account deleted, write to us in Settings, Feedback.",
+   "a": "Both are in Settings, Account. “Download my data” gives you a copy. “Delete account” asks for your password and removes everything at once. That can't be undone.",
    "k": "delete account remove export data gdpr leave"
   },
   "old": {

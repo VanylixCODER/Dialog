@@ -52,6 +52,7 @@ export function Auth() {
                 {mode !== "forgot" && field("password", "password", { type: "password", autoComplete: mode === "login" ? "current-password" : "new-password" })}
                 {mode === "signup" && field("again", "password_again", { type: "password", autoComplete: "new-password" })}
                 {err && !err.at && <p className="note bad" role="alert">{text(err.code)}</p>}
+                {mode === "signup" && <p className="auth-agree">{t("signup_agree").split(/(\{\w+\})/).map((x, i) => x === "{terms}" ? <a key={i} href="/terms" target="_blank" rel="noopener">{t("l_terms")}</a> : x === "{privacy}" ? <a key={i} href="/privacy" target="_blank" rel="noopener">{t("l_privacy")}</a> : x)}</p>}
                 <button className="btn primary big" disabled={busy}>{busy ? <span className="spin" /> : t(mode === "signup" ? "sign_up" : mode === "forgot" ? "forgot_send" : "sign_in")}</button>
               </form>
             )}

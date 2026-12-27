@@ -8,7 +8,8 @@
   "nOpen": "Open Dialog",
   "fH": "Home",
   "fP": "Privacy",
-  "fG": "Guidelines"
+  "fG": "Guidelines",
+  "fT": "Terms"
  },
  "landing": {
   "title": "Dialog: chat, calls and screen sharing with nobody in between",

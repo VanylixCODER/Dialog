@@ -71,6 +71,8 @@ export async function signedIn(token: string, next: string) {
   await boot(true);
   if (next.startsWith("/go/")) { const { openLink } = await import("./router"); void openLink(next); }
 }
+// The server has already deleted it and ended its sessions; this device forgets it and opens what's left.
+export async function accountGone() { dispatchEvent(new Event("dialog-signing-out")); const l = get().me?.login; keepAccounts(accounts().filter((a) => a.login !== l)); go("/app", { replace: true }); signedOut(); toast({ kind: "ok", title: t("del_acc_done") }); await boot(true); }
 export async function signOut() { dispatchEvent(new Event("dialog-signing-out")); const l = get().me?.login; await act(api("/api/logout", {})); keepAccounts(accounts().filter((a) => a.login !== l)); signedOut(); await boot(true); }
 
 // Accounts used on this device (names only; the sessions are HttpOnly cookies). Shared with the classic app.

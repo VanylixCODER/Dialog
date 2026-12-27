@@ -110,7 +110,7 @@
   },
   "data": {
    "q": "¿Cómo obtengo mis datos o borro mi cuenta?",
-   "a": "En Ajustes, Cuenta está «Descargar mis datos». Para que borremos la cuenta, escríbenos en Ajustes, Comentarios.",
+   "a": "Ambas cosas están en Ajustes, Cuenta. «Descargar mis datos» te da una copia. «Eliminar la cuenta» te pide la contraseña y lo borra todo al momento. No se puede deshacer.",
    "k": "eliminar cuenta datos exportar"
   },
   "old": {

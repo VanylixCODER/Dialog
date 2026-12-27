@@ -293,6 +293,7 @@ export function mountV2(app, io, d) {
   // one base64 socket message, up to 100 MB, that blocked the connection and its keep-alive.)
   // The answer is a short-lived id only the uploader can attach; the client never names a file path.
   const uploads = new Map();       // id → { login, media, size, name, type, exp }
+  d.waitingUploads.push((media) => { for (const u of uploads.values()) if (u.media === media && !u.used) return true; return false; });
   const usage = new Map();         // login → { since, bytes, active }
   const HOUR = 3600e3, HOURLY_BYTES = 1024 * 1024 * 1024;
   setInterval(() => { const now = Date.now(); for (const [k, u] of uploads) if (u.exp < now) uploads.delete(k); for (const [k, u] of usage) if (!u.active && now - u.since > HOUR) usage.delete(k); }, 300e3).unref();
@@ -372,6 +373,7 @@ export function mountV2(app, io, d) {
     const share = shares.idOf(out.media); if (share) shares.before(share, room);
     const p = await d.deliverMessage({ ...out, room, fromLogin: m.login, name: m.name, from: socket.id, localId: String(msg.localId), replyTo: msg.replyTo });
     if (!p) return { error: "save_failed" };
+    if (msg.upload) uploads.get(String(msg.upload)).used = true;
     if (share) await shares.after(share, p.id);
     d.deliverToOnline(room, m.login, p.id);
     return { ok: true, msg: p };
@@ -446,6 +448,7 @@ export function mountV2(app, io, d) {
     if (b.upload) { const u = uploads.get(String(b.upload)); if (!u || u.login !== me.login || u.exp < Date.now()) return res.status(400).json({ error: "upload_gone" }); if (u.type !== "image") return res.status(400).json({ error: "bad_image" }); media = u.media; }
     const client = [String(b.where || "").slice(0, 60), String(req.headers["user-agent"] || "").slice(0, 220)].filter(Boolean).join(" · ");
     const id = await addFeedback({ login: me.login, kind: b.kind, text, media, client });
+    if (media) uploads.get(String(b.upload)).used = true;
     tellAdmins("admin-news", { what: "feedback", id });
     res.json({ ok: true, id });
   });

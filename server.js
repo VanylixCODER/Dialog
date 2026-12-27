@@ -26,7 +26,7 @@ import { Server } from "socket.io";
 import { fileURLToPath } from "url";
 import { dirname, join } from "path";
 import { readFileSync, existsSync, mkdirSync, writeFileSync } from "fs";
-import { statfs, readdir } from "fs/promises";
+import { statfs, readdir, unlink } from "fs/promises";
 import { exec } from "child_process";
 import { networkInterfaces, totalmem, freemem, loadavg, availableParallelism, uptime as osUptime } from "os";
 import crypto from "crypto";
@@ -66,7 +66,7 @@ import {
   setTotpSecret, enableTotp, disableTotp, getTotp,
   setGroupPublic, setBotPublic, listPublicGroups, listPublicBots,
   createScheduled, listScheduled, dueScheduled, markScheduledSent, deleteScheduled,
-  exportAccount,
+  exportAccount, eraseAccount, isGoneLogin, onMediaFreed, mediaInUse,
   createGroupAddRequest, listGroupAddRequests, getGroupAddRequest, deleteGroupAddRequest, deleteGroupAddRequestsFor,
   setUserBannedWithReason, getBanReason,
   getRichPresencePref, setRichPresencePref, listPresenceHidden, setPresenceHidden,
@@ -446,6 +446,21 @@ function offloadMedia(media, minBytes = OFFLOAD_MIN_BYTES) {
     return { media: "/uploads/" + file, size: buf.length };
   } catch (e) { console.error("[uploads] offload", e.message); return media; }
 }
+// Messages were deleted: their files go too, unless something else still uses them (a forward, a
+// sticker, a file just uploaded and about to be sent). One at a time, so a big chat can't load the DB.
+const waitingUploads = [];   // v2.js adds "is this one about to be sent?"
+let sweeping = Promise.resolve();
+const sweepFiles = (list) => {
+  sweeping = sweeping.then(async () => {
+    for (const media of list) {
+      if (!/^\/uploads\/[a-f0-9]{64}\.[a-z0-9]{1,5}$/.test(media)) continue;
+      if (waitingUploads.some((f) => f(media))) { setTimeout(() => sweepFiles([media]), 65 * 60e3).unref(); continue; }
+      try { if (!(await mediaInUse(media))) await unlink(join(UPLOAD_DIR, media.slice(9))); }
+      catch (e) { if (e.code !== "ENOENT") console.error("[uploads] sweep", e.message); }
+    }
+  });
+};
+onMediaFreed(sweepFiles);
 // Wrapper so callers get a uniform { media, size } no matter which branch ran.
 function offloadResult(media, minBytes) {
   const out = offloadMedia(media, minBytes);
@@ -465,6 +480,9 @@ app.get(["/help", "/faq"], (_req, res) =>
 );
 app.get(["/privacy", "/privacy-policy"], (_req, res) =>
   res.sendFile(join(__dirname, "public", "privacy.html"))
+);
+app.get(["/terms", "/tos", "/terms-of-service"], (_req, res) =>
+  res.sendFile(join(__dirname, "public", "terms.html"))
 );
 app.get(["/guidelines", "/dcg", "/rules"], (_req, res) =>
   res.sendFile(join(__dirname, "public", "guidelines.html"))
@@ -572,9 +590,12 @@ app.get("/api/me", async (req, res) => {
   res.json({ profile: me });
 });
 app.post("/api/logout", async (req, res) => {
+  await auth.logout(sessionToken(req));
+  res.json({ ok: true, next: leaveAccount(req, res) });
+});
+function leaveAccount(req, res) {
   const c = parseCookies(req);
   const active = c.dlg_active || null;
-  await auth.logout(sessionToken(req));
   // Sign out only the active account; if another account is still logged into
   // this browser, promote it so the switcher survives a logout.
   if (active) appendCookie(res, "dlg_sess_" + active + "=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0");
@@ -582,8 +603,8 @@ app.post("/api/logout", async (req, res) => {
     .map((k) => k.slice("dlg_sess_".length))[0] || null;
   if (other) appendCookie(res, "dlg_active=" + other + "; " + COOKIE_ATTRS);
   else clearSession(res, null);
-  res.json({ ok: true, next: other });
-});
+  return other;
+}
 
 // Multi-account: flip the active account to another one this browser is already
 // signed into. Only succeeds if that account's HttpOnly session cookie exists —
@@ -763,6 +784,38 @@ app.post("/api/account/password", async (req, res) => {
     }
     res.json({ ok: true, changedAt: Date.now(), retryAt: Date.now() + PW_COOLDOWN_MS });
   } catch (e) { res.status(400).json({ error: e.message }); }
+});
+
+// Delete the account for good. Password again (and the code, with two-factor on): a borrowed
+// unlocked phone must not be enough. What goes and what stays: eraseAccount in db.js.
+app.post("/api/account/delete", async (req, res) => {
+  try {
+    const me = await authUser(req); if (!me) return res.status(401).json({ error: "unauth" });
+    if (authLimited("del:" + me.login, 8, 300000)) return res.status(429).json({ error: "too_many_attempts" });
+    if (auth.isAdmin(me.login)) return res.status(403).json({ error: "admin_account" });
+    const u = await getUser(me.login), { password, code } = req.body || {};
+    if (!u || !(await auth.verifyPassword(u, String(password || "")))) return res.status(400).json({ error: "bad_password" });
+    const t = await getTotp(me.login);
+    if (t && t.enabled && t.secret) {
+      if (!code) return res.status(400).json({ error: "totp_required" });
+      if (!auth.totpVerifyOnce(me.login, t.secret, String(code))) return res.status(400).json({ error: "totp_invalid" });
+    }
+    // Connections first: hanging up writes to the chat, which must not happen after the chat is gone.
+    const own = sessionToken(req);
+    for (const id of [...(userSockets.get(me.login) || [])]) {
+      const s = io.sockets.sockets.get(id); if (!s) continue;
+      if (s._token !== own) s.emit("force-logout", { reason: "deleted" });
+      s.disconnect(true);
+    }
+    const gone = await eraseAccount(me.login);
+    if (!gone) return res.status(404).json({ error: "not_found" });
+    for (const m of [userStatus, pushPrefs, pushedRooms, rpPrefCache, richPresence]) m.delete(me.login);
+    for (const r of gone.rooms) watermarks.delete(r);
+    for (const g of gone.goneGroups) for (const l of g.members) { evict(l, "@grp:" + g.id); notifyUser(l, "group-deleted", { id: g.id }); }
+    for (const g of gone.groups) { watermarks.delete("@grp:" + g.id); for (const l of g.members) notifyUser(l, "group-updated", { id: g.id }); }
+    for (const l of gone.partners) { notifyUser(l, "room-cleared", { room: "@dm:" + [l, me.login].sort().join("~") }); notifyUser(l, "relations-changed", {}); }
+    res.json({ ok: true, next: leaveAccount(req, res) });
+  } catch (e) { console.error("account delete", e.message); res.status(500).json({ error: "server_error" }); }
 });
 
 // Forgot password → email a reset link. Always 200 (don't reveal which emails exist).
@@ -1886,7 +1939,7 @@ app.post("/api/dev/bots", async (req, res) => {
   const login = String(req.body.login || "").trim().toLowerCase();
   const name = String(req.body.name || "").trim().slice(0, 64) || login;
   if (!botLoginOk(login)) return res.status(400).json({ error: "bad_login" });
-  if (await getUser(login)) return res.status(400).json({ error: "login_taken" });
+  if ((await getUser(login)) || (await isGoneLogin(login))) return res.status(400).json({ error: "login_taken" });
   if (await countBotsByOwner(me.login) >= BOT_CAP) return res.status(400).json({ error: "bot_cap", cap: BOT_CAP });
   const token = newBotToken();
   const salt = crypto.randomBytes(16).toString("hex");
@@ -2184,6 +2237,8 @@ function fmtDuration(ms) {
   return min > 0 ? `${min}m ${sec % 60}s` : `${sec}s`;
 }
 async function saveSystemMessage(room, fromLogin, name, type, text) {
+  // Someone may have deleted their account while a call was winding down.
+  for (const l of room.startsWith("@dm:") ? room.slice(4).split("~") : [fromLogin]) if (l && !(await getUser(l).catch(() => true))) return;
   const ts = Date.now();
   const payload = { room, fromLogin, name, ts, type, text: text || "", media: null, mediaName: null, localId: null };
   try {
@@ -3687,7 +3742,7 @@ mountV2(app, io, {
     let disk = null; try { const s = await statfs("/"); disk = { total: s.blocks * s.bsize, free: s.bavail * s.bsize }; } catch {}
     return { mem: { total: totalmem(), free: freemem(), rss: process.memoryUsage().rss }, disk, load: loadavg(), cores: availableParallelism(), uptime: osUptime(), procUptime: process.uptime(), push: pushOn, fcm: fcmOn, mail: mailEnabled() };
   },
-  UPLOAD_DIR, UPLOAD_TYPES, MIME_EXT, MAX_FILE_BYTES, vapidPublic: pushOn ? VAPID_PUBLIC : "",
+  waitingUploads, UPLOAD_DIR, UPLOAD_TYPES, MIME_EXT, MAX_FILE_BYTES, vapidPublic: pushOn ? VAPID_PUBLIC : "",
 });
 
 // Content-Security-Policy for the messenger SPA. The whole point is script-src

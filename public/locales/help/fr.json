@@ -110,7 +110,7 @@
   },
   "data": {
    "q": "Comment obtenir mes données ou supprimer mon compte ?",
-   "a": "Réglages, Compte contient « Télécharger mes données ». Pour faire supprimer le compte, écrivez-nous dans Réglages, Avis.",
+   "a": "Les deux sont dans Réglages, Compte. « Télécharger mes données » vous donne une copie. « Supprimer le compte » demande votre mot de passe et efface tout aussitôt. C'est irréversible.",
    "k": "supprimer compte données exporter"
   },
   "old": {

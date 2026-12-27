@@ -290,6 +290,52 @@ console.log("medals");
   x.sock.disconnect(); y.sock.disconnect();
 }
 
+console.log("deleting an account");
+{
+  const [x, y, z] = [await user("xa"), await user("xb"), await user("xc")], XY = dm(x, y), near = dm(y, z);
+  for (const [p, q] of [[x, y], [x, z], [y, z]]) { await p.api("/api/friend", { target: q.login, action: "request" }); await q.api("/api/friend", { target: p.login, action: "accept" }); }
+  const mk = async (o, name, who) => { const g = (await o.api("/api/groups", { name })).data; for (const w of who) { await o.api(`/api/groups/${g.id}/members`, { add: [w.login] }); const i = (await w.api("/api/v2/boot")).data.people.invites[0]; await w.api(`/api/group-invites/${i.id}/accept`, {}); } return "@grp:" + g.id; };
+  const G1 = await mk(x, "Passes on", [y, z]), G2 = await mk(x, "Goes away", []), G3 = await mk(y, "Not theirs", [x]);
+  const bot = (await x.api("/api/dev/bots", { login: "t_" + run + "_bot", name: "Helper" })).data;
+  const png = (n) => Buffer.concat([Buffer.from("89504e470d0a1a0a", "hex"), crypto.randomBytes(n)]), send = async (u, room, m) => { await u.join(room); const r = await u.send(room, m); if (!r.ok) console.log("   send:", r); return r.msg; };
+  const own = (await up(x, png(900), { name: "own.png", type: "image/png" })).data, shared = (await up(x, png(901), { name: "shared.png", type: "image/png" })).data;
+  await send(x, XY, { text: "hello from x" }); const back = await send(y, XY, { text: "hello from y" });
+  await send(x, G1, { upload: own.id }); const pic = await send(x, G1, { upload: shared.id }), stay = await send(y, G1, { text: "y stays" });
+  await y.join(near); await y.fresh(near); await y.send(near, { forwardOf: pic.id }); const keep = await y.send(near, { text: "keep me" });
+  await x.join(G1); x.sock.emit("msg-react", { id: stay.id, emoji: "👍" }); await wait(300); check("a reaction is on it", JSON.stringify((await y.api("/api/v2/history?" + new URLSearchParams({ room: G1 }))).data).includes(`["${x.login}"]`));
+  await x.api("/api/v2/feedback", { kind: "idea", text: "an idea from x" }); await x.api("/api/report", { target: z.login, reason: "spam", room: G1, msgPreview: "bought!" });
+  const got = async (u, room) => (await u.api("/api/v2/history?" + new URLSearchParams({ room }))).data, file = async (m) => (await fetch(BASE + m)).status;
+  const exp = (await x.api("/api/export")).data; check("the export has devices, feedback and messages", exp.devices?.length > 0 && exp.feedback?.[0]?.text === "an idea from x" && exp.messages?.length >= 3, exp && Object.keys(exp));
+  check("needs a sign-in", (await fetch(BASE + "/api/account/delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })).status === 401);
+  const no = await x.api("/api/account/delete", { password: "wrong-one" }); check("a wrong password deletes nothing", no.status === 400 && no.data.error === "bad_password" && (await x.api("/api/me")).status === 200, no.data);
+  check("an admin account can't be deleted here", (await boss("/api/account/delete", { password: "secret12" })).data?.error === "admin_account");
+  check("both files are there before", (await file(own.media)) === 200 && (await file(shared.media)) === 200);
+  y.clear(); z.clear();
+  const ok = await x.api("/api/account/delete", { password: "secret12" }); await wait(1200);
+  check("the right password deletes it", ok.status === 200 && ok.data.ok, ok.data);
+  check("signed out everywhere", (await x.api("/api/me")).status === 401 && !x.sock.connected);
+  const li = await fetch(BASE + "/api/login", { method: "POST", headers: { "Content-Type": "application/json", "X-Forwarded-For": "10.77.1.1" }, body: JSON.stringify({ login: x.login, password: "secret12" }) }); check("can't sign in again", (await li.json()).error === "bad_credentials");
+  const again = await fetch(BASE + "/api/register", { method: "POST", headers: { "Content-Type": "application/json", "X-Forwarded-For": "10.77.1.2" }, body: JSON.stringify({ login: x.login, name: "Fake", email: x.login + "@new.test", password: "secret12" }) }); check("nobody can take the name", (await again.json()).error === "login_taken");
+  const by = (await y.api("/api/v2/boot")).data, raw = JSON.stringify(by); check("gone from the other person's chats and friends", !raw.includes(x.login), raw.match(new RegExp(".{60}" + x.login + ".{60}"))?.[0]);
+  check("the others' screens were told", y.got("room-cleared", (d) => d.room === XY).length === 1 && y.got("group-updated", (d) => "@grp:" + d.id === G1).length === 1);
+  const g1 = await got(y, G1), t1 = JSON.stringify(g1); check("in a group only their messages go, reactions too", t1.includes("y stays") && !t1.includes(x.login), t1.match(new RegExp(".{60}" + x.login + ".{60}"))?.[0]);
+  const n = JSON.stringify(await got(y, near)); check("other chats are untouched, a forward stays without the name", n.includes("keep me") && n.includes(shared.media) && !n.includes(x.login) && !n.includes("User XA"), n.slice(0, 300));
+  check("a file only they used is gone, a forwarded one stays", (await file(own.media)) === 404 && (await file(shared.media)) === 200, [await file(own.media), await file(shared.media)]);
+  const owner = (await y.api("/api/groups")).data; check("their group passed to a person, the empty one is gone", (() => { const l = JSON.stringify(owner); return l.includes("Passes on") && !l.includes("Goes away") && l.includes("Not theirs"); })(), owner);
+  const g1o = (await y.api("/api/groups/" + G1.slice(5))).data; check("the new owner is one of the people left", [y.login, z.login].includes(g1o.owner) && g1o.members.length === 2, g1o);
+  check("their bot went with them", bot && (await y.api("/api/v2/profile/" + bot.login)).status === 404, bot);
+  const rep = (await boss("/api/v2/admin/reports?q=" + z.login)).data?.items?.[0]; check("a report they made stays, without their name", rep && rep.reporter === "-", rep);
+  // One's own deleted message takes its file along; a wildcard in the name (_) never reaches a neighbour's chat.
+  const f2 = (await up(y, png(902), { name: "f2.png", type: "image/png" })).data; await y.fresh(near); const m2 = (await y.send(near, { upload: f2.id })).msg; y.sock.emit("msg-delete", { id: m2.id }); await wait(500); check("a deleted message's file is gone too", (await file(f2.media)) === 404, await file(f2.media));
+  // With two-factor on, the password alone isn't enough.
+  const sec = (await z.api("/api/2fa/setup", {})).data.secret, code = (step = 0) => { const bits = [...sec].map((c) => "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".indexOf(c).toString(2).padStart(5, "0")).join(""), key = Buffer.from(bits.match(/.{8}/g).map((b) => parseInt(b, 2))), t = Buffer.alloc(8); t.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30000) + step)); const h = crypto.createHmac("sha1", key).update(t).digest(), o = h[19] & 15; return String((h.readUInt32BE(o) & 0x7fffffff) % 1e6).padStart(6, "0"); };
+  check("two-factor is on", (await z.api("/api/2fa/enable", { code: code() })).status === 200);
+  const f1 = await z.api("/api/account/delete", { password: "secret12" }), f3 = await z.api("/api/account/delete", { password: "secret12", code: "000000" }); check("with two-factor on, the code is needed", f1.data.error === "totp_required" && f3.data.error === "totp_invalid" && (await z.api("/api/me")).status === 200, [f1.data, f3.data]);
+  check("…and with it the account goes", (await z.api("/api/account/delete", { password: "secret12", code: code(1) })).data.ok === true && (await z.api("/api/me")).status === 401);
+  const tries = []; for (let k = 0; k < 10; k++) tries.push((await y.api("/api/account/delete", { password: "guess" + k })).status); check("the password can't be guessed here", tries.slice(-2).every((c) => c === 429), tries);
+  y.sock.disconnect(); z.sock.disconnect();
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 for (const u of [a, b, c, d]) u.sock.disconnect();
 process.exit(fail ? 1 : 0);

@@ -37,7 +37,7 @@ Plain pages in `public/`, no framework, nothing loaded from other sites.
 
 | Path | What it is |
 |---|---|
-| `landing.html`, `download.html`, `bots.html`, `privacy.html`, `guidelines.html`, `invite.html`, `reset.html` | The pages |
+| `landing.html`, `download.html`, `bots.html`, `terms.html`, `privacy.html`, `guidelines.html`, `invite.html`, `reset.html` | The pages |
 | `help.html`, `help.json`, `locales/help/` | The help page at `/help`: order and links, and the answers in ten languages. Buddy in the app (Ctrl+B) answers from the same files |
 | `js/buddy.js` | How Buddy falls, looks and searches the answers. Used by the help page and the app |
 | `dialos.html` | Dial OS, the Easter egg. Dial 0 |

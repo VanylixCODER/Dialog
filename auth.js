@@ -25,7 +25,7 @@ export async function register(login, name, password, email) {
   if (String(password || "").length < 6) throw new Error("pass_short");
   // Email is required for new accounts (soft-verified afterwards).
   if (!EMAIL_RE.test(email) || email.length > 190) throw new Error("bad_email");
-  if (await db.getUser(login)) throw new Error("login_taken");
+  if ((await db.getUser(login)) || (await db.isGoneLogin(login))) throw new Error("login_taken");
   if (await db.getUserByEmail(email)) throw new Error("email_taken");
   const salt = randomBytes(16).toString("hex");
   const hash = await hashPw(password, salt);

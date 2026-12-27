@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ArrowLeft, Bell, Bug, Camera, ChevronRight, CircleHelp, Copy, Download, Flag, Gauge, ImageIcon, ImagePlus, KeyRound, LayoutGrid, Lightbulb, LogOut, Medal, MessageSquareHeart, Mic, MonitorSmartphone, Paintbrush, Palette, Play, Plus, Search, Shield, Smartphone, Trash2, UserRound, UserRoundPlus, UsersRound, Volume2, X } from "lucide-react";
 import { PLACES, setPlace, usePlace, type Place } from "../call/state";
-import { accounts, loadAccounts, MAX_ACCOUNTS, act, boot, dropAccount, fail, setStatus, showAlerts, signedOut, signOut, switchAccount, toast, useStore } from "../lib/store";
+import { accountGone, accounts, loadAccounts, MAX_ACCOUNTS, act, boot, dropAccount, fail, setStatus, showAlerts, signedOut, signOut, switchAccount, toast, useStore } from "../lib/store";
 import { api, ApiError, upload } from "../lib/api";
 import { back, go, useUnder } from "../lib/router";
-import { getLang, LANGS, setLang, t as t0, useT, type Key, type Lang } from "../lib/i18n";
+import { getLang, LANGS, setLang, errText, t as t0, useT, type Key, type Lang } from "../lib/i18n";
 import { fullDate, when } from "../lib/format";
 import { preview, setSoundPrefs, soundPrefs, type SoundPrefs, type VolKey } from "../lib/sound";
 import { devices, level, noise, noiseOn, ptt, setDevice, setPtt, testMic } from "../call/engine";
@@ -27,7 +27,7 @@ import { ActSettings } from "./Activity";
 type Tab = "general" | "profile" | "medals" | "account" | "look" | "sound" | "notifications" | "privacy" | "devices" | "feedback";
 const TABS: [Tab, Key, typeof Bell, number][] = [["general", "tab_general", LayoutGrid, 210], ["profile", "tab_profile", UserRound, 160], ["medals", "tab_medals", Medal, 60], ["account", "tab_account", KeyRound, 40], ["look", "tab_look", Palette, 285], ["sound", "tab_sound", Volume2, 330], ["notifications", "tab_notifications", Bell, 4], ["privacy", "tab_privacy", Shield, 130], ["devices", "tab_devices", MonitorSmartphone, 235], ["feedback", "tab_feedback", MessageSquareHeart, 350]];
 // What the search box knows: a setting's name and the page it is on.
-const FIND: [Tab, Key[]][] = [["general", ["language", "ui_scale", "shortcuts", "k_buddy", "old_ui"]], ["profile", ["change_photo", "change_banner", "display_name", "about", "activity"]], ["medals", ["md_shown", "md_inv", "md_code", "md_locked"]], ["account", ["accounts", "add_account", "change_password", "change_email", "twofa", "export"]], ["look", ["theme", "studio", "workshop", "wallpaper", "ui_scale", "text_size", "dense", "ava_shape", "motion"]],
+const FIND: [Tab, Key[]][] = [["general", ["language", "ui_scale", "shortcuts", "k_buddy", "old_ui"]], ["profile", ["change_photo", "change_banner", "display_name", "about", "activity"]], ["medals", ["md_shown", "md_inv", "md_code", "md_locked"]], ["account", ["accounts", "add_account", "change_password", "change_email", "twofa", "export", "del_acc"]], ["look", ["theme", "studio", "workshop", "wallpaper", "ui_scale", "text_size", "dense", "ava_shape", "motion"]],
   ["sound", ["snd_all", "snd_ui", "snd_msg", "snd_mention", "snd_ring", "snd_call", "microphone", "speaker", "camera", "ring_place", "noise", "ptt"]], ["notifications", ["nt_push", "nt_dm", "nt_group", "nt_mention", "nt_call", "nt_preview", "nt_quiet", "alerts_show"]], ["privacy", ["pv_friend", "pv_group", "pv_dm", "pv_receipts", "blocked", "rp_title", "rp_hide"]], ["devices", ["devices_others"]], ["feedback", ["fb_idea", "fb_problem", "fb_question", "fb_person"]]];
 const PANES = { general: General, profile: Profile, medals: Medals, account: Account, look: Look, sound: Sound, notifications: Notifications, privacy: Privacy, devices: Devices, feedback: Feedback };
 const open = (tab: string, replace = false) => go("/app/settings/" + tab, { replace });
@@ -151,8 +151,26 @@ function Account() {
       <Card title={t("change_password")}><form className="stack" onSubmit={password}><input type="text" hidden autoComplete="username" defaultValue={me.login} /><Field label={t("current_password")} type="password" autoComplete="current-password" required value={pw.a} onChange={(e) => setPw({ ...pw, a: e.target.value })} /><Field label={t("new_password")} type="password" autoComplete="new-password" required minLength={6} value={pw.b} onChange={(e) => setPw({ ...pw, b: e.target.value })} /><Field label={t("password_again")} type="password" autoComplete="new-password" required value={pw.c} error={pw.c && pw.b !== pw.c ? t("password_mismatch") : undefined} onChange={(e) => setPw({ ...pw, c: e.target.value })} /><div className="row end"><button className="btn primary" disabled={!pw.a || !pw.b || pw.b !== pw.c}>{t("save")}</button></div></form></Card>
       <Card title={t("change_email")}><form className="stack" onSubmit={async (e) => { e.preventDefault(); if (await act(api("/api/account/email", { email: mail }), t("email_sent"))) setMail(""); }}><Field label={t("email")} type="email" autoComplete="email" required value={mail} onChange={(e) => setMail(e.target.value)} /><div className="row end"><button className="btn primary" disabled={!mail}>{t("save")}</button></div></form></Card>
       <TwoFa />
-      <Card><a className="set-btn" href="/api/export" download><Download size={18} /> {t("export")}</a></Card>
+      <Card><a className="set-btn" href="/api/export" download><Download size={18} /> {t("export")}</a>{!me.admin && <DeleteAccount />}</Card>
+      <p className="legal dim small">{([["/terms", "l_terms"], ["/privacy", "l_privacy"], ["/guidelines", "l_rules"]] as [string, Key][]).map(([h, k]) => <a key={h} href={h} target="_blank" rel="noopener">{t(k)}</a>)}</p>
     </>
+  );
+}
+function DeleteAccount() {
+  const t = useT(), [open, setOpen] = useState(false), [pw, setPw] = useState(""), [code, setCode] = useState<string | null>(null), [err, setErr] = useState(""), [busy, setBusy] = useState(false);
+  const close = () => { if (busy) return; setOpen(false); setPw(""); setCode(null); setErr(""); };
+  const submit = async (e: FormEvent) => {
+    e.preventDefault(); if (busy) return; setBusy(true); setErr("");
+    try { await api("/api/account/delete", { password: pw, ...(code ? { code: code.trim() } : {}) }); await accountGone(); }
+    catch (x) { const c = x instanceof ApiError ? x.code : "server_error"; if (c === "totp_required") setCode(""); else setErr(c); setBusy(false); }
+  };
+  const codeBad = err === "totp_invalid";
+  return (
+    <><button type="button" className="set-btn danger" onClick={() => setOpen(true)}><Trash2 size={18} /> {t("del_acc")}</button>
+      <Sheet open={open} onClose={close} title={t("del_acc")}><form className="stack" onSubmit={submit}><p><b>{t("del_acc_d")}</b></p><ul className="del-list"><li>{t("del_acc_1")}</li><li>{t("del_acc_2")}</li><li>{t("del_acc_3")}</li></ul><a className="btn small" href="/api/export" download><Download size={16} /> {t("export")}</a>
+        <Field label={t("current_password")} type="password" autoComplete="current-password" required value={pw} onChange={(e) => { setPw(e.target.value); setErr(""); }} error={err && !codeBad ? errText(err) : undefined} />
+        {code !== null && <Field label={t("del_acc_code")} inputMode="numeric" autoComplete="one-time-code" maxLength={6} required autoFocus value={code} onChange={(e) => { setCode(e.target.value); setErr(""); }} error={codeBad ? errText(err) : undefined} />}
+        <div className="row end"><button type="button" className="btn" disabled={busy} onClick={close}>{t("cancel")}</button><button className="btn danger" disabled={!pw || busy || code === ""}>{busy ? <span className="spin" /> : t("del_acc")}</button></div></form></Sheet></>
   );
 }
 function TwoFa() {
