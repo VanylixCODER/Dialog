@@ -174,7 +174,7 @@ export async function initSchema() {
   // made for themselves; it goes when the last one leaves ('' = its maker deleted their account).
   for (const c of ["sv_servers ADD COLUMN banner LONGTEXT NULL", "sv_servers ADD COLUMN listed TINYINT NOT NULL DEFAULT 0", "sv_servers ADD COLUMN nsfw TINYINT NOT NULL DEFAULT 0",
     "sv_channels ADD COLUMN icon LONGTEXT NULL", "sv_channels ADD COLUMN nsfw TINYINT NOT NULL DEFAULT 0", "sv_channels ADD COLUMN owner VARCHAR(24) NULL",
-    "chat_groups ADD COLUMN nsfw TINYINT NOT NULL DEFAULT 0", "users ADD COLUMN born DATE NULL", "users ADD COLUMN pref_group_auto TINYINT NOT NULL DEFAULT 1"]) try { await pool.query("ALTER TABLE " + c); } catch {}
+    "users ADD COLUMN born DATE NULL", "users ADD COLUMN pref_group_auto TINYINT NOT NULL DEFAULT 1"]) try { await pool.query("ALTER TABLE " + c); } catch {}
 
   await pool.query(`CREATE TABLE IF NOT EXISTS sessions (
     token VARCHAR(64) PRIMARY KEY, login VARCHAR(24) NOT NULL,
@@ -201,6 +201,7 @@ export async function initSchema() {
   try { await pool.query("ALTER TABLE chat_groups ADD COLUMN about VARCHAR(190) NULL"); } catch {}
   // Group / channel banner (data URL, like the avatar). NULL = none; the client draws a gradient.
   try { await pool.query("ALTER TABLE chat_groups ADD COLUMN banner LONGTEXT NULL"); } catch {}
+  try { await pool.query("ALTER TABLE chat_groups ADD COLUMN nsfw TINYINT NOT NULL DEFAULT 0"); } catch {}
 
   await pool.query(`CREATE TABLE IF NOT EXISTS group_members (
     group_id BIGINT NOT NULL, login VARCHAR(24) NOT NULL,

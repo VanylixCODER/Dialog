@@ -21,11 +21,11 @@ const page = async () => { const v = await device.webView({ pkg: PKG }, { timeou
 const room = "@dm:" + [A.login, B.login].sort().join("~"), theirs = async () => JSON.stringify((await B.api("/api/v2/open?path=/app/dm/" + A.login)).msgs || []);
 
 net(true); start(); let p = await page();
-await step("with internet: opens, signs in, offline mode is turned on", async () => {
+await step("with internet: opens, signs in, offline mode is on by itself", async () => {
   console.log("  " + (await p.evaluate(() => navigator.userAgent.match(/Chrome\/\d+/)[0])));
   await p.locator('input[name="login"]').waitFor(); shot("0-sign-in"); await p.fill('input[name="login"]', A.login); await p.fill('input[name="password"]', "secret12"); await p.click("form .btn.primary"); await p.locator(".dock:visible").first().waitFor();
   await p.goto(BASE + "/app/dm/" + B.login); await p.fill(".composer textarea", "kept on this phone"); await p.locator(".ib.send").click(); await until(async () => (await theirs()).includes("kept on this phone"), 20, "the message");
-  await p.goto(BASE + "/app/settings/general"); await p.getByRole("switch", { name: "Offline mode" }).click(); await p.waitForFunction(() => /Messages: [1-9].*updated/.test(document.body.innerText)); await p.waitForFunction(async () => !!(await (await caches.open("dialog-app")).match("/app-shell")), null, { timeout: 60000, polling: 1000 }); });
+  await p.goto(BASE + "/app/settings/prefs"); if (await p.getByRole("switch", { name: "Offline mode" }).getAttribute("aria-checked") !== "true") return "it is off"; await p.waitForFunction(() => /Messages: [1-9].*updated/.test(document.body.innerText), null, { timeout: 60000 }); await p.waitForFunction(async () => !!(await (await caches.open("dialog-app")).match("/app-shell")), null, { timeout: 60000, polling: 1000 }); });
 await stop(); net(false);
 await step("without internet: says so, keeps saying it, and offers the button", async () => { start(); const at = await until(button, 20, "the button"); shot("1-no-internet"); await wait(10); return !!button() || "gone: " + at; });
 await step("the button opens the kept chats, with Offline mode on top", async () => {
