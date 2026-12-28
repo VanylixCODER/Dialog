@@ -1027,6 +1027,7 @@ async function switchToAccount(login) {
   if (IS_NATIVE) {
     const acc = getAccountsRaw().find((x) => x.login === login);
     if (acc && acc.token) { authToken = acc.token; try { localStorage.setItem("dialog_token", acc.token); } catch {} }
+    else { authToken = null; try { localStorage.removeItem("dialog_token"); } catch {} }   // the old account's token must not speak for this one
     api("/api/session/activate", { login }).finally(() => location.reload());  // set cookie too, belt-and-braces
     return;
   }
@@ -1190,7 +1191,7 @@ function enterApp() {
   // single path is simpler and the reconnect is cheap.
   try { socket.disconnect(); } catch {}
   socket.connect();
-  socket.emit("identify", IS_NATIVE && authToken ? { token: authToken } : {});   // web: handshake cookie; native: token fallback
+  socket.emit("identify", IS_NATIVE && authToken ? { token: authToken, login: profile?.login } : {});   // web: handshake cookie; native: token fallback
   applyBackgroundMode(); // native Android: keep the socket alive in the background
   requestFcmToken();     // native Android: fetch + register the FCM push token
   loadDevicePrefs();
@@ -1224,10 +1225,10 @@ socket.on("connect", () => {
   if (!token) return;
   // The P2P media keeps flowing through a socket blip, but the disconnect took us out of the
   // call server-side — so once we're identified again, step back into it (never re-rings).
-  socket.emit("identify", IS_NATIVE && authToken ? { token: authToken } : {}, () => {
+  socket.emit("identify", IS_NATIVE && authToken ? { token: authToken, login: profile?.login } : {}, () => {
     if (call.active && call.roomKey) socket.emit("call-join", { title: call.roomTitle, room: call.roomKey, rejoin: true });
   });
-  if (myRoom) socket.emit("join", IS_NATIVE && authToken ? { room: myRoom, token: authToken } : { room: myRoom });
+  if (myRoom) socket.emit("join", IS_NATIVE && authToken ? { room: myRoom, token: authToken, login: profile?.login } : { room: myRoom });
 });
 socket.on("auth-error", () => { if (IS_NATIVE) { authToken = null; try { localStorage.removeItem("dialog_token"); } catch {} } location.reload(); });
 // Admin kicked this device (or ban): drop just THIS account and reload.
@@ -2075,7 +2076,7 @@ async function openDmSettings() {
       box.querySelectorAll(".dm-clear-opt").forEach((x) => x.classList.toggle("on", x === b));
       notify(ms ? t("dm_autoclear_set", { window: t(key) }) : t("dm_autoclear_off"));
       // Re-join so history comes back filtered by the new window.
-      socket.emit("join", IS_NATIVE && authToken ? { room: myRoom, token: authToken } : { room: myRoom });
+      socket.emit("join", IS_NATIVE && authToken ? { room: myRoom, token: authToken, login: profile?.login } : { room: myRoom });
     };
     box.appendChild(b);
   }
@@ -2361,7 +2362,7 @@ function openChat(c) {
   const cfb = $("chatFavs"); if (cfb) cfb.classList.add("hidden");
   loadFavIds();   // which messages in this room are starred
   dismissNotif(c.key);
-  socket.emit("join", IS_NATIVE && authToken ? { room: c.key, token: authToken } : { room: c.key }); // звонок НЕ завершаем — он живёт отдельно
+  socket.emit("join", IS_NATIVE && authToken ? { room: c.key, token: authToken, login: profile?.login } : { room: c.key }); // звонок НЕ завершаем — он живёт отдельно
   watermarkSnapshotApplied = false; // следующий watermark-снимок — это первый для новой комнаты, пересчитываем
   setTimeout(() => markDeliveredSeenUpToLast(), 300); // отметить переписку как доставленную/просмотренную
   $("emptyState").classList.add("hidden");

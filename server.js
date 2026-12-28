@@ -545,6 +545,13 @@ function clearSession(res, login) {
   appendCookie(res, "dlg_sess" + gone);
 }
 async function authUser(req) { return auth.userByToken(sessionToken(req)); }
+// Whose live connection is this? The account the page shows (`login`), if one of the sign-ins that came along is really its own; else
+// the same order as every request: cookie, then token. A phone app can still hold the token of the account it used before.
+async function socketUser(socket, token, login) {
+  const mine = typeof login === "string" && /^[a-z0-9_]{3,24}$/.test(login) ? parseCookies(socket.handshake)["dlg_sess_" + login] : "", first = login ? [socket.handshake._sessTok, token] : [token, socket.handshake._sessTok]; let any = null;
+  for (const tok of new Set([mine, ...first])) { if (!tok || typeof tok !== "string") continue; const p = await auth.userByToken(tok); if (p && (!login || p.login === login)) return { p, tok }; if (p) any ||= { p, tok }; }
+  return any;
+}
 // Accounts this browser is really signed into (expired sessions don't count), the active one first.
 const MAX_ACCOUNTS = 5;
 async function browserAccounts(req) {
@@ -2746,11 +2753,11 @@ io.on("connection", (socket) => {
   socket.on("away", (v) => { socket._away = v === true; });
   socket.on("latency", (cb) => { if (typeof cb === "function") cb(Date.now()); });
 
-  socket.on("identify", async ({ token } = {}, ack) => {
-    const p = await auth.userByToken(token || socket.handshake._sessTok); if (!p) return;
+  socket.on("identify", async ({ token, login } = {}, ack) => {
+    const who = await socketUser(socket, token, login), p = who?.p; if (!p) return;
     userLogin = p.login; userName = p.name;
-    if (typeof ack === "function") ack(true);   // client waits for this before rejoining a call
-    socket._token = token; socket._authLogin = userLogin; socket._sess = token || socket.handshake._sessTok;
+    if (typeof ack === "function") ack(true, { login: p.login, token: !!token && (who.tok === token || (await auth.userByToken(token))?.login === p.login) });   // client waits for this before rejoining a call; `token`: the one it holds is this account's
+    socket._token = who.tok === token ? token : undefined; socket._authLogin = userLogin; socket._sess = who.tok;
     setUserLastIp(userLogin, sockIp).catch(() => {});
     const cameOnline = !userSockets.has(userLogin);
     addUserSocket(userLogin, socket.id);
@@ -2779,8 +2786,8 @@ io.on("connection", (socket) => {
   socket._me = () => (userLogin ? { login: userLogin, name: userName, room: currentRoom } : null);
 
   // `light` = the beta: it loads history over REST and only wants the live events (+ an answer).
-  socket.on("join", async ({ room, token, light } = {}, ack) => {
-    const p = await auth.userByToken(token || socket.handshake._sessTok);
+  socket.on("join", async ({ room, token, login, light } = {}, ack) => {
+    const who = await socketUser(socket, token, login), p = who?.p;
     if (!p) { socket.emit("auth-error", "Session expired"); return; }
     // Only real rooms you belong to. Anything else used to be accepted as an open, unlisted room.
     const newRoom = typeof room === "string" ? room.trim() : "";
@@ -2791,7 +2798,7 @@ io.on("connection", (socket) => {
     }
     if (currentRoom && currentRoom !== newRoom) doLeave();
     currentRoom = newRoom; socketRoom.set(socket.id, newRoom);
-    userName = p.name; userLogin = p.login; socket._sess = token || socket.handshake._sessTok;
+    userName = p.name; userLogin = p.login; socket._sess = who.tok;
     addUserSocket(userLogin, socket.id);
     if (!userStatus.has(userLogin)) { try { userStatus.set(userLogin, await getStatus(userLogin)); } catch {} }
 

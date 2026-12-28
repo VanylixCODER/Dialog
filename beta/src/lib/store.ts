@@ -57,7 +57,8 @@ let retryT = 0;
 export async function boot(first = false) {
   const slow = first ? setTimeout(() => void fromCopy(), 4000) : 0; if (first) clearTimeout(retryT);
   try {
-    const b = await api("/api/v2/boot"); clearTimeout(slow); dispatchEvent(new CustomEvent("dialog-boot", { detail: b }));
+    const b = await api("/api/v2/boot"); clearTimeout(slow); if (!first && get().me && b.me.login !== get().me!.login) return location.replace("/app");   // another window switched the account
+    dispatchEvent(new CustomEvent("dialog-boot", { detail: b }));
     set((s) => ({
       phase: "ready", me: b.me, people: b.people, prefs: b.prefs, push: b.push, pushKey: b.pushKey, maxFile: b.maxFile, maxImage: b.maxImage || b.maxFile, alerts: b.alerts, todo: b.todo || 0, warnings: b.warnings, servers: b.servers || [],
       chats: b.chats.map((c: Chat) => ({ ...c, mention: s.chats.find((o) => o.room === c.room)?.mention && c.unread > 0 })),
@@ -95,10 +96,10 @@ export type Acc = { login: string; name: string; token?: string };
 export const accounts = (): Acc[] => { try { return JSON.parse(localStorage.getItem("dialog_accounts") || "[]"); } catch { return []; } };
 export const MAX_ACCOUNTS = 5;
 const keepAccounts = (l: Acc[]) => localStorage.setItem("dialog_accounts", JSON.stringify(l.slice(0, MAX_ACCOUNTS)));
-function remember(me: Me) { const tk = getBearer(); keepAccounts([{ login: me.login, name: me.name, ...(tk ? { token: tk } : {}) }, ...accounts().filter((a) => a.login !== me.login)]); }
+function remember(me: Me, clean = false) { const tk = getBearer(); if (clean) keepAccounts(accounts().map(({ login, name }) => ({ login, name }))); keepAccounts([{ login: me.login, name: me.name, ...(tk ? { token: tk } : {}) }, ...accounts().filter((a) => a.login !== me.login)]); }
 export async function switchAccount(login: string) {
   const a = accounts().find((x) => x.login === login);
-  try { await api("/api/session/activate", { login }); if (a?.token) setBearer(a.token); location.href = "/app"; return true; } catch { keepAccounts(accounts().filter((x) => x.login !== login)); return false; }
+  try { await api("/api/session/activate", { login }); setBearer(a?.token || null); location.href = "/app"; return true; } catch { keepAccounts(accounts().filter((x) => x.login !== login)); return false; }
 }
 // The server says which accounts are really signed in here; a native shell may hold more by token.
 export async function loadAccounts(): Promise<Acc[]> {
@@ -123,7 +124,10 @@ export const emit = (ev: string, d?: unknown) => { sock?.emit(ev, d); };
 function connect() {
   sock?.disconnect();
   const s = (sock = io({ transports: ["websocket", "polling"], reconnectionDelay: 500, reconnectionDelayMax: 5000 }));
-  s.on("connect", () => s.emit("identify", { token: getBearer() || undefined }, () => {
+  s.on("connect", () => s.emit("identify", { token: getBearer() || undefined, login: get().me?.login }, (_: boolean, who?: { login: string; token: boolean }) => {
+    // The apps also carry a token. One of an account used before must not speak for this one, nor be kept under its name.
+    if (who && getBearer() && !who.token) { setBearer(null); if (get().me?.login === who.login) remember(get().me!, true); }
+    if (who && get().me && who.login !== get().me!.login) return location.replace("/app");   // signed out or switched in another window
     const again = get().everLive || get().stale;
     set({ live: true, everLive: true, stale: false });
     tellAway(true);
@@ -149,7 +153,7 @@ const patchRoom = (room: string, f: (r: Room) => Partial<Room>) => set((s) => (s
 export { patchRoom };
 const patchChat = (room: string, p: Partial<Chat>) => set((s) => ({ chats: s.chats.map((c) => (c.room === room ? { ...c, ...p } : c)) }));
 const patchChannel = (room: string, f: (c: Channel) => Partial<Channel>) => set((s) => (findChannel(s.servers, room) ? { servers: s.servers.map((x) => (x.channels.some((c) => c.room === room) ? { ...x, channels: x.channels.map((c) => (c.room === room ? { ...c, ...f(c) } : c)) } : x)) } : {}));
-function joinRoom(room: string) { sock?.emit("join", { room, token: getBearer() || undefined, light: true }, (r: any) => { if (r?.error && get().room === room) void boot(); }); }
+function joinRoom(room: string) { sock?.emit("join", { room, token: getBearer() || undefined, login: get().me?.login, light: true }, (r: any) => { if (r?.error && get().room === room) void boot(); }); }
 
 let openSeq = 0;
 // `path` is the address; the server says which room it is and what's in it. A chat opened before

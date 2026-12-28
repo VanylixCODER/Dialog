@@ -495,6 +495,15 @@ await step("deleted: gone for the owner too", async () => { await a.locator(".sv
 }
 
 if (part("extras")) {
+// The phone app carries a token beside the cookie. One left over from another account must not decide who is writing.
+await step("phone app: after switching accounts, messages go out as the one on the screen", async () => {
+  const p = await open(A, "/app/login", { userAgent: "Mozilla/5.0 (Linux; Android 15) DialogApp", viewport: { width: 400, height: 860 }, extraCookies: [{ name: "dlg_sess_" + C.login, value: C.token, url: BASE, httpOnly: true, secure: true }] });
+  await p.evaluate(([t, l]) => { localStorage.setItem("dialog_token", t); localStorage.setItem("dialog_accounts", JSON.stringify([l])); }, [C.token, { login: C.login, name: C.name, token: C.token }]);
+  await p.goto(BASE + "/app/dm/" + B.login); await p.fill(".composer textarea", "written on the phone"); await p.locator(".ib.send").click(); await p.locator(".mine", { hasText: "written on the phone" }).waitFor(); await p.waitForTimeout(1500);
+  const bad = await p.locator(".mine", { hasText: "written on the phone" }).innerText(); if (/access/i.test(bad)) return bad;
+  const got = (await B.api("/api/v2/open?path=/app/dm/" + A.login)).msgs.find((m) => m.text === "written on the phone"); if (got?.fromLogin !== A.login) return "arrived as " + got?.fromLogin;
+  const left = await p.evaluate(() => [localStorage.getItem("dialog_token"), localStorage.getItem("dialog_accounts")]); await p.context().close(); return !left[0] && !left[1].includes(C.token) || "a stranger's token is kept";
+});
 console.log("emoji, links as media, 18+, Discover, your own voice channel, Preferences, languages");
 const pic = (p, w, h, c) => p.evaluate(([w, h, c]) => { const x = document.createElement("canvas"); x.width = w; x.height = h; const g = x.getContext("2d"), l = g.createLinearGradient(0, 0, w, h); l.addColorStop(0, c); l.addColorStop(1, "#1d2b53"); g.fillStyle = l; g.fillRect(0, 0, w, h); return x.toDataURL("image/png"); }, [w, h, c]);
 const a = await open(A, "/app/dm/" + B.login), b = await open(B, "/app/dm/" + A.login); a.setDefaultTimeout(6000); b.setDefaultTimeout(6000); const box = a.locator(".composer textarea"); await box.waitFor();
