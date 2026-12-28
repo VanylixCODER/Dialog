@@ -14,7 +14,7 @@ import {
   allDmAutoClear, mediaIn, messagesBefore, messagesFrom, getPinned, getDmSettings, favMessageIds, listGroupAddRequests,
   listNotifications, getNotification, unreadNotifications, readNotifications, deleteNotifications, pendingWarnings, isBlockedBy, mutualGroups,
   isAdult, setBorn, addFeedback, feedbackSince, feedbackOf, getFeedback, setFeedback, adminFeedback, adminReports, adminUsers, adminTrends, adminStats, reportMediaSummary, countPendingReports,
-  listAwards, createAward, updateAward, deleteAward, grantAward, revokeAward, userAwards, awardOwners, shownAwards, setShownAwards, listAwardCodes, addAwardCode, dropAwardCode, redeemAwardCode, mutualFriends,
+  listAwards, createAward, updateAward, deleteAward, grantAward, revokeAward, userAwards, awardOwners, shownAwards, setShownAwards, listAwardCodes, addAwardCode, dropAwardCode, redeemAwardCode, mutualFriends, hideMessages,
 } from "./db.js";
 import { mountShares } from "./shares.js";
 import { asksAge, forgetPerson, channelHeader, channelRights, isChannel, mountServers, speakAs } from "./servers.js";
@@ -85,7 +85,7 @@ export function mountV2(app, io, d) {
     const people = dms.filter((x) => partnerOf(x.key, me.login) === x.login);   // the classic client writes this list itself
     const rooms = [...people.map((x) => x.key), ...groups.map((g) => "@grp:" + g.id)];
     const adult = groups.some((g) => g.nsfw) ? await isAdult(me.login) : true, shut = new Set(groups.filter((g) => g.nsfw && adult !== true).map((g) => "@grp:" + g.id));   // 18+ and not theirs to read
-    const [names, lasts, unread] = await Promise.all([namesFor(people.map((x) => x.login)), rooms.length ? lastMessagesFor(rooms) : [], unreadCounts(me.login, rooms)]);
+    const [names, lasts, unread] = await Promise.all([namesFor(people.map((x) => x.login)), rooms.length ? lastMessagesFor(rooms, me.login) : [], unreadCounts(me.login, rooms)]);
     const last = new Map(lasts.map((m) => [m.room, { type: m.type, text: m.type === "e2e" ? "" : String(m.text || "").slice(0, 120), mediaName: m.mediaName || null, ts: Number(m.ts), ...(m.type === "call_started" && { name: m.name, from: m.fromLogin }) }]));
     const pinned = new Set(pins), muted = push.muted || {};
     const common = (room) => {
@@ -102,12 +102,13 @@ export function mountV2(app, io, d) {
     ];
   }
   async function peopleOf(me) {
-    const [rel, invites] = await Promise.all([getRelationsFull(me.login), listGroupAddRequests(me.login)]);
+    const [rel, invites, asks] = await Promise.all([getRelationsFull(me.login), listGroupAddRequests(me.login), servers.asks(me.login)]);
     const names = await namesFor([...rel.friends, ...rel.blocked, ...rel.sent, ...rel.incoming, ...invites.map((i) => i.fromLogin)]);
     const list = (ls) => ls.filter((l) => names.has(l)).map((l) => ({ login: l, name: names.get(l).name, bot: names.get(l).bot }));
     return {
       friends: list(rel.friends).map((f) => ({ ...f, status: d.effectiveStatus(f.login) })),
       incoming: list(rel.incoming), sent: list(rel.sent), blocked: list(rel.blocked),   // who blocked YOU is not sent
+      asks,   // servers somebody wants me in
       invites: invites.map((i) => ({ id: i.id, groupId: String(i.groupId), name: i.groupName, channel: !!i.channel, from: i.fromLogin, fromName: (names.get(i.fromLogin) || {}).name || i.fromLogin })),
     };
   }
@@ -142,12 +143,12 @@ export function mountV2(app, io, d) {
   const clean = (m, room) => ({ ...m, room, id: Number(m.id), ts: Number(m.ts) });
   async function page(me, room, { before, after, around } = {}) {
     let msgs, more = false, newer = false;
-    if (before) { msgs = await messagesBefore(room, before, PAGE); more = msgs.length === PAGE; }
-    else if (after) { msgs = (await messagesFrom(room, after + 1, PAGE)); newer = msgs.length === PAGE; }
+    if (before) { msgs = await messagesBefore(room, before, PAGE, me.login); more = msgs.length === PAGE; }
+    else if (after) { msgs = (await messagesFrom(room, after + 1, PAGE, me.login)); newer = msgs.length === PAGE; }
     else if (around) {
-      const [a, b] = await Promise.all([messagesBefore(room, around, 20), messagesFrom(room, around, PAGE)]);
+      const [a, b] = await Promise.all([messagesBefore(room, around, 20, me.login), messagesFrom(room, around, PAGE, me.login)]);
       msgs = [...a, ...b]; more = a.length === 20; newer = b.length === PAGE;
-    } else { msgs = await messagesBefore(room, Number.MAX_SAFE_INTEGER, PAGE); more = msgs.length === PAGE; }
+    } else { msgs = await messagesBefore(room, Number.MAX_SAFE_INTEGER, PAGE, me.login); more = msgs.length === PAGE; }
     const keep = (await getDmSettings(me.login, room)).autoClearMs;
     if (keep) { const n = msgs.length; msgs = msgs.filter((m) => m.ts >= Date.now() - keep); if (msgs.length < n) more = false; }
     return { msgs: msgs.map((m) => clean(m, room)), more, newer };
@@ -169,7 +170,7 @@ export function mountV2(app, io, d) {
     if (t.kind === "server" && !(await canAccessRoom(me.login, t.room))) return res.status(404).json({ error: "not_found" });
     const room = t.room;
     const [head, can, hist, pinned, marks, favs, settings] = await Promise.all([
-      header(me, t), rights(me, room), page(me, room, t.msg ? { around: t.msg } : {}), getPinned(room), d.getRoomWatermarkSnapshot(room), favMessageIds(me.login, room), getDmSettings(me.login, room)]);
+      header(me, t), rights(me, room), page(me, room, t.msg ? { around: t.msg } : {}), getPinned(room, me.login), d.getRoomWatermarkSnapshot(room), favMessageIds(me.login, room), getDmSettings(me.login, room)]);
     res.json({ room, link: toNew({ ...t, call: false, msg: 0 }), ...head, can, ...hist, pinned, marks, favs, autoClearMs: settings.autoClearMs, call: d.callStatePayload(room),
       focus: t.msg && hist.msgs.some((m) => m.id === t.msg) ? t.msg : 0 });
   });
@@ -195,10 +196,17 @@ export function mountV2(app, io, d) {
     const n = (k) => Math.max(0, Math.floor(Number(req.query[k]) || 0));
     res.json(await page(me, room, { before: n("before"), after: n("after"), around: n("around") }));
   });
+  // "Delete for me": gone from every device of mine, everybody else keeps it.
+  route("post", "/api/v2/hide", async (req, res, me) => {
+    const b = req.body || {}, room = String(b.room || ""), ids = [...new Set((Array.isArray(b.ids) ? b.ids : []).map(Number))].filter((n) => Number.isSafeInteger(n) && n > 0).slice(0, 200);
+    if (!(await canAccessRoom(me.login, room))) return res.status(403).json({ error: "no_access" });
+    const gone = await hideMessages(me.login, room, ids); if (gone.length) { notifyUser(me.login, "msg-hidden", { room, ids: gone }); notifyUser(me.login, "chats-changed", {}); }
+    res.json({ ok: true, ids: gone });
+  });
   // Every picture, GIF and film of the chats I can read, newest first, 60 at a time.
   route("get", "/api/v2/media", async (req, res, me) => {
     const before = Number(req.query.before) || Number.MAX_SAFE_INTEGER, [chats, servs, clear] = await Promise.all([chatsOf(me), servers.list(me), allDmAutoClear(me.login)]), adult = await isAdult(me.login);
-    const links = new Map([...chats, ...servs.flatMap((s) => s.channels.filter((c) => !c.locked))].filter((c) => !c.nsfw || adult === true).map((c) => [c.room, c.link])), rows = await mediaIn([...links.keys()], before);
+    const links = new Map([...chats, ...servs.flatMap((s) => s.channels.filter((c) => !c.locked))].filter((c) => !c.nsfw || adult === true).map((c) => [c.room, c.link])), rows = await mediaIn(me.login, [...links.keys()], before);
     res.json({ items: rows.filter((m) => !clear[m.room] || Number(m.ts) > Date.now() - clear[m.room]).map((m) => ({ ...m, ts: Number(m.ts), mediaSize: Number(m.mediaSize) || 0, link: links.get(m.room) })), next: rows.length === 60 ? rows.at(-1).id : 0 });
   });
   route("get", "/api/v2/profile/:login", async (req, res, me) => {
@@ -405,7 +413,7 @@ export function mountV2(app, io, d) {
     const room = String(msg.room || "");
     if (!parseRoom(room) || !(await canAccessRoom(m.login, room))) return { error: "no_access" };
     const can = await rights(m, room);
-    if (!can.post) return { error: can.why || "no_access" };
+    if (!can.post || (can.asOnly && !msg.as)) return { error: can.why || "role" };
     const out = { type: "text", text: typeof msg.text === "string" ? msg.text : "", media: null, mediaName: "", mediaSize: null };
     if (msg.forwardOf) {
       const f = await d.forwardOf(m.login, msg.forwardOf);

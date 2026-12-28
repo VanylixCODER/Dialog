@@ -252,6 +252,12 @@ await call(<span class="s">"editMessageReplyMarkup"</span>, { message_id: q.mess
     <p>The answer is <code>{"ok":true,"id":…}</code>. Up to 10 messages in 10 seconds, then <code>429</code>. A webhook bot can only write, it
       never receives anything, and <code>@all</code> from it alerts nobody. Many programs made for Discord webhooks work if you give them this address.</p>
     <div class="note"><strong>The address is the key.</strong> Whoever has it can write in the channel. If it got out, make a new one in the same place.</div>
+    <p>People can write as a webhook bot too, from the mask beside the text box. Whoever manages webhook bots always may. Under
+      <strong>Who may write as it</strong> you can give one bot to more roles, for example to moderators. Everyone sees only the bot; the app shows nobody who typed the message.</p>
+    <h3>Ordinary bots in servers</h3>
+    <p>An administrator adds your bot by its username in <strong>Server settings → Bots on the server</strong>. It joins like a member and can be given
+      roles. It reads and answers in the text channels those roles let it open, with the same methods as in a group: use <code>chat.id</code> from the update as the
+      <code>chat_id</code>. The same group privacy applies, so by default it gets only commands and mentions. <code>chat.title</code> is the name of the server and the channel.</p>
 
     <h2 id="methods" data-aos="fade-up">12. Method reference</h2>
     <div class="tbl-wrap"><table>

@@ -25,8 +25,8 @@ import { ActAsk } from "./Activity";
 import { AddTorrent } from "./AddTorrent";
 
 // The chat screen comes first; the rest is fetched right after, before anyone clicks.
-const parts = { People: () => import("./People"), Alerts: () => import("./Alerts"), Downloads: () => import("./Downloads"), Settings: () => import("./Settings"), Palette: () => import("./Palette"), Buddy: () => import("./Buddy"), Admin: () => import("./Admin") };
-const People = lazy(() => parts.People().then((m) => ({ default: m.People }))), Alerts = lazy(() => parts.Alerts().then((m) => ({ default: m.Alerts }))), Downloads = lazy(() => parts.Downloads().then((m) => ({ default: m.Downloads }))), Settings = lazy(() => parts.Settings().then((m) => ({ default: m.Settings }))), SettingsWindow = lazy(() => parts.Settings().then((m) => ({ default: m.SettingsWindow }))), Buddy = lazy(() => parts.Buddy().then((m) => ({ default: m.Buddy }))), Admin = lazy(() => parts.Admin().then((m) => ({ default: m.Admin }))), Palette = lazy(() => parts.Palette().then((m) => ({ default: m.Palette })));
+const parts = { People: () => import("./People"), Alerts: () => import("./Alerts"), Downloads: () => import("./Downloads"), Settings: () => import("./Settings"), Palette: () => import("./Palette"), Buddy: () => import("./Buddy"), Admin: () => import("./Admin"), Home: () => import("./ServerHome") };
+const ServerHome = lazy(() => parts.Home().then((m) => ({ default: m.ServerHome }))), People = lazy(() => parts.People().then((m) => ({ default: m.People }))), Alerts = lazy(() => parts.Alerts().then((m) => ({ default: m.Alerts }))), Downloads = lazy(() => parts.Downloads().then((m) => ({ default: m.Downloads }))), Settings = lazy(() => parts.Settings().then((m) => ({ default: m.Settings }))), SettingsWindow = lazy(() => parts.Settings().then((m) => ({ default: m.SettingsWindow }))), Buddy = lazy(() => parts.Buddy().then((m) => ({ default: m.Buddy }))), Admin = lazy(() => parts.Admin().then((m) => ({ default: m.Admin }))), Palette = lazy(() => parts.Palette().then((m) => ({ default: m.Palette })));
 setTimeout(() => { for (const [k, f] of Object.entries(parts)) if (k !== "Admin" && k !== "Buddy") void f().catch(() => {}); void parts.Palette().then(() => usePalette.setState({ used: true })).catch(() => {}); }, 1200);   // mounted ahead, so Ctrl+K takes the very first keystroke
 
 export function App() {
@@ -49,13 +49,13 @@ function Shell() {
   useEffect(() => { if (path) void openPath(path, key); else leaveRoom(); }, [path, key]);
   useEffect(() => { if (!over) maybeRead(); }, [over]);   // messages that came while settings covered the chat
   useEffect(() => { const f = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key === ",") { e.preventDefault(); go("/app/settings"); } }; addEventListener("keydown", f); return () => removeEventListener("keydown", f); }, []);
-  const main = r.view === "chat" ? <ChatView key={r.key} link={r.key} wantCall={r.call} /> : r.view === "people" ? <People tab={r.tab} /> : r.view === "alerts" ? <Alerts /> : r.view === "downloads" ? <Downloads /> : r.view === "settings" ? <Settings tab={r.tab} /> : r.view === "admin" ? <Admin tab={r.tab} /> : null;
+  const main = r.view === "chat" ? <ChatView key={r.key} link={r.key} wantCall={r.call} /> : r.view === "server" ? (phone ? null : <ServerHome key={r.id} id={r.id} />) : r.view === "people" ? <People tab={r.tab} /> : r.view === "alerts" ? <Alerts /> : r.view === "downloads" ? <Downloads /> : r.view === "settings" ? <Settings tab={r.tab} /> : r.view === "admin" ? <Admin tab={r.tab} /> : null;
   // On a phone the list and the open screen are two layers; on a wide window they sit side by side.
   return (
     <div className={cx("app", phone && "phone")} data-view={r.view} data-call={mode || undefined} data-at={dock ? at : undefined} data-under={(top && r.view === "chat") || undefined} style={{ "--side": side + "px", "--call": call + "px", "--tall": tall + "px" } as React.CSSProperties}>
       <AnimatePresence>{phone && (mode === "mini" || mode === "window") && <CallBar />}</AnimatePresence>
       <Offline show={!live} soon={was} />
-      {(!phone || r.view === "home") && <Sidebar />}
+      {(!phone || r.view === "home" || r.view === "server") && <Sidebar />}
       {!phone && <Grip col={1} w={side} set={setSide} />}
       {(mode === "dock" || mode === "full") && <CallPanel mode={mode} />}{dock && (top ? <Grip col="2 / 5" side="top" w={tall} set={setTall} /> : <Grip col={at === "right" ? 4 : 2} side={at} w={call} set={setCall} />)}<CallWindow /><DropZones />
       {(!phone || main) && <main className="main" key={phone ? (r.view === "chat" ? key : r.view) : "main"}><Suspense fallback={<SkPage />}>{main || <Blank />}</Suspense></main>}

@@ -20,12 +20,12 @@
   },
   "servers": {
    "q": "What are servers, and how do I make one?",
-   "a": "A server is a place for a community, with text and voice channels, roles and invite links. Press Servers above the chat list, then New server. Press a voice channel to join it: it starts small, and you can open it in full. The old design doesn't show servers.",
+   "a": "A server is a place for a community, with text and voice channels, roles and invite links. Press Servers above the chat list, then New server. Press a voice channel to join it: it starts small, and you can open it in full. In an auditorium only some people speak; the others listen and can raise a hand. The old design doesn't show servers.",
    "k": "server community discord channel voice text role invite create join"
   },
   "webhook": {
    "q": "What is a webhook bot?",
-   "a": "A name and a picture that write in one channel of a server. It is not a person and not a normal bot. Make one in Server settings, Webhook bots. Then press the mask beside the text box to write as it by hand, or let a program post through its address. Members see only the bot. Admins who manage webhook bots can see who wrote.",
+   "a": "A name and a picture that write in one channel of a server. It is not a person and not a normal bot. Make one in Server settings, Webhook bots. Then press the mask beside the text box to write as it by hand, or let a program post through its address. Members see only the bot. The app shows nobody who wrote. In its settings you can also give it to certain roles.",
    "k": "webhook fake name persona news mask anonymous write as announcement"
   },
   "invite": {
@@ -45,8 +45,13 @@
   },
   "edit": {
    "q": "Can I edit or delete a message?",
-   "a": "Yes. Right-click your message, or hold it on a phone. The up arrow in an empty box opens your last message for editing. A deleted message disappears for everyone.",
+   "a": "Yes. Right-click your message, or hold it on a phone. The up arrow in an empty box opens your last message for editing. “Delete for me” hides a message only on your side, “Delete for everyone” removes it for all.",
    "k": "change remove undo typo wrong"
+  },
+  "share": {
+   "q": "How do I share something from another app?",
+   "a": "On Android, press Share in the other app, for example under a reel, and choose Dialog. Pick as many people, groups and server channels as you like, add a few words and send. It needs version 1.8 of the app. On an iPhone, web apps can't be in the share menu, so copy the link and paste it.",
+   "k": "share send reel instagram tiktok youtube link forward android menu"
   },
   "files": {
    "q": "How big can a file be?",
@@ -170,7 +175,7 @@
   },
   "myvoice": {
    "q": "How do I get my own voice channel?",
-   "a": "On a server, press Create my voice channel. You can have one per server. It disappears when everybody has left. If people are still in it, the button brings you back to them.",
+   "a": "On a server, press Create my voice channel. It disappears when everybody has left. If people are still in it, pressing the button again makes you another one.",
    "k": "voice channel own personal temporary server"
   }
  },

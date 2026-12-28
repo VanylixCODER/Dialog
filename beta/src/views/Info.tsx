@@ -12,6 +12,7 @@ import { isSecret, peerReady, safetyNumber, setSecret } from "../lib/e2e";
 import type { Room } from "../lib/types";
 import { Switch } from "../bencho/Switch";
 import { Avatar, confirm, IconBtn, openMenu, type Item } from "../ui/ui";
+import { OPEN } from "../ui/Glide";
 import { cropped, pickImage } from "../ui/image";
 import { copy } from "./Message";
 import { asAdult, openDialog } from "./Dialogs";
@@ -21,7 +22,7 @@ import { ChIcon } from "./ServerList";
 export function Info({ room, onClose }: { room: Room; onClose: () => void }) {
   const t = useT();
   return (
-    <motion.aside className="info panel" aria-label={t(room.kind === "dm" ? "profile" : "members")} initial={{ opacity: 0, x: 40 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 40, transition: { duration: 0.14 } }} transition={{ type: "spring", stiffness: 420, damping: 38 }} onKeyDown={(e) => { if (e.key === "Escape") onClose(); }}>
+    <motion.aside className="info panel" aria-label={t(room.kind === "dm" ? "profile" : "members")} initial={{ opacity: 0, x: 60 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 40, transition: { duration: 0.2 } }} transition={OPEN} onKeyDown={(e) => { if (e.key === "Escape") onClose(); }}>
       <header className="info-head"><h2>{room.server ? <><ChIcon c={room} size={18} />{room.name}</> : t(room.kind === "dm" ? "profile" : room.kind === "channel" ? "channel" : "group")}</h2><IconBtn label={t("close")} tip={false} onClick={onClose}><X size={18} /></IconBtn></header>
       <div className="info-body">
         {room.kind === "dm" ? <Dm room={room} /> : room.server ? <Channel room={room} /> : <Group room={room} />}
@@ -52,11 +53,11 @@ export const ChannelMore = ({ room }: { room: Room }) => <div className="stack">
 // A channel of a server: who can see it, under their highest role. Nothing else, so it can stay open.
 function Channel({ room }: { room: Room }) {
   const t = useT(), me = useStore((s) => s.me!), rank = { online: 0, dnd: 0, invisible: 1, offline: 1 };
-  const groups = useMemo(() => { const m = new Map<string, NonNullable<Room["members"]>>(); for (const x of room.members || []) { const y = x.login === me.login ? { ...x, status: me.status } : x, k = rank[y.status] ? "\0" : y.role || ""; m.set(k, [...(m.get(k) || []), y]); } const last = (k: string) => (k === "\0" ? 2 : k ? 0 : 1); return [...m].sort(([a], [b]) => last(a) - last(b)).map(([k, l]) => [k, l.sort((a, b) => a.name.localeCompare(b.name))] as const); }, [room.members, me.login, me.status]);
+  const groups = useMemo(() => { const m = new Map<string, NonNullable<Room["members"]>>(); for (const x of room.members || []) { const y = x.login === me.login ? { ...x, status: me.status } : x, k = y.bot && !y.role ? "\u0001" : rank[y.status] && !y.bot ? "\0" : y.role || ""; m.set(k, [...(m.get(k) || []), y]); } const last = (k: string) => (k === "\0" ? 3 : k === "\u0001" ? 2 : k ? 0 : 1); return [...m].sort(([a], [b]) => last(a) - last(b)).map(([k, l]) => [k, l.sort((a, b) => a.name.localeCompare(b.name))] as const); }, [room.members, me.login, me.status]);
   return (
     <>
       {room.about && <p className="pre dim small">{room.about}</p>}
-      {groups.map(([k, l]) => <div key={k} className="mems" data-off={k === "\0" || undefined}><h4>{k === "\0" ? t("offline") : k || t("members")} {l.length}</h4>{l.map((m) => <button key={m.login} type="button" className="person" onClick={() => openDialog({ kind: "profile", login: m.login })}><Avatar login={m.login} name={m.name} size={34} status={m.status} /><span><b className={m.color ? "rc" : undefined} style={{ "--rc": m.color } as React.CSSProperties}>{m.name}{m.login === room.owner && <Crown size={13} aria-label={t("owner")} />}</b></span></button>)}</div>)}
+      {groups.map(([k, l]) => <div key={k} className="mems" data-off={k === "\0" || undefined}><h4>{k === "\0" ? t("offline") : k === "\u0001" ? t("st_bots") : k || t("members")} {l.length}</h4>{l.map((m) => <button key={m.login} type="button" className="person" onClick={() => openDialog({ kind: "profile", login: m.login })}><Avatar login={m.login} name={m.name} size={34} status={m.bot ? undefined : m.status} /><span><b className={m.color ? "rc" : undefined} style={{ "--rc": m.color } as React.CSSProperties}>{m.name}{m.bot && <em className="tag">{t("bot")}</em>}{m.login === room.owner && <Crown size={13} aria-label={t("owner")} />}</b></span></button>)}</div>)}
     </>
   );
 }

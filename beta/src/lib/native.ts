@@ -35,6 +35,7 @@ export type AndroidShell = {
   callUpdate?: (title: string, sub: string, mic: boolean, since: number, room: string) => void; callEnded?: () => void; appVersion?: () => string; installUpdate?: (url: string) => void; autoUpdates?: () => boolean; clear?: (room: string) => void;
   notifState?: () => string; openNotifSettings?: (what: string) => void; pageOpened?: () => void; keepAlive?: (on: boolean) => void; setSpeaker?: (on: boolean) => void;
   transfer?: (title: string, text: string, pct: number) => void; transferEnd?: () => void; fileDone?: (title: string, name: string) => void;
+  sharedTake?: () => string; sharedRead?: (i: number) => string;   // from 1.8: what another app shared into this one
   saveStart?: (name: string, mime: string) => string; saveChunk?: (id: string, b64: string) => boolean; saveEnd?: (id: string, open: boolean) => boolean;
 };
 export const desktop = window.dialogDesktop?.notify ? window.dialogDesktop : null, android = window.Android?.getFcmToken ? window.Android : null;

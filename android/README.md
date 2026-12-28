@@ -19,7 +19,7 @@ Another server: `./gradlew assembleDebug -PappUrl=https://example.org/go/`.
 
 The start screen says "No internet connection" and stays until the connection is back. **Open anyway** opens the chats kept on the phone, which needs Offline mode (Settings, General) turned on beforehand. If nothing is kept, it says so.
 
-`.github/workflows/test-android.yml` checks this on a virtual phone after every change in `android/` and keeps screenshots: `android/test/offline.mjs`.
+`.github/workflows/test-android.yml` checks this on a virtual phone after every change in `android/` and keeps screenshots: `android/test/offline.mjs`. It also shares a link into the app.
 
 The published version is built by GitHub (`.github/workflows/build-android.yml`) with the key from the repository's secrets. See [RELEASE.md](../RELEASE.md).
 
@@ -33,6 +33,7 @@ In `app/src/main/java/xyz/dialogmsg/app/`:
 |---|---|
 | `MainActivity.kt` | The WebView, permissions, links into the app |
 | `BootLoader.kt` | Start screen with the rotating logo, also shown when there is no internet |
+| `ShareIn.kt` | Dialog in the Share menu of other apps: keeps what came in until the page takes it |
 | `WebAppInterface.kt` | `window.Android`, the bridge for the page |
 | `FcmService.kt`, `NotificationHelper.kt` | Notifications through Firebase, also while the app is closed |
 | `IncomingCallActivity.kt`, `CallActionReceiver.kt` | A ringing call: full screen, answer, decline |

@@ -1,7 +1,7 @@
 import { isPhone } from "../lib/theme";
 import { useEffect, useMemo, useRef, useState, useLayoutEffect } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Bot, Bell, BellOff, ChevronDown, Download, EyeOff, Gauge, Hash, LogOut, Megaphone, MessageCircle, Network, Phone, Pin, PinOff, Plus, Search, Settings as Cog, UserRound, UserRoundPlus, Users, UsersRound, Volume2, X } from "lucide-react";
+import { Bot, Bell, BellOff, ChevronDown, Download, EyeOff, Gauge, Hash, LogOut, Megaphone, MessageCircle, Network, Phone, Pin, PinOff, Plus, Podcast, Search, Settings as Cog, UserRound, UserRoundPlus, Users, UsersRound, Volume2, X } from "lucide-react";
 import { accounts, act, fail, loadAccounts, MAX_ACCOUNTS, preview, setStatus, signedOut, signOut, switchAccount, useStore, type Acc } from "../lib/store";
 import { api, ApiError } from "../lib/api";
 import { go, useRoute, useUnder } from "../lib/router";
@@ -12,6 +12,7 @@ import { useFiles } from "../files/library";
 import { useCall } from "../call/state";
 import type { Chat, Person } from "../lib/types";
 import { Avatar, confirm, cx, Empty, IconBtn, openMenu, useHold, usePhone, type Item } from "../ui/ui";
+import { Glide, TAB } from "../ui/Glide";
 import { SkRows } from "../ui/Skeleton";
 import { CallBar, useCallMode } from "./CallPanel";
 import { Pull } from "../ui/Pull";
@@ -26,14 +27,14 @@ export function useSorted() {
 // Chats or servers. The list follows what is open: a channel shows the servers, a chat shows the chats.
 type Part = "chats" | "servers";
 function usePart(): [Part, (p: Part) => void] {
-  const r = useUnder(), key = r.view === "chat" ? r.key : "", [part, set] = useState<Part>(() => (key ? (key.startsWith("/app/s/") ? "servers" : "chats") : localStorage.getItem("dialog_part") === "servers" ? "servers" : "chats")), was = useRef(key);
+  const r = useUnder(), key = r.view === "chat" ? r.key : r.view === "server" ? `/app/s/${r.id}/` : "", [part, set] = useState<Part>(() => (key ? (key.startsWith("/app/s/") ? "servers" : "chats") : localStorage.getItem("dialog_part") === "servers" ? "servers" : "chats")), was = useRef(key);
   const put = (p: Part) => { localStorage.setItem("dialog_part", p); set(p); };
   useEffect(() => { if (key && key !== was.current) put(key.startsWith("/app/s/") ? "servers" : "chats"); was.current = key; }, [key]);
   return [part, put];
 }
 function Parts({ part, set }: { part: Part; set: (p: Part) => void }) {
   const t = useT(), chats = useStore((s) => s.chats.reduce((n, c) => n + (c.unread && !c.muted ? 1 : 0), 0)), servers = useStore((s) => serverCount(s.servers));
-  return <div className="tabs parts" role="tablist">{([["chats", MessageCircle, chats], ["servers", Network, servers]] as const).map(([k, Icon, n]) => <button key={k} type="button" role="tab" aria-selected={part === k} onClick={() => set(k)}>{part === k && <motion.i layoutId="part-tab" className="tab-ind" transition={{ type: "spring", stiffness: 500, damping: 38 }} />}<span><Icon size={16} />{t(k)}{n > 0 && part !== k && <i className="badge">{n > 99 ? "99+" : n}</i>}</span></button>)}</div>;
+  return <div className="tabs parts" role="tablist">{([["chats", MessageCircle, chats], ["servers", Network, servers]] as const).map(([k, Icon, n]) => <button key={k} type="button" role="tab" aria-selected={part === k} onClick={() => set(k)}>{part === k && <motion.i layoutId="part-tab" className="tab-ind" transition={TAB} />}<span><Icon size={16} />{t(k)}{n > 0 && part !== k && <i className="badge">{n > 99 ? "99+" : n}</i>}</span></button>)}</div>;
 }
 export function Sidebar() {
   const t = useT(), mode = useCallMode(), phone = usePhone(), me = useStore((s) => s.me)!, live = useStore((s) => s.live), was = useStore((s) => s.everLive || s.stale), all = useSorted(), [tab, setTab] = useState<"all" | "unread" | "groups">("all"), [part, setPart] = usePart();
@@ -57,9 +58,9 @@ export function Sidebar() {
       <Parts part={part} set={setPart} />
       <label className="find-in side-find"><Search size={17} /><input ref={box} value={q} onChange={(e) => { setQ(e.target.value); setHit(0); }} onKeyDown={keys} placeholder={t("side_find")} aria-label={t("side_find")} role="combobox" aria-expanded={!!x} aria-controls="side-hits" autoCapitalize="none" autoComplete="off" spellCheck={false} />{q ? <IconBtn label={t("close")} tip={false} className="small" onClick={() => { setQ(""); box.current?.focus(); }}><X size={16} /></IconBtn> : !phone && <kbd>/</kbd>}</label>
       {x ? <Hits q={x} at={hit} setCount={(n) => { count.current = n; }} done={() => { if (phone) return; setQ(""); }} /> : <>{part === "chats" && <div className="tabs" role="tablist">
-        {(["all", "unread", "groups"] as const).map((k) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{tab === k && <motion.i layoutId="list-tab" className="tab-ind" transition={{ type: "spring", stiffness: 500, damping: 38 }} />}<span>{t(k)}</span></button>)}
+        {(["all", "unread", "groups"] as const).map((k) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{tab === k && <motion.i layoutId="list-tab" className="tab-ind" transition={TAB} />}<span>{t(k)}</span></button>)}
       </div>}
-      <div className="pull-box">{phone && <Pull list={nav} />}<nav className="list" ref={nav} aria-label={t(part)}>
+      <div className="pull-box">{phone && <Pull list={nav} />}<nav className="list" ref={nav} aria-label={t(part)}>{part === "chats" && <Glide of=".chat-row[data-on]" />}
         {part === "servers" ? <ServerList /> : list.length ? list.map((c) => <Row key={c.room} c={c} />) : <Empty title={t(tab === "all" ? "no_chats" : "nothing_found")} sub={tab === "all" ? t("no_chats_sub") : undefined} />}
       </nav></div></>}
       <AnimatePresence>{!phone && (mode === "mini" || mode === "window") && <CallBar />}</AnimatePresence>
@@ -75,9 +76,9 @@ function Hits({ q, at, setCount, done }: { q: string; at: number; setCount: (n: 
   const m = mine.length + chans.length, n = m + known.length + more.length; setCount(n); useEffect(() => { box.current?.querySelector("[data-hit]")?.scrollIntoView({ block: "nearest" }); }, [at]);
   const Man = ({ p, i }: { p: Person; i: number }) => <div className="chat-row hit" data-hit={i === at || undefined} role="option" aria-selected={i === at} onClick={() => { go("/app/dm/" + p.login); done(); }}><Avatar login={p.login} name={p.name} size={42} status={p.bot ? undefined : p.status} /><span className="row-main"><span className="row-top"><b>{p.name}</b></span><span className="row-sub"><span>&lrm;@{p.login}{p.bot ? " · " + t("bot") : ""}</span></span></span>{!skip.has(p.login) && !p.bot && (people.sent.some((s) => s.login === p.login) ? <small className="dim">{t("request_sent")}</small> : <IconBtn label={t("add_friend")} onClick={(e) => { e.stopPropagation(); void act(api("/api/friend", { target: p.login, action: "request" }), t("request_sent")); }}><UserRoundPlus size={18} /></IconBtn>)}</div>;
   return (
-    <nav className="list hits" id="side-hits" role="listbox" aria-label={t("search")} ref={box}>
+    <nav className="list hits" id="side-hits" role="listbox" aria-label={t("search")} ref={box}><Glide of=".hit[data-hit], [data-hit] .chat-row" />
       {mine.length > 0 && <h4>{t("chats")}</h4>}{mine.map((c, i) => <div key={c.room} data-hit={i === at || undefined} className="hit-wrap" onClick={done}><Row c={c} /></div>)}
-      {chans.length > 0 && <h4>{t("servers")}</h4>}{chans.map(({ s, c }, i) => { const Icon = c.voice ? Volume2 : Hash, at2 = mine.length + i; return <div key={c.room} className="chat-row hit" data-hit={at2 === at || undefined} role="option" aria-selected={at2 === at} onClick={() => { if (c.voice && c.join) joinVoice(s, c); else go(c.link); if (phone && c.voice) return; done(); }}><Avatar server={s.id} name={s.name} size={42} /><span className="row-main"><span className="row-top"><b className="hit-ch"><ChIcon c={c} size={15}><Icon size={15} /></ChIcon>{c.name}</b></span><span className="row-sub"><span>{s.name}</span></span></span></div>; })}
+      {chans.length > 0 && <h4>{t("servers")}</h4>}{chans.map(({ s, c }, i) => { const Icon = c.stage ? Podcast : c.voice ? Volume2 : Hash, at2 = mine.length + i; return <div key={c.room} className="chat-row hit" data-hit={at2 === at || undefined} role="option" aria-selected={at2 === at} onClick={() => { if (c.voice && c.join) joinVoice(s, c); else go(c.link); if (phone && c.voice) return; done(); }}><Avatar server={s.id} name={s.name} size={42} /><span className="row-main"><span className="row-top"><b className="hit-ch"><ChIcon c={c} size={15}><Icon size={15} /></ChIcon>{c.name}</b></span><span className="row-sub"><span>{s.name}</span></span></span></div>; })}
       {known.length > 0 && <h4>{t("friends")}</h4>}{known.map((p, i) => <Man key={p.login} p={p} i={m + i} />)}
       {(more.length > 0 || wait) && <h4>{t("people")}</h4>}{more.map((p, i) => <Man key={p.login} p={p} i={m + known.length + i} />)}{wait && !more.length && <SkRows n={3} size={42} />}
       {!n && !wait && <Empty icon={<Search size={26} />} title={t("nothing_found")} sub={t(q.length < 2 ? "search_min" : "side_none")} />}
@@ -128,7 +129,7 @@ function Row({ c }: { c: Chat }) {
 export const Dots = () => <span className="dots" aria-hidden="true"><i /><i /><i /></span>;
 
 export function Dock() {
-  const t = useT(), r = useRoute(), loading = useFiles((s) => Object.values(s.items).reduce((n, x) => n + ((x.dir === "in" || x.dir === "torrent") && x.state === "on" ? 1 : 0), 0)), todo = useStore((s) => s.todo), alerts = useStore((s) => s.alerts), hasAlerts = useStore((s) => s.push.alerts !== false), unread = useStore((s) => s.chats.reduce((n, c) => n + (c.unread && !c.muted ? 1 : 0), 0) + serverCount(s.servers)), reqs = useStore((s) => s.people.incoming.length + s.people.invites.length);
+  const t = useT(), r = useRoute(), loading = useFiles((s) => Object.values(s.items).reduce((n, x) => n + ((x.dir === "in" || x.dir === "torrent") && x.state === "on" ? 1 : 0), 0)), todo = useStore((s) => s.todo), alerts = useStore((s) => s.alerts), hasAlerts = useStore((s) => s.push.alerts !== false), unread = useStore((s) => s.chats.reduce((n, c) => n + (c.unread && !c.muted ? 1 : 0), 0) + serverCount(s.servers)), reqs = useStore((s) => s.people.incoming.length + s.people.invites.length + s.people.asks.length);
   const at = r.view === "people" ? "people" : r.view === "alerts" ? "alerts" : r.view === "downloads" ? "dock_down" : r.view === "settings" || r.view === "admin" ? "dock_settings" : "dock_chats";
   const items = [["/app", "dock_chats", MessageCircle, unread], ["/app/people", "people", Users, reqs], ...(hasAlerts ? [["/app/alerts", "alerts", Bell, alerts] as const] : []), ["/app/downloads", "dock_down", Download, loading], ["/app/settings", "dock_settings", Cog, todo]] as const;
   // Five equal places: the labels all shrink together until the longest fits, and leave when they'd be too small.
@@ -141,7 +142,7 @@ export function Dock() {
     <nav className="dock" ref={box} aria-label={t("menu")}>
       {items.map(([to, k, Icon, n]) => (
         <a key={k} href={to} aria-label={t(k)} aria-current={at === k ? "page" : undefined} onClick={(e) => { e.preventDefault(); go(to); }}>
-          {at === k && <motion.i layoutId="dock-ind" className="dock-ind" transition={{ type: "spring", stiffness: 480, damping: 36 }} />}
+          {at === k && <motion.i layoutId="dock-ind" className="dock-ind" transition={TAB} />}
           <span className="dock-ic"><Icon size={20} /><AnimatePresence>{n > 0 && <motion.b className="badge" initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }}>{n > 99 ? "99+" : n}</motion.b>}</AnimatePresence></span><small>{t(k)}</small>
         </a>
       ))}

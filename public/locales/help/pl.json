@@ -20,12 +20,12 @@
   },
   "servers": {
    "q": "Czym są serwery i jak założyć własny?",
-   "a": "Serwer to miejsce dla społeczności: kanały tekstowe i głosowe, role i linki z zaproszeniem. Naciśnij Serwery nad listą czatów, a potem Nowy serwer. Naciśnij kanał głosowy, aby dołączyć: otworzy się w małej wersji, którą możesz powiększyć. Stary wygląd nie pokazuje serwerów.",
+   "a": "Serwer to miejsce dla społeczności: kanały tekstowe i głosowe, role i linki z zaproszeniem. Naciśnij Serwery nad listą czatów, a potem Nowy serwer. Naciśnij kanał głosowy, aby dołączyć: otworzy się w małej wersji, którą możesz powiększyć. W audytorium mówi tylko kilka osób; reszta słucha i może podnieść rękę. Stary wygląd nie pokazuje serwerów.",
    "k": "serwer społeczność discord kanał głosowy tekstowy rola zaproszenie utwórz dołącz"
   },
   "webhook": {
    "q": "Czym jest bot webhook?",
-   "a": "To nazwa i obrazek, które piszą na jednym kanale serwera. Nie jest osobą ani zwykłym botem. Utwórz go w Ustawieniach serwera, w części Boty webhook. Potem naciśnij maskę obok pola tekstowego, aby pisać jako on, albo pozwól programowi wysyłać wiadomości przez jego adres. Członkowie widzą tylko bota. Administratorzy, którzy zarządzają botami webhook, widzą, kto pisał.",
+   "a": "To nazwa i obrazek, które piszą na jednym kanale serwera. Nie jest osobą ani zwykłym botem. Utwórz go w Ustawieniach serwera, w części Boty webhook. Potem naciśnij maskę obok pola tekstowego, aby pisać jako on, albo pozwól programowi wysyłać wiadomości przez jego adres. Członkowie widzą tylko bota. Aplikacja nikomu nie pokazuje, kto pisał. W jego ustawieniach możesz go też dać wybranym rolom.",
    "k": "webhook nazwa maska wiadomości anonimowo pisz jako ogłoszenie"
   },
   "invite": {
@@ -45,8 +45,13 @@
   },
   "edit": {
    "q": "Czy mogę zmienić lub usunąć wiadomość?",
-   "a": "Tak. Kliknij swoją wiadomość prawym przyciskiem, a na telefonie ją przytrzymaj. Strzałka w górę w pustym polu otwiera ostatnią wiadomość do edycji. Usunięta wiadomość znika u wszystkich.",
+   "a": "Tak. Kliknij swoją wiadomość prawym przyciskiem, a na telefonie ją przytrzymaj. Strzałka w górę w pustym polu otwiera ostatnią wiadomość do edycji. „Usuń u mnie” ukrywa wiadomość tylko u ciebie, „Usuń u wszystkich” usuwa ją wszystkim.",
    "k": "edytować usunąć poprawić błąd literówka"
+  },
+  "share": {
+   "q": "Jak udostępnić coś z innej aplikacji?",
+   "a": "Na Androidzie naciśnij Udostępnij w tamtej aplikacji, na przykład pod rolką, i wybierz Dialog. Zaznacz dowolną liczbę osób, grup i kanałów serwerów, dopisz kilka słów i wyślij. Potrzebna jest wersja 1.8 aplikacji. Na iPhonie aplikacje internetowe nie mogą być w menu udostępniania, więc skopiuj link i wklej go.",
+   "k": "udostępnij wyślij rolka reel instagram tiktok youtube link przekaż android menu"
   },
   "files": {
    "q": "Jak duży może być plik?",
@@ -170,7 +175,7 @@
   },
   "myvoice": {
    "q": "Jak mieć własny kanał głosowy?",
-   "a": "Na serwerze naciśnij Utwórz mój kanał głosowy. Możesz mieć jeden na każdym serwerze. Znika, gdy wszyscy wyjdą. Jeśli ktoś w nim jeszcze jest, przycisk przeniesie cię z powrotem.",
+   "a": "Na serwerze naciśnij Utwórz mój kanał głosowy. Znika, gdy wszyscy wyjdą. Jeśli ktoś w nim jeszcze jest, przycisk utworzy ci kolejny.",
    "k": "kanal glosowy wlasny prywatny tymczasowy serwer"
   }
  },

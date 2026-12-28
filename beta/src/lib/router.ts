@@ -8,13 +8,14 @@ import { api } from "./api";
 
 export type Route =
   | { view: "home" } | { view: "chat"; path: string; key: string; msg: number; call: boolean }
-  | { view: "people"; tab: string } | { view: "alerts" } | { view: "downloads" } | { view: "settings"; tab: string } | { view: "admin"; tab: string } | { view: "auth"; mode: "login" | "signup" | "forgot"; next: string } | { view: "lost" };
+  | { view: "server"; id: string } | { view: "people"; tab: string } | { view: "alerts" } | { view: "downloads" } | { view: "settings"; tab: string } | { view: "admin"; tab: string } | { view: "auth"; mode: "login" | "signup" | "forgot"; next: string } | { view: "lost" };
 
 export function parse(loc: string): Route {
   const u = new URL(loc, location.origin), [, , a, b, c] = u.pathname.split("/");
   if (!a) return { view: "home" };
   if ((a === "dm" || a === "g") && b) return { view: "chat", key: `/app/${a}/${b}`, path: u.pathname + u.search, msg: Number(u.searchParams.get("m")) || 0, call: c === "call" };
   if (a === "s" && b && c) return { view: "chat", key: `/app/s/${b}/${c}`, path: u.pathname + u.search, msg: Number(u.searchParams.get("m")) || 0, call: false };
+  if (a === "s" && b && !c) return { view: "server", id: b };   // a server's own page: the welcome
   if (a === "people") return { view: "people", tab: b || "" };
   if (a === "alerts") return { view: "alerts" };
   if (a === "downloads") return { view: "downloads" };

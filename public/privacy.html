@@ -55,7 +55,7 @@
 <tr><td><strong>Messages</strong></td><td>Text, pictures up to 300 MB (with a smaller copy of large ones), voice messages, other files up to 75 MB, reactions, edits, pins and stars, who sent them, and when they were delivered and read.</td></tr>
 <tr><td><strong>Bigger files</strong></td><td>Only the name, size, type and checksums. The file itself goes from device to device.</td></tr>
 <tr><td><strong>People and groups</strong></td><td>Friends, requests, blocks, groups, invitations, and your notifications.</td></tr>
-<tr><td><strong>Servers</strong></td><td>Their names, icons, banners, channels (also the voice channels people make for themselves), 18+ marks, roles and invite links, who is a member with which roles, and who was banned and by whom. For webhook bots: name, picture, address, who made them, and who wrote a message under their name.</td></tr>
+<tr><td><strong>Servers</strong></td><td>Their names, icons, banners, descriptions, channels and the headings above them (also the voice channels people make for themselves), 18+ marks, roles and invite links, who is a member with which roles, which bots were added, and who was banned and by whom. Invitations sent to you by name, and from whom, until you answer them. For webhook bots: name, picture, description, address, which roles may write as them, who made them, and who wrote a message under their name.</td></tr>
 <tr><td><strong>Devices</strong></td><td>For each place you are signed in: browser or app type, IP address, and when it was last used. Also the address your notifications are sent to, if you turned them on, and the public keys of secret chats.</td></tr>
 <tr><td><strong>Settings</strong></td><td>Privacy, notification and chat settings that apply on all your devices.</td></tr>
 <tr><td><strong>Calls</strong></td><td>That a call took place, who started it, and how long it lasted, as a line in the chat. Never the sound or picture.</td></tr>
@@ -89,8 +89,8 @@
   <li><strong>Your IP address in calls and direct file transfers.</strong> These connect your device straight to the other people's devices, so their devices can see your IP address. It can show roughly where you are and who your internet provider is. Do not call or swap big files with people who should not know that.</li>
   <li><strong>Your IP address in torrents.</strong> Everyone in the same torrent, and its trackers, can see it. They are strangers.</li>
   <li><strong>Servers.</strong> All members can see who else is a member, their roles, and who is in a voice channel. Text channels can be read by every member who may open them, including what was written before they joined. Voice channels are calls, so the point about your IP address above applies to everyone in them. If a server is listed in Discover, everybody who uses Dialog can see its name, icon, banner, description and number of members.</li>
-  <li><strong>Writing as a webhook bot.</strong> Members see the bot's name, not yours. Those who may manage webhook bots on that server can see who wrote the message.</li>
-  <li><strong>Bots and Mini Apps</strong> get what you send them, plus your username and name. In a group, a bot sees commands and mentions, or all messages if its maker turned group privacy off. Other people run them, under their own rules.</li>
+  <li><strong>Writing as a webhook bot.</strong> Members see the bot's name, not yours. The app does not show anyone who wrote the message, not even the owner of the server. We do keep it with the message, so that abuse can be traced after a report.</li>
+  <li><strong>Bots and Mini Apps</strong> get what you send them, plus your username and name. In a group or a server channel its roles let it open, a bot sees commands and mentions, or all messages if its maker turned group privacy off. Other people run them, under their own rules.</li>
 </ul>
 
 <h2 id="services">6. Services we use</h2>

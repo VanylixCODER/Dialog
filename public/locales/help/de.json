@@ -20,12 +20,12 @@
   },
   "servers": {
    "q": "Was sind Server, und wie erstelle ich einen?",
-   "a": "Ein Server ist ein Ort für eine Community, mit Text- und Sprachkanälen, Rollen und Einladungslinks. Tippe über der Chatliste auf Server und dann auf Neuer Server. Tippe auf einen Sprachkanal, um beizutreten: Er startet klein und lässt sich ganz öffnen. Das alte Design zeigt keine Server.",
+   "a": "Ein Server ist ein Ort für eine Community, mit Text- und Sprachkanälen, Rollen und Einladungslinks. Tippe über der Chatliste auf Server und dann auf Neuer Server. Tippe auf einen Sprachkanal, um beizutreten: Er startet klein und lässt sich ganz öffnen. In einem Hörsaal sprechen nur einige, die anderen hören zu und können die Hand heben. Das alte Design zeigt keine Server.",
    "k": "server community discord kanal sprache text rolle einladung erstellen beitreten"
   },
   "webhook": {
    "q": "Was ist ein Webhook-Bot?",
-   "a": "Ein Name und ein Bild, die in einem Kanal eines Servers schreiben. Er ist kein Mensch und kein normaler Bot. Erstelle ihn in den Servereinstellungen unter Webhook-Bots. Tippe dann auf die Maske neben dem Textfeld, um von Hand als Bot zu schreiben, oder lass ein Programm über seine Adresse posten. Mitglieder sehen nur den Bot. Admins, die Webhook-Bots verwalten, sehen, wer geschrieben hat.",
+   "a": "Ein Name und ein Bild, die in einem Kanal eines Servers schreiben. Er ist kein Mensch und kein normaler Bot. Erstelle ihn in den Servereinstellungen unter Webhook-Bots. Tippe dann auf die Maske neben dem Textfeld, um von Hand als Bot zu schreiben, oder lass ein Programm über seine Adresse posten. Mitglieder sehen nur den Bot. Die App zeigt niemandem, wer geschrieben hat. In seinen Einstellungen kannst du ihn auch bestimmten Rollen geben.",
    "k": "webhook name maske news anonym schreiben als ankündigung"
   },
   "invite": {
@@ -45,8 +45,13 @@
   },
   "edit": {
    "q": "Kann ich eine Nachricht ändern oder löschen?",
-   "a": "Ja. Klick mit rechts auf deine Nachricht oder halte sie auf dem Handy gedrückt. Pfeil nach oben im leeren Feld öffnet deine letzte Nachricht zum Bearbeiten. Eine gelöschte Nachricht verschwindet bei allen.",
+   "a": "Ja. Klick mit rechts auf deine Nachricht oder halte sie auf dem Handy gedrückt. Pfeil nach oben im leeren Feld öffnet deine letzte Nachricht zum Bearbeiten. „Für mich löschen“ blendet eine Nachricht nur bei dir aus, „Für alle löschen“ entfernt sie bei allen.",
    "k": "bearbeiten entfernen korrigieren fehler tippfehler"
+  },
+  "share": {
+   "q": "Wie teile ich etwas aus einer anderen App?",
+   "a": "Tippe unter Android in der anderen App auf Teilen, zum Beispiel unter einem Reel, und wähle Dialog. Wähle beliebig viele Personen, Gruppen und Serverkanäle, schreib etwas dazu und sende. Dafür brauchst du Version 1.8 der App. Auf dem iPhone können Web-Apps nicht im Teilen-Menü stehen, dort kopierst du den Link und fügst ihn ein.",
+   "k": "teilen senden reel instagram tiktok youtube link weiterleiten android menü"
   },
   "files": {
    "q": "Wie groß darf eine Datei sein?",
@@ -170,7 +175,7 @@
   },
   "myvoice": {
    "q": "Wie bekomme ich meinen eigenen Sprachkanal?",
-   "a": "Drücke auf einem Server auf Meinen Sprachkanal erstellen. Pro Server kannst du einen haben. Er verschwindet, wenn alle gegangen sind. Sind noch Leute darin, bringt dich der Knopf zu ihnen zurück.",
+   "a": "Drücke auf einem Server auf Meinen Sprachkanal erstellen. Er verschwindet, wenn alle gegangen sind. Sind noch Leute darin, macht der Knopf dir einen weiteren.",
    "k": "sprachkanal eigener persönlich server"
   }
  },

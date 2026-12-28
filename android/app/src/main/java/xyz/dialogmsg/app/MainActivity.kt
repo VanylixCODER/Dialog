@@ -159,6 +159,11 @@ class MainActivity : AppCompatActivity() {
         super.onNewIntent(newIntent)
         setIntent(newIntent)
         val url = webView.url ?: ""
+        // The new design opens its window over whatever is there; the old one has none, so the new one is loaded.
+        if (pageReady && url.startsWith(Links.ORIGIN) && ShareIn.put(this, newIntent)) {
+            evalJs("window.__dialogShare ? window.__dialogShare() : location.assign('/app?share=1')")
+            return
+        }
         if (!pageReady || !url.startsWith(Links.ORIGIN)) {
             target = startUrl(newIntent)
             if (target != BuildConfig.APP_URL || pendingCall.isNotEmpty()) { if (pageReady) webView.loadUrl(target) else if (connected) load() }
@@ -179,6 +184,7 @@ class MainActivity : AppCompatActivity() {
     // What a launch should load: the chat behind a notification, an answered call, or a link.
     //   https://dialogmsg.xyz/invite/<code>  |  dialog://join/<code>  → /login?invite=<code>
     private fun startUrl(src: Intent?): String {
+        if (ShareIn.put(this, src)) return Links.ORIGIN + "/app?share=1"
         val callRoom = src?.getStringExtra("callRoom") ?: ""
         val room = src?.getStringExtra("chatId") ?: ""
         val link = src?.getStringExtra("link") ?: ""

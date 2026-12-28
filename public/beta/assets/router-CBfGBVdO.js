@@ -1,1 +1,0 @@
-export{t as back,o as openLink}from"./router-m5lHj6Y3.js";

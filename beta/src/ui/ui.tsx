@@ -7,6 +7,7 @@ import { useT } from "../lib/i18n";
 import { PHONE, zoom } from "../lib/theme";
 import type { Status } from "../lib/types";
 import { create } from "zustand";
+import { Glide, OPEN } from "./Glide";
 
 export const cx = (...a: (string | false | null | undefined)[]) => a.filter(Boolean).join(" ");
 
@@ -37,8 +38,12 @@ const FOCUSABLE = 'button:not([disabled]),a[href],input:not([disabled]),textarea
 export function Sheet({ open, onClose, title, children, wide, className }: { open: boolean; onClose: () => void; title: string; children: ReactNode; wide?: boolean; className?: string }) {
   return createPortal(<AnimatePresence>{open && <SheetBody onClose={onClose} title={title} wide={wide} className={className}>{children}</SheetBody>}</AnimatePresence>, document.body);
 }
+// A window grows out of the place that was pressed; on a phone it comes up from the bottom edge.
+let press = { x: 0, y: 0, at: 0 };
+addEventListener("pointerdown", (e) => { press = { x: e.clientX, y: e.clientY, at: Date.now() }; }, { capture: true, passive: true });
 function SheetBody({ onClose, title, children, wide, className }: { onClose: () => void; title: string; children: ReactNode; wide?: boolean; className?: string }) {
-  const t = useT(), id = useId(), box = useRef<HTMLDivElement>(null);
+  const t = useT(), id = useId(), box = useRef<HTMLDivElement>(null), phone = matchMedia(PHONE).matches;
+  const [from] = useState(() => { const near = Date.now() - press.at < 900, z = zoom(), k = (v: number, m: number) => Math.max(-m, Math.min(m, v * 0.32)); return { x: near ? k((press.x - innerWidth / 2) / z, 220) : 0, y: near ? k((press.y - innerHeight / 2) / z, 160) : 30 }; });
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null, el = box.current!;
     if (!el.contains(document.activeElement)) (el.querySelector<HTMLElement>("[data-autofocus]") || el.querySelector<HTMLElement>("input:not([type=file]),textarea") || el).focus({ preventScroll: true });
@@ -54,9 +59,9 @@ function SheetBody({ onClose, title, children, wide, className }: { onClose: () 
     if (e.shiftKey && (document.activeElement === a || document.activeElement === box.current)) { e.preventDefault(); z?.focus(); } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a?.focus(); }
   };
   return (
-    <motion.div className="scrim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.16 }} onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <motion.div className="scrim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.26 }} onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <motion.div ref={box} className={cx("sheet", wide && "wide", className)} role="dialog" aria-modal="true" aria-labelledby={id} tabIndex={-1} onKeyDown={key}
-        initial={{ y: 26, scale: 0.97, opacity: 0 }} animate={{ y: 0, scale: 1, opacity: 1 }} exit={{ y: 18, scale: 0.98, opacity: 0, transition: { duration: 0.14 } }} transition={{ type: "spring", stiffness: 420, damping: 34 }}>
+        initial={phone ? { y: "100%" } : { ...from, scale: 0.72, opacity: 0 }} animate={{ x: 0, y: 0, scale: 1, opacity: 1 }} exit={phone ? { y: "100%", transition: { duration: 0.26, ease: [0.4, 0, 0.7, 0.2] } } : { x: from.x * 0.5, y: from.y * 0.5, scale: 0.86, opacity: 0, transition: { duration: 0.2, ease: [0.4, 0, 1, 1] } }} transition={phone ? { type: "spring", stiffness: 260, damping: 30, mass: 0.9 } : { ...OPEN, opacity: { duration: 0.18 } }}>
         <header className="sheet-head"><h2 id={id}>{title}</h2><IconBtn label={t("close")} tip={false} onClick={onClose}><X size={18} /></IconBtn></header>
         <div className="sheet-body">{children}</div>
       </motion.div>
@@ -122,9 +127,9 @@ function MenuBox({ m, still }: { m: MenuAt; still?: boolean }) {
   return (
     <div className="menu-veil" onPointerDown={(e) => { if (e.target === e.currentTarget) closeMenu(); }} onContextMenu={(e) => { e.preventDefault(); closeMenu(); }}>
       <motion.div ref={box} className="menu-wrap" style={{ left: pos?.left ?? 0, top: pos?.top ?? 0, transformOrigin: pos?.o, visibility: pos ? "visible" : "hidden" }} onKeyDown={key}
-        initial={still ? false : { opacity: 0, scale: 0.92 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.96, transition: { duration: 0.1 } }} transition={{ type: "spring", stiffness: 600, damping: 36 }}>
+        initial={still ? false : { opacity: 0, scale: 0.4 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.7, transition: { duration: 0.16, ease: [0.4, 0, 1, 1] } }} transition={{ type: "spring", stiffness: 380, damping: 30, mass: 0.8, opacity: { duration: 0.14 } }}>
         {m.top && !sub && <Close.Provider value={closeMenu}>{m.top}</Close.Provider>}
-        <div className="menu" role="menu">
+        <div className="menu" role="menu" key={sub ? "sub" : "top"} data-sub={sub ? "" : undefined}>{!still && <Glide of="button:not(:disabled)" hover />}
           {items.map((it, i) => it === "-" ? <hr key={i} /> : "head" in it ? <p key={i} className="menu-head">{it.head}</p> : (
             <button key={i} type="button" disabled={it.off} role={it.checked === undefined ? "menuitem" : it.radio ? "menuitemradio" : "menuitemcheckbox"} aria-checked={it.checked} className={cx(it.danger && "danger")} onClick={() => { if (it.sub) return setSub(it.sub); closeMenu(); it.run?.(); }}>
               <span className="menu-ic">{it.icon}</span><span>{it.label}{it.note && <small>{it.note}</small>}</span>{it.checked && <i className="menu-dot" />}

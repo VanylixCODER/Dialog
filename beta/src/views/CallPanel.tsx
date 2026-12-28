@@ -5,21 +5,23 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import { Camera, CameraOff, ChevronDown, Ear, EarOff, Lock, Maximize2, MessageSquare, Mic, MicOff, Minimize2, Minus, MonitorUp, MonitorX, Move, PanelLeft, PanelRight, PanelTop, Phone, PhoneOff, PictureInPicture2, Pin, PinOff, Square, Scan, Settings2, SwitchCamera, UserX, Volume2, VolumeX, X } from "lucide-react";
+import { Camera, CameraOff, ChevronDown, Ear, EarOff, Hand, Headphones, Lock, Maximize2, MessageSquare, Mic, MicOff, Minimize2, Minus, MonitorUp, MonitorX, Move, PanelLeft, PanelRight, PanelTop, Phone, PhoneOff, PictureInPicture2, Pin, PinOff, Podcast, Square, Scan, Settings2, SwitchCamera, UserX, Volume2, VolumeX, X } from "lucide-react";
 import { useStore } from "../lib/store";
 import { can, findChannel } from "../lib/servers";
 import { go, useRoute } from "../lib/router";
 import { mirrored, t as tr, useT, type Key } from "../lib/i18n";
 import { dur } from "../lib/format";
-import { answer, camOf, canShare, decline, devices, endCall, flipCam, mod, noise, noiseOn, ptt, screenTrackOf, setDeaf, setDevice, setMic, setPtt, setVolume, toggleCam, toggleScreen, volumeOf } from "../call/engine";
+import { answer, askStage, camOf, canShare, decline, devices, endCall, flipCam, mod, noise, noiseOn, ptt, refuseStage, screenTrackOf, setDeaf, setDevice, setMic, setPtt, setVolume, speak, stepDown, toggleCam, toggleScreen, volumeOf } from "../call/engine";
 import { PLACES, setPlace, setSide, SIDES, useCall, usePlace, useSide, type Ring, type Side } from "../call/state";
 import { focusWin, pin, popIn, popOut, shell, useCallWin } from "../call/window";
 import { isPhone, zoom } from "../lib/theme";
 import { Wave } from "../bencho/Wave";
+import { openDialog } from "./Dialogs";
+import { OPEN, TAB } from "../ui/Glide";
 import { Avatar, closeMenu, cx, openMenu, useMedia, usePhone, useTick, useWin, type Item } from "../ui/ui";
 
 const canPop = matchMedia("(any-pointer: fine)").matches && !window.Android;
-const SPRING = { type: "spring", stiffness: 330, damping: 34, mass: 0.9 } as const;
+const SPRING = OPEN;
 
 export function useCallMode(): "" | "dock" | "full" | "mini" | "window" {
   const phase = useCall((s) => s.phase), view = useCall((s) => s.view), phone = usePhone(), win = useWin();
@@ -57,12 +59,12 @@ const mods = (room: string) => { const s = useStore.getState(); return !!s.chats
 const peerOf = (room: string) => useStore.getState().chats.find((c) => c.room === room);
 
 export function CallBar() {
-  const t = useT(), s = useCall(), dm = peerOf(s.room), sv = findChannel(useStore((x) => x.servers), s.room);
+  const t = useT(), s = useCall(), dm = peerOf(s.room), sv = findChannel(useStore((x) => x.servers), s.room), me = useStore((x) => x.me!.login), hears = !!s.stage && !s.stage.speakers.includes(me), Icon = s.stage ? Podcast : Volume2;
   return (
     <motion.section className="call-bar" aria-label={t("call")} initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.2 }}><div>
-      <button type="button" className="bar-go" aria-label={t(s.view === "window" ? "win_show" : "expand")} onClick={() => (s.view === "window" ? focusWin() : useCall.setState({ view: "dock" }))}><Avatar login={dm?.login} group={dm?.id} server={sv?.s.id} name={sv?.s.name || s.title} size={34} /><span><b>{sv && <Volume2 size={14} />}{sv?.c.name || s.title}</b><small><Clock />{sv && ` · ${sv.s.name}`}</small></span>{s.peers[0] && <Wave login={s.peers[0].login} />}</button>
+      <button type="button" className="bar-go" aria-label={t(s.view === "window" ? "win_show" : "expand")} onClick={() => (s.view === "window" ? focusWin() : useCall.setState({ view: "dock" }))}><Avatar login={dm?.login} group={dm?.id} server={sv?.s.id} name={sv?.s.name || s.title} size={34} /><span><b>{sv && <Icon size={14} />}{sv?.c.name || s.title}</b><small><Clock />{sv && ` · ${sv.s.name}`}</small></span>{s.peers[0] && <Wave login={s.peers[0].login} />}</button>
       {s.view === "window" && <button type="button" className="call-b tiny" aria-label={t("win_back")} data-tip={t("win_back")} onClick={popIn}><PanelLeft size={17} /></button>}
-      <button type="button" className="call-b tiny" data-off={!s.mic || undefined} aria-label={t(s.mic ? "mic_off" : "mic_on")} onClick={() => setMic(!s.mic)}>{s.mic ? <Mic size={17} /> : <MicOff size={17} />}</button>
+      {hears ? <HandBtn tiny /> : <button type="button" className="call-b tiny" data-off={!s.mic || undefined} aria-label={t(s.mic ? "mic_off" : "mic_on")} onClick={() => setMic(!s.mic)}>{s.mic ? <Mic size={17} /> : <MicOff size={17} />}</button>}
       <button type="button" className="call-b tiny bad" aria-label={t("hang_up")} onClick={() => endCall()}><PhoneOff size={17} /></button>
     </div></motion.section>
   );
@@ -123,28 +125,50 @@ export function CallPanel({ mode, doc = document }: { mode: "dock" | "full" | "w
   useEffect(() => { closeMenu(); if (!dock) root.current?.focus({ preventScroll: true }); }, [dock]);
   useEffect(() => () => { if (doc.fullscreenElement) void doc.exitFullscreen(); }, [doc]);
   const callee = s.kind === "dm" && !s.answeredAt && !s.peers.length && !s.declinedBy ? peerOf(s.room) : undefined;
-  const tiles = useMemo((): Tile[] => [{ key: me.login, login: me.login, name: t("you"), screen: false }, ...s.peers.map((p) => ({ key: p.login, login: p.login, name: p.name, screen: false })), ...(callee?.login ? [{ key: callee.login, login: callee.login, name: callee.name, screen: false, wait: true }] : []), ...(s.sharing ? [{ key: "s:" + me.login, login: me.login, name: t("your_screen"), screen: true }] : []), ...s.peers.filter((p) => p.screen).map((p) => ({ key: "s:" + p.login, login: p.login, name: t("screen_of", { name: p.name }), screen: true }))], [s.peers, s.sharing, me.login, callee, t]);
+  const hall = s.stage, up = !hall || hall.speakers.includes(me.login), on1 = useMemo(() => (hall ? s.peers.filter((p) => hall.speakers.includes(p.login)) : s.peers), [s.peers, hall]);
+  const tiles = useMemo((): Tile[] => [...(up ? [{ key: me.login, login: me.login, name: t("you"), screen: false }] : []), ...on1.map((p) => ({ key: p.login, login: p.login, name: p.name, screen: false })), ...(callee?.login ? [{ key: callee.login, login: callee.login, name: callee.name, screen: false, wait: true }] : []), ...(s.sharing ? [{ key: "s:" + me.login, login: me.login, name: t("your_screen"), screen: true }] : []), ...on1.filter((p) => p.screen).map((p) => ({ key: "s:" + p.login, login: p.login, name: t("screen_of", { name: p.name }), screen: true }))], [on1, up, s.sharing, me.login, callee, t]);
   // A newly shared screen takes the big spot; choosing another tile by hand wins after that.
   const screens = tiles.filter((x) => x.screen).map((x) => x.key).join(), seen = useRef("");
   useEffect(() => { const now = screens.split(",").filter(Boolean), fresh = now.find((k) => !seen.current.split(",").includes(k) && k !== "s:" + me.login); if (fresh) setFocus(fresh); seen.current = screens; }, [screens, me.login]);
-  const on = tiles.some((x) => x.key === focus) ? focus : "", at = layout(tiles, on, box.w, box.h, phone), pip = phone && !on && tiles.length === 2;
+  const on = tiles.some((x) => x.key === focus) ? focus : "", at = layout(tiles, on, box.w, box.h, phone && !hall), pip = phone && !on && tiles.length === 2 && !hall;
   const shrink = () => { if (doc.fullscreenElement) void doc.exitFullscreen(); if (own) return popIn(); useCall.setState({ view: canDock && !dock ? "dock" : "mini" }); };
   return (
     <section className="call-panel" data-mode={mode} data-side={dock ? side : undefined} aria-label={t("call")}><div className="stage" ref={root} tabIndex={-1} onKeyDown={(e) => { if (e.key === "Escape" && mode === "full") shrink(); }}>
       <header className="stage-head" data-mac={(own && mac && !!sh) || undefined} data-drag={dock || undefined} onPointerDown={dock ? dragCall : undefined}><span>{(!under || s.locked) && <b>{s.locked && <Lock size={14} />}{!under && s.title}</b>}<small><Clock />{s.declinedBy ? " · " + t("call_declined", { name: s.declinedBy }) : ""}</small></span>
         {link && mode === "full" && <CB label={t("message")} onClick={() => { shrink(); go(link); }}><MessageSquare size={18} /></CB>}{!small && canPop && <CB label={t("call_place")} grab={dock} onClick={(e) => { if (Date.now() - dragged > 250) placeMenu(e.currentTarget); }}><Move size={17} /></CB>}{dock && <CB label={t("enlarge")} onClick={() => useCall.setState({ view: "full" })}><Maximize2 size={17} /></CB>}{!dock && !phone && doc.fullscreenEnabled && <CB label={t("fullscreen")} onClick={() => (full ? doc.exitFullscreen() : doc.documentElement.requestFullscreen().catch(() => {}))}>{full ? <Scan size={18} /> : <Maximize2 size={18} />}</CB>}{sh && <CB label={t(pinned ? "win_unpin" : "win_pin")} on={pinned} onClick={() => void pin()}>{pinned ? <PinOff size={17} /> : <Pin size={17} />}</CB>}
         {!own ? <CB label={t("shrink")} onClick={shrink}>{dock ? <Minus size={18} /> : <Minimize2 size={18} />}</CB> : sh && !mac ? <span className="win-bs"><CB label={t("shrink")} onClick={() => void sh("min")}><Minus size={17} /></CB><CB label={t("enlarge")} onClick={() => void sh("max")}><Square size={14} /></CB><CB label={t("win_back")} onClick={shrink}><X size={18} /></CB></span> : null}</header>
-      <div className="tiles" ref={area} data-pip={pip || undefined}>{tiles.map((x, i) => at[x.key] && <TileView key={x.key} x={x} r={at[x.key]} pip={pip && i === 0} focused={on === x.key} onFocus={() => setFocus(on === x.key ? "" : x.key)} />)}</div>
+      <div className="tiles" ref={area} data-pip={pip || undefined}>{tiles.map((x, i) => at[x.key] && <TileView key={x.key} x={x} r={at[x.key]} pip={pip && i === 0} focused={on === x.key} onFocus={() => setFocus(on === x.key ? "" : x.key)} />)}{hall && !tiles.length && <p className="hall-none"><Podcast size={30} />{t("stage_none")}</p>}</div>
+      {hall && <Audience />}
       <footer className="stage-bar">
-        <Split label={pick ? t("microphone") : ""} off={!s.mic} open={(el) => void choose(el, "mic")}><CB label={t(s.mic ? "mic_off" : "mic_on")} off={!s.mic} onClick={() => setMic(!s.mic)}>{s.mic ? <Mic size={21} /> : <MicOff size={21} />}</CB></Split>
+        {!up ? <HandBtn /> : <><Split label={pick ? t("microphone") : ""} off={!s.mic} open={(el) => void choose(el, "mic")}><CB label={t(s.mic ? "mic_off" : "mic_on")} off={!s.mic} onClick={() => setMic(!s.mic)}>{s.mic ? <Mic size={21} /> : <MicOff size={21} />}</CB></Split>
         <CB label={t(s.cam ? "cam_off" : "cam_on")} on={s.cam} onClick={() => void toggleCam()}>{s.cam ? <Camera size={21} /> : <CameraOff size={21} />}</CB>
         {s.cam && touch && <CB label={t("flip_cam")} onClick={() => void flipCam()}><SwitchCamera size={21} /></CB>}
-        {canShare && <CB label={t(s.sharing ? "share_stop" : "share")} on={s.sharing} onClick={(e) => (s.sharing ? void toggleScreen() : openMenu(e.currentTarget, [{ icon: <MonitorUp size={17} />, label: t("share"), run: () => void toggleScreen(false, doc.defaultView || window) }, { icon: <Ear size={17} />, label: t("share_sound"), run: () => void toggleScreen(true, doc.defaultView || window) }]))}>{s.sharing ? <MonitorX size={21} /> : <MonitorUp size={21} />}</CB>}
+        {canShare && <CB label={t(s.sharing ? "share_stop" : "share")} on={s.sharing} onClick={(e) => (s.sharing ? void toggleScreen() : openMenu(e.currentTarget, [{ icon: <MonitorUp size={17} />, label: t("share"), run: () => void toggleScreen(false, doc.defaultView || window) }, { icon: <Ear size={17} />, label: t("share_sound"), run: () => void toggleScreen(true, doc.defaultView || window) }]))}>{s.sharing ? <MonitorX size={21} /> : <MonitorUp size={21} />}</CB>}{hall && <CB label={t("stage_leave")} onClick={stepDown}><Headphones size={21} /></CB>}</>}
         <Split label={pick && canSpk ? t("speaker") : ""} off={s.deaf} open={(el) => void choose(el, "spk")}><CB label={t(s.deaf ? "undeafen" : "deafen")} off={s.deaf} onClick={() => setDeaf(!s.deaf)}>{s.deaf ? <EarOff size={21} /> : <Ear size={21} />}</CB></Split>
         <CB label={t("call_settings")} onClick={(e) => void settings(e.currentTarget)}><Settings2 size={21} /></CB>
         <CB label={t("hang_up")} className="bad wide" onClick={() => endCall()}><PhoneOff size={22} /></CB>
       </footer>
     </div></section>
+  );
+}
+// ---------- an auditorium ----------
+const mayModerate = (room: string) => mods(room), maySpeak = (room: string) => !!findChannel(useStore.getState().servers, room)?.c.speaks;
+// A listener's main button: raise the hand, or start speaking for those who needn't ask.
+function HandBtn({ tiny }: { tiny?: boolean }) {
+  const t = useT(), me = useStore((s) => s.me!.login), room = useCall((s) => s.room), asked = useCall((s) => s.asked), hand = useCall((s) => !!s.stage?.hands.includes(me)), free = maySpeak(room) || !!asked, n = tiny ? 17 : 21, l = t(free ? "stage_speak" : hand ? "stage_hand_down" : "stage_hand");
+  const go = () => (free ? void speak() : void askStage("hand", undefined, !hand));
+  return tiny ? <button type="button" className="call-b tiny" data-on={hand || undefined} aria-label={l} data-tip={l} onClick={go}>{free ? <Mic size={n} /> : <Hand size={n} />}</button> : <button type="button" className="call-b hand" data-on={hand || undefined} aria-pressed={free ? undefined : hand} onClick={go}>{free ? <Mic size={n} /> : <Hand size={n} />}<span>{l}</span></button>;
+}
+// Everybody who listens, raised hands first. Whoever keeps order asks them up from here.
+function Audience() {
+  const t = useT(), s = useCall(), me = useStore((x) => x.me!.login), st = s.stage!, boss = mayModerate(s.room), rank = (l: string) => { const i = st.hands.indexOf(l); return i < 0 ? 1e6 : i; }, list = s.people.filter((p) => !st.speakers.includes(p.login)).sort((a, b) => rank(a.login) - rank(b.login) || a.name.localeCompare(b.name));
+  const menu = (e: React.MouseEvent<HTMLElement>, p: { login: string; name: string }) => { const hand = st.hands.includes(p.login); if (!boss || p.login === me) return openDialog({ kind: "profile", login: p.login }); openMenu(e.currentTarget, [{ icon: <Mic size={17} />, label: t(hand ? "stage_let" : "stage_invite"), run: () => void askStage("invite", p.login) }, ...(hand ? [{ icon: <Hand size={17} />, label: t("stage_hand_down"), run: () => void askStage("hand", p.login, false) }] : []), { icon: <MessageSquare size={17} />, label: t("profile"), run: () => openDialog({ kind: "profile", login: p.login }) }, "-", { icon: <UserX size={17} />, label: t("kick_call"), danger: true, run: () => mod("kick", p.login) }]); };
+  return (
+    <section className="hall" aria-label={t("stage_hears")}>
+      <AnimatePresence initial={false}>{s.asked && <motion.div className="hall-ask" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }}><div><Mic size={18} /><span>{t("stage_ask", { name: s.asked })}</span><button type="button" className="btn small primary" onClick={() => void speak()}>{t("stage_speak")}</button><button type="button" className="btn small" onClick={refuseStage}>{t("stage_no")}</button></div></motion.div>}</AnimatePresence>
+      <h4>{t("stage_hears")} <b>{list.length}</b>{st.hands.length > 0 && <span><Hand size={13} />{st.hands.length}</span>}{st.max > 0 && <small>{t("stage_seats", { n: st.speakers.length, max: st.max })}</small>}</h4>
+      <div className="hall-in">{list.map((p) => { const hand = st.hands.includes(p.login); return <motion.button layout key={p.login} type="button" className="hall-man" data-hand={hand || undefined} aria-label={p.name + (hand ? ", " + t("stage_hand_up") : "")} onClick={(e) => menu(e, p)} transition={TAB}><Avatar login={p.login} name={p.name} size={40} />{hand && <i><Hand size={13} /></i>}<small>{p.login === me ? t("you") : p.name}</small></motion.button>; })}</div>
+    </section>
   );
 }
 function CB({ label, on, off, grab, className, children, onClick }: { label: string; grab?: boolean; on?: boolean; off?: boolean; className?: string; children: ReactNode; onClick: (e: React.MouseEvent<HTMLButtonElement>) => void }) { return <button type="button" className={cx("call-b", className)} data-on={on || undefined} data-off={off || undefined} data-grab={grab || undefined} aria-label={label} data-tip={label} onClick={onClick}>{children}</button>; }
@@ -173,7 +197,7 @@ function TileView({ x, r, pip, focused, onFocus }: { x: Tile; r: Rect; pip: bool
   const track = x.screen ? screenTrackOf(x.login) : camOf(x.login), show = track && track.readyState === "live" && (self || !track.muted) ? track : null, small = Math.min(r.w, r.h) < 130;
   const menu = (e: React.MouseEvent) => {
     e.preventDefault(); if (self || x.screen) return; const s = useCall.getState(), owner = s.kind !== "dm" && mods(s.room);
-    openMenu(e, [{ icon: <MessageSquare size={17} />, label: t("message"), run: () => { useCall.setState((c) => ({ view: c.view === "full" || isPhone() ? "mini" : c.view })); go("/app/dm/" + x.login); } }, ...(owner ? [{ icon: <MicOff size={17} />, label: t("mute_person", { name: x.name }), run: () => mod("mute", x.login) }, { icon: <UserX size={17} />, label: t("kick_call"), danger: true, run: () => mod("kick", x.login) }] as Item[] : [])], <Vol login={x.login} name={x.name} />);
+    openMenu(e, [{ icon: <MessageSquare size={17} />, label: t("message"), run: () => { useCall.setState((c) => ({ view: c.view === "full" || isPhone() ? "mini" : c.view })); go("/app/dm/" + x.login); } }, ...(owner ? [{ icon: <MicOff size={17} />, label: t("mute_person", { name: x.name }), run: () => mod("mute", x.login) }, ...(s.stage ? [{ icon: <Headphones size={17} />, label: t("stage_to_hears"), run: () => void askStage("audience", x.login) }] : []), { icon: <UserX size={17} />, label: t("kick_call"), danger: true, run: () => mod("kick", x.login) }] as Item[] : [])], <Vol login={x.login} name={x.name} />);
   };
   return (
     <div className="tile" data-login={x.screen ? undefined : x.login} data-rev={rev} data-screen={x.screen || undefined} data-pip={pip || undefined} data-video={!!show || undefined} data-focus={focused || undefined} data-wait={x.wait || undefined} style={{ translate: `${r.x}px ${r.y}px`, width: r.w, height: r.h }} onContextMenu={menu}>

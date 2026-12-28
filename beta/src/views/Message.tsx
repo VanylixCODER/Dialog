@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Check, CheckCheck, Clock, Copy, CornerUpLeft, Download, Ellipsis, EyeOff, FileText, Flag, Forward, Link2, Lock, Pencil, Phone, PhoneMissed, PhoneOff, Pin, PinOff, RotateCw, SmilePlus, Star, StarOff, Trash2, Video, X, ImageIcon } from "lucide-react";
-import { act, discard, emit, on, patchRoom, preview, retry, toast, useStore } from "../lib/store";
+import { act, discard, emit, hideForMe, on, patchRoom, preview, retry, toast, useStore } from "../lib/store";
 import { api } from "../lib/api";
 import { go } from "../lib/router";
 import { mirrored, t, useT } from "../lib/i18n";
@@ -37,18 +37,19 @@ export function Bubble({ k, m, room, first, last, group, color, mine, fav, seen,
   const who = () => openDialog(m.hook ? { kind: "hook", id: m.id, hook: m.hook, name: m.name } : { kind: "profile", login: m.fromLogin! });
   function menu(e: { clientX: number; clientY: number } | HTMLElement) {
     if (!m.id) return;
-    const r = useStore.getState().rooms[room], pinned = r?.pinned?.id === m.id, sel = String(getSelection() || ""), plain = m.type === "text";
+    const r = useStore.getState().rooms[room], pinned = r?.pinned?.id === m.id, sel = String(getSelection() || ""), plain = m.type === "text", hook = !!m.hook && (r?.can.hooks || r?.hooks?.some((h) => h.id === m.hook)), all = mine || (r?.kind === "server" && r.can.moderate) || hook;
     const items: Item[] = [
       ...(r?.can.post ? [{ icon: <CornerUpLeft size={17} />, label: t("reply"), run: reply }] : []),
       ...(m.text && m.type !== "e2e" ? [{ icon: <Copy size={17} />, label: t("copy_text"), run: () => copy(sel || m.text) }] : []),
-      ...((mine || (m.hook && r?.can.hooks)) && plain ? [{ icon: <Pencil size={17} />, label: t("edit"), run: () => setMode({ kind: "edit", m }) }] : []),
-      ...(m.type !== "e2e" ? [{ icon: <Forward size={17} />, label: t("forward"), run: () => openDialog({ kind: "forward", id: m.id }) }] : []),
+      ...((mine || hook) && plain ? [{ icon: <Pencil size={17} />, label: t("edit"), run: () => setMode({ kind: "edit", m }) }] : []),
+      ...(m.type !== "e2e" ? [{ icon: <Forward size={17} />, label: t("forward"), run: () => openDialog({ kind: "forward", m }) }] : []),
       { icon: fav ? <StarOff size={17} /> : <Star size={17} />, label: t(fav ? "unstar" : "star"), run: star },
       ...(r?.can.pin ? [{ icon: pinned ? <PinOff size={17} /> : <Pin size={17} />, label: t(pinned ? "unpin_msg" : "pin_msg"), run: () => act(api("/api/pin", { room, id: pinned ? null : m.id })) }] : []),
       // A DM's address is "the other person", so it would point somewhere else for whoever gets it.
       ...(group && r ? [{ icon: <Link2 size={17} />, label: t("copy_link"), run: () => copy(`${location.origin}${r.link.replace("/app/", "/go/")}?m=${m.id}`) }] : []),
-      ...(!mine && m.fromLogin ? ["-", { icon: <Flag size={17} />, label: t("report"), danger: true, run: () => openDialog({ kind: "report", login: m.fromLogin!, name: m.name, room, m }) }] as Item[] : []),
-      ...(mine || (r?.kind === "server" && r.can.moderate) || (m.hook && r?.can.hooks) ? [...(mine || !m.fromLogin ? ["-"] : []), { icon: <Trash2 size={17} />, label: t("del"), danger: true, run: async () => { if (await confirm(t("del_confirm"), t("del"))) { ui("del"); emit("msg-delete", { id: m.id }); } } }] as Item[] : []),
+      "-", ...(!mine && m.fromLogin ? [{ icon: <Flag size={17} />, label: t("report"), danger: true, run: () => openDialog({ kind: "report", login: m.fromLogin!, name: m.name, room, m }) }] : []),
+      { icon: <EyeOff size={17} />, label: t("del_me"), danger: true, run: async () => { if (await confirm(t("del_me_q"), t("del"))) { ui("del"); void hideForMe(room, m.id); } } },
+      ...(all ? [{ icon: <Trash2 size={17} />, label: t("del_all"), danger: true, run: async () => { if (await confirm(t("del_confirm"), t("del"))) { ui("del"); emit("msg-delete", { id: m.id }); } } }] : []),
     ];
     openMenu(e, items, <ReactionBar mine={Object.entries(m.reactions || {}).filter(([, l]) => l.includes(me.login)).map(([x]) => x)} onPick={react} onMore={() => { closeMenu(); openEmoji(row.current!.querySelector<HTMLElement>(".bub") || row.current!, react); }} />);
   }

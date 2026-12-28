@@ -8,6 +8,12 @@
   "orientation": "portrait",
   "background_color": "#000700",
   "theme_color": "#00ff5a",
+  "share_target": {
+    "action": "/app/share",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": { "title": "title", "text": "text", "url": "url", "files": [{ "name": "files", "accept": ["image/*", "video/*", "audio/*", "text/*", "application/*"] }] }
+  },
   "icons": [
     { "src": "/src/dialogmobile.png", "sizes": "620x620", "type": "image/png", "purpose": "any" },
     { "src": "/src/dialogmobile.png", "sizes": "620x620", "type": "image/png", "purpose": "maskable" }

@@ -26,7 +26,9 @@ npm run beta:build            # language check + types + build into public/beta/
 | `src/styles/xp.css` | "Dialog 2003", the `aero` theme of this client only |
 | `src/views/Buddy.tsx` | The helper behind Ctrl+B. Answers: `../public/locales/help/`, order and links: `../public/help.json`, falling and search: `../public/js/buddy.js` |
 | `src/files/` | Files over the upload limit, from device to device: `swarm.ts` who sends what, `link.ts` the connection (direct, else through `../shares.js`), `disk.ts` where the bytes are, `library.ts` the Downloads list. `localStorage.dialog_files_relay = 1` skips the direct way |
-| `src/lib/servers.ts`, `src/views/{ServerList,Servers}.tsx` | Servers: the list with channels, the settings window, rights (`PERM`, the same numbers as in `../servers.js`), writing as a webhook bot |
+| `src/lib/servers.ts`, `src/views/{ServerList,ServerHome,ServerSettings,Servers}.tsx`, `src/styles/servers.css` | Servers: the list with channels, the welcome page, the settings window, the small windows (new, invite, a webhook bot's card). Rights are `PERM`, the same numbers as in `../servers.js` |
+| `src/lib/share.ts`, `src/views/Share.tsx` | Forwarding to several chats at once. The same window opens for what another app shares into Dialog: from Android through `sharedTake`/`sharedRead`, from an installed web app through `share_target` and `public/sw.js` |
+| `src/ui/Glide.tsx` | The highlight that glides to the chosen row in lists and menus, and the timings for opening things |
 | `locales/` | Text, one file per language. `en.json` is the source |
 | `../links.js`, `../v2.js` | Server side: `/go/…` links, alerts, and the `/api/v2` routes |
 
@@ -42,7 +44,7 @@ They need a local server on a **throwaway** database (the root `.env` points at 
 DOTENV_CONFIG_PATH=/path/to/test.env node server.js
 npm run test:v2                         # server rules (api.mjs, then servers.mjs)
 npm run test:ui                         # real browsers, all parts at once
-node beta/test/ui.mjs calls             # one part: messages links calls mic mixed screens desk files doing tongues leaving servers; ONLY="busy|muted" picks steps by name
+node beta/test/ui.mjs calls             # one part: messages links calls mic mixed screens desk files doing tongues leaving servers extras oldextras; ONLY="busy|muted" picks steps by name
 node beta/test/servers.mjs               # server rules of servers: channels, roles, invites, webhook bots, voice
 node beta/test/activity.mjs             # which game and which song (no server needed)
 node beta/test/landing.mjs              # the main page: its window, the logo, 22 languages, the mirrored pages

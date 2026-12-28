@@ -20,12 +20,12 @@
   },
   "servers": {
    "q": "¿Qué son los servidores y cómo creo uno?",
-   "a": "Un servidor es un lugar para una comunidad, con canales de texto y de voz, roles y enlaces de invitación. Pulsa Servidores encima de la lista de chats y luego Nuevo servidor. Pulsa un canal de voz para entrar: empieza en pequeño y puedes abrirlo entero. El diseño antiguo no muestra servidores.",
+   "a": "Un servidor es un lugar para una comunidad, con canales de texto y de voz, roles y enlaces de invitación. Pulsa Servidores encima de la lista de chats y luego Nuevo servidor. Pulsa un canal de voz para entrar: empieza en pequeño y puedes abrirlo entero. En un auditorio solo hablan algunas personas; las demás escuchan y pueden levantar la mano. El diseño antiguo no muestra servidores.",
    "k": "servidor comunidad discord canal voz texto rol invitar crear entrar"
   },
   "webhook": {
    "q": "¿Qué es un bot de webhook?",
-   "a": "Un nombre y una imagen que escriben en un canal de un servidor. No es una persona ni un bot normal. Créalo en Ajustes del servidor, Bots de webhook. Después pulsa la máscara junto al cuadro de texto para escribir como él a mano, o deja que un programa publique con su dirección. Los miembros solo ven el bot. Los administradores que gestionan los bots de webhook pueden ver quién escribió.",
+   "a": "Un nombre y una imagen que escriben en un canal de un servidor. No es una persona ni un bot normal. Créalo en Ajustes del servidor, Bots de webhook. Después pulsa la máscara junto al cuadro de texto para escribir como él a mano, o deja que un programa publique con su dirección. Los miembros solo ven el bot. La aplicación no muestra a nadie quién escribió. En sus ajustes también puedes dárselo a ciertos roles.",
    "k": "webhook nombre máscara noticias anónimo escribir como anuncio"
   },
   "invite": {
@@ -45,8 +45,13 @@
   },
   "edit": {
    "q": "¿Puedo editar o borrar un mensaje?",
-   "a": "Sí. Haz clic derecho en tu mensaje, o mantenlo pulsado en el móvil. La flecha arriba en un cuadro vacío abre tu último mensaje para editarlo. Un mensaje borrado desaparece para todos.",
+   "a": "Sí. Haz clic derecho en tu mensaje, o mantenlo pulsado en el móvil. La flecha arriba en un cuadro vacío abre tu último mensaje para editarlo. «Eliminar para mí» oculta el mensaje solo en tu lado; «Eliminar para todos» lo quita para todos.",
    "k": "cambiar eliminar corregir error"
+  },
+  "share": {
+   "q": "¿Cómo comparto algo de otra aplicación?",
+   "a": "En Android, pulsa Compartir en la otra aplicación, por ejemplo en un reel, y elige Dialog. Elige todas las personas, grupos y canales de servidores que quieras, añade unas palabras y envía. Necesitas la versión 1.8 de la aplicación. En el iPhone, las aplicaciones web no pueden aparecer en el menú de compartir, así que copia el enlace y pégalo.",
+   "k": "compartir enviar reel instagram tiktok youtube enlace reenviar android menú"
   },
   "files": {
    "q": "¿Cómo de grande puede ser un archivo?",
@@ -170,7 +175,7 @@
   },
   "myvoice": {
    "q": "¿Cómo tengo mi propio canal de voz?",
-   "a": "En un servidor, pulsa Crear mi canal de voz. Puedes tener uno por servidor. Desaparece cuando todos han salido. Si aún queda gente dentro, el botón te lleva de vuelta.",
+   "a": "En un servidor, pulsa Crear mi canal de voz. Desaparece cuando todos han salido. Si aún queda gente dentro, el botón te crea otro.",
    "k": "canal voz propio personal temporal servidor"
   }
  },

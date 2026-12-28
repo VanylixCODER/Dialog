@@ -7,12 +7,13 @@ self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener("fetch", (event) => {
   const u = new URL(event.request.url), m = u.origin === self.location.origin && /^\/app\/stream\/([\w-]{22})$/.exec(u.pathname);
   if (m) return event.respondWith(stretch(m[1], event.request.headers.get("range")));
+  if (event.request.method === "POST" && u.origin === self.location.origin && u.pathname === "/app/share") return event.respondWith(shared(event.request));
   const r = event.request; if (r.method !== "GET") return;
   if (u.origin !== self.location.origin) { if (/^fonts\.(googleapis|gstatic)\.com$/.test(u.hostname)) event.respondWith(kept(r, true)); return; }
   if (r.mode === "navigate") { if (/^\/(app|go)(\/|$)/.test(u.pathname)) event.respondWith(page(r, u)); }
   else if (u.pathname.startsWith("/beta/assets/") && !u.pathname.endsWith("/files.json")) event.respondWith(kept(r, true));
   else if (/^\/uploads\/[a-f0-9]{64}\.(png|jpg|jpeg|gif|webp|avif|bmp|thumb|mp4|webm|mov|mkv|mp3|ogg|oga|opus|wav|m4a|weba)$/.test(u.pathname)) event.respondWith(media(r, u));
-  else if (/^\/(src|js|emoji)\/|^\/(help\.json|ringtone\.mp3|manifest\.json)$|^\/api\/(avatar|group-avatar|server-avatar|server-banner|channel-avatar|hook-avatar)\//.test(u.pathname) && !r.headers.get("range")) event.respondWith(kept(r, false, u.pathname));
+  else if (/^\/(src|js|emoji)\/|^\/(help\.json|ringtone\.mp3|manifest\.json)$|^\/api\/(avatar|group-avatar|server-avatar|server-banner|channel-avatar|hook-avatar)\//.test(u.pathname) && !r.headers.get("range")) event.respondWith(kept(r, false, u.pathname + (u.searchParams.has("still") ? "?still=1" : "")));
 });
 
 // ---------- without a connection ----------
@@ -42,6 +43,15 @@ async function page(r, u) {
 async function kept(r, first, key = r) {
   const c = await box(); if (!c) return fetch(r); const had = first && (await c.match(key)); if (had) return had;
   try { const x = await fetch(r); if (x.status === 200 || x.type === "opaque") await c.put(key, x.clone()).catch(() => {}); return x; } catch (e) { const y = await c.match(key); if (y) return y; throw e; }
+}
+// "Share" in another app, with Dialog installed as a web app: put aside for the page (beta/src/lib/share.ts).
+async function shared(r) {
+  try {
+    const f = await r.formData(), c = await caches.open("dialog-share"); for (const k of await c.keys()) await c.delete(k);
+    const text = [...new Set(["title", "text", "url"].map((k) => f.get(k)).filter((x) => typeof x === "string" && x.trim()))].join("\n"); if (text) await c.put("/shared/text", new Response(text));
+    let i = 0; for (const x of f.getAll("files")) if (typeof x !== "string") await c.put("/shared/" + i++, new Response(x, { headers: { "Content-Type": x.type || "application/octet-stream", "x-name": encodeURIComponent(x.name) } }));
+  } catch (e) { console.error(e); }
+  return Response.redirect("/app?share=1", 303);
 }
 async function media(r, u) {
   const had = (await caches.has(MEDIA)) && (await (await caches.open(MEDIA)).match(u.pathname)); if (!had) return fetch(r);

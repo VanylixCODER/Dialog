@@ -20,12 +20,12 @@
   },
   "servers": {
    "q": "Sunucular nedir, nasıl oluşturulur?",
-   "a": "Sunucu, bir topluluk için yerdir: metin ve ses kanalları, roller ve davet bağlantıları vardır. Sohbet listesinin üstünde Sunucular'a, sonra Yeni sunucu'ya bas. Katılmak için bir ses kanalına bas: küçük açılır, istersen tam ekran yaparsın. Eski tasarım sunucuları göstermez.",
+   "a": "Sunucu, bir topluluk için yerdir: metin ve ses kanalları, roller ve davet bağlantıları vardır. Sohbet listesinin üstünde Sunucular'a, sonra Yeni sunucu'ya bas. Katılmak için bir ses kanalına bas: küçük açılır, istersen tam ekran yaparsın. Konferans salonunda yalnızca bazı kişiler konuşur; diğerleri dinler ve el kaldırabilir. Eski tasarım sunucuları göstermez.",
    "k": "sunucu topluluk discord kanal ses metin rol davet oluştur katıl"
   },
   "webhook": {
    "q": "Webhook botu nedir?",
-   "a": "Bir sunucunun tek bir kanalında yazan bir ad ve bir resimdir. Kişi de değildir, normal bot da. Sunucu ayarları, Webhook botları bölümünde oluştur. Sonra onun adıyla yazmak için metin kutusunun yanındaki maskeye bas ya da bir programın onun adresinden göndermesine izin ver. Üyeler yalnızca botu görür. Webhook botlarını yöneten yöneticiler kimin yazdığını görebilir.",
+   "a": "Bir sunucunun tek bir kanalında yazan bir ad ve bir resimdir. Kişi de değildir, normal bot da. Sunucu ayarları, Webhook botları bölümünde oluştur. Sonra onun adıyla yazmak için metin kutusunun yanındaki maskeye bas ya da bir programın onun adresinden göndermesine izin ver. Üyeler yalnızca botu görür. Uygulama kimin yazdığını kimseye göstermez. Ayarlarında botu belirli rollere de verebilirsin.",
    "k": "webhook ad maske haber anonim adıyla yaz duyuru"
   },
   "invite": {
@@ -45,8 +45,13 @@
   },
   "edit": {
    "q": "Bir mesajı düzenleyebilir veya silebilir miyim?",
-   "a": "Evet. Mesajına sağ tıkla, telefonda ise basılı tut. Boş kutuda yukarı ok son mesajını düzenlemek için açar. Silinen mesaj herkesten kaybolur.",
+   "a": "Evet. Mesajına sağ tıkla, telefonda ise basılı tut. Boş kutuda yukarı ok son mesajını düzenlemek için açar. “Benden sil” mesajı yalnızca sende gizler, “Herkesten sil” herkesten kaldırır.",
    "k": "değiştir sil düzelt hata"
+  },
+  "share": {
+   "q": "Başka bir uygulamadan nasıl paylaşırım?",
+   "a": "Android'de diğer uygulamada, örneğin bir reel'in altında, Paylaş'a bas ve Dialog'u seç. İstediğin kadar kişi, grup ve sunucu kanalı seç, birkaç kelime ekle ve gönder. Uygulamanın 1.8 sürümü gerekir. iPhone'da web uygulamaları paylaş menüsünde yer alamaz, bu yüzden bağlantıyı kopyalayıp yapıştır.",
+   "k": "paylaş gönder reel instagram tiktok youtube bağlantı ilet android menü"
   },
   "files": {
    "q": "Bir dosya ne kadar büyük olabilir?",
@@ -170,7 +175,7 @@
   },
   "myvoice": {
    "q": "Kendi ses kanalımı nasıl açarım?",
-   "a": "Bir sunucuda Ses kanalımı oluştur'a bas. Her sunucuda bir tane olabilir. Herkes çıkınca kaybolur. İçinde hâlâ biri varsa düğme seni oraya geri götürür.",
+   "a": "Bir sunucuda Ses kanalımı oluştur'a bas. Herkes çıkınca kaybolur. İçinde hâlâ biri varsa düğme sana bir tane daha açar.",
    "k": "ses kanali kendi kisisel gecici sunucu"
   }
  },

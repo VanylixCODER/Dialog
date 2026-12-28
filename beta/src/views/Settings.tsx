@@ -15,6 +15,7 @@ import { Switch } from "../bencho/Switch";
 import { Field } from "../bencho/Field";
 import { Code } from "../bencho/Code";
 import { Avatar, confirm, cx, IconBtn, Sheet, usePhone } from "../ui/ui";
+import { Glide } from "../ui/Glide";
 import { SkRows } from "../ui/Skeleton";
 import { cropped, pickImage } from "../ui/image";
 import { REASONS } from "./Dialogs";
@@ -61,7 +62,7 @@ function Nav({ cur, phone, onHit }: { cur: string; phone: boolean; onHit: (s: st
   const hits = x ? FIND.flatMap(([tab, keys]) => keys.filter((k) => t(k).toLowerCase().includes(x) || t(TABS.find((y) => y[0] === tab)![1]).toLowerCase().includes(x)).map((k) => [tab, k] as const)).slice(0, 14) : [];
   const pick = (tab: string, k: Key) => { open(tab, !phone); onHit(t(k)); if (phone) setQ(""); };
   return (
-    <nav className="set-nav" aria-label={t("settings")}>
+    <nav className="set-nav" aria-label={t("settings")}>{!phone && <Glide of="[aria-current]" />}
       <label className="find-in"><Search size={16} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("set_find")} aria-label={t("set_find")} onKeyDown={(e) => { if (e.key === "Enter" && hits[0]) pick(...hits[0]); if (e.key === "Escape" && q) { e.stopPropagation(); setQ(""); } }} />{q && <IconBtn label={t("close")} tip={false} className="small" onClick={() => setQ("")}><X size={15} /></IconBtn>}</label>
       {x ? (hits.length ? hits.map(([tab, k]) => { const [, l, Icon, h] = TABS.find((y) => y[0] === tab)!; return <button type="button" key={tab + k} onClick={() => pick(tab, k)}><Tile h={h}><Icon size={16} /></Tile><span>{t(k)}<small>{t(l)}</small></span></button>; }) : <p className="dim">{t("nothing_found")}</p>) : <>
         {TABS.map(([k, l, Icon, h]) => <a key={k} href={"/app/settings/" + k} aria-current={cur === k ? "page" : undefined} data-autofocus={cur === k || undefined} onClick={(e) => { e.preventDefault(); open(k, !phone); }}><Tile h={h}><Icon size={16} /></Tile><span>{t(l)}</span>{phone && <ChevronRight size={17} />}</a>)}
@@ -70,7 +71,7 @@ function Nav({ cur, phone, onHit }: { cur: string; phone: boolean; onHit: (s: st
     </nav>
   );
 }
-const Tile = ({ h, children }: { h: number; children: ReactNode }) => <i className="tile-ic" style={{ "--h": h } as React.CSSProperties}>{children}</i>;
+export const Tile = ({ h, children }: { h: number; children: ReactNode }) => <i className="tile-ic" style={{ "--h": h } as React.CSSProperties}>{children}</i>;
 // Phones: your card and the accounts on this device come first (on a computer they are behind your name).
 function Who() {
   const t = useT(), me = useStore((s) => s.me!), [list, setList] = useState(accounts); useEffect(() => { void loadAccounts().then(setList); }, []);

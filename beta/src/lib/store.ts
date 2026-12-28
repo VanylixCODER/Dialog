@@ -22,7 +22,7 @@ type State = {
   room: string; rooms: Record<string, Room>; roomError: { key: string; code: string; data: any } | null;
   typing: Record<string, Record<string, { name: string; kind: string; at: number }>>; toasts: Toast[]; ava: Record<string, number>;
 };
-const EMPTY: People = { friends: [], incoming: [], sent: [], blocked: [], invites: [] };
+const EMPTY: People = { friends: [], incoming: [], sent: [], blocked: [], invites: [], asks: [] };
 export const useStore = create<State>(() => ({
   phase: "loading", me: null, chats: [], servers: [], people: EMPTY, prefs: { friendReq: "everyone", groupAdd: true, readReceipts: true, dmOpen: false, groupAuto: true }, push: {}, pushKey: "", maxFile: 75 * 1048576, maxImage: 300 * 1048576,
   alerts: 0, notifs: null, notifsMore: false, warnings: [], stale: false, live: false, everLive: false, todo: 0, room: "", rooms: {}, roomError: null, typing: {}, toasts: [], ava: {},
@@ -50,7 +50,7 @@ async function fromCopy() {
   const l = accounts()[0]?.login; if (get().phase !== "loading" || !wanted(l)) return false;
   const b = await getKv<any>(l, "boot"); if (!b || get().phase !== "loading") return false;
   const off = <T extends { status?: Status }>(x: T): T => (x.status ? { ...x, status: "offline" } : x);
-  set({ ...b, phase: "ready", stale: true, me: { ...b.me, admin: false }, warnings: [], chats: b.chats.map((c: Chat) => ({ ...off(c), call: 0 })), servers: (b.servers || []).map((s: Server) => ({ ...s, channels: s.channels.map((c) => ({ ...c, people: [] })) })), people: { ...b.people, friends: b.people.friends.map(off) } });
+  set({ ...b, phase: "ready", stale: true, me: { ...b.me, admin: false }, warnings: [], chats: b.chats.map((c: Chat) => ({ ...off(c), call: 0 })), servers: (b.servers || []).map((s: Server) => ({ ...s, channels: s.channels.map((c) => ({ ...c, people: [] })) })), people: { ...EMPTY, ...b.people, friends: b.people.friends.map(off) } });
   await restoreOut(); return true;
 }
 let retryT = 0;
@@ -60,7 +60,7 @@ export async function boot(first = false) {
     const b = await api("/api/v2/boot"); clearTimeout(slow); if (!first && get().me && b.me.login !== get().me!.login) return location.replace("/app");   // another window switched the account
     dispatchEvent(new CustomEvent("dialog-boot", { detail: b }));
     set((s) => ({
-      phase: "ready", me: b.me, people: b.people, prefs: b.prefs, push: b.push, pushKey: b.pushKey, maxFile: b.maxFile, maxImage: b.maxImage || b.maxFile, alerts: b.alerts, todo: b.todo || 0, warnings: b.warnings, servers: b.servers || [],
+      phase: "ready", me: b.me, people: { ...EMPTY, ...b.people }, prefs: b.prefs, push: b.push, pushKey: b.pushKey, maxFile: b.maxFile, maxImage: b.maxImage || b.maxFile, alerts: b.alerts, todo: b.todo || 0, warnings: b.warnings, servers: b.servers || [],
       chats: b.chats.map((c: Chat) => ({ ...c, mention: s.chats.find((o) => o.room === c.room)?.mention && c.unread > 0 })),
     }));
     if (first) { connect(); remember(b.me); void restoreOut(); void import("./push").then((p) => p.pushRefresh()); }
@@ -213,7 +213,7 @@ export function maybeRead() {
 }
 
 // ---------- sending ----------
-export type Draft = { text?: string; file?: File | Blob | Local; name?: string; voice?: boolean; asFile?: boolean; gif?: string; sticker?: string; stickerName?: string; forwardOf?: number; reply?: Msg | null; link?: string; as?: { id: number; name: string } | null };   // as: the webhook bot this is written as; link: a GIF, picture or film somewhere on the web, sent as if it were attached
+export type Draft = { text?: string; file?: File | Blob | Local; name?: string; voice?: boolean; asFile?: boolean; gif?: string; sticker?: string; stickerName?: string; forwardOf?: number; reply?: Msg | null; link?: string; as?: { id: number; name: string } | null; once?: { up?: Promise<Uploaded> } };   // once: the same file goes to several chats and is uploaded a single time; as: the webhook bot this is written as; link: a GIF, picture or film somewhere on the web, sent as if it were attached
 type Out = { msg: Msg; d: Draft; up?: Uploaded; big?: boolean; share?: string; envelope?: string; busy: boolean; cancel?: () => void; kept?: boolean };   // kept: also in the copy on this device, so closing the app loses nothing
 const outbox = new Map<string, Out>();
 const kindOf = (d: Draft) => (d.gif ? "gif" : d.sticker ? "sticker" : d.file ? (d.voice ? "audio" : !d.asFile && /^(image|video|audio)\//.test(d.file.type) ? d.file.type.split("/")[0] : "file") : "text");
@@ -238,7 +238,7 @@ export function send(room: string, d: Draft) {
 // Secret texts are left out: they could only be kept unencrypted. So are files that go from device to device.
 async function store(o: Out) {
   const l = get().me?.login; if (!wanted(l) || o.big || isSecret(o.msg.room) || (o.d.file && o.d.file.size > 25 * 1048576)) return;
-  const { blob, ...msg } = o.msg; o.kept = await keepOut(l!, { localId: msg.localId!, msg: blob ? { ...msg, media: null } : msg, d: o.d }); if (!outbox.has(msg.localId!)) void dropOut(l!, msg.localId!);
+  const { blob, ...msg } = o.msg; o.kept = await keepOut(l!, { localId: msg.localId!, msg: blob ? { ...msg, media: null } : msg, d: { ...o.d, once: undefined } }); if (!outbox.has(msg.localId!)) void dropOut(l!, msg.localId!);
 }
 let restored = false;
 async function restoreOut() {
@@ -266,11 +266,14 @@ async function deliver(o: Out) {
       o.cancel = p.cancel; o.share = await p.done; o.cancel = undefined; setMsg(o, { progress: undefined });
     } else if (o.d.file && !o.big && !o.up) {
       let shown = 0;
+      const shared = o.d.once?.up; if (shared) { try { o.up = await shared; } catch { return void setTimeout(() => void deliver(o), 1500); } setMsg(o, { progress: undefined }); }
+      else {
       const u = upload(o.d.file as Blob, { name: o.msg.mediaName || "file", voice: o.d.voice, asFile: o.d.asFile, onProgress: (p) => { if (p - shown > 0.02 || p === 1) { shown = p; setMsg(o, { progress: p }); } } });
-      o.cancel = u.cancel; const up = await u.done; o.cancel = undefined;
+      if (o.d.once) { o.d.once.up = u.done; u.done.catch(() => { if (o.d.once) o.d.once.up = undefined; }); } o.cancel = u.cancel; const up = await u.done; o.cancel = undefined;
       if (up.type === "image" && up.size > HEAVY) { const small = await smaller(o.d.file as Blob); if (small && (await uploadPreview(up.id, small)) && o.msg.blob) { URL.revokeObjectURL(o.msg.blob); const blob = URL.createObjectURL(small); setMsg(o, { blob, media: blob }); } }
       o.up = up;
       setMsg(o, { progress: undefined });
+      }
     }
     // The server fetches it once and keeps its own copy, so nobody's address reaches that site. If it can't, the link goes as text.
     if (o.d.link && !o.up) { try { const up = await api<Uploaded>("/api/v2/fetch-media", { url: o.d.link }); o.up = up; setMsg(o, { type: up.type as Msg["type"], text: "", media: up.media, mediaName: up.name, mediaSize: up.size }); } catch (e) { if (e instanceof ApiError && e.code === "network") throw e; } o.d = { ...o.d, link: undefined }; }
@@ -282,7 +285,7 @@ async function deliver(o: Out) {
     }
     const r = await ask(body);
     if (r.offline) return;                                    // stays "sending"; goes out on reconnect
-    if (r.error === "upload_gone" && o.d.file) { o.up = undefined; o.share = undefined; o.busy = false; return void deliver(o); }
+    if (r.error === "upload_gone" && o.d.file) { o.up = undefined; o.d.once = undefined; o.share = undefined; o.busy = false; return void deliver(o); }
     if (r.error) throw new ApiError(r.error, 0, null);
     take(r.msg, o.msg.localId);
     if (files) void files.offer(o.share!, o.d.file as File | Local, r.msg, get().chats.find((c) => c.room === o.msg.room)?.link || get().rooms[o.msg.room]?.link || "");
@@ -290,6 +293,7 @@ async function deliver(o: Out) {
     const code = e instanceof ApiError ? e.code : "server_error";
     if (!outbox.has(o.msg.localId!)) return;                  // cancelled
     if (code === "network" || code === "unauth") return;
+    if (!get().rooms[o.msg.room]) fail(e);                    // shared into a chat that isn't open: nobody would see the red mark
     setMsg(o, { state: "failed", progress: undefined, error: code === "secret" ? t("secret_fail") : errText(code).replace("{n}", String(Math.round(get().maxFile / 1048576))) });
   } finally { o.busy = false; }
 }
@@ -360,7 +364,12 @@ export function inQuiet() {
 }
 on("chat-preview", (p) => { if (get().chats.some((c) => c.room === p.room)) patchChat(p.room, { last: p.last, ts: p.ts }); else refresh(); });
 on("read", ({ room, id }) => { const c = get().chats.find((x) => x.room === room); readSent.set(room, Math.max(id, readSent.get(room) || 0)); if (c?.unread) patchChat(room, { unread: 0, mention: false }); patchChannel(room, () => ({ unread: 0, pings: 0 })); });
-on("msg-deleted", ({ id }) => set((s) => ({ rooms: Object.fromEntries(Object.entries(s.rooms).map(([k, r]) => [k, r.msgs.some((m) => m.id === Number(id)) ? { ...r, msgs: r.msgs.filter((m) => m.id !== Number(id)), pinned: r.pinned?.id === Number(id) ? null : r.pinned } : r])) })));
+const without = (r: Room, gone: Set<number>): Room => (r.msgs.some((m) => gone.has(m.id)) || (r.pinned && gone.has(r.pinned.id)) ? { ...r, msgs: r.msgs.filter((m) => !gone.has(m.id)), pinned: r.pinned && gone.has(r.pinned.id) ? null : r.pinned, favs: r.favs.filter((x) => !gone.has(x)) } : r);
+on("msg-deleted", ({ id }) => set((s) => ({ rooms: Object.fromEntries(Object.entries(s.rooms).map(([k, r]) => [k, without(r, new Set([Number(id)]))])) })));
+// Deleted only for me, here or on another device of mine.
+const hidden = (room: string, ids: number[]) => patchRoom(room, (r) => without(r, new Set(ids.map(Number))));
+on("msg-hidden", ({ room, ids }) => hidden(room, ids));
+export async function hideForMe(room: string, id: number) { if (await act(api("/api/v2/hide", { room, ids: [id] }))) hidden(room, [id]); }
 const patchMsg = (id: number, p: Partial<Msg>) => { const r = get().room; if (r) patchRoom(r, (x) => ({ msgs: x.msgs.map((m) => (m.id === Number(id) ? { ...m, ...p } : m)) })); };
 export { patchMsg };
 on("msg-edited", ({ id, text }) => patchMsg(id, { text, edited: true }));

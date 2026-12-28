@@ -4,6 +4,7 @@
 //   canonical   /go/dm/<login>          a direct chat           ?m=<id> jumps to a message
 //               /go/g/<id>              a group or channel      ?m=<id>
 //               /go/s/<id>/<id>         a channel of a server   ?m=<id>
+//               /go/s/<id>              a server's own page
 //               /go/dm/<login>/call     join / answer the call  (also /go/g/<id>/call)
 //               /go/people[/requests]   friends, requests
 //               /go/alerts              the notification list
@@ -66,6 +67,7 @@ export function parseLink(path, viewer) {
     return { kind: "dm", login: id, room: viewer ? dmRoom(viewer, id) : null, msg, call: sub === "call" };
   if (kind === "g" && GROUP_RE.test(id || "") && (!sub || sub === "call"))
     return { kind: "group", id, room: groupRoom(id), msg, call: sub === "call" };
+  if (kind === "s" && !sub && /^[1-9]\d{0,17}$/.test(id || "")) return { kind: "home-of", server: id };
   if (kind === "s" && parseRoom(channelRoom(id, sub))) return { kind: "server", server: id, id: sub, room: channelRoom(id, sub), msg, call: false };
   if (kind === "people" && !sub && (!id || id === "requests")) return { kind: "people", tab: id || "" };
   if (kind === "alerts" && !id) return { kind: "alerts" };
@@ -83,6 +85,7 @@ export function toNew(t) {
     case "dm": return "/app/dm/" + t.login + (t.call ? "/call" : "") + q;
     case "group": return "/app/g/" + t.id + (t.call ? "/call" : "") + q;
     case "server": return `/app/s/${t.server}/${t.id}` + q;
+    case "home-of": return "/app/s/" + t.server;
     case "people": return "/app/people" + (t.tab ? "/" + t.tab : "");
     case "alerts": return "/app/alerts";
     case "downloads": return "/app/downloads";

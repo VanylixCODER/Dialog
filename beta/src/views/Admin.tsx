@@ -11,6 +11,7 @@ import { getLang, t, useT, type Key } from "../lib/i18n";
 import { exact, fullDate, size, when } from "../lib/format";
 import { Field } from "../bencho/Field";
 import { Avatar, confirm, cx, Empty, IconBtn, Sheet, usePhone, useWin } from "../ui/ui";
+import { TAB } from "../ui/Glide";
 import { SkCards, SkRows } from "../ui/Skeleton";
 import { REASONS } from "./Dialogs";
 import { openDialog } from "./Dialogs";
@@ -38,7 +39,7 @@ export function Admin({ tab }: { tab: string }) {
   return (
     <section className="page panel adm">
       <header className="page-head"><IconBtn label={tr("back")} tip={false} onClick={() => back("/app")}><ArrowLeft size={21} /></IconBtn><h1>{tr("admin")}</h1></header>
-      <div className="tabs wide" role="tablist">{TABS.map(([k, l, Icon]) => <button key={k} type="button" role="tab" aria-selected={at === k} aria-label={a(l)} onClick={() => open(k)}>{at === k && <motion.i layoutId="adm-tab" className="tab-ind" transition={{ type: "spring", stiffness: 500, damping: 38 }} />}<span><Icon size={16} />{(!phone || at === k) && a(l)}{!k && todo > 0 && <b className="badge">{todo}</b>}</span></button>)}</div>
+      <div className="tabs wide" role="tablist">{TABS.map(([k, l, Icon]) => <button key={k} type="button" role="tab" aria-selected={at === k} aria-label={a(l)} onClick={() => open(k)}>{at === k && <motion.i layoutId="adm-tab" className="tab-ind" transition={TAB} />}<span><Icon size={16} />{(!phone || at === k) && a(l)}{!k && todo > 0 && <b className="badge">{todo}</b>}</span></button>)}</div>
       {at === "reports" ? <Reports /> : at === "feedback" ? <FeedbackList /> : at === "users" ? <People /> : at === "medals" ? <AdminMedals /> : at === "system" ? <System /> : <Overview />}
     </section>
   );

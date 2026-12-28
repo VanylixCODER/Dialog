@@ -10,7 +10,7 @@ One repository holds a server, two web clients, two apps and the public website.
 | `db.js` | MySQL: the tables (`initSchema`, safe to run again) and every query. No SQL anywhere else |
 | `v2.js` | `/api/v2` for the new client |
 | `media-links.js` | A link to a GIF, picture, film or sound becomes the file itself; decides by the first bytes, 25 MB at most |
-| `servers.js` | Servers: text and voice channels, own voice channels, roles, invites, webhook bots, statistics. Room key `@ch:<server>.<channel>` |
+| `servers.js` | Servers: text and voice channels, auditoriums, headings, own voice channels, roles, invites by link and by name, webhook bots, ordinary bots, statistics. Room key `@ch:<server>.<channel>` |
 | `shares.js` | Files over the upload limit: names, fingerprints, who has one right now, and the relay for devices that can't connect directly. The bytes are never stored |
 | `pictures.js` | Is an upload really a picture, and how many pixels: pictures may be up to 300 MB, other files 75 |
 | `links.js` | `/go/...` links: who may follow them and which client opens |

@@ -11,6 +11,7 @@ import { useT, type Key } from "../lib/i18n";
 import { applyDisplay, applyTheme, BUBBLES, contrast, currentTheme, DEF, fromPicture, inkOf, patternCss, PATTERNS, PRESETS, readableInk, readCode, rgb, surprise, textSize, themeCode, THEMES, userTokens, washCss, WASHES, zoom, type Tokens } from "../lib/theme";
 import { Switch } from "../bencho/Switch";
 import { confirm, cx, Empty, IconBtn, openMenu, Sheet, usePhone, type Item } from "../ui/ui";
+import { TAB } from "../ui/Glide";
 import { SkCards } from "../ui/Skeleton";
 import { bytes, cropped, pickImage } from "../ui/image";
 import { copy } from "./Message";
@@ -30,7 +31,7 @@ export function Look() {
   const t = useT(), r = useRoute(), last = useRef(""), cur = r.view === "settings" ? (last.current = r.tab.split("-")[1] || "") : last.current, at = TABS.some((x) => x[0] === cur) ? cur : "";
   return (
     <>
-      <div className="tabs look-tabs" role="tablist">{TABS.map(([k, l, Icon]) => <button key={k} type="button" role="tab" aria-selected={at === k} onClick={() => tab(k)}>{at === k && <motion.i layoutId="look-tab" className="tab-ind" transition={{ type: "spring", stiffness: 500, damping: 38 }} />}<span><Icon size={15} />{t(l)}</span></button>)}</div>
+      <div className="tabs look-tabs" role="tablist">{TABS.map(([k, l, Icon]) => <button key={k} type="button" role="tab" aria-selected={at === k} onClick={() => tab(k)}>{at === k && <motion.i layoutId="look-tab" className="tab-ind" transition={TAB} />}<span><Icon size={15} />{t(l)}</span></button>)}</div>
       {at === "studio" ? <Studio /> : at === "workshop" ? <Workshop /> : at === "display" ? <Display /> : <Themes />}
     </>
   );

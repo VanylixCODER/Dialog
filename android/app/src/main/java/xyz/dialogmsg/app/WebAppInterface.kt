@@ -199,4 +199,11 @@ class WebAppInterface(
         if (FcmService.hasPush) return   // the server's push says it, with the real name
         notifications.friendRequest(login, if (name.isNotBlank()) name else login)
     }
+
+    // What another app shared into this one (ShareIn.kt).
+    @JavascriptInterface
+    fun sharedTake(): String = ShareIn.take(context)
+
+    @JavascriptInterface
+    fun sharedRead(i: Int): String = ShareIn.read(context, i)
 }

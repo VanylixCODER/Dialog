@@ -20,12 +20,12 @@
   },
   "servers": {
    "q": "Que sont les serveurs et comment en créer un ?",
-   "a": "Un serveur est un lieu pour une communauté, avec des salons textuels et vocaux, des rôles et des liens d'invitation. Appuyez sur Serveurs au-dessus de la liste des chats, puis sur Nouveau serveur. Appuyez sur un salon vocal pour le rejoindre : il s'ouvre en petit et vous pouvez l'agrandir. L'ancien design n'affiche pas les serveurs.",
+   "a": "Un serveur est un lieu pour une communauté, avec des salons textuels et vocaux, des rôles et des liens d'invitation. Appuyez sur Serveurs au-dessus de la liste des chats, puis sur Nouveau serveur. Appuyez sur un salon vocal pour le rejoindre : il s'ouvre en petit et vous pouvez l'agrandir. Dans un auditorium, seules quelques personnes parlent ; les autres écoutent et peuvent lever la main. L'ancien design n'affiche pas les serveurs.",
    "k": "serveur communauté discord salon vocal texte rôle invitation créer rejoindre"
   },
   "webhook": {
    "q": "Qu'est-ce qu'un bot webhook ?",
-   "a": "Un nom et une image qui écrivent dans un salon d'un serveur. Ce n'est ni une personne ni un bot normal. Créez-le dans Paramètres du serveur, Bots webhook. Appuyez ensuite sur le masque à côté du champ de texte pour écrire à sa place, ou laissez un programme publier par son adresse. Les membres ne voient que le bot. Les admins qui gèrent les bots webhook peuvent voir qui a écrit.",
+   "a": "Un nom et une image qui écrivent dans un salon d'un serveur. Ce n'est ni une personne ni un bot normal. Créez-le dans Paramètres du serveur, Bots webhook. Appuyez ensuite sur le masque à côté du champ de texte pour écrire à sa place, ou laissez un programme publier par son adresse. Les membres ne voient que le bot. L'application ne montre à personne qui a écrit. Dans ses paramètres, vous pouvez aussi le confier à certains rôles.",
    "k": "webhook nom masque actualités anonyme écrire en tant que annonce"
   },
   "invite": {
@@ -45,8 +45,13 @@
   },
   "edit": {
    "q": "Puis-je modifier ou supprimer un message ?",
-   "a": "Oui. Faites un clic droit sur votre message, ou gardez le doigt dessus sur un téléphone. La flèche vers le haut dans un champ vide ouvre votre dernier message. Un message supprimé disparaît pour tout le monde.",
+   "a": "Oui. Faites un clic droit sur votre message, ou gardez le doigt dessus sur un téléphone. La flèche vers le haut dans un champ vide ouvre votre dernier message. « Supprimer pour moi » masque le message seulement chez vous, « Supprimer pour tous » le retire pour tout le monde.",
    "k": "modifier supprimer effacer corriger erreur"
+  },
+  "share": {
+   "q": "Comment partager quelque chose depuis une autre application ?",
+   "a": "Sur Android, appuyez sur Partager dans l'autre application, par exemple sous un reel, et choisissez Dialog. Choisissez autant de personnes, de groupes et de salons que vous voulez, ajoutez quelques mots et envoyez. Il faut la version 1.8 de l'application. Sur iPhone, les applications web ne peuvent pas figurer dans le menu de partage : copiez le lien et collez-le.",
+   "k": "partager envoyer reel instagram tiktok youtube lien transférer android menu"
   },
   "files": {
    "q": "Quelle taille peut faire un fichier ?",
@@ -170,7 +175,7 @@
   },
   "myvoice": {
    "q": "Comment avoir mon propre salon vocal ?",
-   "a": "Sur un serveur, appuyez sur Créer mon salon vocal. Vous pouvez en avoir un par serveur. Il disparaît quand tout le monde est parti. S'il reste du monde dedans, le bouton vous y ramène.",
+   "a": "Sur un serveur, appuyez sur Créer mon salon vocal. Il disparaît quand tout le monde est parti. S'il reste du monde dedans, le bouton vous en crée un autre.",
    "k": "salon vocal propre personnel temporaire serveur"
   }
  },

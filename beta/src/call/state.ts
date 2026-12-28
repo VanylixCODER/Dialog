@@ -1,12 +1,15 @@
 import { create } from "zustand";
 export type Peer = { login: string; name: string; mic: boolean; conn: "connecting" | "connected" | "failed"; cam: boolean; screen: boolean };
 export type Ring = { room: string; name: string; login: string; title: string; group: boolean; link: string };
+// max: how many may speak at once, 0 = no limit; hands: raised, the oldest first.
+export type Stage = { speakers: string[]; hands: string[]; max: number };
 export type CallState = {
   phase: "idle" | "joining" | "active"; room: string; title: string; kind: "dm" | "group" | "voice"; since: number; answeredAt: number;
   mic: boolean; cam: boolean; deaf: boolean; sharing: boolean; peers: Peer[]; view: "dock" | "mini" | "full" | "window"; ring: Ring | null; declinedBy: string;
+  stage: Stage | null; people: { login: string; name: string }[]; asked: string;   // an auditorium: who speaks, everybody inside, and who is asking me up
   locked: boolean; muteOnEntry: boolean; rev: number;   // rev: a media track changed → video elements re-attach
 };
-export const IDLE = { phase: "idle" as const, room: "", title: "", kind: "dm" as const, since: 0, answeredAt: 0, mic: true, cam: false, deaf: false, sharing: false, peers: [], view: "dock" as const, declinedBy: "", locked: false, muteOnEntry: false };
+export const IDLE = { phase: "idle" as const, room: "", title: "", kind: "dm" as const, since: 0, answeredAt: 0, mic: true, cam: false, deaf: false, sharing: false, peers: [], view: "dock" as const, declinedBy: "", stage: null, people: [], asked: "", locked: false, muteOnEntry: false };
 export const useCall = create<CallState>(() => ({ ...IDLE, ring: null, rev: 0 }));
 // kind "voice": a voice channel of a server. Nobody is rung, you walk in and out, and it starts as the small bar.
 export const currentCallActive = () => useCall.getState().phase === "active";

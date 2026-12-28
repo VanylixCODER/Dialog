@@ -9,7 +9,8 @@ import { dayKey, dayName, when } from "../lib/format";
 import { isSecret } from "../lib/e2e";
 import { wallpaperFor } from "../lib/theme";
 import { endCall, joinCall } from "../call/engine";
-import { useCall } from "../call/state";
+import { useCall, useSide } from "../call/state";
+import { useCallMode } from "./CallPanel";
 import type { Msg, Room } from "../lib/types";
 import { findChannel, membersOpen, setMembers } from "../lib/servers";
 import { Avatar, Empty, IconBtn, openMenu, usePhone } from "../ui/ui";
@@ -34,8 +35,8 @@ export function ChatView({ link, wantCall }: { link: string; wantCall: boolean }
     asked.current = true; const c = useStore.getState().chats.find((x) => x.room === room.room), group = room.kind !== "dm"; go(link, { replace: true });
     if (c?.call && room.can.call && useCall.getState().phase === "idle") useCall.setState({ ring: { room: room.room, name: room.name, login: room.login || "", title: room.name, group, link } });
   }, [wantCall, room, link]);
-  // In a server the members stand beside the channel by themselves where there is room for them, unless they were closed once.
-  const roomy = !phone && innerWidth > 1180; useEffect(() => { shutTo.current = channel && roomy && membersOpen() ? "info" : ""; setP(shutTo.current as "info" | ""); }, [link, channel, roomy]);
+  // In a server the members stand beside the channel by themselves where there is room for them (a call beside the chat takes it), unless they were closed once.
+  const at = useSide((s) => s.at), beside = useCallMode() === "dock" && at !== "top", roomy = !phone && innerWidth > (beside ? 1700 : 1180); useEffect(() => { shutTo.current = channel && roomy && membersOpen() ? "info" : ""; setP(shutTo.current as "info" | ""); }, [link, channel, roomy]);
   const setPanel = (p: "" | "info" | "search") => { if (channel && roomy) { if (p === "info") setMembers(true); else if (!p && panel === "info") setMembers(false); } setP(p); };
   if (err) return <Closed err={err} />;
   if (!room) return <section className="chat panel"><header className="chat-head"><Back /><SkHead /></header><SkMsgs /><SkComp /></section>;

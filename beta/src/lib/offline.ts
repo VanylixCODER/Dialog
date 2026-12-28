@@ -82,3 +82,4 @@ useStore.subscribe((s, o) => { if ((s.chats !== o.chats || s.servers !== o.serve
 onReady(() => soon(15000));   // the page itself comes first
 on("msg-deleted", ({ id, room }) => { const l = login(); if (wanted(l)) void (async () => { for (const r of room ? [room] : Object.keys((await getKv<Meta>(l, "meta")) || {})) await forgetMessage(l, r, Number(id)); })(); });
 on("room-cleared", ({ room }) => { const l = login(); if (wanted(l)) void (async () => { await dropRoom(l, room); const m = (await getKv<Meta>(l, "meta")) || {}; delete m[room]; await setKv(l, "meta", m); soon(); })(); });
+on("msg-hidden", ({ room, ids }) => { const l = login(); if (wanted(l)) void (async () => { for (const id of ids) await forgetMessage(l, room, Number(id)); })(); });

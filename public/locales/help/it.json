@@ -20,12 +20,12 @@
   },
   "servers": {
    "q": "Cosa sono i server e come ne creo uno?",
-   "a": "Un server è un luogo per una comunità, con canali di testo e vocali, ruoli e link di invito. Premi Server sopra l'elenco delle chat, poi Nuovo server. Premi un canale vocale per entrare: parte in piccolo e puoi aprirlo per intero. Il vecchio design non mostra i server.",
+   "a": "Un server è un luogo per una comunità, con canali di testo e vocali, ruoli e link di invito. Premi Server sopra l'elenco delle chat, poi Nuovo server. Premi un canale vocale per entrare: parte in piccolo e puoi aprirlo per intero. In un auditorium parlano solo alcune persone; le altre ascoltano e possono alzare la mano. Il vecchio design non mostra i server.",
    "k": "server comunità discord canale voce testo ruolo invito creare entrare"
   },
   "webhook": {
    "q": "Cos'è un bot webhook?",
-   "a": "Un nome e un'immagine che scrivono in un canale di un server. Non è una persona né un bot normale. Crealo in Impostazioni del server, Bot webhook. Poi premi la maschera accanto al campo di testo per scrivere al suo posto, oppure lascia che un programma pubblichi tramite il suo indirizzo. I membri vedono solo il bot. Gli admin che gestiscono i bot webhook possono vedere chi ha scritto.",
+   "a": "Un nome e un'immagine che scrivono in un canale di un server. Non è una persona né un bot normale. Crealo in Impostazioni del server, Bot webhook. Poi premi la maschera accanto al campo di testo per scrivere al suo posto, oppure lascia che un programma pubblichi tramite il suo indirizzo. I membri vedono solo il bot. L'app non mostra a nessuno chi ha scritto. Nelle sue impostazioni puoi anche affidarlo a certi ruoli.",
    "k": "webhook nome maschera notizie anonimo scrivi come annuncio"
   },
   "invite": {
@@ -45,8 +45,13 @@
   },
   "edit": {
    "q": "Posso modificare o eliminare un messaggio?",
-   "a": "Sì. Fai clic destro sul tuo messaggio, o tienilo premuto sul telefono. La freccia su in un campo vuoto apre il tuo ultimo messaggio per modificarlo. Un messaggio eliminato sparisce per tutti.",
+   "a": "Sì. Fai clic destro sul tuo messaggio, o tienilo premuto sul telefono. La freccia su in un campo vuoto apre il tuo ultimo messaggio per modificarlo. «Elimina per me» nasconde il messaggio solo da te, «Elimina per tutti» lo toglie a tutti.",
    "k": "cambiare cancellare correggere errore"
+  },
+  "share": {
+   "q": "Come condivido qualcosa da un'altra app?",
+   "a": "Su Android premi Condividi nell'altra app, per esempio sotto un reel, e scegli Dialog. Scegli tutte le persone, i gruppi e i canali dei server che vuoi, aggiungi due parole e invia. Serve la versione 1.8 dell'app. Su iPhone le app web non possono stare nel menu di condivisione, quindi copia il link e incollalo.",
+   "k": "condividere inviare reel instagram tiktok youtube link inoltrare android menu"
   },
   "files": {
    "q": "Quanto può essere grande un file?",
@@ -170,7 +175,7 @@
   },
   "myvoice": {
    "q": "Come ottengo un canale vocale tutto mio?",
-   "a": "In un server premi Crea il mio canale vocale. Puoi averne uno per server. Sparisce quando tutti sono usciti. Se c'è ancora qualcuno, il pulsante ti riporta lì.",
+   "a": "In un server premi Crea il mio canale vocale. Sparisce quando tutti sono usciti. Se c'è ancora qualcuno, il pulsante te ne crea un altro.",
    "k": "canale vocale proprio personale temporaneo server"
   }
  },

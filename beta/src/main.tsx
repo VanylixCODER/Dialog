@@ -4,6 +4,7 @@ import { MotionConfig } from "framer-motion";
 import "./styles/themes.css";
 import "./styles/app.css";
 import "./styles/settings.css";
+import "./styles/servers.css";
 import "./styles/medals.css";
 import "./styles/xp.css";
 import "./styles/buddy.css";

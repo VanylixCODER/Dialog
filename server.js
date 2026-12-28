@@ -74,12 +74,12 @@ import {
   getDmSettings, setDmAutoClear, allDmAutoClear,
   createSticker, listStickers, deleteSticker, listFavStickers, favSticker, unfavSticker,
   setSessionExpiry, getSessionExpiry, sweepExpiredSessions,
-  groupPeople, isAdult, setGroupNsfw, touchDm, getMessage, addNotification, readNotifications, pruneNotifications, removeMessage, editHookMessage, messageHook,
+  groupPeople, isAdult, setGroupNsfw, touchDm, getMessage, addNotification, readNotifications, pruneNotifications, removeMessage, editHookMessage, messageHook, hiddenIn,
 } from "./db.js";
 import { cacheDel } from "./cache.js";
 import { parseRoom, linkTo } from "./links.js";
 import { mountV2 } from "./v2.js";
-import { channelName, channelPeople, forgetPerson, isChannel, joinsVoice, levelOf, mayInChannel, outranks, PERM, seesChannel, serversErased, voiceEmpty, VOICE_MAX, writesChannel } from "./servers.js";
+import { botServers, channelBots, channelName, channelPeople, forgetPerson, isChannel, keepsHook, levelOf, mayInChannel, outranks, PERM, seesChannel, serversErased, voiceEmpty, voiceSeat, writesChannel } from "./servers.js";
 import { sendVerifyEmail, sendResetEmail, sendWelcomeEmail, mailEnabled } from "./mail.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -988,7 +988,7 @@ app.post("/api/chat-previews", async (req, res) => {
     const myGroups = new Set((await getUserGroups(me.login)).map((g) => "@grp:" + g.id));
     const rooms = asked.filter((r) => (r.startsWith("@dm:") && r.slice(4).split("~").includes(me.login)) || myGroups.has(r));
     const out = {};
-    for (const m of await lastMessagesFor(rooms)) out[m.room] = { type: m.type, text: m.type === "e2e" ? "" : m.text || "", mediaName: m.mediaName, ts: Number(m.ts), ...(m.type === "call_started" && { name: m.name, from: m.fromLogin }) };
+    for (const m of await lastMessagesFor(rooms, me.login)) out[m.room] = { type: m.type, text: m.type === "e2e" ? "" : m.text || "", mediaName: m.mediaName, ts: Number(m.ts), ...(m.type === "call_started" && { name: m.name, from: m.fromLogin }) };
     res.json(out);
   } catch (e) { console.error("chat previews", e.message); res.status(500).json({ error: "server error" }); }
 });
@@ -2005,7 +2005,8 @@ app.post("/api/dev/bots/:login/token", async (req, res) => {
 });
 app.delete("/api/dev/bots/:login", async (req, res) => {
   const me = await authUser(req); if (!me) return res.status(401).json({ error: "unauth" });
-  res.json({ ok: await deleteBot(String(req.params.login).toLowerCase(), me.login) });
+  const bot = String(req.params.login).toLowerCase(), servers = await botServers(bot), ok = await deleteBot(bot, me.login);
+  if (ok) await serversErased({ goneServers: [], servers }); res.json({ ok });
 });
 
 // ---- Telegram-style bot HTTP API (authenticated with the bot token) ----
@@ -2013,6 +2014,7 @@ async function botInRoom(botLogin, room) {
   if (!room || typeof room !== "string") return false;
   if (room.startsWith("@dm:")) return room.slice(4).split("~").includes(botLogin);
   if (room.startsWith("@grp:")) { const gid = room.slice(5); return /^\d+$/.test(gid) && await isGroupMember(gid, botLogin); }
+  if (isChannel(room)) return await writesChannel(botLogin, room);
   return false;
 }
 async function botApi(req, res) {
@@ -2184,12 +2186,15 @@ const userStatus = new Map();   // login -> 'online'|'dnd'|'invisible'
 const callRooms = new Map();    // room -> Map(socketId -> {name, login}) — кто СЕЙЧАС в звонке
 const callMeta = new Map();    // room -> { startTs, initiatorLogin, initiatorName, answered, ringTimer }
 const getCall = (room) => { if (!callRooms.has(room)) callRooms.set(room, new Map()); return callRooms.get(room); };
-const inVoice = (room) => [...new Map([...(callRooms.get(room)?.values() || [])].map((v) => [v.login, { login: v.login, name: v.name }])).values()];
+const inVoice = (room) => { const st = callMeta.get(room)?.stage; return [...new Map([...(callRooms.get(room)?.values() || [])].map((v) => [v.login, { login: v.login, name: v.name, on: st?.speakers.has(v.login) || undefined }])).values()]; };
+// An auditorium: who speaks, whose hand is up (oldest first), who was invited up, whom a moderator let speak (they keep that if their connection drops).
+const newStage = (max) => ({ max, speakers: new Set(), hands: new Map(), invited: new Set(), granted: new Set() });
+const stagePayload = (st) => (st ? { speakers: [...st.speakers], hands: [...st.hands.keys()], max: st.max } : undefined);
 function callStatePayload(room) {
   const c = callRooms.get(room);
   const logins = c ? [...new Set([...c.values()].map((v) => v.login))] : [];
   const meta = callMeta.get(room);
-  if (isChannel(room)) return { room, count: logins.length, logins, people: inVoice(room), locked: false, muteOnEntry: false };
+  if (isChannel(room)) return { room, count: logins.length, logins, people: inVoice(room), stage: stagePayload(meta?.stage), locked: false, muteOnEntry: false };
   return { room, count: logins.length, logins, locked: !!(meta && meta.locked), muteOnEntry: !!(meta && meta.muteOnEntry) };
 }
 // To everyone viewing the chat AND every socket in the call: a participant who has wandered
@@ -2224,8 +2229,9 @@ function scheduleAloneEnd(room, delay) {
 function removeFromCall(room, sid, dropped = false) {
   const c = callRooms.get(room);
   if (!c || !c.has(sid)) return;
-  c.delete(sid);
+  const left = c.get(sid).login; c.delete(sid);
   const meta0 = callMeta.get(room);
+  if (meta0?.stage && ![...c.values()].some((v) => v.login === left)) for (const k of ["speakers", "hands", "invited"]) meta0.stage[k].delete(left);
   if (c.size && meta0 && meta0.answered && !meta0.voice && new Set([...c.values()].map((v) => v.login)).size < 2) {
     scheduleAloneEnd(room, ALONE_GRACE_MS);
   }
@@ -2462,16 +2468,16 @@ async function deliverMessage({ room, fromLogin, name, from, type, text, media, 
 
 // ---------- Bot fan-out (deliver incoming messages to bot participants) ----------
 async function maybeDeliverToBots(room, payload) {
-  if (payload.fromLogin && await isBot(payload.fromLogin)) return; // don't echo a bot's own msg back
+  if (payload.hook || (payload.fromLogin && await isBot(payload.fromLogin))) return; // don't echo a bot's own msg back
   // Which bots are in this chat?
   let botLogins = [];
   const dmTo = dmPartner(room, payload.fromLogin);
   if (dmTo) { if (await isBot(dmTo)) botLogins = [dmTo]; }
   else if (room.startsWith("@grp:")) {
     try { const members = await getGroupMembers(room.slice(5)); for (const m of members) if (m !== payload.fromLogin && await isBot(m)) botLogins.push(m); } catch {}
-  }
+  } else if (isChannel(room)) botLogins = await channelBots(room);
   if (!botLogins.length) return;
-  const isGroup = room.startsWith("@grp:");
+  const isGroup = room.startsWith("@grp:") || isChannel(room), title = isChannel(room) ? await channelName(room) : undefined;
   const text = payload.type === "text" ? (payload.text || "") : "";
   for (const botLogin of botLogins) {
     const bot = await getBot(botLogin);
@@ -2486,7 +2492,7 @@ async function maybeDeliverToBots(room, payload) {
       message: {
         message_id: payload.id,
         from: { login: payload.fromLogin, name: payload.name, is_bot: false },
-        chat: { id: room, type: isGroup ? "group" : "private" },
+        chat: { id: room, type: isGroup ? "group" : "private", title },
         date: Math.floor(payload.ts / 1000),
         text: payload.type === "text" ? payload.text : undefined,
         media_type: payload.type !== "text" ? payload.type : undefined,
@@ -2808,13 +2814,14 @@ io.on("connection", (socket) => {
     if (light) { if (typeof ack === "function") ack({ ok: true }); }
     else try {
       let hist = await recentMessages(currentRoom, HISTORY_LIMIT);
+      if ((await hiddenIn(userLogin, hist.map((m) => m.id))).size) hist = await messagesBefore(currentRoom, Number.MAX_SAFE_INTEGER, HISTORY_LIMIT, userLogin);   // some are deleted for this person
       const ac = (await getDmSettings(userLogin, currentRoom)).autoClearMs;
       if (ac) hist = hist.filter((m) => m.ts >= Date.now() - ac);   // your window, your view
       socket.emit("history", hist);
     } catch (e) { console.error("history", e.message); socket.emit("history", []); }
     socket.emit("peers", [...peers.entries()].filter(([id]) => id !== socket.id).map(([id, v]) => ({ id, ...v })));
     socket.emit("call-state", callStatePayload(currentRoom)); // идёт ли тут звонок прямо сейчас
-    try { socket.emit("pinned", { room: currentRoom, pinned: await getPinned(currentRoom) }); } catch {}
+    try { socket.emit("pinned", { room: currentRoom, pinned: await getPinned(currentRoom, userLogin) }); } catch {}
     { const a = roomActivity.get(currentRoom); if (a) socket.emit("activity", actPayload(a)); }
     // Снимок курсоров доставки/просмотра комнаты — чтобы клиент сразу показал,
     // какие из его сообщений уже доставлены / прочитаны собеседниками.
@@ -2831,7 +2838,7 @@ io.on("connection", (socket) => {
   socket.on("load-more", async ({ before }) => {
     if (!currentRoom || !userLogin) return;
     try {
-      let msgs = await messagesBefore(currentRoom, before, HISTORY_LIMIT);
+      let msgs = await messagesBefore(currentRoom, before, HISTORY_LIMIT, userLogin);
       const ac = (await getDmSettings(userLogin, currentRoom)).autoClearMs;
       if (ac) msgs = msgs.filter((m) => m.ts >= Date.now() - ac);
       socket.emit("more-messages", { msgs, before });
@@ -2846,8 +2853,8 @@ io.on("connection", (socket) => {
     if (from <= 0) return;
     try {
       // A little context above the anchor so it doesn't land glued to the top edge.
-      const before = await messagesBefore(currentRoom, from, 8);
-      const after = await messagesFrom(currentRoom, from, HISTORY_LIMIT);
+      const before = await messagesBefore(currentRoom, from, 8, userLogin);
+      const after = await messagesFrom(currentRoom, from, HISTORY_LIMIT, userLogin);
       socket.emit("jump-result", { msgs: [...before, ...after], anchorId: from });
     } catch (e) { console.error("jump-to", e.message); }
   });
@@ -2985,12 +2992,14 @@ io.on("connection", (socket) => {
     readNotifications(me, { room, upTo: id }).then((n) => { clearPushed(me, room); notifyUser(me, "read", { room, id }); if (n) notifyUser(me, "notif-read", { room }); }).catch(() => {});
   });
 
+  // What a webhook bot said belongs to those who may write as it.
+  const keepsSaid = async (me, room, id) => { const m = await messageHook(id); return !!m?.hook && m.room === room && (await keepsHook(me, room, m.hook)); };
   socket.on("msg-delete", async ({ id }) => {
     if (!currentRoom || !userLogin) return;
     const room = currentRoom, me = userLogin;
     try {
       let r = await deleteMessage(id, me);
-      if (!r && isChannel(room) && ((await mayInChannel(me, room, PERM.messages)) || ((await messageHook(id))?.hook && (await mayInChannel(me, room, PERM.hooks)))) && (await removeMessage(Number(id) || 0, room))) r = room;
+      if (!r && isChannel(room) && ((await mayInChannel(me, room, PERM.messages)) || (await keepsSaid(me, room, id))) && (await removeMessage(Number(id) || 0, room))) r = room;
       if (r) io.to(r).emit("msg-deleted", { id, room: r });
     } catch (e) { console.error("del", e.message); }
   });
@@ -3010,13 +3019,13 @@ io.on("connection", (socket) => {
     if (dmTo) { if (await isBot(dmTo)) botLogins.push(dmTo); }
     else if (currentRoom.startsWith("@grp:")) {
       try { const members = await getGroupMembers(currentRoom.slice(5)); for (const m of members) if (await isBot(m)) botLogins.push(m); } catch {}
-    }
+    } else if (isChannel(currentRoom)) botLogins = await channelBots(currentRoom);
     if (meta.fromLogin && !botLogins.includes(meta.fromLogin) && await isBot(meta.fromLogin)) botLogins.push(meta.fromLogin);
     if (!botLogins.length) { socket.emit("cb-answer", { cbid: null }); return; }
     const cbid = crypto.randomBytes(9).toString("hex");
     pendingCb.set(cbid, { login: userLogin, ts: Date.now() });
     const cbq = { callback_query: { id: cbid, from: { login: userLogin, name: userName, is_bot: false },
-      message: { message_id: mid, chat: { id: currentRoom, type: currentRoom.startsWith("@grp:") ? "group" : "private" } }, data: cbData } };
+      message: { message_id: mid, chat: { id: currentRoom, type: currentRoom.startsWith("@grp:") || isChannel(currentRoom) ? "group" : "private" } }, data: cbData } };
     for (const botLogin of botLogins) {
       const bot = await getBot(botLogin); if (!bot) continue;
       if (bot.bot_webhook) postBotWebhook(bot, JSON.stringify({ ...cbq, update_id: Date.now() }));
@@ -3027,7 +3036,7 @@ io.on("connection", (socket) => {
     if (!currentRoom || !userLogin) return;
     const t = String(text || "").trim().slice(0, 4000); if (!t) return;
     const room = currentRoom, me = userLogin;
-    try { let r = await editMessage(id, me, t); if (!r && isChannel(room) && (await mayInChannel(me, room, PERM.hooks)) && (await editHookMessage(Number(id) || 0, room, t))) r = room; if (r) io.to(r).emit("msg-edited", { id, text: t, room: r }); } catch (e) { console.error("edit", e.message); }
+    try { let r = await editMessage(id, me, t); if (!r && isChannel(room) && (await keepsSaid(me, room, id)) && (await editHookMessage(Number(id) || 0, room, t))) r = room; if (r) io.to(r).emit("msg-edited", { id, text: t, room: r }); } catch (e) { console.error("edit", e.message); }
   });
   socket.on("msg-react", async ({ id, emoji }) => {
     if (!currentRoom || !userLogin) return;
@@ -3057,14 +3066,29 @@ io.on("connection", (socket) => {
   // A voice channel is a place you walk into: nobody is rung, nothing is written in a chat, and you may sit there alone.
   let voiceAsk = 0;
   async function joinVoice(room) {
-    const ask = ++voiceAsk, may = await joinsVoice(userLogin, room); if (ask !== voiceAsk || !socket.connected) return;   // left again meanwhile
-    const inside = inVoice(room), no = !may ? "no_access" : inside.length >= VOICE_MAX && !inside.some((p) => p.login === userLogin) ? "full" : "";
+    const ask = ++voiceAsk, seat = await voiceSeat(userLogin, room); if (ask !== voiceAsk || !socket.connected) return;   // left again meanwhile
+    const inside = inVoice(room), no = !seat ? "no_access" : !seat.stage && seat.seats && !seat.mod && inside.length >= seat.seats && !inside.some((p) => p.login === userLogin) ? "full" : "";
     if (no) { socket.emit("call-refused", { room, reason: no }); return; }
     if (callRoom && callRoom !== room) callLeave();
     callRoom = room; takeOver(room); getCall(room).set(socket.id, { name: userName, login: userLogin });
     if (!callMeta.has(room)) callMeta.set(room, { startTs: Date.now(), initiatorLogin: userLogin, initiatorName: userName, answered: true, voice: true });
+    if (seat.stage) { const st = (callMeta.get(room).stage ||= newStage(seat.seats)); st.max = seat.seats; if ((seat.speaks || st.granted.has(userLogin)) && hasRoom(st, seat)) { st.speakers.add(userLogin); st.hands.delete(userLogin); } else st.speakers.delete(userLogin); }
     broadcastCallState(room);
   }
+  const hasRoom = (st, seat) => !st.max || seat.mod || st.speakers.has(userLogin) || st.speakers.size < st.max;
+  // In an auditorium. hand: up or down (or a moderator puts somebody's down) · speak: start speaking, for those who may · audience: back to listening ·
+  // invite: a moderator asks somebody up (a raised hand means yes) · decline: no thanks. Answers { ok } or { error }.
+  socket.on("stage", async ({ action, target, on } = {}, ack) => {
+    const say = (r) => { if (typeof ack === "function") ack(r); }, room = callRoom, seat = room && userLogin && isChannel(room) ? await voiceSeat(userLogin, room) : null, st = seat?.stage && callRoom === room ? callMeta.get(room)?.stage : null;
+    if (!st) return say({ error: "no_access" }); st.max = seat.seats; const me = userLogin, to = target ? String(target) : me, other = to !== me, inside = [...(callRooms.get(room) || [])].filter(([, i]) => i.login === to).map(([sid]) => sid);
+    if (!inside.length || (other && (!seat.mod || !["hand", "audience", "invite"].includes(action) || (action === "audience" && !(await outranks(me, to, room)))))) return say({ error: "no_access" });
+    if (action === "hand") { if (on && !other && !st.speakers.has(me)) { if (!st.hands.has(me)) st.hands.set(me, Date.now()); } else if (!on) st.hands.delete(to); }
+    else if (action === "speak") { if (!seat.speaks && !st.granted.has(me) && !st.invited.has(me)) return say({ error: "no_access" }); if (!hasRoom(st, seat)) return say({ error: "stage_full" }); if (!seat.speaks) st.granted.add(me); st.speakers.add(me); st.hands.delete(me); st.invited.delete(me); }
+    else if (action === "audience") for (const k of ["speakers", "granted", "invited"]) st[k].delete(to);
+    else if (action === "invite" && other) { if (st.speakers.has(to)) return say({ ok: true }); if (st.max && st.speakers.size >= st.max) return say({ error: "stage_full" }); const asked = st.hands.delete(to); st.invited.add(to); for (const sid of inside) io.to(sid).emit("stage-invite", { room, asked, name: userName }); }
+    else if (action === "decline") st.invited.delete(me); else return say({ error: "bad_input" });
+    broadcastCallState(room); say({ ok: true });
+  });
   // `room` + `rejoin`: the client's socket reconnected mid-call (the disconnect took it out of
   // the call) and it's coming back in — possibly while viewing a different chat. A rejoin never
   // starts or rings a call: if the call ended meanwhile, the client is told so instead.
@@ -3187,6 +3211,7 @@ io.on("connection", (socket) => {
     const members = callRooms.get(callRoom); if (!members) return;
     // Sender must actually be in this call room (prevents relaying from outside a call).
     if (![...members.values()].some((v) => v.login === userLogin)) return;
+    const st = callMeta.get(callRoom)?.stage; if (st && !st.speakers.has(userLogin) && !st.speakers.has(to)) return;   // two listeners have nothing to send each other
     for (const [sid, info] of members) if (info.login === to && sid !== socket.id) io.to(sid).emit("rtc-signal", { from: userLogin, fromName: userName, data });
   });
 
@@ -3201,7 +3226,7 @@ io.on("connection", (socket) => {
     const emitTo = (login, ev, data) => { for (const [sid, info] of members) if (info.login === login) io.to(sid).emit(ev, data); };
     if (action === "mute" && target) emitTo(target, "call-forced", { action: "mute", by: userName });
     else if (action === "mute-all") { for (const info of members.values()) if (info.login !== userLogin) emitTo(info.login, "call-forced", { action: "mute", by: userName }); }
-    else if (action === "kick" && target) { emitTo(target, "call-kicked", { by: userName }); for (const [sid, info] of [...members]) if (info.login === target) removeFromCall(currentRoom, sid); broadcastCallState(currentRoom); }
+    else if (action === "kick" && target) { callMeta.get(currentRoom)?.stage?.granted.delete(target); emitTo(target, "call-kicked", { by: userName }); for (const [sid, info] of [...members]) if (info.login === target) removeFromCall(currentRoom, sid); broadcastCallState(currentRoom); }
     else if (action === "lock" || action === "unlock") { const m = callMeta.get(currentRoom); if (m) { m.locked = action === "lock"; broadcastCallState(currentRoom); } }
     else if (action === "moe-on" || action === "moe-off") { const m = callMeta.get(currentRoom); if (m) { m.muteOnEntry = action === "moe-on"; broadcastCallState(currentRoom); } }
   });
@@ -3549,7 +3574,7 @@ app.get("/api/search", async (req, res) => {
     const room = String(req.query.room || ""), q = String(req.query.q || "").trim();
     if (!q || q.length < 2) return res.json({ results: [] });
     if (!(await canAccessRoom(me.login, room))) return res.status(403).json({ error: "forbidden" });
-    res.json({ results: await searchMessages(room, q, 40) });
+    res.json({ results: await searchMessages(room, q, 40, me.login) });
   } catch (e) { console.error("search", e.message); res.status(500).json({ error: "server error" }); }
 });
 // Resolve a picked day (local midnight, sent as epoch ms) to the first message id on/after it.
@@ -3839,9 +3864,12 @@ const NEW_PAGE = join(__dirname, "public", "beta", "index.html");
 // /ru/group/12) are the old design's addresses, and still what older apps and links open.
 // Which design: the new one, unless the person chose the old one (cookie dlg_ui=classic, v2.js).
 const SPA_PATH = /^\/(?:(?:login|app|signup|register)(?:\/.*)?|(?:en|ru)(?:\/.*)?)$/;
+// Something shared into the installed web app. The service worker takes it (public/sw.js); without one there is nobody to keep it.
+app.post("/app/share", (_req, res) => res.redirect(303, "/app"));
+// With ?share only the new app can show what came in.
 app.get(SPA_PATH, async (req, res) => {
   const [, first, second = "", third = ""] = req.path.split("/"), query = req.originalUrl.replace(/^[^?]*/, "");
-  if (parseCookies(req).dlg_ui === "classic" || !existsSync(NEW_PAGE)) {
+  if ((parseCookies(req).dlg_ui === "classic" && !req.query.share) || !existsSync(NEW_PAGE)) {
     if (first === "app" && second) return res.redirect(302, /^(login|signup|forgot)$/.test(second) ? "/login" + query : "/go/" + req.originalUrl.slice(5));
     res.setHeader("Content-Security-Policy", APP_CSP);
     return res.sendFile(join(__dirname, "public", "index.html"));
