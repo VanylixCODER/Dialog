@@ -105,9 +105,9 @@ function Pane({ s, back, hero }: { s: Server; back: () => void; hero: boolean })
   const own = async () => { if (busy) return; setBusy(true); try { const c = await api<{ room: string; name: string }>(`/api/v2/servers/${s.id}/voice`, { name: t("sv_own_name", { name: me.name }) }); loadServers(); void joinCall(c.room, `${c.name} · ${s.name}`, "voice"); } catch (e) { fail(e); } setBusy(false); };
   // The row that was pressed grows into this header.
   useLayoutEffect(() => {
-    const a = grow.at, el = head.current!; grow.at = null; if (!a || motionOff()) return; const b = el.getBoundingClientRect(), z = zoom(), how = { duration: 480, easing: `cubic-bezier(${SOFT})` };
+    const a = grow.at, el = head.current!; grow.at = null; if (!a || motionOff()) return; const b = el.getBoundingClientRect(), z = zoom(), how = { duration: 380, easing: `cubic-bezier(${SOFT})` };
     el.animate([{ transform: `translateY(${(a.top - b.top) / z}px)`, height: a.height / z + "px", minHeight: 0 }, { transform: "none", height: b.height / z + "px", minHeight: 0 }], how);
-    body.current!.animate([{ opacity: 0, transform: "translateY(26px)" }, { opacity: 1, transform: "none" }], { ...how, delay: 70, fill: "backwards" });
+    body.current!.animate([{ opacity: 0, transform: "translateY(26px)" }, { opacity: 1, transform: "none" }], { ...how, delay: 50, fill: "backwards" });
   }, []);
   // ---------- dragging a channel to another place (a mouse; on a phone the menu moves it) ----------
   const [drag, setDrag] = useState<Drag>(null), [over, setOver] = useState<{ cat: number | null; before: number | null; mark: string } | null>(null);

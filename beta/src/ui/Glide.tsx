@@ -5,8 +5,8 @@ import { animate, motionValue } from "framer-motion";
 import { motionOff } from "../lib/theme";
 
 // Everything that opens or moves uses these, so the app feels like one thing.
-export const TAB = { type: "spring", stiffness: 300, damping: 28, mass: 0.85 } as const, OPEN = { type: "spring", stiffness: 300, damping: 30, mass: 0.9 } as const, SOFT = [0.32, 0.72, 0, 1] as [number, number, number, number];
-const LEAD = { type: "spring", stiffness: 420, damping: 36 } as const, TRAIL = { type: "spring", stiffness: 210, damping: 27 } as const;
+export const TAB = { type: "spring", stiffness: 470, damping: 35, mass: 0.85 } as const, OPEN = { type: "spring", stiffness: 470, damping: 37.5, mass: 0.9 } as const, SOFT = [0.32, 0.72, 0, 1] as [number, number, number, number];
+const LEAD = { type: "spring", stiffness: 656, damping: 45 } as const, TRAIL = { type: "spring", stiffness: 328, damping: 34 } as const;
 
 // `of`: which row inside the parent is the chosen one. `hover`: instead it follows the pointer and the keyboard.
 export function Glide({ of, hover }: { of: string; hover?: boolean }) {

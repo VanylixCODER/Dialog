@@ -59,9 +59,9 @@ function SheetBody({ onClose, title, children, wide, className }: { onClose: () 
     if (e.shiftKey && (document.activeElement === a || document.activeElement === box.current)) { e.preventDefault(); z?.focus(); } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a?.focus(); }
   };
   return (
-    <motion.div className="scrim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.26 }} onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <motion.div className="scrim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <motion.div ref={box} className={cx("sheet", wide && "wide", className)} role="dialog" aria-modal="true" aria-labelledby={id} tabIndex={-1} onKeyDown={key}
-        initial={phone ? { y: "100%" } : { ...from, scale: 0.72, opacity: 0 }} animate={{ x: 0, y: 0, scale: 1, opacity: 1 }} exit={phone ? { y: "100%", transition: { duration: 0.26, ease: [0.4, 0, 0.7, 0.2] } } : { x: from.x * 0.5, y: from.y * 0.5, scale: 0.86, opacity: 0, transition: { duration: 0.2, ease: [0.4, 0, 1, 1] } }} transition={phone ? { type: "spring", stiffness: 260, damping: 30, mass: 0.9 } : { ...OPEN, opacity: { duration: 0.18 } }}>
+        initial={phone ? { y: "100%" } : { ...from, scale: 0.72, opacity: 0 }} animate={{ x: 0, y: 0, scale: 1, opacity: 1 }} exit={phone ? { y: "100%", transition: { duration: 0.2, ease: [0.4, 0, 0.7, 0.2] } } : { x: from.x * 0.5, y: from.y * 0.5, scale: 0.86, opacity: 0, transition: { duration: 0.2, ease: [0.4, 0, 1, 1] } }} transition={phone ? { type: "spring", stiffness: 260, damping: 30, mass: 0.9 } : { ...OPEN, opacity: { duration: 0.18 } }}>
         <header className="sheet-head"><h2 id={id}>{title}</h2><IconBtn label={t("close")} tip={false} onClick={onClose}><X size={18} /></IconBtn></header>
         <div className="sheet-body">{children}</div>
       </motion.div>

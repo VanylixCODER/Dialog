@@ -13,7 +13,7 @@ import { SkPage } from "../ui/Skeleton";
 import { openDialog } from "./Dialogs";
 import { Adult, Banner, joinVoice } from "./ServerList";
 
-const rise = (i: number) => ({ initial: { opacity: 0, y: 22 }, animate: { opacity: 1, y: 0 }, transition: { ...OPEN, delay: 0.05 + i * 0.05 } });
+const rise = (i: number) => ({ initial: { opacity: 0, y: 22 }, animate: { opacity: 1, y: 0 }, transition: { ...OPEN, delay: 0.03 + i * 0.035 } });
 export function ServerHome({ id }: { id: string }) {
   const t = useT(), s = useStore((x) => x.servers.find((y) => y.id === id)), [late, setLate] = useState(false);
   // Just joined: the list is on its way.
