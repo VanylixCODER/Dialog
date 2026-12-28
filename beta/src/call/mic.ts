@@ -2,4 +2,4 @@
 import { microphones } from "../../../public/js/mic.js";
 import { audioCtx } from "../lib/sound";
 import { android, desktop } from "../lib/native";
-export const { openMic, micError, micName, setMode, wanted, watchMic } = microphones({ audioCtx, desktop: !!desktop, android: !!android });
+export const { openMic, micError, micName, picked, wanted, watchMic } = microphones({ audioCtx, desktop: !!desktop, android: !!android });

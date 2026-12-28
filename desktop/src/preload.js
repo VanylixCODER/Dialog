@@ -78,6 +78,8 @@ contextBridge.exposeInMainWorld("dialogDesktop", {
   clear: (room) => ipcRenderer.send("clear", room),
   clearRing: (room) => ipcRenderer.send("clear-ring", room),
   badge: (n) => ipcRenderer.send("unread", Number(n) || 0),
+  // The Downloads button in the title bar: how many are running, and what it is called in the page's language.
+  downloads: (n, label) => ipcRenderer.send("downloads", Number(n) || 0, String(label || "").slice(0, 60)),
   presence: (s) => ipcRenderer.send("presence", s),
   // A notification was clicked: f("/go/…", room)
   onLink: (f) => { ipcRenderer.on("open-link", (_e, link, room) => f(link, room)); },

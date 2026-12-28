@@ -95,7 +95,7 @@
   },
   "language": {
    "q": "Dili nasıl değiştiririm?",
-   "a": "Ayarlar, Genel bölümünden. Dialog on dil konuşur.",
+   "a": "Ayarlar, Genel bölümünün en üstünden. Dialog 22 dil konuşur; aralarında sağdan sola yazılan Arapça, İbranice ve Farsça da var. Bu yanıtlar ve site bunların onunda var, diğerleri onları İngilizce görür.",
    "k": "dil çeviri türkçe"
   },
   "notif": {
@@ -152,6 +152,26 @@
    "q": "Nasıl bot yaparım?",
    "a": "Sohbetlerin üstündeki artıya bas ve Yeni bot'u seç ya da Ayarlar, Botlar'ı aç. Ona bir ad ver, tokeni kaydet ve orada verilen küçük programı çalıştır. Bot, program çalıştığı sürece cevap verir. Botun bir mini uygulaması da olabilir: Dialog içinde açılan bir web sayfası.",
    "k": "bot token api program kod gelistirici mini uygulama webhook olustur"
+  },
+  "emoji": {
+   "q": "Emojiyi adıyla nasıl bulurum?",
+   "a": "İki nokta ve adın başını yaz, örneğin :salut, sonra listeden seç. Sonuna da iki nokta koyarsan, :fire: gibi, hemen emojiye dönüşür. Emoji penceresinde de arayabilirsin.",
+   "k": "emoji ad iki nokta ara gif baglanti"
+  },
+  "offline": {
+   "q": "Sohbetlerimi internetsiz okuyabilir miyim?",
+   "a": "Evet. Çevrimdışı mod baştan açıktır: son mesajlar, fotoğraflar ve sesli mesajlar cihazda saklanır. Videolar yalnızca İndirilenler, Fotoğraflar ve videolar bölümünde seçersen saklanır. Ayarlar, Tercihler bölümünden kapatabilirsin.",
+   "k": "cevrimdisi internet baglanti video sakla indir"
+  },
+  "adult": {
+   "q": "Grup veya sunucudaki 18+ ne demek?",
+   "a": "Yetişkinlere yönelik içerik var demektir. Açmadan önce herkes uyarılır, 18 yaşından küçükler giremez. Dialog doğum tarihini bir kez sorar. İşareti sahipleri koyar, Dialog bu resimleri kendisi tanımaz.",
+   "k": "nsfw yetiskin yas uyari dogum tarihi"
+  },
+  "myvoice": {
+   "q": "Kendi ses kanalımı nasıl açarım?",
+   "a": "Bir sunucuda Ses kanalımı oluştur'a bas. Her sunucuda bir tane olabilir. Herkes çıkınca kaybolur. İçinde hâlâ biri varsa düğme seni oraya geri götürür.",
+   "k": "ses kanali kendi kisisel gecici sunucu"
   }
  },
  "title": "Yardım",

@@ -95,7 +95,7 @@
   },
   "language": {
    "q": "¿Cómo cambio el idioma?",
-   "a": "En Ajustes, General. Dialog habla diez idiomas.",
+   "a": "En Ajustes, General, arriba del todo. Dialog habla 22 idiomas, entre ellos árabe, hebreo y persa, que van de derecha a izquierda. Estas respuestas y la web están en diez de ellos; los demás las ven en inglés.",
    "k": "idioma lengua traducir español"
   },
   "notif": {
@@ -152,6 +152,26 @@
    "q": "¿Cómo hago un bot?",
    "a": "Pulsa el más sobre tus chats y elige Nuevo bot, o abre Ajustes, Bots. Ponle un nombre, guarda el token y ejecuta el pequeño programa que aparece allí. El bot responde mientras esté en marcha. Un bot también puede tener una miniaplicación: una página web que se abre dentro de Dialog.",
    "k": "bot token api programa codigo desarrollador miniaplicacion webhook crear"
+  },
+  "emoji": {
+   "q": "¿Cómo busco un emoji por su nombre?",
+   "a": "Escribe dos puntos y el principio del nombre, por ejemplo :salut, y elige uno de la lista. Con los dos puntos finales, como en :fire:, se convierte en emoji al momento. También puedes buscar en la ventana de emojis.",
+   "k": "emoji nombre dos puntos buscar gif enlace"
+  },
+  "offline": {
+   "q": "¿Puedo leer mis chats sin internet?",
+   "a": "Sí. El modo sin conexión viene activado: los últimos mensajes, fotos y mensajes de voz se guardan en el dispositivo. Los vídeos solo se guardan si los eliges en Descargas, Fotos y vídeos. Puedes desactivarlo en Ajustes, Preferencias.",
+   "k": "sin conexion internet offline video guardar descargar"
+  },
+  "adult": {
+   "q": "¿Qué significa +18 en un grupo o servidor?",
+   "a": "Tiene contenido para adultos. Se avisa a todos antes de abrirlo y los menores de 18 no pueden entrar. Dialog pide tu fecha de nacimiento una vez. La marca la ponen los dueños; Dialog no reconoce esas imágenes por sí solo.",
+   "k": "nsfw adultos edad aviso fecha nacimiento"
+  },
+  "myvoice": {
+   "q": "¿Cómo tengo mi propio canal de voz?",
+   "a": "En un servidor, pulsa Crear mi canal de voz. Puedes tener uno por servidor. Desaparece cuando todos han salido. Si aún queda gente dentro, el botón te lleva de vuelta.",
+   "k": "canal voz propio personal temporal servidor"
   }
  },
  "title": "Ayuda",

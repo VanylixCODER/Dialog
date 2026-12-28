@@ -34,7 +34,7 @@ export function Bots() {
   return (
     <>
       <p className="dim bt-lead">{t("bt_intro")}</p>
-      {d.bots.length ? <Card title={`${t("tab_bots")} ${d.bots.length}/${d.cap}`}>{d.bots.map((b) => <button key={b.login} type="button" className="person bt-row" onClick={() => at(b.login)}><Avatar login={b.login} name={b.name} size={44} /><span><b>{b.name}</b><small>@{b.login}</small></span><Live b={b} /><ChevronRight size={17} /></button>)}</Card>
+      {d.bots.length ? <Card title={`${t("tab_bots")} ${d.bots.length}/${d.cap}`}>{d.bots.map((b) => <button key={b.login} type="button" className="person bt-row" onClick={() => at(b.login)}><Avatar login={b.login} name={b.name} size={44} /><span><b>{b.name}</b><small>&lrm;@{b.login}</small></span><Live b={b} /><ChevronRight size={17} /></button>)}</Card>
         : <Empty icon={<BotIcon size={28} />} title={t("bt_none")} />}
       <div className="row"><button type="button" className="btn primary" disabled={full} onClick={() => openDialog({ kind: "bot" })}><Plus size={17} />{t("new_bot")}</button><a className="btn ghost" href="/bots" target="_blank" rel="noopener"><BookOpen size={17} />{t("bt_docs")}</a></div>
       {full && <p className="dim small">{t("e_bot_cap")}</p>}
@@ -119,7 +119,7 @@ function One({ b, get }: { b: Bot; get: () => Promise<unknown> }) {
   return (
     <>
       <button type="button" className="btn ghost small bt-back" onClick={() => at()}><ArrowLeft size={16} />{t("tab_bots")}</button>
-      <div className="bt-top"><button type="button" className="ava-edit" aria-label={t("change_photo")} onClick={photo}><Avatar key={v} login={b.login} name={b.name} size={72} /><i><Camera size={20} /></i></button><span><b>{b.name}</b><small className="dim">@{b.login}</small><Live b={b} /></span></div>
+      <div className="bt-top"><button type="button" className="ava-edit" aria-label={t("change_photo")} onClick={photo}><Avatar key={v} login={b.login} name={b.name} size={72} /><i><Camera size={20} /></i></button><span><b>{b.name}</b><small className="dim">&lrm;@{b.login}</small><Live b={b} /></span></div>
       {token && <Card title={t("bt_token")}><div className="bt-token"><code>{token}</code><IconBtn label={t("copy")} onClick={() => copy(token)}><Copy size={17} /></IconBtn></div><p className="dim small">{t("bt_token_d")}</p></Card>}
       {(token || !(b.webhook || running(b))) && <Start b={b} token={token} />}
       <Card title={t("profile")}><form className="stack" onSubmit={save({ name, description: about })}><Field label={t("bt_name")} value={name} maxLength={64} required onChange={(e) => setName(e.target.value)} /><textarea className="plain" rows={2} maxLength={280} value={about} placeholder={t("bt_about")} aria-label={t("bt_about")} onChange={(e) => setAbout(e.target.value)} /><div className="row end"><button className="btn primary small" disabled={!name.trim() || (name.trim() === b.name && about === b.description)}>{t("save")}</button></div></form></Card>

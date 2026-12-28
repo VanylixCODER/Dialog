@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { AppWindow, Pencil, ArrowDown, ArrowLeft, EllipsisVertical, Hash, Info as InfoIcon, Lock, Phone, PhoneOff, Pin, Search, SearchX, Settings as Cog, UserPlus, Volume2, X } from "lucide-react";
+import { AppWindow, Pencil, ArrowDown, ArrowLeft, EllipsisVertical, Info as InfoIcon, Lock, Phone, PhoneOff, Pin, Search, SearchX, Star, Volume2, X } from "lucide-react";
 import { act, send, loadNewer, loadOlder, setAtBottom, SYS, toLatest, useStore } from "../lib/store";
 import { api } from "../lib/api";
 import { back, go } from "../lib/router";
@@ -11,11 +11,12 @@ import { wallpaperFor } from "../lib/theme";
 import { endCall, joinCall } from "../call/engine";
 import { useCall } from "../call/state";
 import type { Msg, Room } from "../lib/types";
-import { can, findChannel, runs } from "../lib/servers";
+import { findChannel, membersOpen, setMembers } from "../lib/servers";
 import { Avatar, Empty, IconBtn, openMenu, usePhone } from "../ui/ui";
 import { SkComp, SkHead, SkMsgs, SkOlder } from "../ui/Skeleton";
 import { chatMenu, Dots } from "./Sidebar";
-import { channelMenu, joinVoice } from "./ServerList";
+import { adultOk, AgeWall, Warning } from "./Age";
+import { Adult, channelMenu, ChIcon, joinVoice } from "./ServerList";
 import { openDialog } from "./Dialogs";
 import { Bubble, SysLine } from "./Message";
 import { Composer, type Mode } from "./Composer";
@@ -26,15 +27,19 @@ import { openMiniApp } from "./MiniApp";
 
 export function ChatView({ link, wantCall }: { link: string; wantCall: boolean }) {
   const room = useStore((s) => Object.values(s.rooms).find((r) => r.link === link)), err = useStore((s) => (s.roomError?.key === link ? s.roomError : null));
-  const [panel, setPanel] = useState<"" | "info" | "search">(""), [mode, setMode] = useState<Mode>(null), asked = useRef(false);
+  const phone = usePhone(), [panel, setP] = useState<"" | "info" | "search">(""), [, look] = useState(0), channel = !!room?.server, shutTo = useRef(""), [mode, setMode] = useState<Mode>(null), asked = useRef(false);
   // A ".../call" link offers the call; the microphone only opens after the person presses Answer.
   useEffect(() => {
     if (!wantCall || asked.current || !room) return;
     asked.current = true; const c = useStore.getState().chats.find((x) => x.room === room.room), group = room.kind !== "dm"; go(link, { replace: true });
     if (c?.call && room.can.call && useCall.getState().phase === "idle") useCall.setState({ ring: { room: room.room, name: room.name, login: room.login || "", title: room.name, group, link } });
   }, [wantCall, room, link]);
+  // In a server the members stand beside the channel by themselves where there is room for them, unless they were closed once.
+  const roomy = !phone && innerWidth > 1180; useEffect(() => { shutTo.current = channel && roomy && membersOpen() ? "info" : ""; setP(shutTo.current as "info" | ""); }, [link, channel, roomy]);
+  const setPanel = (p: "" | "info" | "search") => { if (channel && roomy) { if (p === "info") setMembers(true); else if (!p && panel === "info") setMembers(false); } setP(p); };
   if (err) return <Closed err={err} />;
   if (!room) return <section className="chat panel"><header className="chat-head"><Back /><SkHead /></header><SkMsgs /><SkComp /></section>;
+  if (room.nsfw && !adultOk(room.room)) return <section className="chat panel"><header className="chat-head"><Back /></header><Warning room={room.room} name={room.name} ok={() => look((n) => n + 1)} /></section>;
   return (
     <div className="chat-wrap">
       <section className="chat panel" aria-label={room.name}>
@@ -56,14 +61,14 @@ function Closed({ err }: { err: { code: string; data: any } }) {
   return (
     <section className="chat panel">
       <header className="chat-head"><Back /></header>
-      {err.code === "join" ? <Empty icon={<Avatar group={d.id} channel={d.channel} name={d.name} size={72} />} title={d.name} sub={d.about || t("join_title", { name: d.name })}><button type="button" className="btn primary" disabled={busy} onClick={join}>{t(d.channel ? "join_channel" : "join_group")}</button></Empty>
+      {err.code === "age" ? <AgeWall name={d.name || ""} young={!!d.young} /> : err.code === "join" ? <Empty icon={<Avatar group={d.id} channel={d.channel} name={d.name} size={72} />} title={d.name} sub={d.about || t("join_title", { name: d.name })}><button type="button" className="btn primary" disabled={busy} onClick={join}>{t(d.channel ? "join_channel" : "join_group")}</button></Empty>
         : <Empty icon={<SearchX size={28} />} title={t("not_found_title")} sub={t("not_found_sub")}><button type="button" className="btn" onClick={() => go("/app", { replace: true })}>{t("chats")}</button></Empty>}
     </section>
   );
 }
 
 function Head({ room, panel, setPanel }: { room: Room; panel: string; setPanel: (p: "" | "info" | "search") => void }) {
-  const acts = useAct(doing(room.kind === "dm" ? room.login : "")), t = useT(), cut = useStore((s) => !s.live && (s.everLive || s.stale)), me = useStore((s) => s.me!.login), chat = useStore((s) => s.chats.find((c) => c.room === room.room)), typing = useStore((s) => s.typing[room.room]), inCall = useCall((s) => s.phase !== "idle" && s.room === room.room), who = typing ? Object.values(typing) : [], secret = isSecret(room.room), at = findChannel(useStore((s) => s.servers), room.room), CIcon = room.voice ? Volume2 : Hash;
+  const acts = useAct(doing(room.kind === "dm" ? room.login : "")), t = useT(), cut = useStore((s) => !s.live && (s.everLive || s.stale)), me = useStore((s) => s.me!.login), chat = useStore((s) => s.chats.find((c) => c.room === room.room)), typing = useStore((s) => s.typing[room.room]), inCall = useCall((s) => s.phase !== "idle" && s.room === room.room), who = typing ? Object.values(typing) : [], secret = isSecret(room.room), at = findChannel(useStore((s) => s.servers), room.room),  more = room.server && (() => openDialog({ kind: "chmore", room }));
   // Without a connection nobody knows who is online.
   const sub: ReactNode = cut && room.kind === "dm" ? (room.bot ? t("bot") : t("reconnecting")) : who.length && !cut ? <em className="typing">{room.kind === "dm" ? t(who[0].kind === "voice" ? "recording" : who[0].kind === "file" ? "sending_file" : "typing") : t("typing_n", { names: who.slice(0, 3).map((w) => w.name).join(", ") })}<Dots /></em>
     : room.kind === "dm" ? (room.bot ? t("bot") : acts[0] ? <ActLine a={acts[0]} /> : t((room.status || "offline") as Key)) : <>{room.server && room.server.name + " · "}{plural(room.members?.length || 0, "members_one", "members_few", "members_many")}{room.kind === "group" && !cut && <> · {t("online_n", { n: room.members?.filter((m) => !m.bot && (m.login === me ? true : m.status !== "offline" && m.status !== "invisible")).length || 1 })}</>}</>;
@@ -73,7 +78,7 @@ function Head({ room, panel, setPanel }: { room: Room; panel: string; setPanel: 
       <Back />
       <button type="button" className="chat-who" onClick={() => setPanel(panel === "info" ? "" : "info")} aria-expanded={panel === "info"}>
         <Avatar {...face(room)} size={42} status={room.kind === "dm" && !room.bot && !cut ? room.status : undefined} />
-        <span><b>{secret && <Lock size={13} aria-label={t("secret")} />}{room.server && <CIcon size={16} />}{room.name}</b><small>{sub}</small></span>
+        <span><b>{secret && <Lock size={13} aria-label={t("secret")} />}{room.server && <ChIcon c={room} size={16} />}{room.name}{room.nsfw && <Adult />}</b><small>{sub}</small></span>
       </button>
       {inCall && <IconBtn label={t("hang_up")} className="hang" onClick={() => endCall()}><PhoneOff size={19} /></IconBtn>}
       {room.miniApp && <button type="button" className="btn primary small" onClick={() => void openMiniApp({ url: room.miniApp!, name: room.name, login: room.login! }, room.mine)}><AppWindow size={16} /> {t("mapp_open")}</button>}
@@ -81,7 +86,7 @@ function Head({ room, panel, setPanel }: { room: Room; panel: string; setPanel: 
       {!room.server && room.can.call && !inCall && (live ? <button type="button" className="btn primary small join-call" onClick={() => joinCall(room.room, room.name, room.kind === "dm" ? "dm" : "group")}><Phone size={16} /> {t("join")} · {live}</button>
         : <IconBtn label={t("start_call")} onClick={() => joinCall(room.room, room.name, room.kind === "dm" ? "dm" : "group")}><Phone size={19} /></IconBtn>)}
       <IconBtn label={t("search_chat")} aria-pressed={panel === "search"} onClick={() => setPanel(panel === "search" ? "" : "search")}><Search size={19} /></IconBtn>
-      <IconBtn label={t("more")} onClick={(e) => openMenu(e.currentTarget, [{ icon: <InfoIcon size={17} />, label: t(room.kind === "dm" ? "profile" : "members"), run: () => setPanel("info") }, ...(room.mine ? [{ icon: <Pencil size={17} />, label: t("bt_edit"), run: () => go("/app/settings/bots-" + room.login) }] : []), ...(chat ? chatMenu(chat) : []), ...(at ? [...(can(at.s, "invite") ? [{ icon: <UserPlus size={17} />, label: t("sv_invite"), run: () => openDialog({ kind: "svinvite", id: at.s.id }) }] : []), ...channelMenu(at.s, at.c).slice(at.c.voice ? 1 : 0), ...(runs(at.s) ? [{ icon: <Cog size={17} />, label: t("sv_settings"), run: () => openDialog({ kind: "svset", id: at.s.id }) }] : [])] : [])])}><EllipsisVertical size={19} /></IconBtn>
+      <IconBtn label={t("more")} onClick={(e) => openMenu(e.currentTarget, [{ icon: <InfoIcon size={17} />, label: t(room.kind === "dm" ? "profile" : "members"), run: () => setPanel("info") }, ...(room.mine ? [{ icon: <Pencil size={17} />, label: t("bt_edit"), run: () => go("/app/settings/bots-" + room.login) }] : []), ...(chat ? chatMenu(chat) : []), ...(at ? [...channelMenu(at.s, at.c).slice(at.c.voice ? 1 : 0), { icon: <Star size={17} />, label: t("favourites"), run: more! }] : [])])}><EllipsisVertical size={19} /></IconBtn>
     </header>
   );
 }
@@ -166,7 +171,7 @@ function List({ room, setMode }: { room: Room; setMode: (m: Mode) => void }) {
     <div className="msgs-box" style={wp ? ({ "--wallpaper": `url("${wp}")` } as React.CSSProperties) : undefined}>
       <div className="msgs" ref={box} onScroll={scroll} role="log" aria-label={room.name} tabIndex={0}>
         <div className="msgs-in" ref={inner}>
-          {room.more ? <div className="more-sk"><SkOlder /></div> : <div className="chat-start"><Avatar {...face(room)} size={72} /><b>{room.server && "# "}{room.name}</b><p>{room.about || t(room.server ? "sv_start" : "chat_start", { name: room.name })}</p>{room.bot && !msgs.length && room.can.post && <button type="button" className="btn primary" onClick={() => send(room.room, { text: "/start" })}>{t("bt_start")}</button>}</div>}
+          {room.more ? <div className="more-sk"><SkOlder /></div> : <div className="chat-start"><Avatar {...face(room)} size={72} /><b>{room.server && <ChIcon c={room} size={18} />} {room.name}</b><p>{room.about || t(room.server ? "sv_start" : "chat_start", { name: room.name })}</p>{room.bot && !msgs.length && room.can.post && <button type="button" className="btn primary" onClick={() => send(room.room, { text: "/start" })}>{t("bt_start")}</button>}</div>}
           {rows}
         </div>
       </div>

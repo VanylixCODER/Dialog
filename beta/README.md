@@ -67,15 +67,22 @@ npm run build
 ```
 
 Read the changes with `git diff locales/` before committing. For another language, add it to
-`gt.config.json` and to `LANGS` in `src/lib/i18n.ts`.
+`gt.config.json` and to `LANGS` in `src/lib/i18n.ts`, and make its emoji names in `public/emoji/`.
+
+The app has 22 languages; the website, the help and the desktop app's own words have ten and fall back to English.
+
+**Right to left** (`ar`, `he`, `fa`): `postcss-rtlcss` in `vite.config.ts` adds the mirrored rules by itself, so write
+`left` and `right` as usual. Something placed by script, or that must never turn round, needs `/*rtl:ignore*/` before the
+line. Sideways gestures ask `mirrored()` from `src/lib/i18n.ts`.
 
 ## Offline mode
 
-Off until somebody turns it on (Settings, General), separately for each account and device. `src/lib/copy.ts` is the
+On unless somebody turns it off (Settings, Preferences), separately for each account and device. `src/lib/copy.ts` is the
 storage (IndexedDB `dialog-copy-<login>`, caches `dialog-app` and `dialog-media`), `src/lib/offline.ts` fills it while
-Dialog is open: the 50 newest chats, 200 messages each, pictures and voice messages up to 300 MB, no videos, and only
+Dialog is open: the 50 newest chats, 200 messages each, pictures and voice messages up to 300 MB, videos only if somebody keeps them in
+Downloads, Pictures and videos (`src/views/Media.tsx`), and only
 text on mobile data. `public/sw.js` answers from those caches when there is no connection. If the caches don't exist
-it does nothing, so nobody else is affected. Signing out deletes the copy. The desktop and Android apps can start
+it does nothing. Signing out deletes the copy. The desktop and Android apps can start
 without a connection from version 1.6.0 on.
 
 Checks: `node beta/test/ui.mjs offline`, and `PART=offline node beta/test/desktop.mjs` for the desktop app.

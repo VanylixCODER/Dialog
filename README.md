@@ -20,7 +20,7 @@
 
 **Your account.** No phone number, ads or trackers. Two-step sign-in, a list of signed-in devices, automatic sign-out, and an export of everything as JSON.
 
-**Your look.** Built-in themes, a theme studio, and ten languages in the new client.
+**Your look.** Built-in themes, a theme studio, and 22 languages in the new client, Arabic, Hebrew and Persian included.
 
 **Bots.** An HTTP API shaped like Telegram's, with buttons, webhooks and mini apps. See [docs/bots.md](docs/bots.md).
 

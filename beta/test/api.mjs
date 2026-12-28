@@ -118,14 +118,30 @@ a.sock.emit("msg-react", { id: r.msg.id, emoji: "🔥" }); await wait(150);
 check("reaction", b.got("msg-reaction")[0]?.reactions["🔥"]?.[0] === a.login);
 check("starring a message from a chat you're not in is refused", (await c.api("/api/fav-message", { id: secret.msg.id, room: dm(c, a), on: true })).status === 404);
 
+console.log("media by link");
+{
+  const pull = (url) => a.api("/api/v2/fetch-media", { url }), no = []; for (const u of ["http://127.0.0.1:3999/x.gif", "http://localhost/x.gif", "http://169.254.169.254/latest/meta-data/x.png", "http://[::1]/a.png", "file:///etc/passwd.png", "https://example.com/", "https://user:pw@example.com/a.gif", "http://10.0.0.1/a.gif"]) { const x = await pull(u); if (x.status !== 400 && x.status !== 415) no.push([u, x.status]); }
+  check("inner addresses, files and plain pages are refused", !no.length, no);
+  const gif = await pull("https://upload.wikimedia.org/wikipedia/commons/2/2c/Rotating_earth_%28large%29.gif");
+  if (gif.data?.error) console.log("  skip  the outside picture can't be reached:", gif.data.error); else {
+    check("a GIF by link becomes ours", gif.data.type === "gif" && /^\/uploads\/[0-9a-f]{64}\.gif$/.test(gif.data.media) && gif.data.size > 1000, gif.data);
+    const s = await a.send(dm(a, b), { upload: gif.data.id }); check("…and is sent like any upload", s.ok && s.msg.type === "gif" && s.msg.media === gif.data.media, s); }
+  check("a page that calls itself a picture", (await pull("https://en.wikipedia.org/wiki/File:Example.jpg")).data.error === "not_media");
+}
+
 console.log("groups");
 const g = (await a.api("/api/groups", { name: "Team" })).data.id, G = "@grp:" + g;
 check("outsider can't tell the group exists", (await c.api("/api/v2/open?path=/app/g/" + g)).status === 404 && (await c.api("/api/groups/" + g)).status === 404);
 await a.api(`/api/groups/${g}/members`, { add: [b.login, c.login] });
 await wait(200);
 const inv = (await c.api("/api/v2/boot")).data;
-check("invitation arrives as an alert with a link", inv.alerts === 1 && inv.people.invites.length === 1, inv.people);
-for (const u of [b, c]) { const i = (await u.api("/api/v2/boot")).data.people.invites[0]; await u.api(`/api/group-invites/${i.id}/accept`, {}); }
+check("a stranger's invitation arrives as an alert with a link", inv.alerts === 1 && inv.people.invites.length === 1, inv.people);
+{
+  const bb = (await b.api("/api/v2/boot")).data; check("a friend's group is entered by itself", bb.chats.some((x) => x.room === G) && !bb.people.invites.length && b.got("notif", (n) => n.link === "/go/g/" + g).length === 1, bb.people);
+  await b.api("/api/prefs", { groupAuto: false }); const g2 = (await a.api("/api/groups", { name: "Asked", members: b.login })).data.id, b2 = (await b.api("/api/v2/boot")).data;
+  check("…unless switched off: then it asks", b2.prefs.groupAuto === false && b2.people.invites.length === 1 && !b2.chats.some((x) => x.room === "@grp:" + g2), b2.people.invites); await b.api("/api/prefs", { groupAuto: true }); await b.api(`/api/group-invites/${b2.people.invites[0]?.id}/decline`, {}); await a.api("/api/groups/" + g2, undefined, "DELETE");
+}
+for (const u of [c]) { const i = (await u.api("/api/v2/boot")).data.people.invites[0]; await u.api(`/api/group-invites/${i.id}/accept`, {}); }
 c.clear(); r = await a.send(G, { text: "hey @" + c.login }); await wait(200);
 const men = c.got("notif")[0];
 check("mention is an alert that links to the message", men?.kind === "mention" && men.link === `/go/g/${g}?m=${r.msg.id}`, men);
@@ -294,7 +310,7 @@ console.log("deleting an account");
 {
   const [x, y, z] = [await user("xa"), await user("xb"), await user("xc")], XY = dm(x, y), near = dm(y, z);
   for (const [p, q] of [[x, y], [x, z], [y, z]]) { await p.api("/api/friend", { target: q.login, action: "request" }); await q.api("/api/friend", { target: p.login, action: "accept" }); }
-  const mk = async (o, name, who) => { const g = (await o.api("/api/groups", { name })).data; for (const w of who) { await o.api(`/api/groups/${g.id}/members`, { add: [w.login] }); const i = (await w.api("/api/v2/boot")).data.people.invites[0]; await w.api(`/api/group-invites/${i.id}/accept`, {}); } return "@grp:" + g.id; };
+  const mk = async (o, name, who) => { const g = (await o.api("/api/groups", { name })).data; for (const w of who) { await o.api(`/api/groups/${g.id}/members`, { add: [w.login] }); const i = (await w.api("/api/v2/boot")).data.people.invites[0]; if (i) await w.api(`/api/group-invites/${i.id}/accept`, {}); } return "@grp:" + g.id; };
   const G1 = await mk(x, "Passes on", [y, z]), G2 = await mk(x, "Goes away", []), G3 = await mk(y, "Not theirs", [x]);
   const bot = (await x.api("/api/dev/bots", { login: "t_" + run + "_bot", name: "Helper" })).data;
   const png = (n) => Buffer.concat([Buffer.from("89504e470d0a1a0a0000000d494844520000001000000010", "hex"), crypto.randomBytes(n)]), send = async (u, room, m) => { await u.join(room); const r = await u.send(room, m); if (!r.ok) console.log("   send:", r); return r.msg; };

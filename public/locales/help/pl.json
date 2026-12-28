@@ -95,7 +95,7 @@
   },
   "language": {
    "q": "Jak zmienić język?",
-   "a": "W sekcji Ustawienia, Ogólne. Dialog zna dziesięć języków.",
+   "a": "W sekcji Ustawienia, Ogólne, na samej górze. Dialog zna 22 języki, w tym arabski, hebrajski i perski, pisane od prawej do lewej. Te odpowiedzi i strona są w dziesięciu z nich, pozostałe widzą je po angielsku.",
    "k": "język tłumaczenie polski"
   },
   "notif": {
@@ -152,6 +152,26 @@
    "q": "Jak zrobić bota?",
    "a": "Naciśnij plus nad czatami i wybierz Nowy bot albo otwórz Ustawienia, Boty. Nadaj mu nazwę, zapisz token i uruchom mały program, który tam dostaniesz. Bot odpowiada, dopóki program działa. Bot może też mieć miniaplikację, czyli stronę otwieraną w Dialogu.",
    "k": "bot boty token api program kod programista miniaplikacja webhook utworz"
+  },
+  "emoji": {
+   "q": "Jak znaleźć emoji po nazwie?",
+   "a": "Wpisz dwukropek i początek nazwy, na przykład :salut, i wybierz z listy. Z dwukropkiem na końcu, jak w :fire:, od razu zmieni się w emoji. Możesz też szukać w oknie emoji.",
+   "k": "emoji nazwa dwukropek szukaj gif link"
+  },
+  "offline": {
+   "q": "Czy mogę czytać czaty bez internetu?",
+   "a": "Tak. Tryb offline jest włączony od początku: najnowsze wiadomości, zdjęcia i wiadomości głosowe są przechowywane na urządzeniu. Filmy tylko wtedy, gdy wybierzesz je w sekcji Pobrane, Zdjęcia i filmy. Wyłączysz go w sekcji Ustawienia, Preferencje.",
+   "k": "offline internet polaczenie film zachowaj pobierz"
+  },
+  "adult": {
+   "q": "Co znaczy 18+ przy grupie lub serwerze?",
+   "a": "Są tam treści dla dorosłych. Każdy zobaczy ostrzeżenie przed otwarciem, a osoby poniżej 18 lat nie wejdą. Dialog raz pyta o datę urodzenia. Oznaczenie ustawiają właściciele, Dialog sam nie rozpoznaje takich zdjęć.",
+   "k": "nsfw dorosli wiek ostrzezenie data urodzenia"
+  },
+  "myvoice": {
+   "q": "Jak mieć własny kanał głosowy?",
+   "a": "Na serwerze naciśnij Utwórz mój kanał głosowy. Możesz mieć jeden na każdym serwerze. Znika, gdy wszyscy wyjdą. Jeśli ktoś w nim jeszcze jest, przycisk przeniesie cię z powrotem.",
+   "k": "kanal glosowy wlasny prywatny tymczasowy serwer"
   }
  },
  "title": "Pomoc",

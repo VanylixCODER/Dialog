@@ -3,7 +3,7 @@ import { Check, CheckCheck, Clock, Copy, CornerUpLeft, Download, Ellipsis, EyeOf
 import { act, discard, emit, on, patchRoom, preview, retry, toast, useStore } from "../lib/store";
 import { api } from "../lib/api";
 import { go } from "../lib/router";
-import { t, useT } from "../lib/i18n";
+import { mirrored, t, useT } from "../lib/i18n";
 import { bigEmoji, clock, exact, format, size } from "../lib/format";
 import { decrypt } from "../lib/e2e";
 import { ui } from "../lib/sound";
@@ -53,11 +53,11 @@ export function Bubble({ k, m, room, first, last, group, color, mine, fav, seen,
     openMenu(e, items, <ReactionBar mine={Object.entries(m.reactions || {}).filter(([, l]) => l.includes(me.login)).map(([x]) => x)} onPick={react} onMore={() => { closeMenu(); openEmoji(row.current!.querySelector<HTMLElement>(".bub") || row.current!, react); }} />);
   }
   const hold = useHold(menu);
-  // Swipe right to reply (touch).
-  const drag = (dx: number) => { const el = row.current?.querySelector<HTMLElement>(".bub-wrap"); if (el) { el.style.transition = dx ? "none" : ""; el.style.translate = dx ? dx + "px" : ""; el.toggleAttribute("data-ready", dx > 54); } };
+  // Swipe right to reply (touch); left in a mirrored language.
+  const drag = (dx: number) => { const el = row.current?.querySelector<HTMLElement>(".bub-wrap"); if (el) { el.style.transition = dx ? "none" : ""; el.style.translate = dx ? (mirrored() ? -dx : dx) + "px" : ""; el.toggleAttribute("data-ready", dx > 54); } };
   const touch = {
     onTouchStart: (e: React.TouchEvent) => { const p = e.touches[0]; swipe.current = { x: p.clientX, y: p.clientY, on: false }; },
-    onTouchMove: (e: React.TouchEvent) => { const s = swipe.current, p = e.touches[0]; if (!s || !m.id) return; const dx = p.clientX - s.x, dy = Math.abs(p.clientY - s.y); if (!s.on && dy > 10) { swipe.current = null; return; } if (dx > 14 && dx > dy * 2) s.on = true; if (s.on) drag(Math.min(76, Math.max(0, dx - 14) * 0.7)); },
+    onTouchMove: (e: React.TouchEvent) => { const s = swipe.current, p = e.touches[0]; if (!s || !m.id) return; const dx = (p.clientX - s.x) * (mirrored() ? -1 : 1), dy = Math.abs(p.clientY - s.y); if (!s.on && dy > 10) { swipe.current = null; return; } if (dx > 14 && dx > dy * 2) s.on = true; if (s.on) drag(Math.min(76, Math.max(0, dx - 14) * 0.7)); },
     onTouchEnd: () => { const s = swipe.current; swipe.current = null; if (!s?.on) return; const ready = row.current?.querySelector(".bub-wrap")?.hasAttribute("data-ready"); drag(0); if (ready && useStore.getState().rooms[room]?.can.post) { navigator.vibrate?.(8); reply(); } },
     onTouchCancel: () => { swipe.current = null; drag(0); },
   };

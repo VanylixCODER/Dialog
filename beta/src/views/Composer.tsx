@@ -4,7 +4,9 @@ import { SquareSlash, Check, FileText, HardDriveUpload, ImageIcon, Keyboard, Loc
 import { ui } from "../lib/sound";
 import { limitOf, act, emit, fail, preview, reload, send, setAtBottom, toast, useStore } from "../lib/store";
 import { api, ApiError } from "../lib/api";
-import { useT, type Key } from "../lib/i18n";
+import { getLang, useT, type Key } from "../lib/i18n";
+import { mediaLink } from "../lib/links";
+import { byName, find, load as loadEmoji, ready as emojiReady, swap } from "../../../public/js/emoji-find.js";
 import { size } from "../lib/format";
 import { isSecret } from "../lib/e2e";
 import { setPersona, usePersona } from "../lib/servers";
@@ -42,9 +44,9 @@ function Cant({ room }: { room: Room }) {
   );
 }
 
-type Sug = { key: string; login?: string; label: string; sub: string; put: string };
+type Sug = { key: string; login?: string; emoji?: string; label: string; sub: string; put: string };
 function Box({ room, mode, setMode }: { room: Room; mode: Mode; setMode: (m: Mode) => void }) {
-  const t = useT(), phone = usePhone(), me = useStore((s) => s.me!), maxFile = useStore((s) => s.maxFile), [text, setText] = useState(() => drafts.get(room.room)), [files, setFiles] = useState<Pend[]>([]), [raw, setRaw] = useState(false), [pick, setPick] = useState(false), [over, setOver] = useState(false), [caret, setCaret] = useState(0), [sel, setSel] = useState(0), [shut, setShut] = useState(""), [warn, setWarn] = useState(false), [quiet, setQuiet] = useState(false);
+  const t = useT(), phone = usePhone(), me = useStore((s) => s.me!), maxFile = useStore((s) => s.maxFile), [text, setText] = useState(() => drafts.get(room.room)), [files, setFiles] = useState<Pend[]>([]), [raw, setRaw] = useState(false), [pick, setPick] = useState(false), [over, setOver] = useState(false), [caret, setCaret] = useState(0), [sel, setSel] = useState(0), [shut, setShut] = useState(""), [warn, setWarn] = useState(false), [emo, setEmo] = useState(emojiReady), [quiet, setQuiet] = useState(false);
   const area = useRef<HTMLTextAreaElement>(null), media = useRef<HTMLInputElement>(null), any = useRef<HTMLInputElement>(null), root = useRef<HTMLDivElement>(null), typed = useRef(0), secret = room.kind === "dm" && isSecret(room.room), filesRef = useRef(files); filesRef.current = files;
   const edit = mode?.kind === "edit" ? mode.m : null, reply = mode?.kind === "reply" ? mode.m : null;
   // Writing as a webhook bot of this channel instead of yourself.
@@ -77,31 +79,38 @@ function Box({ room, mode, setMode }: { room: Room; mode: Mode; setMode: (m: Mod
   const remove = (id: number) => setFiles((p) => p.filter((f) => { if (f.id === id && f.url) URL.revokeObjectURL(f.url); return f.id !== id; }));
   const big = files.some((f) => f.file.size > limitOf(f.file, raw));
   function submit(sure?: unknown) {
-    const s = text.trim(); if (big && !edit && sure !== true && localStorage.getItem("dialog_big_ok") !== "1") return setWarn(true);
+    const s = swap(text.trim()); if (big && !edit && sure !== true && localStorage.getItem("dialog_big_ok") !== "1") return setWarn(true);
     if (edit) { if (s && s !== edit.text) emit("msg-edit", { id: edit.id, text: s }); drafts.set(room.room, ""); setMode(null); return; }
     if (!s && !files.length) return;
     setAtBottom(true); setPick(false);
     ui("send");
     if (files.length) files.forEach((f, i) => { send(room.room, { file: f.file, name: f.file.name, asFile: raw && !f.file.type.startsWith("audio/"), text: i === files.length - 1 ? s : "", reply: i ? null : reply, as }); if (f.url) URL.revokeObjectURL(f.url); });
-    else send(room.room, { text: s, reply, as });
+    else send(room.room, { text: s, reply, as, link: secret ? "" : mediaLink(s) });
     setText(""); setFiles([]); setRaw(false); setMode(null); stop();
   }
   const stop = () => { if (typed.current) { typed.current = 0; emit("typing", false); } };
-  const change = (v: string, c: number) => { setText(v); setCaret(c); setSel(0); setShut(""); if (!v.trim()) return stop(); if (!edit && !as && Date.now() - typed.current > 2500) { typed.current = Date.now(); emit("typing", "text"); } };
+  // ":fire:" turns into the emoji as soon as its second colon is typed.
+  const change = (v: string, c: number) => {
+    if (v.includes(":") && !emo) void loadEmoji(getLang()).then(() => setEmo(true));
+    const m = v.length > text.length && v[c - 1] === ":" && /(?:^|[^\w`]):([a-z0-9_+-]{2,40}):$/i.exec(v.slice(0, c)), e = m && byName(m[1]);
+    if (e) { const i = c - m[1].length - 2; v = v.slice(0, i) + e + v.slice(c); c = i + e.length; requestAnimationFrame(() => area.current?.setSelectionRange(c, c)); }
+    setText(v); setCaret(c); setSel(0); setShut(""); if (!v.trim()) return stop(); if (!edit && !as && Date.now() - typed.current > 2500) { typed.current = Date.now(); emit("typing", "text"); }
+  };
   const put = (s: string) => { const a = area.current!, i = a.selectionStart ?? text.length, j = a.selectionEnd ?? i; change(text.slice(0, i) + s + text.slice(j), i + s.length); requestAnimationFrame(() => { a.setSelectionRange(i + s.length, i + s.length); if (!phone) a.focus(); }); };
 
   // The emoji panel's own backspace: one whole emoji at a time.
   function erase() { const a = area.current!, i = a.selectionStart ?? text.length, j = a.selectionEnd ?? i, head = text.slice(0, i), cut = i !== j ? i : i - ([...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(head)].at(-1)?.segment.length || 0); change(text.slice(0, cut) + text.slice(j), cut); requestAnimationFrame(() => a.setSelectionRange(cut, cut)); }
 
-  // @people in groups, /commands with a bot.
-  const word = /(?:^|\s)([@/][\w]*)$/.exec(text.slice(0, caret))?.[1] || "";
+  // @people in groups, /commands with a bot, :names of emoji everywhere.
+  const head = text.slice(0, caret), word = /(?:^|\s)([@/][\w]*)$/.exec(head)?.[1] || /(?:^|[^\p{L}\d:`]):[\p{L}\d_+-]{2,30}$/u.exec(head)?.[0].replace(/^[^:]/u, "") || "";
   const sugs = useMemo((): Sug[] => {
     if (!word || word === shut) return []; const q = word.slice(1).toLowerCase();
+    if (word[0] === ":") return emo ? find(q, 8).map((x) => ({ key: x.e, emoji: x.e, label: `:${x.codes[0]}:`, sub: "", put: x.e + " " })) : [];
     if (word[0] === "/") return text.startsWith("/") && caret === word.length ? (room.commands || []).filter((c) => c.command.replace(/^\//, "").startsWith(q)).slice(0, 8).map((c) => ({ key: c.command, label: "/" + c.command.replace(/^\//, ""), sub: c.description, put: "/" + c.command.replace(/^\//, "") + " " })) : [];
     if (room.kind !== "group" && room.kind !== "server") return [];
     const people = (room.members || []).filter((m) => m.login !== me.login && (m.login.startsWith(q) || m.name.toLowerCase().includes(q))).map((m) => ({ key: m.login, login: m.login, label: m.name, sub: "@" + m.login, put: "@" + m.login + " " }));
-    return [...people, ...(room.kind === "group" ? (["all", "online", "incall"] as const) : room.can.all ? (["all", "online"] as const) : []).filter((k) => k.startsWith(q)).map((k) => ({ key: k, label: "@" + k, sub: t(("mention_" + k) as Key), put: "@" + k + " " }))].slice(0, 8);
-  }, [word, shut, room, me.login, t]);
+    return [...people, ...(room.kind === "group" ? (["all", "online", "incall"] as const) : room.can.all ? (["all", "online"] as const) : []).filter((k) => k.startsWith(q)).map((k) => ({ key: k, label: "\u200e@" + k, sub: t(("mention_" + k) as Key), put: "@" + k + " " }))].slice(0, 8);
+  }, [word, shut, room, me.login, t, emo]);
   const take = (s: Sug) => { const i = caret - word.length; change(text.slice(0, i) + s.put + text.slice(caret), i + s.put.length); requestAnimationFrame(() => { const a = area.current!; a.focus(); a.setSelectionRange(i + s.put.length, i + s.put.length); }); };
 
   function key(e: React.KeyboardEvent<HTMLTextAreaElement>) {
@@ -118,14 +127,14 @@ function Box({ room, mode, setMode }: { room: Room; mode: Mode; setMode: (m: Mod
   const paste = (e: React.ClipboardEvent) => { const l = [...e.clipboardData.files]; if (l.length) { e.preventDefault(); add(l); } };
   async function pickAny() { const w = window as any; if (!w.showOpenFilePicker || shell() || navigator.webdriver) return any.current?.click(); try { const hs: FileSystemFileHandle[] = await w.showOpenFilePicker({ multiple: true }), l = await Promise.all(hs.map((h) => h.getFile())); l.forEach((f, i) => remember(f, hs[i])); add(l, true); } catch { /* closed */ } }
   const attach = (e: React.MouseEvent<HTMLElement>) => openMenu(e.currentTarget, [{ icon: <ImageIcon size={17} />, label: t("attach_media"), run: () => media.current?.click() }, { icon: <FileText size={17} />, label: t("attach_file"), run: pickAny }]);
-  const picker = <Picker only={secret} erase={phone ? erase : undefined} pick={{ emoji: put, gif: (gif) => { send(room.room, { gif, reply, as }); setPick(false); setMode(null); }, sticker: (sticker, stickerName) => { send(room.room, { sticker, stickerName, reply, as }); setPick(false); setMode(null); } }} />;
+  const picker = <Picker only={secret} erase={phone ? erase : undefined} pick={{ emoji: put, gif: (gif) => { send(room.room, { gif, reply, as }); setPick(false); setMode(null); }, link: (link) => { send(room.room, { text: link, link, reply, as }); setPick(false); setMode(null); }, sticker: (sticker, stickerName) => { send(room.room, { sticker, stickerName, reply, as }); setPick(false); setMode(null); } }} />;
   const speak = (e: React.MouseEvent<HTMLElement>) => openMenu(e.currentTarget, [{ head: t("sv_as") }, { icon: <Avatar login={me.login} name={me.name} size={28} />, label: me.name, note: t("you"), radio: true, checked: !as, run: () => setPersona(room.room, 0) },
     ...room.hooks!.map((h) => ({ icon: <Avatar hook={h.id} name={h.name} size={28} />, label: h.name, note: t("sv_tag"), radio: true, checked: as?.id === h.id, run: () => { stop(); setPersona(room.room, h.id); area.current?.focus(); } })), "-", { icon: <VenetianMask size={17} />, label: t("sv_new_hook"), run: () => openDialog({ kind: "svset", id: room.server!.id, tab: "hooks", edit: "new", channel: room.id }) }]);
   const full = !!text.trim() || !!files.length || !!edit, busy = !!rec.state && rec.state !== "asking";
   return (
     <div className="composer" ref={root}>
       <AnimatePresence>{over && <motion.div className="drop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}><Paperclip size={26} />{t(secret ? "secret_text_only" : "drop_here")}</motion.div>}</AnimatePresence>
-      <AnimatePresence>{sugs.length > 0 && <motion.div className="sugs" role="listbox" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 8 }} transition={{ duration: 0.12 }}>{sugs.map((s, i) => <button key={s.key} type="button" role="option" aria-selected={i === sel} onPointerDown={(e) => e.preventDefault()} onPointerEnter={() => setSel(i)} onClick={() => take(s)}>{s.login && <Avatar login={s.login} name={s.label} size={28} />}<b>{s.label}</b><span>{s.sub}</span></button>)}</motion.div>}</AnimatePresence>
+      <AnimatePresence>{sugs.length > 0 && <motion.div className="sugs" role="listbox" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 8 }} transition={{ duration: 0.12 }}>{sugs.map((s, i) => <button key={s.key} type="button" role="option" aria-selected={i === sel} onPointerDown={(e) => e.preventDefault()} onPointerEnter={() => setSel(i)} onClick={() => take(s)}>{s.login && <Avatar login={s.login} name={s.label} size={28} />}{s.emoji && <i className="sug-emo">{s.emoji}</i>}<b>{s.label}</b><span>{s.sub}</span></button>)}</motion.div>}</AnimatePresence>
       <AnimatePresence>{pick && !phone && <motion.div className="pick-pop" initial={{ opacity: 0, y: 14, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 10, scale: 0.98, transition: { duration: 0.1 } }} transition={{ type: "spring", stiffness: 480, damping: 36 }}>{picker}</motion.div>}</AnimatePresence>
       <div className="comp-box" data-secret={secret || undefined}>
         <AnimatePresence initial={false}>{mode && <motion.div key={mode.m.id} className="comp-mode" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.14 }}><div>{edit ? <Pencil size={17} /> : <Reply size={17} />}<span><b>{edit ? t("editing") : t("replying", { name: mode.m.name })}</b><span>{preview(mode.m)}</span></span><IconBtn label={t("cancel")} tip={false} className="small" onClick={() => setMode(null)}><X size={16} /></IconBtn></div></motion.div>}</AnimatePresence>

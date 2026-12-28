@@ -2,7 +2,7 @@
 // messages of the latest chats, their pictures, stickers and voice messages. Videos and other files are left out.
 import { create } from "zustand";
 import { api } from "./api";
-import { allMedia, allRooms, dropMedia, dropRoom, forgetMessage, getKv, MEDIA, noteMedia, possible, roomCopy, saveRoom, setKv, setWanted, tellWorker, wanted, wipe, type Meta } from "./copy";
+import { allMedia, allRooms, dropMedia, dropRoom, forgetMessage, getKv, MEDIA, noteMedia, possible, roomCopy, saveRoom, setKv, setWanted, tellWorker, wanted, wipe, type MediaItem, type Meta } from "./copy";
 import { heavy, smallOf } from "./picture";
 import { on, onReady, useStore } from "./store";
 import type { Chat, Msg, Room } from "./types";
@@ -14,7 +14,7 @@ const going = (l: string) => wanted(l) && login() === l && useStore.getState().l
 
 export async function turn(on: boolean) {
   const l = login(); if (!l || !possible()) return; set({ on });
-  if (!on) { await wipe(l); return set({ msgs: 0, bytes: 0, at: 0, busy: false }); }
+  if (!on) { await wipe(l, true); return set({ msgs: 0, bytes: 0, at: 0, busy: false }); }
   setWanted(l, true); void navigator.storage?.persist?.().catch(() => {}); await tellWorker(true); await sweep();
 }
 async function count(l: string) { const meta = (await getKv<Meta>(l, "meta")) || {}, media = await allMedia(l); set({ msgs: Object.values(meta).reduce((a, m) => a + m.n, 0), bytes: media.reduce((a, m) => a + m.size, 0), at: (await getKv<number>(l, "at")) || 0 }); }
@@ -37,16 +37,23 @@ async function saveChat(l: string, c: Kept, had: Meta[string] | undefined) {
 }
 
 const fileOf = (m: Msg) => (!m.media?.startsWith("/uploads/") || !["image", "sticker", "gif", "audio"].includes(m.type) ? "" : heavy(m) ? smallOf(m) : (m.mediaSize || 0) > ONE ? "" : m.media);
+async function grab(url: string, max: number, box: Cache) {
+  const res = await fetch(url); if (!res.ok) return 0; const b = await res.blob(); if (b.size > max) return 0;
+  await box.put(url, new Response(b, { headers: { "Content-Type": res.headers.get("Content-Type") || b.type, "Content-Length": String(b.size), "X-Content-Type-Options": "nosniff" } })); return b.size;
+}
+// "Pictures and videos" (views/Media.tsx): one that is kept by hand, films included, also over mobile data.
+export async function pin(m: MediaItem) { const l = login(); if (!wanted(l)) return false; const n = await grab(m.media, 400 * MB, await caches.open(MEDIA)); if (!n) return false; await noteMedia(l, { url: m.media, size: n, pin: m }); await count(l); return true; }
+export async function unpin(url: string) { const l = login(); await dropMedia(l, url); await count(l); }
 async function saveMedia(l: string) {
   const net = (navigator as any).connection; if (net?.saveData || net?.type === "cellular") return;   // on mobile data: messages only
-  const have = new Map((await allMedia(l)).map((k) => [k.url, k.size])), list: { url: string; ts: number; size: number }[] = [], seen = new Set<string>();
+  const had = await allMedia(l), have = new Map(had.map((k) => [k.url, k.size])), pins = new Set(had.filter((k) => k.pin).map((k) => k.url)), list: { url: string; ts: number; size: number }[] = [], seen = new Set<string>();
   for (const r of await allRooms(l)) for (const m of r.msgs) { const url = fileOf(m); if (url && !seen.has(url)) { seen.add(url); list.push({ url, ts: m.ts, size: have.get(url) || (heavy(m) ? MB : m.mediaSize || MB / 4) }); } }
   let sum = 0; const keep = list.sort((a, b) => b.ts - a.ts).filter((x) => (sum += x.size) <= ROOM), urls = new Set(keep.map((x) => x.url));
-  for (const url of have.keys()) if (!urls.has(url)) await dropMedia(l, url);   // the message is gone, or newer ones need the room
+  for (const url of have.keys()) if (!urls.has(url) && !pins.has(url)) await dropMedia(l, url);   // the message is gone, or newer ones need the room
   const box = await caches.open(MEDIA);
   for (const x of keep) {
     if (have.has(x.url)) continue; if (!going(l)) return;
-    try { const res = await fetch(x.url); if (!res.ok) continue; const b = await res.blob(); if (b.size > ONE) continue; await box.put(x.url, new Response(b, { headers: { "Content-Type": res.headers.get("Content-Type") || b.type, "Content-Length": String(b.size), "X-Content-Type-Options": "nosniff" } })); await noteMedia(l, { url: x.url, size: b.size }); }
+    try { const b = await grab(x.url, ONE, box); if (b) await noteMedia(l, { url: x.url, size: b }); }
     catch (e) { if ((e as Error)?.name === "QuotaExceededError") return; }
     await rest(60);
   }
@@ -54,7 +61,7 @@ async function saveMedia(l: string) {
 
 let running = false, again = false;
 export async function sweep() {
-  const l = login(); if (!going(l)) return; if (running) { again = true; return; } running = true; set({ on: true, busy: true });
+  const l = login(); if (!going(l)) return; if (running) { again = true; return; } running = true; set({ on: true, busy: true }); if (localStorage.getItem("dialog_offline_" + l) !== "1") setWanted(l, true);   // on by itself: noted, so that signing out another account leaves the shared files
   const work = async () => {
     await saveList(l); await tellWorker(true);
     const meta = (await getKv<Meta>(l, "meta")) || {}, chats = keepable().sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.ts - a.ts).slice(0, CHATS), rooms = new Set(chats.map((c) => c.room)); let news = false;
@@ -72,6 +79,6 @@ export async function sweep() {
 let t = 0, last = 0;
 function soon(ms = 0) { if (t || !wanted(login())) return; t = window.setTimeout(() => { t = 0; last = Date.now(); void sweep(); }, ms || Math.max(8000, last + 60000 - Date.now())); }
 useStore.subscribe((s, o) => { if ((s.chats !== o.chats || s.servers !== o.servers) && s.live) soon(); if (s.me?.login !== o.me?.login) { const on = wanted(s.me?.login); set({ on, busy: false, msgs: 0, bytes: 0, at: 0 }); if (on) void count(s.me!.login); } });
-onReady(() => soon(4000));
+onReady(() => soon(15000));   // the page itself comes first
 on("msg-deleted", ({ id, room }) => { const l = login(); if (wanted(l)) void (async () => { for (const r of room ? [room] : Object.keys((await getKv<Meta>(l, "meta")) || {})) await forgetMessage(l, r, Number(id)); })(); });
 on("room-cleared", ({ room }) => { const l = login(); if (wanted(l)) void (async () => { await dropRoom(l, room); const m = (await getKv<Meta>(l, "meta")) || {}; delete m[room]; await setKv(l, "meta", m); soon(); })(); });

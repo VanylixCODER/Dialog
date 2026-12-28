@@ -353,6 +353,7 @@
           <button class="ep-mode" data-mode="stickers" data-i18n="stickers">Stickers</button>
         </div>
         <div class="ep-pane" id="epEmoji">
+          <input id="emojiFind" class="field emoji-find" data-i18n-ph="emoji_find" autocomplete="off" />
           <div class="emoji-tabs" id="emojiTabs"></div>
           <div class="emoji-grid" id="emojiGrid"></div>
         </div>
@@ -562,6 +563,10 @@
           <div class="pref-row">
             <div class="pref-label"><b data-i18n="pref_group_add">Friends can add me to groups</b><small data-i18n="pref_group_add_d">Let others add or invite you into group chats</small></div>
             <label class="switch"><input type="checkbox" id="prefGroupAdd" /><span class="switch-track"></span></label>
+          </div>
+          <div class="pref-row">
+            <div class="pref-label"><b data-i18n="pref_group_auto">Join groups automatically</b><small data-i18n="pref_group_auto_d">When a friend adds you to a group, you are in at once. Otherwise you are asked first.</small></div>
+            <label class="switch"><input type="checkbox" id="prefGroupAuto" /><span class="switch-track"></span></label>
           </div>
           <div class="pref-row">
             <div class="pref-label"><b data-i18n="pref_dm_open">Non-friends can message me</b><small data-i18n="pref_dm_open_d">When off, people who aren't your friends can't open a DM with you</small></div>

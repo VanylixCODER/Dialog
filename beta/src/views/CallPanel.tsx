@@ -9,7 +9,7 @@ import { Camera, CameraOff, ChevronDown, Ear, EarOff, Lock, Maximize2, MessageSq
 import { useStore } from "../lib/store";
 import { can, findChannel } from "../lib/servers";
 import { go, useRoute } from "../lib/router";
-import { t as tr, useT, type Key } from "../lib/i18n";
+import { mirrored, t as tr, useT, type Key } from "../lib/i18n";
 import { dur } from "../lib/format";
 import { answer, camOf, canShare, decline, devices, endCall, flipCam, mod, noise, noiseOn, ptt, screenTrackOf, setDeaf, setDevice, setMic, setPtt, setVolume, toggleCam, toggleScreen, volumeOf } from "../call/engine";
 import { PLACES, setPlace, setSide, SIDES, useCall, usePlace, useSide, type Ring, type Side } from "../call/state";
@@ -93,7 +93,9 @@ function layout(tiles: Tile[], focus: string, W: number, H: number, phone: boole
 export function CallWindow() { const win = useCallWin((s) => s.win), on = useCall((s) => s.phase !== "idle" && s.view === "window"); return on && win && !win.closed ? createPortal(<CallPanel mode="window" doc={win.document} />, win.document.getElementById("call-root")!) : null; }
 
 const SIDE_IC = { left: PanelLeft, top: PanelTop, right: PanelRight };
-const placeMenu = (el: HTMLElement) => { const view = useCall.getState().view, at = useSide.getState().at; openMenu(el, [{ head: tr("call_place") }, ...SIDES.map((k): Item => { const I = SIDE_IC[k]; return { icon: <I size={17} />, label: tr(("side_" + k) as Key), radio: true, checked: view !== "window" && at === k, run: () => { setSide(k); popIn(); useCall.setState({ view: "dock" }); } }; }), { icon: <PictureInPicture2 size={17} />, label: tr("side_window"), radio: true, checked: view === "window", run: popOut }]); };
+// "left" is the side by the chat list; in a mirrored language that one is on the right.
+const real = (k: Side): Side => !mirrored() || k === "top" ? k : k === "left" ? "right" : "left";
+const placeMenu = (el: HTMLElement) => { const view = useCall.getState().view, at = useSide.getState().at; openMenu(el, [{ head: tr("call_place") }, ...SIDES.map((k): Item => { const I = SIDE_IC[real(k)]; return { icon: <I size={17} />, label: tr(("side_" + real(k)) as Key), radio: true, checked: view !== "window" && at === k, run: () => { setSide(k); popIn(); useCall.setState({ view: "dock" }); } }; }), { icon: <PictureInPicture2 size={17} />, label: tr("side_window"), radio: true, checked: view === "window", run: popOut }]); };
 
 // Drag the panel by its header or by the move button: to an edge of the chat, or out of the window.
 let dragged = 0;   // when a drag ended on the button, so that its click doesn't open the menu as well
@@ -102,7 +104,7 @@ function dragCall(e: React.PointerEvent<HTMLElement>) {
   const el = e.currentTarget, x0 = e.clientX, y0 = e.clientY; let live = false; if (!grab) el.setPointerCapture(e.pointerId);
   const over = (x: number, y: number): Side | "window" | "" => {
     if (x < -8 || y < -8 || x > innerWidth + 8 || y > innerHeight + 8) return "window";
-    const l = document.querySelector(".app > .side")?.getBoundingClientRect().right || 0, rx = (x - l) / (innerWidth - l), ry = y / innerHeight, m = Math.min(rx, 1 - rx, ry);
+    const s = document.querySelector(".app > .side")?.getBoundingClientRect(), W = mirrored() ? s?.left ?? innerWidth : innerWidth - (s?.right || 0), rx = mirrored() ? (W - x) / W : (x - innerWidth + W) / W, ry = y / innerHeight, m = Math.min(rx, 1 - rx, ry);
     return m > 0.36 ? "" : m === ry ? "top" : m === rx ? "left" : "right";
   };
   const move = (m: PointerEvent) => { if (!live && Math.hypot(m.clientX - x0, m.clientY - y0) < 7) return; if (!live) { closeMenu(); el.setPointerCapture(m.pointerId); } live = true; document.body.classList.add("moving"); useSide.setState({ drag: { x: m.clientX / zoom(), y: m.clientY / zoom() }, over: over(m.clientX, m.clientY) }); };
@@ -112,7 +114,7 @@ function dragCall(e: React.PointerEvent<HTMLElement>) {
 }
 export function DropZones() {
   const t = useT(), drag = useSide((s) => s.drag), over = useSide((s) => s.over), title = useCall((s) => s.title); if (!drag) return null;
-  return <div className="zones" aria-hidden="true">{SIDES.map((k) => { const I = SIDE_IC[k]; return <div key={k} className="zone" data-k={k} data-on={over === k || undefined}><I size={22} /><span>{t(("side_" + k) as Key)}</span></div>; })}<div className="zone-chip" style={{ left: drag.x, top: drag.y }}>{over === "window" ? <PictureInPicture2 size={16} /> : <Move size={16} />}{over ? t(("side_" + over) as Key) : title}</div></div>;
+  return <div className="zones" aria-hidden="true">{SIDES.map((k) => { const I = SIDE_IC[real(k)]; return <div key={k} className="zone" data-k={k} data-on={over === k || undefined}><I size={22} /><span>{t(("side_" + real(k)) as Key)}</span></div>; })}<div className="zone-chip" style={{ left: drag.x, top: drag.y }}>{over === "window" ? <PictureInPicture2 size={16} /> : <Move size={16} />}{over ? t(("side_" + (over === "window" ? over : real(over))) as Key) : title}</div></div>;
 }
 
 export function CallPanel({ mode, doc = document }: { mode: "dock" | "full" | "window"; doc?: Document }) {

@@ -95,7 +95,7 @@
   },
   "language": {
    "q": "Wie ändere ich die Sprache?",
-   "a": "Unter Einstellungen, Allgemein. Dialog spricht zehn Sprachen.",
+   "a": "Unter Einstellungen, Allgemein, ganz oben. Dialog spricht 22 Sprachen, darunter Arabisch, Hebräisch und Persisch, die von rechts nach links laufen. Diese Antworten und die Website gibt es in zehn davon, die übrigen sehen sie auf Englisch.",
    "k": "sprache übersetzen deutsch"
   },
   "notif": {
@@ -152,6 +152,26 @@
    "q": "Wie erstelle ich einen Bot?",
    "a": "Drücke auf das Plus über deinen Chats und wähle Neuer Bot, oder öffne Einstellungen, Bots. Gib ihm einen Namen, speichere das Token und starte das kleine Programm, das du dort bekommst. Der Bot antwortet, solange es läuft. Ein Bot kann auch eine Mini-App haben, eine Webseite, die in Dialog aufgeht.",
    "k": "bot token api programm code entwickler mini app webhook erstellen"
+  },
+  "emoji": {
+   "q": "Wie finde ich ein Emoji über seinen Namen?",
+   "a": "Tippe einen Doppelpunkt und den Anfang des Namens, zum Beispiel :salut, und wähle aus der Liste. Mit dem schließenden Doppelpunkt, wie bei :fire:, wird es sofort zum Emoji. Du kannst auch im Emoji-Fenster suchen.",
+   "k": "emoji name doppelpunkt suche gif link"
+  },
+  "offline": {
+   "q": "Kann ich meine Chats ohne Internet lesen?",
+   "a": "Ja. Der Offline-Modus ist von Anfang an eingeschaltet: Die neuesten Nachrichten, Bilder und Sprachnachrichten bleiben auf dem Gerät. Videos werden nur behalten, wenn du sie unter Downloads, Bilder und Videos auswählst. Ausschalten kannst du ihn unter Einstellungen, Vorlieben.",
+   "k": "offline modus internet verbindung video behalten"
+  },
+  "adult": {
+   "q": "Was bedeutet 18+ bei einer Gruppe oder einem Server?",
+   "a": "Dort gibt es Inhalte für Erwachsene. Alle werden vor dem Öffnen gewarnt, und unter 18 kommt niemand hinein. Dialog fragt einmal nach deinem Geburtsdatum. Die Markierung setzen die Besitzer selbst, Dialog erkennt solche Bilder nicht von allein.",
+   "k": "nsfw erwachsene alter warnung geburtsdatum"
+  },
+  "myvoice": {
+   "q": "Wie bekomme ich meinen eigenen Sprachkanal?",
+   "a": "Drücke auf einem Server auf Meinen Sprachkanal erstellen. Pro Server kannst du einen haben. Er verschwindet, wenn alle gegangen sind. Sind noch Leute darin, bringt dich der Knopf zu ihnen zurück.",
+   "k": "sprachkanal eigener persönlich server"
   }
  },
  "title": "Hilfe",

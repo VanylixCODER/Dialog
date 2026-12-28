@@ -15,9 +15,10 @@ import { ext, kindOf, openItem, plays, saveItem, streams } from "../files/open";
 import { canStream, watchItem } from "../files/stream";
 import { part, Refind, stateText } from "./ShareCard";
 import { useUrl } from "./Viewer";
+import { Media } from "./Media";
 
 const ICON = { image: ImageIcon, video: Video, audio: Music2, torrent: Magnet, archive: Archive, file: FileText };
-const TABS = { all: "all", in: "dl_tab_in", out: "dl_tab_out", tor: "tor" } as const;
+const TABS = { all: "all", media: "mt_title", in: "dl_tab_in", out: "dl_tab_out", tor: "tor" } as const;
 // Something from this list into a chat. A torrent's file is on the disk, so it is sent like any other from here.
 async function sendFile(room: string, key: string, i: number) {
   const f = localFile(await torrents()!.file(key, i)), k = kindOf({ name: f.name, mime: "" });
@@ -35,7 +36,7 @@ function sharing(x: Item): MenuItem | null {
   return { icon, label, sub: [tor, ...t.files.map((f, i) => ({ f, i })).sort((a, b) => b.f.size - a.f.size).slice(0, 12).map(({ f, i }) => ({ icon: <FileText size={17} />, label: f.name, note: size(f.size), run: () => toChat((room) => sendFile(room, key, i)) }))] };
 }
 export function Downloads() {
-  const t = useT(), items = useFiles((s) => s.items), ready = useFiles((s) => s.ready), [tab, setTab] = useState<keyof typeof TABS>("all"), [free, setFree] = useState<[number, number] | null>(null), [folder, setFolder] = useState("");
+  const t = useT(), items = useFiles((s) => s.items), ready = useFiles((s) => s.ready), [tab, setTab] = useState<keyof typeof TABS>(() => (new URLSearchParams(location.search).get("tab") === "media" ? "media" : "all")), [free, setFree] = useState<[number, number] | null>(null), [folder, setFolder] = useState("");
   const list = useMemo(() => Object.values(items).filter((x) => tab === "all" || (tab === "out" ? x.dir === "out" : tab === "tor" ? x.dir === "torrent" : x.dir === "in" || x.dir === "plain")).sort((a, b) => b.at - a.at), [items, tab]), any = Object.keys(items).length;
   const days = useMemo(() => { const m = new Map<number, Item[]>(); for (const x of list) m.set(dayKey(x.at), [...(m.get(dayKey(x.at)) || []), x]); return [...m.values()]; }, [list]);
   useEffect(() => { if (shell()) void shell()!.folder().then(setFolder); else void navigator.storage?.estimate?.().then((e) => setFree([e.usage || 0, Math.max(0, (e.quota || 0) - (e.usage || 0))])).catch(() => {}); }, [any]);
@@ -44,8 +45,8 @@ export function Downloads() {
       <header className="page-head"><h1 style={{ marginRight: "auto" }}>{t("downloads")}</h1><button type="button" className="btn small" onClick={() => addTorrent()}><Magnet size={16} /> {t("tor_add")}</button></header>
       <div className="tabs wide" role="tablist">{(Object.keys(TABS) as (keyof typeof TABS)[]).map((k) => <button key={k} type="button" role="tab" aria-selected={tab === k} data-on={tab === k || undefined} onClick={() => setTab(k)}><span>{t(TABS[k] as Key)}</span></button>)}</div>
       <div className="page-body">
-        {!ready ? <SkRows n={6} size={42} /> : !list.length ? tab === "tor" ? <Empty icon={<Magnet size={28} />} title={t(torrents() ? "dl_empty" : "tor_need")} sub={torrents() ? undefined : t("tor_need_sub")}>{torrents() ? <button type="button" className="btn primary" onClick={() => addTorrent()}>{t("tor_add")}</button> : <a className="btn primary" href="/download" target="_blank" rel="noopener">{t("tor_get")}</a>}</Empty> : <Empty icon={<HardDriveDownload size={28} />} title={t("dl_empty")} sub={t("dl_empty_sub")} /> : days.map((d) => <div key={dayKey(d[0].at)}><h4>{dayName(d[0].at)}</h4>{d.map((x) => <Row key={x.id} x={x} />)}</div>)}
-        {folder ? <p className="dl-foot">{t("dl_folder")} <b>{folder}</b> <button type="button" className="btn small ghost" onClick={() => void shell()!.folder(true).then(setFolder)}>{t("dl_change")}</button></p> : any > 0 && free && free[0] > 1048576 ? <p className="dl-foot">{t("dl_space", { a: size(free[0]), b: size(free[1]) || "0 B" })}</p> : null}
+        {tab === "media" ? <Media /> : !ready ? <SkRows n={6} size={42} /> : !list.length ? tab === "tor" ? <Empty icon={<Magnet size={28} />} title={t(torrents() ? "dl_empty" : "tor_need")} sub={torrents() ? undefined : t("tor_need_sub")}>{torrents() ? <button type="button" className="btn primary" onClick={() => addTorrent()}>{t("tor_add")}</button> : <a className="btn primary" href="/download" target="_blank" rel="noopener">{t("tor_get")}</a>}</Empty> : <Empty icon={<HardDriveDownload size={28} />} title={t("dl_empty")} sub={t("dl_empty_sub")} /> : days.map((d) => <div key={dayKey(d[0].at)}><h4>{dayName(d[0].at)}</h4>{d.map((x) => <Row key={x.id} x={x} />)}</div>)}
+        {tab === "media" ? null : folder ? <p className="dl-foot">{t("dl_folder")} <b>{folder}</b> <button type="button" className="btn small ghost" onClick={() => void shell()!.folder(true).then(setFolder)}>{t("dl_change")}</button></p> : any > 0 && free && free[0] > 1048576 ? <p className="dl-foot">{t("dl_space", { a: size(free[0]), b: size(free[1]) || "0 B" })}</p> : null}
       </div>
     </section>
   );

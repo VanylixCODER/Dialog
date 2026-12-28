@@ -11,12 +11,12 @@ self.addEventListener("fetch", (event) => {
   if (u.origin !== self.location.origin) { if (/^fonts\.(googleapis|gstatic)\.com$/.test(u.hostname)) event.respondWith(kept(r, true)); return; }
   if (r.mode === "navigate") { if (/^\/(app|go)(\/|$)/.test(u.pathname)) event.respondWith(page(r, u)); }
   else if (u.pathname.startsWith("/beta/assets/") && !u.pathname.endsWith("/files.json")) event.respondWith(kept(r, true));
-  else if (/^\/uploads\/[a-f0-9]{64}\.(png|jpg|jpeg|gif|webp|avif|bmp|thumb|mp3|ogg|oga|opus|wav|m4a|weba)$/.test(u.pathname)) event.respondWith(media(r, u));
-  else if (/^\/(src|js)\/|^\/(help\.json|ringtone\.mp3|manifest\.json)$|^\/api\/(avatar|group-avatar|server-avatar|hook-avatar)\//.test(u.pathname) && !r.headers.get("range")) event.respondWith(kept(r, false, u.pathname));
+  else if (/^\/uploads\/[a-f0-9]{64}\.(png|jpg|jpeg|gif|webp|avif|bmp|thumb|mp4|webm|mov|mkv|mp3|ogg|oga|opus|wav|m4a|weba)$/.test(u.pathname)) event.respondWith(media(r, u));
+  else if (/^\/(src|js|emoji)\/|^\/(help\.json|ringtone\.mp3|manifest\.json)$|^\/api\/(avatar|group-avatar|server-avatar|server-banner|channel-avatar|hook-avatar)\//.test(u.pathname) && !r.headers.get("range")) event.respondWith(kept(r, false, u.pathname));
 });
 
 // ---------- without a connection ----------
-// Only for people who turned on "Offline mode" (beta/src/lib/copy.ts, offline.ts). Until then the caches don't exist
+// "Offline mode" (beta/src/lib/copy.ts, offline.ts) is on unless somebody turned it off. Without it the caches don't exist
 // and everything goes to the network as before. "dialog-app": the app's own files; "dialog-media": pictures and voice.
 const APP = "dialog-app", MEDIA = "dialog-media", SHELL = "/app-shell";
 const box = async () => ((await caches.has(APP)) ? caches.open(APP) : null);
@@ -28,7 +28,7 @@ const pack = () => (packing ||= (async () => {
   const c = await caches.open(APP), old = await c.match(SHELL); if (old && (await old.text()) === html) return;
   const list = await (await fetch("/beta/assets/files.json", { cache: "no-store" })).json(); if ((html.match(/\/beta\/assets\/[^"]+/g) || []).some((f) => !list.includes(f))) return;   // caught in the middle of an update
   await Promise.all(list.map(async (f) => { if (await c.match(f)) return; const r = await fetch(f); if (!r.ok) throw new Error(f); await c.put(f, r); }));
-  for (const f of ["/js/e2e.js", "/js/emoji.js", "/src/lil_dialog.webp"]) if (!(await c.match(f))) await fetch(f).then((r) => r.ok && c.put(f, r));
+  for (const f of ["/js/e2e.js", "/emoji/en.json", "/src/lil_dialog.webp"]) if (!(await c.match(f))) await fetch(f).then((r) => r.ok && c.put(f, r));
   await c.put(SHELL, new Response(html, { headers: res.headers }));
   for (const k of await c.keys()) { const p = new URL(k.url).pathname; if (p.startsWith("/beta/assets/") && !list.includes(p)) await c.delete(k); }
 })().finally(() => { packing = null; }));

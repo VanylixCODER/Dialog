@@ -181,16 +181,26 @@ export function Scale() {
   // Applied on release: the slider would run away from the finger if the page resized under it.
   return <Row title={t("ui_scale")}><span className="range"><input type="range" min={80} max={200} step={5} value={v} aria-label={t("ui_scale")} style={{ "--at": (v - 80) / 1.2 + "%" } as CSSProperties} onChange={(e) => setV(Number(e.target.value))} onPointerUp={(e) => put(Number(e.currentTarget.value))} onKeyUp={(e) => put(Number(e.currentTarget.value))} /><small>{v}%</small><button type="button" className="btn small ghost" aria-pressed={auto} onClick={() => { localStorage.removeItem("dialog_ui_scale"); again(); setV(Math.round(zoom() * 100)); setAuto(true); }}>{t("auto")}</button></span></Row>;
 }
+const put = (k: string, v: string) => { localStorage.setItem(k, v); applyDisplay(); };
+// Sizes and the shape of avatars: here and in Settings, Preferences.
+export function Sizes() {
+  const t = useT(), [text, setText] = useState(textSize), [dense, setDense] = useState(localStorage.getItem("dialog_beta_dense") === "1"), [shape, setShape] = useState(localStorage.getItem("dialog_ava_shape") || "theme");
+  return (
+    <>
+      <Card title={t("sizes")}><Scale /><Slide label={t("text_size")} min={0.85} max={1.5} step={0.05} value={text} show={(v) => Math.round(v * 100) + "%"} onChange={(v) => { setText(v); put("dialog_beta_text", String(v)); }} /><Row title={t("dense")} sub={t("dense_d")}><Switch on={dense} label={t("dense")} onChange={(v) => { setDense(v); put("dialog_beta_dense", v ? "1" : "0"); }} /></Row></Card>
+      <Card title={t("ava_shape")}><div className="opts" role="radiogroup" aria-label={t("ava_shape")}>{(["theme", "circle", "rounded", "square"] as const).map((k) => <button key={k} type="button" role="radio" aria-checked={shape === k} onClick={() => { setShape(k); put("dialog_ava_shape", k); }}><i className="opt-a" data-a={k} /><small>{t(("av_" + k) as Key)}</small></button>)}</div></Card>
+    </>
+  );
+}
+export function Motion() { const t = useT(), [mot, setMot] = useState(localStorage.getItem("dialog_beta_motion") !== "0"); return <Row title={t("motion")} sub={t("motion_d")}><Switch on={mot} label={t("motion")} onChange={(v) => { setMot(v); put("dialog_beta_motion", v ? "1" : "0"); }} /></Row>; }
 function Display() {
-  const t = useT(), [text, setText] = useState(textSize), [dense, setDense] = useState(localStorage.getItem("dialog_beta_dense") === "1"), [shape, setShape] = useState(localStorage.getItem("dialog_ava_shape") || "theme"), [mot, setMot] = useState(localStorage.getItem("dialog_beta_motion") !== "0"), [wp, setWp] = useState(!!localStorage.getItem("dialog_bg_global"));
-  const put = (k: string, v: string) => { localStorage.setItem(k, v); applyDisplay(); };
+  const t = useT(), [wp, setWp] = useState(!!localStorage.getItem("dialog_bg_global"));
   const background = async () => { const f = await pickImage(); if (!f) return; try { const b = await createImageBitmap(f), z = Math.min(1, 1600 / Math.max(b.width, b.height)); localStorage.setItem("dialog_bg_global", await cropped(f, Math.round(b.width * z), Math.round(b.height * z))); setWp(true); } catch { fail(new ApiError("bad_image", 0, null)); } };
   return (
     <>
       <Preview small />
-      <Card title={t("sizes")}><Scale /><Slide label={t("text_size")} min={0.85} max={1.5} step={0.05} value={text} show={(v) => Math.round(v * 100) + "%"} onChange={(v) => { setText(v); put("dialog_beta_text", String(v)); }} /><Row title={t("dense")} sub={t("dense_d")}><Switch on={dense} label={t("dense")} onChange={(v) => { setDense(v); put("dialog_beta_dense", v ? "1" : "0"); }} /></Row></Card>
-      <Card title={t("ava_shape")}><div className="opts" role="radiogroup" aria-label={t("ava_shape")}>{(["theme", "circle", "rounded", "square"] as const).map((k) => <button key={k} type="button" role="radio" aria-checked={shape === k} onClick={() => { setShape(k); put("dialog_ava_shape", k); }}><i className="opt-a" data-a={k} /><small>{t(("av_" + k) as Key)}</small></button>)}</div></Card>
-      <Card><Row title={t("wallpaper")} sub={t("wallpaper_d")}><span className="row">{wp && <button type="button" className="btn ghost small" onClick={() => { localStorage.removeItem("dialog_bg_global"); setWp(false); }}>{t("remove")}</button>}<button type="button" className="btn small" onClick={background}>{t("choose")}</button></span></Row><Row title={t("motion")} sub={t("motion_d")}><Switch on={mot} label={t("motion")} onChange={(v) => { setMot(v); put("dialog_beta_motion", v ? "1" : "0"); }} /></Row></Card>
+      <Sizes />
+      <Card><Row title={t("wallpaper")} sub={t("wallpaper_d")}><span className="row">{wp && <button type="button" className="btn ghost small" onClick={() => { localStorage.removeItem("dialog_bg_global"); setWp(false); }}>{t("remove")}</button>}<button type="button" className="btn small" onClick={background}>{t("choose")}</button></span></Row><Motion /></Card>
     </>
   );
 }

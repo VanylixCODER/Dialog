@@ -28,6 +28,15 @@ if (process.argv[2] !== "bus") {
   check("ordinary programs stay private", find({ exe: "/usr/bin/firefox", cmd: "/usr/bin/firefox\0--private-window\0https://secret.example/VALORANT-Win64-Shipping.exe\0" }, { exe: "C:\\Program Files\\KeePass\\KeePass.exe" }), null);
   check("through Wine", find({ exe: "/usr/bin/wine64", cmd: "/usr/bin/wine64\0/games/osu!.exe\0" })?.name, "osu!");
   check("two games: the later one", find({ exe: L + "Portal 2/portal2", start: 5 }, { exe: "osu!.exe", start: 9 })?.name, "osu!");
+  {
+    const W = (front, ...p) => G.findGame(p, db, front), rb = { pid: 1, exe: "RobloxPlayerBeta.exe", start: 9e9 }, pubg = { pid: 2, exe: "TslGame.exe", start: 5, win: true };
+    check("Roblox left in the background is not being played", [W(2, { ...rb, win: false }, pubg)?.name, W(7, { ...rb, win: false })], ["PUBG: BATTLEGROUNDS", null]);
+    check("the game in front wins, and stays when you look elsewhere", [W(2, { ...rb, win: true }, pubg)?.name, W(7, { ...rb, win: true }, pubg)?.name, W(1, { ...rb, win: true }, pubg)?.name], ["PUBG: BATTLEGROUNDS", "PUBG: BATTLEGROUNDS", "Roblox"]);
+    const R = require(ROOT + "/desktop/src/roblox.js"), join = "x [FLog::Output] ! Joining game 'ab-1' place 4924922222 at 1.2.3.4\n", load = "x [FLog::GameJoinLoadTime] Report game_join_loadtime: placeid:4924922222, universeid:1686885941, x\n", leave = "x [FLog::Network] Time to disconnect replication data: 1\n";
+    check("Roblox: joined, loaded, left", [R.follow(null, join), R.follow(null, join + load), R.follow(null, join + load + leave), R.follow(null, "nothing\n")], [{ place: "4924922222", universe: "" }, { place: "4924922222", universe: "1686885941" }, null, null]);
+    mkdirSync(tmp + "/rb"); const f = tmp + "/rb/0.1_Player_ABC_last.log"; writeFileSync(f, join); const a = R.read([tmp + "/rb"]); writeFileSync(f, join + load); const b = R.read([tmp + "/rb"]); writeFileSync(f, join + load + leave);
+    check("read from its log as it grows", [a?.universe, b?.universe, R.read([tmp + "/rb"])], ["", "1686885941", null]);
+  }
   console.log("music");
   const T = (x) => { const r = G.readTrack({ title: "Song", artist: "Band", len: 0, pos: -1, ...x }); return r && [r.name, r.detail, r.by, ...(r.cover ? [r.cover.length] : [])]; };
   check("Spotify, with its cover", T({ app: "spotify", art: "https://i.scdn.co/image/" + "ab".repeat(20) }), ["Spotify", "Song", "Band", 40]);

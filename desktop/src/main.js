@@ -114,6 +114,7 @@ function sendLoader(s) {
 // Main app window — created hidden, revealed once the page is ready.
 // ---------------------------------------------------------------------------
 const look = () => store.all().look || { bg: "rgb(0, 0, 0)", fg: "rgb(207, 233, 220)", accent: "rgb(0, 255, 136)", xp: false };
+let downloads = null;                                 // { n, label } once the page has a Downloads page
 let updateReady = false, updatesInPage = false;       // does the page draw updates itself? It says so.
 const toPage = (ch, ...x) => { if (site && !site.webContents.isDestroyed()) site.webContents.send(ch, ...x); };
 
@@ -127,7 +128,7 @@ function layout() {
 function sendBar() {
   if (!config.BAR || !mainWin || mainWin.isDestroyed()) return;
   mainWin.webContents.send("bar-state", {
-    look: look(), max: mainWin.isMaximized(), focus: mainWin.isFocused(), update: updateReady,
+    look: look(), max: mainWin.isMaximized(), focus: mainWin.isFocused(), update: updateReady, downloads,
     title: site && !site.webContents.isDestroyed() ? site.webContents.getTitle() : "",
     text: Object.fromEntries(["minimize", "maximize", "restore", "close", "restart"].map((k) => [k, text.t(k)]))
   });
@@ -163,14 +164,15 @@ function createMainWindow() {
   // Some systems report the new size only after these events, so follow the window's content too.
   mainWin.contentView.on("bounds-changed", layout);
   // Tell the page when nobody can see it: a chat open in a hidden window must not count as being read.
-  const seen = (on) => { if (site) { site.setVisible(on); if (!on) mainWin.webContents.focus(); } };
-  for (const ev of ["hide", "minimize"]) mainWin.on(ev, () => seen(false));
+  // Never focus() anything of a window that was just minimised: that brings it straight back.
+  const seen = (on, focus) => { if (site) { site.setVisible(on); if (focus) mainWin.webContents.focus(); } };
+  mainWin.on("hide", () => seen(false, true)); mainWin.on("minimize", () => seen(false));
   for (const ev of ["show", "restore"]) mainWin.on(ev, () => seen(true));
   for (const ev of ["resized", "moved", "maximize", "unmaximize", "resize", "move"]) mainWin.on(ev, () => {
     if (mainWin.isFullScreen() || mainWin.isMinimized()) return;
     store.set({ window: { ...mainWin.getNormalBounds(), max: mainWin.isMaximized() } });
   });
-  mainWin.on("focus", () => { if (process.platform !== "darwin") mainWin.flashFrame(false); site.webContents.focus(); sendBar(); });
+  mainWin.on("focus", () => { if (process.platform !== "darwin") mainWin.flashFrame(false); if (!mainWin.isMinimized()) site.webContents.focus(); sendBar(); });
   mainWin.on("blur", sendBar);
 
   const wc = site.webContents;
@@ -204,7 +206,7 @@ function createMainWindow() {
   wc.on("did-start-navigation", (_e, url, inPage, isMainFrame) => {
     if (inPage || !isMainFrame) return;
     appReady = false; void sound.stop();
-    updatesInPage = false; activity.unwatch();
+    updatesInPage = false; downloads = null; activity.unwatch();
     if (lastStatus !== "offline") setStatus("connecting");
   });
   wc.on("did-finish-load", () => {
@@ -408,6 +410,7 @@ function setupIpc() {
   on("clear", (room) => notify.clear(String(room)));
   on("clear-ring", (room) => notify.clearRing(String(room)));
   on("unread", setUnread);
+  on("downloads", (n, label) => { downloads = label ? { n: Math.max(0, Number(n) || 0), label: String(label) } : null; sendBar(); });
   on("presence", (status) => updateTrayState({ presence: status }));
   on("check-update", () => updater.checkNow());
   on("look", (l) => {
@@ -431,7 +434,8 @@ function setupIpc() {
 
   ipcMain.on("bar", (e, what) => {
     if (!mainWin || e.sender !== mainWin.webContents) return;
-    if (what === "min") mainWin.minimize();
+    if (what === "min") return mainWin.minimize();
+    if (what === "down") toPage("open-link", "/go/downloads", "");
     else if (what === "max") { if (mainWin.isMaximized()) mainWin.unmaximize(); else mainWin.maximize(); }
     else if (what === "close") return mainWin.close();
     else if (what === "update") { if (updatesInPage) toPage("update", updater.state(), true); else return updater.install(); }

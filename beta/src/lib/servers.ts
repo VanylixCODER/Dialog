@@ -27,3 +27,10 @@ export function groupsOf(s: Server): { key: string; name: string; voice?: boolea
 // Which webhook bot I'm writing as, per channel. Gone after a reload, so nobody goes on writing as one by accident.
 export const usePersona = create<Record<string, number>>(() => ({}));
 export const setPersona = (room: string, id: number) => usePersona.setState({ [room]: id });
+
+// The members beside a channel: open by itself on a computer, until somebody closes it.
+const MK = "dialog_members"; export const membersOpen = () => localStorage.getItem(MK) !== "0", setMembers = (on: boolean) => localStorage.setItem(MK, on ? "1" : "0");
+// Where you were in a server last, so that opening it again leads back there.
+const LK = "dialog_server_last", lasts = (): Record<string, string> => { try { return JSON.parse(localStorage.getItem(LK) || "{}"); } catch { return {}; } };
+export const setLast = (id: string, link: string) => localStorage.setItem(LK, JSON.stringify({ ...lasts(), [id]: link }));
+export const lastOf = (s: Server) => s.channels.find((c) => c.link === lasts()[s.id]) || s.channels.find((c) => !c.voice && !c.locked) || s.channels.find((c) => !c.voice);

@@ -50,11 +50,12 @@
 <div class="tbl-wrap"><table>
 <tr><th>What</th><th>Details</th></tr>
 <tr><td><strong>Account</strong></td><td>Username, display name, email address, and your password as a salted hash. We never store the password itself. If you turn on two-factor sign-in, also its secret.</td></tr>
+<tr><td><strong>Date of birth</strong></td><td>Only if you open something marked 18+, where we ask for it once. It decides whether you may go in. Nobody else is shown your date of birth or age.</td></tr>
 <tr><td><strong>Profile</strong></td><td>What you choose to add: picture, banner, description, status, medals, themes, stickers.</td></tr>
 <tr><td><strong>Messages</strong></td><td>Text, pictures up to 300 MB (with a smaller copy of large ones), voice messages, other files up to 75 MB, reactions, edits, pins and stars, who sent them, and when they were delivered and read.</td></tr>
 <tr><td><strong>Bigger files</strong></td><td>Only the name, size, type and checksums. The file itself goes from device to device.</td></tr>
 <tr><td><strong>People and groups</strong></td><td>Friends, requests, blocks, groups, invitations, and your notifications.</td></tr>
-<tr><td><strong>Servers</strong></td><td>Their names, pictures, channels, roles and invite links, who is a member with which roles, and who was banned and by whom. For webhook bots: name, picture, address, who made them, and who wrote a message under their name.</td></tr>
+<tr><td><strong>Servers</strong></td><td>Their names, icons, banners, channels (also the voice channels people make for themselves), 18+ marks, roles and invite links, who is a member with which roles, and who was banned and by whom. For webhook bots: name, picture, address, who made them, and who wrote a message under their name.</td></tr>
 <tr><td><strong>Devices</strong></td><td>For each place you are signed in: browser or app type, IP address, and when it was last used. Also the address your notifications are sent to, if you turned them on, and the public keys of secret chats.</td></tr>
 <tr><td><strong>Settings</strong></td><td>Privacy, notification and chat settings that apply on all your devices.</td></tr>
 <tr><td><strong>Calls</strong></td><td>That a call took place, who started it, and how long it lasted, as a line in the chat. Never the sound or picture.</td></tr>
@@ -73,6 +74,7 @@
 <tr><th>Purpose</th><th>Legal basis (GDPR)</th></tr>
 <tr><td>Running your account, delivering and storing messages, connecting calls and file transfers, sending the emails that go with your account</td><td>Our contract with you (Art. 6(1)(b))</td></tr>
 <tr><td>Keeping Dialog safe: device list, IP addresses, limits against spam and password guessing, reports, warnings and bans</td><td>Our legitimate interest in a safe service that works, and yours (Art. 6(1)(f))</td></tr>
+<tr><td>Asking for your date of birth, to keep people under 18 out of places marked 18+</td><td>Our legitimate interest in protecting minors (Art. 6(1)(f))</td></tr>
 <tr><td>Reading your feedback and fixing problems</td><td>Our legitimate interest in improving Dialog (Art. 6(1)(f))</td></tr>
 <tr><td>Notifications, showing what you play or listen to, microphone, camera and screen</td><td>Your consent (Art. 6(1)(a)). You can take it back in Settings or on your device.</td></tr>
 <tr><td>Answering authorities, and handling reports of illegal content</td><td>Legal duties (Art. 6(1)(c))</td></tr>
@@ -86,7 +88,7 @@
   <li><strong>What you play or listen to</strong> is shown only if you said yes to it in the desktop app. Your computer works out the game or song. Only that result is sent, it is not kept in our database, and you can hide it from chosen people.</li>
   <li><strong>Your IP address in calls and direct file transfers.</strong> These connect your device straight to the other people's devices, so their devices can see your IP address. It can show roughly where you are and who your internet provider is. Do not call or swap big files with people who should not know that.</li>
   <li><strong>Your IP address in torrents.</strong> Everyone in the same torrent, and its trackers, can see it. They are strangers.</li>
-  <li><strong>Servers.</strong> All members can see who else is a member, their roles, and who is in a voice channel. Text channels can be read by every member who may open them, including what was written before they joined. Voice channels are calls, so the point about your IP address above applies to everyone in them.</li>
+  <li><strong>Servers.</strong> All members can see who else is a member, their roles, and who is in a voice channel. Text channels can be read by every member who may open them, including what was written before they joined. Voice channels are calls, so the point about your IP address above applies to everyone in them. If a server is listed in Discover, everybody who uses Dialog can see its name, icon, banner, description and number of members.</li>
   <li><strong>Writing as a webhook bot.</strong> Members see the bot's name, not yours. Those who may manage webhook bots on that server can see who wrote the message.</li>
   <li><strong>Bots and Mini Apps</strong> get what you send them, plus your username and name. In a group, a bot sees commands and mentions, or all messages if its maker turned group privacy off. Other people run them, under their own rules.</li>
 </ul>
@@ -103,6 +105,8 @@
 <tr><td><strong>Giphy</strong></td><td>GIFs</td><td>Your search goes through our server. The GIFs load from Giphy, so it sees your IP address</td></tr>
 <tr><td><strong>Steam and Spotify</strong></td><td>Pictures of games and albums on profiles</td><td>Your IP address when such a picture loads</td></tr>
 <tr><td><strong>Linked websites</strong></td><td>Link previews</td><td>Our server fetches the page. The preview picture loads from that site, so it sees your IP address</td></tr>
+<tr><td><strong>Websites you take a GIF, picture, film or sound from</strong> (also Discord and Tenor)</td><td>Sending the file itself instead of a link</td><td>Our server fetches the file and keeps it like any attachment. The site sees our server, not you</td></tr>
+<tr><td><strong>Roblox</strong></td><td>The name of the Roblox game you play, only in the desktop app and only if you show what you play</td><td>Your computer asks Roblox for the name, so it sees your IP address and the number of the game. No account or cookies are sent</td></tr>
 <tr><td><strong>GitHub</strong></td><td>App downloads and updates</td><td>Your IP address and which version you download</td></tr>
 <tr><td><strong>YouTube, Google Fonts, esm.sh</strong></td><td>Only in the old design: watching videos together, a font, and noise or background filters</td><td>Your IP address, and what you watch on YouTube</td></tr>
 </table></div>
@@ -111,7 +115,7 @@
 
 <h2 id="device">7. What is kept on your device</h2>
 <p>We use cookies only to keep you signed in and to remember which design you use. There are no advertising or statistics cookies, so there is no cookie banner. Your browser or app also stores your preferences, the keys of secret chats, and the list of your downloads.</p>
-<p>If you turn on <strong>offline mode</strong> in Settings, a copy of your chat list and latest messages, pictures and voice messages is also kept on that device, so that you can read them without a connection. Anyone who can use the unlocked device could read them. Secret chats stay encrypted in this copy. Turning it off or signing out deletes it.</p>
+<p><strong>Offline mode</strong> is on unless you turn it off in <strong>Settings, Preferences</strong>. It keeps a copy of your chat list and latest messages, pictures and voice messages on that device, and the pictures and videos you choose to keep, so that you can open them without a connection. Anyone who can use the unlocked device could read them. Secret chats stay encrypted in this copy. Turning it off or signing out deletes it.</p>
 <p>Clearing the browser's data for this site, or removing the app, deletes all of this.</p>
 
 <h2 id="how-long">8. How long we keep it</h2>
@@ -150,7 +154,7 @@
 <p>You can also complain to a data protection authority. In the EU, that can be the one where you live, where you work, or where you think the problem happened.</p>
 
 <h2 id="children">11. Children</h2>
-<p>Dialog is not for children under 13. In the EU, the age at which you can agree to the use of your data on your own is between 13 and 16, depending on the country. Below it, a parent or guardian has to agree. If you think a child uses Dialog without that, write to us and we will delete the account.</p>
+<p>Dialog is not for children under 13. In the EU, the age at which you can agree to the use of your data on your own is between 13 and 16, depending on the country. Below it, a parent or guardian has to agree. Groups, servers and channels marked 18+ are closed to everyone under 18. We go by the date of birth people enter and do not check documents. If you think a child uses Dialog without that permission, write to us and we will delete the account.</p>
 
 <h2 id="security">12. Security</h2>
 <p>Connections are encrypted, passwords are hashed, sign-in attempts are limited, and you can turn on two-factor sign-in and see every device that is signed in. No system is perfectly safe. If something happens to your data that puts you at high risk, we will tell you and the authority responsible, as the law requires.</p>

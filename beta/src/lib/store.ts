@@ -24,7 +24,7 @@ type State = {
 };
 const EMPTY: People = { friends: [], incoming: [], sent: [], blocked: [], invites: [] };
 export const useStore = create<State>(() => ({
-  phase: "loading", me: null, chats: [], servers: [], people: EMPTY, prefs: { friendReq: "everyone", groupAdd: true, readReceipts: true, dmOpen: false }, push: {}, pushKey: "", maxFile: 75 * 1048576, maxImage: 300 * 1048576,
+  phase: "loading", me: null, chats: [], servers: [], people: EMPTY, prefs: { friendReq: "everyone", groupAdd: true, readReceipts: true, dmOpen: false, groupAuto: true }, push: {}, pushKey: "", maxFile: 75 * 1048576, maxImage: 300 * 1048576,
   alerts: 0, notifs: null, notifsMore: false, warnings: [], stale: false, live: false, everLive: false, todo: 0, room: "", rooms: {}, roomError: null, typing: {}, toasts: [], ava: {},
 }));
 const get = useStore.getState, set = useStore.setState;
@@ -209,7 +209,7 @@ export function maybeRead() {
 }
 
 // ---------- sending ----------
-export type Draft = { text?: string; file?: File | Blob | Local; name?: string; voice?: boolean; asFile?: boolean; gif?: string; sticker?: string; stickerName?: string; forwardOf?: number; reply?: Msg | null; as?: { id: number; name: string } | null };   // as: the webhook bot this is written as
+export type Draft = { text?: string; file?: File | Blob | Local; name?: string; voice?: boolean; asFile?: boolean; gif?: string; sticker?: string; stickerName?: string; forwardOf?: number; reply?: Msg | null; link?: string; as?: { id: number; name: string } | null };   // as: the webhook bot this is written as; link: a GIF, picture or film somewhere on the web, sent as if it were attached
 type Out = { msg: Msg; d: Draft; up?: Uploaded; big?: boolean; share?: string; envelope?: string; busy: boolean; cancel?: () => void; kept?: boolean };   // kept: also in the copy on this device, so closing the app loses nothing
 const outbox = new Map<string, Out>();
 const kindOf = (d: Draft) => (d.gif ? "gif" : d.sticker ? "sticker" : d.file ? (d.voice ? "audio" : !d.asFile && /^(image|video|audio)\//.test(d.file.type) ? d.file.type.split("/")[0] : "file") : "text");
@@ -268,6 +268,8 @@ async function deliver(o: Out) {
       o.up = up;
       setMsg(o, { progress: undefined });
     }
+    // The server fetches it once and keeps its own copy, so nobody's address reaches that site. If it can't, the link goes as text.
+    if (o.d.link && !o.up) { try { const up = await api<Uploaded>("/api/v2/fetch-media", { url: o.d.link }); o.up = up; setMsg(o, { type: up.type as Msg["type"], text: "", media: up.media, mediaName: up.name, mediaSize: up.size }); } catch (e) { if (e instanceof ApiError && e.code === "network") throw e; } o.d = { ...o.d, link: undefined }; }
     const body: any = { room: o.msg.room, localId: o.msg.localId, text: o.msg.text, replyTo: o.msg.replyTo || undefined, upload: o.up?.id, share: o.share, gif: o.d.gif, sticker: o.d.sticker, name: o.d.stickerName, as: o.d.as?.id };
     if (isSecret(o.msg.room) && o.msg.type === "text") {
       const me = get().me!.login, peer = o.msg.room.slice(4).split("~").find((l) => l !== me)!;

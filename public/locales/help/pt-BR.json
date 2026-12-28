@@ -95,7 +95,7 @@
   },
   "language": {
    "q": "Como mudo o idioma?",
-   "a": "Em Configurações, Geral. O Dialog fala dez idiomas.",
+   "a": "Em Configurações, Geral, bem no topo. O Dialog fala 22 idiomas, entre eles árabe, hebraico e persa, escritos da direita para a esquerda. Estas respostas e o site existem em dez deles; os demais veem em inglês.",
    "k": "idioma língua traduzir português"
   },
   "notif": {
@@ -152,6 +152,26 @@
    "q": "Como faço um bot?",
    "a": "Toque no mais acima das conversas e escolha Novo bot, ou abra Configurações, Bots. Dê um nome, salve o token e execute o pequeno programa que aparece ali. O bot responde enquanto ele estiver rodando. Um bot também pode ter um miniaplicativo, uma página da web que abre dentro do Dialog.",
    "k": "bot token api programa codigo desenvolvedor miniaplicativo webhook criar"
+  },
+  "emoji": {
+   "q": "Como acho um emoji pelo nome?",
+   "a": "Digite dois-pontos e o começo do nome, por exemplo :salut, e escolha na lista. Com os dois-pontos no fim, como em :fire:, ele vira emoji na hora. Você também pode buscar na janela de emojis.",
+   "k": "emoji nome dois pontos buscar gif link"
+  },
+  "offline": {
+   "q": "Posso ler minhas conversas sem internet?",
+   "a": "Sim. O modo offline já vem ativado: as últimas mensagens, fotos e mensagens de voz ficam no dispositivo. Vídeos só ficam guardados se você escolher em Downloads, Fotos e vídeos. Dá para desativar em Configurações, Preferências.",
+   "k": "offline internet conexao video guardar baixar"
+  },
+  "adult": {
+   "q": "O que significa +18 em um grupo ou servidor?",
+   "a": "Tem conteúdo para adultos. Todos recebem um aviso antes de abrir, e menores de 18 não entram. O Dialog pergunta a data de nascimento uma vez. Quem coloca a marca são os donos; o Dialog não reconhece essas imagens sozinho.",
+   "k": "nsfw adulto idade aviso data nascimento"
+  },
+  "myvoice": {
+   "q": "Como tenho meu próprio canal de voz?",
+   "a": "Em um servidor, toque em Criar meu canal de voz. Dá para ter um por servidor. Ele some quando todos saem. Se ainda houver gente nele, o botão leva você de volta.",
+   "k": "canal voz proprio pessoal temporario servidor"
   }
  },
  "title": "Ajuda",

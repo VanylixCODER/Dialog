@@ -2,11 +2,11 @@
 // (channels, roles, members, webhook bots, invites, bans). What you may not change isn't shown, and the server checks again.
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { motion } from "framer-motion";
-import { ArrowDown, ArrowLeft, ArrowUp, Ban, Camera, Check, ChevronRight, Copy, Crown, Hash, KeyRound, Lock, LogOut, MessageCircle, Plus, Search, Shield, Trash2, UserMinus, VenetianMask, Volume2, Webhook } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, Ban, Camera, Check, ChevronRight, Copy, Crown, Hash, ImageIcon, KeyRound, Lock, LogOut, MessageCircle, Plus, Search, Shield, SmilePlus, Trash2, UserMinus, VenetianMask, Volume2, Webhook } from "lucide-react";
 import { act, fail, loadServers, useStore } from "../lib/store";
 import { api, ApiError } from "../lib/api";
 import { go } from "../lib/router";
-import { plural, t as tr, useT, type Key } from "../lib/i18n";
+import { getLang, plural, t as tr, useT, type Key } from "../lib/i18n";
 import { fullDate } from "../lib/format";
 import { can, PERM, setPersona, type Perm } from "../lib/servers";
 import type { Status } from "../lib/types";
@@ -16,10 +16,12 @@ import { Avatar, confirm, cx, Empty, IconBtn } from "../ui/ui";
 import { SkRows } from "../ui/Skeleton";
 import { cropped, pickImage } from "../ui/image";
 import { copy } from "./Message";
-import { openDialog } from "./Dialogs";
+import { asAdult, openDialog } from "./Dialogs";
+import { openEmoji } from "./Emoji";
+import { Adult, Banner, ChIcon } from "./ServerList";
 import { Card, Row } from "./Settings";
 
-const picture = async () => { const f = await pickImage(); if (!f) return null; try { return await cropped(f, 384); } catch { fail(new ApiError("bad_image", 0, null)); return null; } };
+const picture = async (w = 384, h = w) => { const f = await pickImage(); if (!f) return null; try { return await cropped(f, w, h); } catch { fail(new ApiError("bad_image", 0, null)); return null; } };
 function Photo({ src, children, onPick }: { src?: string; children: ReactNode; onPick: (x: string) => void }) { const t = useT(); return <button type="button" className="ava-edit" aria-label={t("change_photo")} onClick={() => void picture().then((x) => x && onPick(x))}>{src ? <span className="ava" style={{ "--s": "72px" } as React.CSSProperties}><img src={src} alt="" /></span> : children}<i><Camera size={20} /></i></button>; }
 
 // ---------- a new server ----------
@@ -62,10 +64,10 @@ export function HookCard({ msg, hook, name, shut }: { msg: number; hook: number;
 
 // ---------- settings ----------
 type Role = { id: number; name: string; color: string; pos: number; perms: number; everyone: boolean };
-type Chan = { id: number; voice: boolean; name: string; topic: string | null; cat: string | null; sees: number[] | null; writes: number[] | null };
+type Chan = { id: number; voice: boolean; name: string; topic: string | null; cat: string | null; sees: number[] | null; writes: number[] | null; emoji: string; pic: boolean; nsfw: boolean; own?: string };
 type Member = { login: string; name: string; status: Status; roles: number[]; top: number };
 type Hook = { id: number; channel: number; name: string; pic: boolean; creator: string; url: string };
-type Data = { id: string; name: string; about: string | null; pic: boolean; owner: string; perms: number; top: number; forAll: number; roles: Role[]; channels: Chan[]; members: Member[]; hooks: Hook[]; bans: { login: string; name: string; byLogin: string; at: number }[]; invites: { id: number; creator: string; at: number; max: number | null; uses: number; expires: number | null }[] };
+type Data = { id: string; name: string; about: string | null; pic: boolean; banner: boolean; listed: boolean; nsfw: boolean; owner: string; perms: number; top: number; forAll: number; roles: Role[]; channels: Chan[]; members: Member[]; hooks: Hook[]; bans: { login: string; name: string; byLogin: string; at: number }[]; invites: { id: number; creator: string; at: number; max: number | null; uses: number; expires: number | null }[] };
 type Tab = "general" | "channels" | "roles" | "members" | "hooks" | "invites" | "bans";
 export type SetProps = { id: string; tab?: Tab; edit?: string; cat?: string; channel?: string };
 type P = { d: Data; base: string; edit: string; setEdit: (e: string) => void; get: () => Promise<void>; run: (p: string, body: unknown, said?: boolean, method?: string) => Promise<boolean>; opt: SetProps; shut: () => void };
@@ -92,12 +94,23 @@ function General({ d, base, run, shut }: P) {
   const t = useT(), boss = can(d, "manage"), me = useStore((s) => s.me!.login), [name, setName] = useState(d.name), [about, setAbout] = useState(d.about || ""), own = d.owner === me;
   return (
     <>
-      <Card><div className="sv-top">{boss ? <Photo onPick={(avatar) => void run("", { avatar })}><Avatar server={d.id} name={d.name} size={72} /></Photo> : <Avatar server={d.id} name={d.name} size={72} />}<span><b>{d.name}</b><small className="dim">{plural(d.members.length, "members_one", "members_few", "members_many")}</small></span></div>
-        {boss ? <form className="stack" onSubmit={(e) => { e.preventDefault(); void run("", { name, about }); }}><Field label={t("sv_name")} value={name} maxLength={64} required onChange={(e) => setName(e.target.value)} /><textarea className="plain" rows={2} maxLength={300} value={about} placeholder={t("description")} aria-label={t("description")} onChange={(e) => setAbout(e.target.value)} /><div className="row end"><button className="btn primary small" disabled={!name.trim() || (name.trim() === d.name && about.trim() === (d.about || ""))}>{t("save")}</button></div></form> : d.about && <p className="pre">{d.about}</p>}</Card>
+      {(boss || d.banner) && <button type="button" className="sv-ban" disabled={!boss} aria-label={t("change_banner")} onClick={() => void picture(1200, 400).then((banner) => void (banner && run("", { banner })))}>{d.banner ? <Banner id={d.id} /> : <span>{t("sv_banner")}</span>}{boss && <i><ImageIcon size={18} /></i>}</button>}
+      <Card><div className="sv-top">{boss ? <Photo onPick={(avatar) => void run("", { avatar })}><Avatar server={d.id} name={d.name} size={72} /></Photo> : <Avatar server={d.id} name={d.name} size={72} />}<span><b>{d.name}{d.nsfw && <Adult />}</b><small className="dim">{plural(d.members.length, "members_one", "members_few", "members_many")}</small></span></div>
+        {boss ? <form className="stack" onSubmit={(e) => { e.preventDefault(); void run("", { name, about }); }}><Field label={t("sv_name")} value={name} maxLength={64} required onChange={(e) => setName(e.target.value)} /><textarea className="plain" rows={2} maxLength={300} value={about} placeholder={t("description")} aria-label={t("description")} onChange={(e) => setAbout(e.target.value)} /><div className="row end"><button className="btn primary small" disabled={!name.trim() || (name.trim() === d.name && about.trim() === (d.about || ""))}>{t("save")}</button></div></form> : d.about && <p className="pre">{d.about}</p>}{boss && d.banner && <button type="button" className="btn ghost small" onClick={() => void run("", { banner: "" })}><Trash2 size={14} /> {t("remove_banner")}</button>}</Card>
+      {boss && <Card><Row title={t("sv_listed")} sub={t("sv_listed_d")}><Switch on={d.listed} label={t("sv_listed")} onChange={(listed) => void run("", { listed }, false)} /></Row><Row title={t("sv_adult")} sub={t("sv_adult_d")}><Switch on={d.nsfw} label={t("sv_adult")} onChange={(nsfw) => void asAdult(nsfw, async (asked) => { await run("", { nsfw }, false); if (asked) openDialog({ kind: "svset", id: d.id }); })} /></Row></Card>}
+      {boss && <Stats base={base} d={d} />}
       <Card>{own ? <button type="button" className="set-btn danger" onClick={async () => { if (await confirm(t("delete_group_q", { name: d.name }), t("sv_delete")) && await act(api(base, undefined, "DELETE"))) { shut(); loadServers(); } }}><Trash2 size={18} />{t("sv_delete")}</button>
         : <button type="button" className="set-btn danger" onClick={async () => { if (await confirm(t("leave_q", { name: d.name }), t("leave")) && await act(api(base + "/leave", {}))) shut(); }}><LogOut size={18} />{t("sv_leave")}</button>}</Card>
     </>
   );
+}
+
+// The server in numbers, for whoever runs it.
+type Nums = Record<"people" | "bots" | "text" | "voice" | "messages" | "roles" | "bans", number>;
+const NUMS: [keyof Nums, Key][] = [["people", "st_people"], ["bots", "st_bots"], ["text", "st_text"], ["voice", "st_voice"], ["messages", "st_messages"], ["roles", "sv_roles"], ["bans", "sv_bans"]];
+function Stats({ base, d }: { base: string; d: Data }) {
+  const t = useT(), [n, setN] = useState<Nums | null>(null); useEffect(() => { let on = true; api<Nums>(base + "/stats").then((x) => on && setN(x), () => {}); return () => { on = false; }; }, [base, d]);
+  return <Card title={t("st_title")}><dl className="sv-nums">{NUMS.map(([k, l]) => <div key={k}><dd>{n ? n[k].toLocaleString(getLang()) : "…"}</dd><dt>{t(l)}</dt></div>)}</dl></Card>;
 }
 
 const NEW = (e: string) => e === "new" || e === "voice";
@@ -107,7 +120,7 @@ function Channels({ d, edit, setEdit, run, opt }: P) {
   const move = (i: number, up: boolean) => { const l = d.channels.map((c) => c.id), j = i + (up ? -1 : 1); [l[i], l[j]] = [l[j], l[i]]; void run("/order", { ids: l }, false); };
   return (
     <>
-      <Card>{d.channels.map((c, i) => <div key={c.id} className="person"><button type="button" className="person-go" onClick={() => setEdit(String(c.id))}><i className="sv-ic">{c.voice ? <Volume2 size={18} /> : <Hash size={18} />}</i><span><b>{c.name}{c.sees && <Lock size={13} className="dim" />}</b>{(c.cat || c.topic) && <small>{[c.cat, c.topic].filter(Boolean).join(" · ")}</small>}</span></button><Moves name={c.name} up={i > 0} down={i < d.channels.length - 1} go={(up) => move(i, up)} /></div>)}{!d.channels.length && <p className="dim">{t("sv_no_ch")}</p>}</Card>
+      <Card>{d.channels.map((c, i) => <div key={c.id} className="person"><button type="button" className="person-go" onClick={() => setEdit(String(c.id))}><i className="sv-ic"><ChIcon c={{ ...c, id: String(c.id) }} size={18}>{c.voice ? <Volume2 size={18} /> : <Hash size={18} />}</ChIcon></i><span><b>{c.name}{c.nsfw && <Adult />}{c.sees && <Lock size={13} className="dim" />}</b>{(c.cat || c.topic || c.own) && <small>{[c.own && "\u200e@" + c.own, c.cat, c.topic].filter(Boolean).join(" · ")}</small>}</span></button><Moves name={c.name} up={i > 0} down={i < d.channels.length - 1} go={(up) => move(i, up)} /></div>)}{!d.channels.length && <p className="dim">{t("sv_no_ch")}</p>}</Card>
       <div className="row"><button type="button" className="btn primary" onClick={() => setEdit("new")}><Hash size={17} />{t("sv_add_text")}</button><button type="button" className="btn" onClick={() => setEdit("voice")}><Volume2 size={17} />{t("sv_add_voice")}</button></div>
     </>
   );
@@ -118,14 +131,16 @@ function Which({ d, title, sub, v, set }: { d: Data; title: string; sub: string;
   return <><Row title={title} sub={sub}><Switch on={!!v} label={title} onChange={(on) => set(on ? [] : null)} /></Row>{v && (roles.length ? <div className="chips">{roles.map((r) => { const on = v.includes(r.id); return <button key={r.id} type="button" className="chip sv-role" role="checkbox" aria-checked={on} style={{ "--rc": r.color || undefined } as React.CSSProperties} onClick={() => set(on ? v.filter((x) => x !== r.id) : [...v, r.id])}><i>{on && <Check size={12} strokeWidth={3} />}</i>{r.name}</button>; })}</div> : <p className="dim small">{t("sv_no_roles")}</p>)}</>;
 }
 function Channel({ d, c, voice, cat: cat0, run, back }: { d: Data; c?: Chan; voice: boolean; cat?: string; run: P["run"]; back: () => void }) {
-  const t = useT(), [name, setName] = useState(c?.name || ""), [topic, setTopic] = useState(c?.topic || ""), [cat, setCat] = useState(c ? c.cat || "" : cat0 || ""), [sees, setSees] = useState(c?.sees || null), [writes, setWrites] = useState(c?.writes || null), [busy, setBusy] = useState(false), cats = [...new Set(d.channels.map((x) => x.cat).filter(Boolean))] as string[];
-  const submit = async (e: FormEvent) => { e.preventDefault(); if (busy) return; setBusy(true); const ok = await run(c ? "/channels/" + c.id : "/channels", { name, topic, cat, sees, writes, voice }); setBusy(false); if (ok) back(); };
+  const t = useT(), [name, setName] = useState(c?.name || ""), [topic, setTopic] = useState(c?.topic || ""), [cat, setCat] = useState(c ? c.cat || "" : cat0 || ""), [sees, setSees] = useState(c?.sees || null), [writes, setWrites] = useState(c?.writes || null), [nsfw, setNsfw] = useState(!!c?.nsfw), [icon, setIcon] = useState<string | undefined>(), look = icon === undefined ? { id: String(c?.id), emoji: c?.emoji, pic: c?.pic } : /^data:/.test(icon) ? {} : { emoji: icon }, [busy, setBusy] = useState(false), cats = [...new Set(d.channels.map((x) => x.cat).filter(Boolean))] as string[];
+  const submit = async (e: FormEvent) => { e.preventDefault(); if (busy) return; setBusy(true); const ok = await run(c ? "/channels/" + c.id : "/channels", { name, topic, cat, sees, writes, voice, nsfw, icon }); setBusy(false); if (ok) back(); };
   return (
     <form className="stack" onSubmit={submit}><Back to={t("sv_channels")} onClick={back} />
+      <div className="ch-look"><i className="sv-ic">{icon?.startsWith("data:") ? <img className="ch-pic" src={icon} alt="" width={30} height={30} /> : <ChIcon c={look} size={24}>{voice ? <Volume2 size={22} /> : <Hash size={22} />}</ChIcon>}</i><span><b>{t("ch_icon")}</b><small className="dim">{t("ch_icon_d")}</small></span>
+        <span className="row"><button type="button" className="btn small" onClick={(e) => openEmoji(e.currentTarget, setIcon)}><SmilePlus size={16} />{t("emoji")}</button><button type="button" className="btn small" onClick={() => void picture(96).then((x) => x && setIcon(x))}><ImageIcon size={16} />{t("photo")}</button>{(icon || (icon === undefined && (c?.emoji || c?.pic))) && <IconBtn label={t("remove")} onClick={() => setIcon("")}><Trash2 size={16} /></IconBtn>}</span></div>
       <Field label={t(voice ? "sv_voice_name" : "sv_text_name")} value={name} maxLength={48} required onChange={(e) => setName(e.target.value)} />
       <Field label={t("sv_topic")} value={topic} maxLength={200} onChange={(e) => setTopic(e.target.value)} />
       <Field label={t("sv_cat")} value={cat} maxLength={48} list="sv-cats" onChange={(e) => setCat(e.target.value)} /><datalist id="sv-cats">{cats.map((x) => <option key={x} value={x} />)}</datalist>
-      <Card><Which d={d} title={t("sv_private")} sub={t(voice ? "sv_private_v" : "sv_private_d")} v={sees} set={setSees} />{!voice && <Which d={d} title={t("sv_readonly")} sub={t("sv_readonly_d")} v={writes} set={setWrites} />}</Card>
+      <Card><Which d={d} title={t("sv_private")} sub={t(voice ? "sv_private_v" : "sv_private_d")} v={sees} set={setSees} />{!voice && <Which d={d} title={t("sv_readonly")} sub={t("sv_readonly_d")} v={writes} set={setWrites} />}{!d.nsfw && <Row title={t("ch_adult")} sub={t("sv_adult_d")}><Switch on={nsfw} label={t("ch_adult")} onChange={(on) => void asAdult(on, (asked) => (asked ? openDialog({ kind: "svset", id: d.id, tab: "channels", edit: c ? String(c.id) : voice ? "voice" : "new" }) : setNsfw(on)))} /></Row>}</Card>
       <div className="row end">{c && <button type="button" className="btn ghost bad sv-left" onClick={async () => { if (await confirm(t("delete_group_q", { name: c.name }), t("del")) && await run("/channels/" + c.id, undefined, false, "DELETE")) back(); }}><Trash2 size={16} />{t("del")}</button>}<button className="btn primary" disabled={busy || !name.trim()}>{t(c ? "save" : "create")}</button></div>
     </form>
   );
@@ -156,11 +171,11 @@ const colorOf = (d: Data, m: Member) => d.roles.find((r) => r.color && m.roles.i
 function Members({ d, edit, setEdit, run, shut }: P) {
   const t = useT(), me = useStore((s) => s.me!.login), [q, setQ] = useState(""), one = d.members.find((m) => m.login === edit), roles = d.roles.filter((r) => !r.everyone);
   const list = useMemo(() => d.members.filter((m) => (m.name + " " + m.login).toLowerCase().includes(q.trim().toLowerCase())).sort((a, b) => b.top - a.top || a.name.localeCompare(b.name)), [d.members, q]);
-  if (!one) return <>{d.members.length > 6 && <label className="find-in"><Search size={16} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("search")} aria-label={t("search")} /></label>}<Card>{list.map((m) => <button key={m.login} type="button" className="person" onClick={() => setEdit(m.login)}><Avatar login={m.login} name={m.name} size={38} status={m.login === me ? undefined : m.status} /><span><b style={{ color: colorOf(d, m) }}>{m.name}{m.login === d.owner && <Crown size={13} aria-label={t("owner")} />}</b><small>{roles.filter((r) => m.roles.includes(r.id)).map((r) => r.name).join(", ") || "@" + m.login}</small></span><ChevronRight size={17} /></button>)}{!list.length && <p className="dim">{t("nothing_found")}</p>}</Card></>;
+  if (!one) return <>{d.members.length > 6 && <label className="find-in"><Search size={16} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("search")} aria-label={t("search")} /></label>}<Card>{list.map((m) => <button key={m.login} type="button" className="person" onClick={() => setEdit(m.login)}><Avatar login={m.login} name={m.name} size={38} status={m.login === me ? undefined : m.status} /><span><b style={{ color: colorOf(d, m) }}>{m.name}{m.login === d.owner && <Crown size={13} aria-label={t("owner")} />}</b><small>{roles.filter((r) => m.roles.includes(r.id)).map((r) => r.name).join(", ") || "\u200e@" + m.login}</small></span><ChevronRight size={17} /></button>)}{!list.length && <p className="dim">{t("nothing_found")}</p>}</Card></>;
   const below = one.top < d.top && one.login !== me && one.login !== d.owner, set = (id: number, on: boolean) => void run("/members/" + one.login, { roles: on ? [...one.roles, id] : one.roles.filter((x) => x !== id) }, false);
   return (
     <div className="stack"><Back to={t("members")} onClick={() => setEdit("")} />
-      <div className="sv-top"><Avatar login={one.login} name={one.name} size={64} /><span><b>{one.name}{one.login === d.owner && <Crown size={15} />}</b><small className="dim">@{one.login}</small></span></div>
+      <div className="sv-top"><Avatar login={one.login} name={one.name} size={64} /><span><b>{one.name}{one.login === d.owner && <Crown size={15} />}</b><small className="dim">&lrm;@{one.login}</small></span></div>
       {roles.length > 0 && <Card title={t("sv_roles")}>{roles.map((r) => <Row key={r.id} title={<span className="sv-rname"><i style={{ background: r.color || undefined }} />{r.name}</span>}><Switch on={one.roles.includes(r.id)} disabled={!can(d, "roles") || r.pos >= d.top} label={r.name} onChange={(on) => set(r.id, on)} /></Row>)}</Card>}
       <Card><button type="button" className="set-btn" onClick={() => { shut(); openDialog({ kind: "profile", login: one.login }); }}><MessageCircle size={18} />{t("profile")}</button>
         {d.owner === me && one.login !== me && <button type="button" className="set-btn" onClick={async () => { if (await confirm(t("sv_owner_q", { name: one.name, server: d.name }), t("sv_owner"))) void run("/owner", { login: one.login }); }}><Crown size={18} />{t("sv_owner")}</button>}

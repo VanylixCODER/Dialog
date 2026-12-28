@@ -95,7 +95,7 @@
   },
   "language": {
    "q": "Come cambio la lingua?",
-   "a": "In Impostazioni, Generale. Dialog parla dieci lingue.",
+   "a": "In Impostazioni, Generale, in cima. Dialog parla 22 lingue, tra cui arabo, ebraico e persiano, che vanno da destra a sinistra. Queste risposte e il sito esistono in dieci di esse, le altre le vedono in inglese.",
    "k": "lingua tradurre italiano"
   },
   "notif": {
@@ -152,6 +152,26 @@
    "q": "Come creo un bot?",
    "a": "Premi il più sopra le chat e scegli Nuovo bot, oppure apri Impostazioni, Bot. Dagli un nome, salva il token e avvia il piccolo programma che trovi lì. Il bot risponde finché è in funzione. Un bot può avere anche una mini app, una pagina web che si apre dentro Dialog.",
    "k": "bot token api programma codice sviluppatore mini app webhook creare"
+  },
+  "emoji": {
+   "q": "Come trovo un'emoji dal nome?",
+   "a": "Scrivi i due punti e l'inizio del nome, per esempio :salut, e scegli dall'elenco. Con i due punti finali, come in :fire:, diventa subito un'emoji. Puoi cercare anche nella finestra delle emoji.",
+   "k": "emoji nome due punti cerca gif link"
+  },
+  "offline": {
+   "q": "Posso leggere le chat senza internet?",
+   "a": "Sì. La modalità offline è attiva da subito: gli ultimi messaggi, le foto e i messaggi vocali restano sul dispositivo. I video si conservano solo se li scegli in Download, Foto e video. Puoi spegnerla in Impostazioni, Preferenze.",
+   "k": "offline internet connessione video conservare scaricare"
+  },
+  "adult": {
+   "q": "Che cosa significa 18+ su un gruppo o un server?",
+   "a": "Ha contenuti per adulti. Tutti vengono avvisati prima di aprirlo e chi ha meno di 18 anni non può entrare. Dialog chiede la data di nascita una volta sola. Il segno lo mettono i proprietari, Dialog non riconosce da solo queste immagini.",
+   "k": "nsfw adulti eta avviso nascita"
+  },
+  "myvoice": {
+   "q": "Come ottengo un canale vocale tutto mio?",
+   "a": "In un server premi Crea il mio canale vocale. Puoi averne uno per server. Sparisce quando tutti sono usciti. Se c'è ancora qualcuno, il pulsante ti riporta lì.",
+   "k": "canale vocale proprio personale temporaneo server"
   }
  },
  "title": "Aiuto",

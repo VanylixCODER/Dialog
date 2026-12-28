@@ -1,12 +1,12 @@
-// The copy of the chats on this device, for when there is no connection: what is stored and how. Off until the person
-// turns it on (Settings, General); one database per account, gone with "sign out". offline.ts fills it, store.ts reads it.
+// The copy of the chats on this device, for when there is no connection: what is stored and how. On unless the person
+// turned it off (Settings, Preferences: the flag is then "0"); one database per account, gone with "sign out". offline.ts fills it, store.ts reads it.
 import type { Msg, Room } from "./types";
 
 export const MEDIA = "dialog-media";   // CacheStorage; public/sw.js answers from it
 const flag = (login: string) => "dialog_offline_" + login;
 export const possible = () => "serviceWorker" in navigator && "caches" in window && "indexedDB" in window;
-export const wanted = (login?: string) => !!login && possible() && localStorage.getItem(flag(login)) === "1";
-export const setWanted = (login: string, on: boolean) => (on ? localStorage.setItem(flag(login), "1") : localStorage.removeItem(flag(login)));
+export const wanted = (login?: string) => !!login && possible() && localStorage.getItem(flag(login)) !== "0";
+export const setWanted = (login: string, on: boolean) => localStorage.setItem(flag(login), on ? "1" : "0");
 
 const req = <T,>(r: IDBRequest<T>) => new Promise<T>((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
 const dbs = new Map<string, Promise<IDBDatabase>>(), nameOf = (login: string) => "dialog-copy-" + login;
@@ -41,16 +41,18 @@ export async function keepOut(login: string, w: Waiting) { if (!wanted(login)) r
 export const dropOut = async (login: string, localId: string) => { if (wanted(login)) await quiet(at(login, "out", "readwrite").then((s) => req(s.delete(localId)))); };
 export const allOut = async (login: string) => (wanted(login) && (await quiet(at(login, "out").then((s) => req<Waiting[]>(s.getAll()))))) || [];
 
-export type Kept = { url: string; size: number };
+export type Kept = { url: string; size: number; pin?: MediaItem };   // pin: chosen by hand in "Pictures and videos", stays until it is taken off there
+export type MediaItem = { id: number; type: "image" | "gif" | "video"; media: string; mediaName: string | null; mediaSize: number; ts: number; name: string; room: string; link: string };
 export const allMedia = async (login: string) => (await quiet(at(login, "media").then((s) => req<Kept[]>(s.getAll())))) || [];
 export const noteMedia = async (login: string, k: Kept) => { if (wanted(login)) await req((await at(login, "media", "readwrite")).put(k)); else await (await caches.open(MEDIA)).delete(k.url); };
 export async function dropMedia(login: string, url: string) { await (await caches.open(MEDIA)).delete(url); await quiet(at(login, "media", "readwrite").then((s) => req(s.delete(url)))); }
 
-const others = (login: string) => Object.keys(localStorage).some((k) => k.startsWith("dialog_offline_") && k !== flag(login));
+const others = (login: string) => Object.keys(localStorage).some((k) => k.startsWith("dialog_offline_") && k !== flag(login) && localStorage.getItem(k) !== "0");
 export async function tellWorker(on: boolean) { const r = await navigator.serviceWorker?.getRegistration().catch(() => undefined); (r?.active || r?.waiting || r?.installing)?.postMessage({ type: "offline", on }); }
 // Everything of this account leaves the device; the app itself too, unless another account here still uses it.
-export async function wipe(login?: string) {
-  if (!login || !possible() || !localStorage.getItem(flag(login))) return; setWanted(login, false);
+export async function wipe(login?: string, stay = false) {
+  if (!login || !possible()) return; const off = localStorage.getItem(flag(login)) === "0"; setWanted(login, false);   // nothing is added while it goes
   try { if (others(login)) for (const k of await allMedia(login)) await dropMedia(login, k.url); else { await caches.delete(MEDIA); await tellWorker(false); } } catch { /* nothing there */ }
-  (await quiet(db(login)))?.close(); dbs.delete(login); indexedDB.deleteDatabase(nameOf(login));
+  (await quiet(db(login)))?.close(); dbs.delete(login); await new Promise<void>((ok) => { const r = indexedDB.deleteDatabase(nameOf(login)); r.onsuccess = r.onerror = r.onblocked = () => ok(); });
+  if (!off && !stay) localStorage.removeItem(flag(login));   // signed out, not turned off: the next time it is on again
 }

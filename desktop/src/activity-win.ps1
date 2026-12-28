@@ -9,6 +9,7 @@ function Wait-For($op, $type) { $t = $asTask.MakeGenericMethod($type).Invoke($nu
 $mt = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager, Windows.Media.Control, ContentType = WindowsRuntime]
 $pt = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties, Windows.Media.Control, ContentType = WindowsRuntime]
 $manager = $null; if ($mt) { $manager = Wait-For ($mt::RequestAsync()) $mt }
+Add-Type -Namespace Dlg -Name Win -MemberDefinition '[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern int GetWindowThreadProcessId(IntPtr h, out int p);'
 $steam = (Get-ItemProperty "HKCU:\Software\Valve\Steam").SteamPath
 $epoch = New-Object DateTime 1970, 1, 1, 0, 0, 0, ([DateTimeKind]::Utc); $win = $env:WINDIR; $round = 0
 while (Get-Process -Id $Parent) {
@@ -22,11 +23,12 @@ while (Get-Process -Id $Parent) {
     }
   }
   if ($round % 2 -eq 0) {
+    $front = 0; [void][Dlg.Win]::GetWindowThreadProcessId([Dlg.Win]::GetForegroundWindow(), [ref]$front); $out.front = $front
     $out.procs = @(Get-Process | Where-Object { $_.SessionId -gt 0 -and -not ($_.Path -and $_.Path.StartsWith($win, "OrdinalIgnoreCase")) } | ForEach-Object {
       $exe = $_.Path; if (-not $exe) { $exe = $_.ProcessName + ".exe" }
       $start = 0; if ($_.StartTime) { $start = [long]($_.StartTime.ToUniversalTime() - $epoch).TotalMilliseconds }
       $cmd = ""; if ($_.ProcessName -match "^javaw?$") { $cmd = "$((Get-CimInstance Win32_Process -Filter "ProcessId=$($_.Id)").CommandLine)" }
-      @{ pid = $_.Id; exe = "$exe"; start = $start; cmd = $cmd } })
+      @{ pid = $_.Id; exe = "$exe"; start = $start; cmd = $cmd; win = ($_.MainWindowHandle -ne 0) } })
   }
   [Console]::Out.WriteLine((ConvertTo-Json $out -Compress -Depth 4)); [Console]::Out.Flush()
   $round++; Start-Sleep -Seconds 5

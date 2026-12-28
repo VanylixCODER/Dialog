@@ -10,6 +10,7 @@ import { t } from "./i18n";
 import { useCall } from "../call/state";
 import { answer, decline, endCall, joinCall, setMic } from "../call/engine";
 import { create } from "zustand";
+import { useFiles } from "../files/library";
 import type { Status } from "./types";
 
 export type Pushed = { kind: string; title: string; body: string; room?: string; link?: string; icon?: string; sender?: string; group?: string };
@@ -24,6 +25,7 @@ export type DesktopShell = {
   };
   torrents?: import("../files/torrents").TorrentShell;
   activity?: import("./activity").ActShell;                                  // from 1.5: games and music
+  downloads?: (n: number, label: string) => void;                            // from 1.7: the button in our own title bar
   update?: { on: (f: (s: UpState, ask?: boolean) => void) => void; act: (id: "install" | "site" | "seen") => void };   // from 1.5: updates drawn here
   callWin?: (what: "focus" | "pin" | "min" | "max" | "touch", on?: boolean) => Promise<boolean>;
 };
@@ -45,9 +47,11 @@ if (desktop) {
   on("read", ({ room }) => desktop.clear?.(room)); on("call-cancelled", ({ room }) => desktop.clearRing?.(room));
   desktop.onLink?.((l) => void openLink(l));
   desktop.onStatus?.((s) => { useStore.setState((x) => (x.me ? { me: { ...x.me, status: s } } : {})); emit("set-status", s); });
-  let n = -1, st = "";
+  let n = -1, st = "", dl = -1;
+  // How many files are on their way, next to the Downloads button of the window.
+  const tellDl = () => { const c = Object.values(useFiles.getState().items).filter((x) => x.state === "on" && (x.dir === "in" || x.dir === "torrent")).length; if (useStore.getState().phase === "ready" && c !== dl) desktop.downloads?.((dl = c), t("downloads")); }; useFiles.subscribe(tellDl);
   useStore.subscribe((s) => {
-    const c = s.phase === "ready" ? s.chats.reduce((a, x) => a + (x.muted ? 0 : x.unread), 0) + serverCount(s.servers) : 0; if (c !== n) desktop.badge?.((n = c));
+    tellDl(); const c = s.phase === "ready" ? s.chats.reduce((a, x) => a + (x.muted ? 0 : x.unread), 0) + serverCount(s.servers) : 0; if (c !== n) desktop.badge?.((n = c));
     if (s.me && s.me.status !== st) desktop.presence?.((st = s.me.status) as Status);
   });
 }

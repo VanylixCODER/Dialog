@@ -74,12 +74,12 @@ import {
   getDmSettings, setDmAutoClear, allDmAutoClear,
   createSticker, listStickers, deleteSticker, listFavStickers, favSticker, unfavSticker,
   setSessionExpiry, getSessionExpiry, sweepExpiredSessions,
-  touchDm, getMessage, addNotification, readNotifications, pruneNotifications, removeMessage, editHookMessage, messageHook,
+  groupPeople, isAdult, setGroupNsfw, touchDm, getMessage, addNotification, readNotifications, pruneNotifications, removeMessage, editHookMessage, messageHook,
 } from "./db.js";
 import { cacheDel } from "./cache.js";
 import { parseRoom, linkTo } from "./links.js";
 import { mountV2 } from "./v2.js";
-import { channelName, channelPeople, forgetPerson, isChannel, joinsVoice, levelOf, mayInChannel, outranks, PERM, seesChannel, serversErased, VOICE_MAX, writesChannel } from "./servers.js";
+import { channelName, channelPeople, forgetPerson, isChannel, joinsVoice, levelOf, mayInChannel, outranks, PERM, seesChannel, serversErased, voiceEmpty, VOICE_MAX, writesChannel } from "./servers.js";
 import { sendVerifyEmail, sendResetEmail, sendWelcomeEmail, mailEnabled } from "./mail.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -1016,11 +1016,8 @@ app.post("/api/groups", async (req, res) => {
     const memberList = [...new Set(String(req.body?.members || "").split(",").map((s) => s.trim().toLowerCase()).filter((l) => l && l !== me.login))];
     const isChannel = !!req.body?.channel;
     const hookSecret = isChannel ? crypto.randomBytes(16).toString("hex") : null;
-    const addable = [];
-    for (const l of memberList.slice(0, 100)) {
-      if ((await getPrefs(l)).groupAdd && !(await isBlockedBy(me.login, l)) && (await getUser(l))) addable.push(l);
-    }
-    const id = await createGroup(cleanName, me.login, addable, isChannel, hookSecret);
+    const id = await createGroup(cleanName, me.login, [], isChannel, hookSecret);
+    await bringIn(me, id, memberList.slice(0, 100));
     // Опциональный аватар: если передали — ставим отдельным UPDATE (не в createGroup, тот его не принимает). Лимит 3 MB как в rename/avatar верху.
     if (req.body?.avatar && okImage(req.body.avatar)) await setGroupAvatar(id, req.body.avatar);
     // Рассылаем group-updated всем новым участникам (включая овнера), чтобы их клиенты показали группу в списке чатов без ручного refetch.
@@ -1128,12 +1125,37 @@ function evict(login, room) {
 function dropSockets(token) {
   for (const sock of io.sockets.sockets.values()) if (sock._sess && sock._sess === token) { sock.emit("force-logout", { reason: "revoked" }); sock.disconnect(true); }
 }
+// Somebody was asked into a group. A friend's group is entered at once ("Enter groups by itself", on unless switched
+// off); a stranger's, and an 18+ one for somebody who isn't known to be an adult, stays a question.
+// "Friends can add me to groups" switched off means nobody may even ask. → who couldn't be asked
+async function bringIn(me, id, logins) {
+  const g = await getGroup(id), room = "@grp:" + id, blocked = [], icon = `${APP_ORIGIN}/api/group-avatar/${id}`, a = g.channel ? "a channel" : "a group";
+  for (const login of logins) {
+    const p = await getPrefs(login);
+    if (!p.groupAdd || (await isBlockedBy(me.login, login)) || !(await getUser(login))) { blocked.push(login); continue; }
+    if (await isGroupMember(id, login)) continue;
+    if (p.groupAuto && (await areFriends(me.login, login)) && !(await tooYoung(login, room))) {
+      await addGroupMembers(id, [login]); await deleteGroupAddRequestsFor(id, login); saveSystemMessage(room, login, (await getUser(login)).name, "join", ""); notifyUser(login, "groups-changed", {});
+      const what = { kind: "invite", title: g.name, body: me.name + " added you to " + a }; alertUser(login, { ...what, actor: me.login, room, link: linkTo(room, login) }, { ...what, room, icon }); continue;
+    }
+    const reqId = await createGroupAddRequest(id, me.login, login);
+    notifyUser(login, "group-invite", { id: reqId, groupId: Number(id), groupName: g.name, channel: !!g.channel, fromLogin: me.login, fromName: me.name });
+    const what = { kind: "invite", title: g.name, body: me.name + " invited you to " + a };
+    alertUser(login, { ...what, actor: me.login, room, link: "/go/people/requests" }, { ...what, room: "", icon });
+  }
+  return blocked;
+}
 async function notifyGroup(id, event, data) { try { for (const l of await getGroupMembers(id)) notifyUser(l, event, data); } catch {} }
 app.post("/api/groups/:id", async (req, res) => {
   const me = await authUser(req); if (!me) return res.status(401).json({ error: "unauth" });
   const id = req.params.id;
   if (!(await isGroupOwner(id, me.login))) return res.status(403).json({ error: "not owner" });
-  const { name, avatar, banner } = req.body || {};
+  const { name, avatar, banner, nsfw } = req.body || {};
+  if (typeof nsfw === "boolean") {
+    if (nsfw && (await isAdult(me.login)) !== true) return res.status(403).json({ error: "age" });
+    await setGroupNsfw(id, nsfw); const room = "@grp:" + id;
+    if (nsfw) for (const l of await getGroupMembers(id)) if (await tooYoung(l, room)) evict(l, room);
+  }
   if (typeof name === "string" && name.trim()) await renameGroup(id, name.trim().slice(0, 64));
   if ((avatar != null && !okImage(avatar)) || (banner != null && !okImage(banner))) return res.status(400).json({ error: "bad_image" });
   if (typeof avatar === "string") await setGroupAvatar(id, avatar);
@@ -1150,26 +1172,8 @@ app.post("/api/groups/:id/members", async (req, res) => {
   const room = "@grp:" + id;
   const before = await getGroupMembers(id);
   if (Array.isArray(req.body.add)) {
-    // Being added is now an INVITATION: the target gets a request they accept or decline, so
-    // nobody lands in a group they never agreed to join. "friends can add me to groups" still
-    // gates who may even ask.
-    const requested = req.body.add.map((l) => String(l).toLowerCase());
-    const logins = [];
-    for (const l of requested) { if ((await getPrefs(l)).groupAdd && !(await isBlockedBy(me.login, l)) && (await getUser(l))) logins.push(l); }
-    const blocked = requested.filter((l) => !logins.includes(l));
-    const g = await getGroup(id);
-    for (const login of logins) {
-      if (await isGroupMember(id, login)) continue;
-      const reqId = await createGroupAddRequest(id, me.login, login);
-      notifyUser(login, "group-invite", {
-        id: reqId, groupId: Number(id), groupName: g ? g.name : "", channel: !!(g && g.channel),
-        fromLogin: me.login, fromName: me.name,
-      });
-      const what = { kind: "invite", title: g ? g.name : "Group invite", body: me.name + " invited you to " + ((g && g.channel) ? "a channel" : "a group") };
-      alertUser(login, { ...what, actor: me.login, room, link: "/go/people/requests" }, { ...what, room: "", icon: `${APP_ORIGIN}/api/group-avatar/${id}` });
-    }
-    if (blocked.length && !logins.length) { res.json({ ok: false, error: "add_blocked", blocked }); return; }
-    req._blockedAdds = blocked;
+    const requested = req.body.add.map((l) => String(l).toLowerCase()), blocked = await bringIn(me, id, requested);
+    if (blocked.length && blocked.length === requested.length) { res.json({ ok: false, error: "add_blocked", blocked }); return; }
   }
   if (req.body.remove) {
     const login = String(req.body.remove).toLowerCase();
@@ -1366,6 +1370,7 @@ app.post("/api/prefs", async (req, res) => {
   const patch = {};
   if (["everyone", "fof", "nobody"].includes(req.body.friendReq)) patch.friendReq = req.body.friendReq;
   if (typeof req.body.groupAdd === "boolean") patch.groupAdd = req.body.groupAdd;
+  if (typeof req.body.groupAuto === "boolean") patch.groupAuto = req.body.groupAuto;
   if (typeof req.body.readReceipts === "boolean") patch.readReceipts = req.body.readReceipts;
   if (typeof req.body.dmOpen === "boolean") patch.dmOpen = req.body.dmOpen;
   await setPrefs(me.login, patch);
@@ -2183,7 +2188,7 @@ function callStatePayload(room) {
 // To everyone viewing the chat AND every socket in the call: a participant who has wandered
 // into another chat while the call runs isn't in the chat's socket.io room any more, and used
 // to miss the "they left" update entirely.
-const roomMembers = async (room) => (isChannel(room) ? await channelPeople(room) : room.startsWith("@dm:") ? room.slice(4).split("~") : room.startsWith("@grp:") ? await getGroupMembers(room.slice(5)) : []);
+const roomMembers = async (room) => (isChannel(room) ? await channelPeople(room) : room.startsWith("@dm:") ? room.slice(4).split("~") : room.startsWith("@grp:") ? await groupPeople(room.slice(5)) : []);
 function broadcastCallState(room) {
   const c = callRooms.get(room);
   io.to([room, ...(c ? c.keys() : [])]).emit("call-state", callStatePayload(room));
@@ -2223,7 +2228,7 @@ function removeFromCall(room, sid, dropped = false) {
     if (meta) {
       clearTimeout(meta.ringTimer); clearTimeout(meta.aloneTimer);
       const dur = Date.now() - meta.startTs;
-      if (meta.voice) { /* a voice channel is a place, not a call: nothing to write down */ }
+      if (meta.voice) voiceEmpty(room, dropped ? 25e3 : 3e3);   // a place, not a call: nothing to write down, but somebody's own channel goes
       else if (meta.answered && dur > 2000) saveSystemMessage(room, meta.initiatorLogin, meta.initiatorName, "call_ended", fmtDuration(dur));
       else {
         saveSystemMessage(room, meta.initiatorLogin, meta.initiatorName, "call_missed", fmtDuration(dur));
@@ -2419,7 +2424,7 @@ async function deliverMessage({ room, fromLogin, name, from, type, text, media, 
   const dmTo = dmPartner(room, fromLogin), inServer = isChannel(room), author = fromLogin || hookBy;
   if (dmTo) recips = [dmTo];
   else if (inServer) recips = await channelPeople(room);
-  else if (room.startsWith("@grp:")) { try { recips = await getGroupMembers(room.slice(5)); } catch {} }
+  else if (room.startsWith("@grp:")) { try { recips = await groupPeople(room.slice(5)); } catch {} }
   if (dmTo) { try { const u = await getUser(dmTo); await touchDm(room, fromLogin, name, dmTo, u ? u.name : dmTo, payload.ts); } catch (e) { console.error("touchDm", e.message); } }
   const last = { type: payload.type, text: payload.type === "e2e" ? "" : String(payload.text || "").slice(0, 120), mediaName: payload.mediaName || null };
   // The sender's own other devices: their chat list moves too.
@@ -2694,7 +2699,7 @@ async function applyWatermarkBump(room, logins, { delivered, seen } = {}) {
 async function deliverToOnline(room, from, id) {
   try {
     const dm = dmPartner(room, from);
-    const logins = dm ? [dm] : room.startsWith("@grp:") ? (await getGroupMembers(room.slice(5))).filter((l) => l !== from) : [];
+    const logins = dm ? [dm] : room.startsWith("@grp:") ? (await groupPeople(room.slice(5))).filter((l) => l !== from) : [];
     const online = logins.filter((l) => userSockets.has(l));
     if (online.length) await applyWatermarkBump(room, online, { delivered: id });
   } catch (e) { console.error("deliverToOnline", e.message); }
@@ -2780,7 +2785,8 @@ io.on("connection", (socket) => {
     // Only real rooms you belong to. Anything else used to be accepted as an open, unlisted room.
     const newRoom = typeof room === "string" ? room.trim() : "";
     if (!parseRoom(newRoom) || !(await canAccessRoom(p.login, newRoom))) {
-      if (typeof ack === "function") ack({ error: "no_access" }); else socket.emit("auth-error", "No access");
+      const age = await tooYoung(p.login, newRoom);
+      if (typeof ack === "function") ack({ error: age ? "age" : "no_access" }); else if (age) socket.emit("age-needed", { room: newRoom, young: (await isAdult(p.login)) === false }); else socket.emit("auth-error", "No access");
       return;
     }
     if (currentRoom && currentRoom !== newRoom) doLeave();
@@ -3141,7 +3147,7 @@ io.on("connection", (socket) => {
     const payload = { from: socket.id, name: userName, room, title: room.startsWith("@dm:") ? userName : (title || room) };
     let recips = [];
     try {
-      if (room.startsWith("@grp:")) recips = await getGroupMembers(room.slice(5));
+      if (room.startsWith("@grp:")) recips = await groupPeople(room.slice(5));
       else if (room.startsWith("@dm:")) recips = room.slice(4).split("~");
     } catch {}
     const ringed = recips.filter((l) => l !== userLogin);
@@ -3518,11 +3524,13 @@ app.post("/api/group-invites/:id/:action", async (req, res) => {
 });
 
 // ---------- Room access (shared by search / jump / pin / schedule) ----------
+// An 18+ group, and this person is younger or never said how old they are.
+const tooYoung = async (login, room) => room.startsWith("@grp:") && !!(await getGroup(room.slice(5)))?.nsfw && (await isAdult(login)) !== true;
 // A DM room encodes both participants; a group room has to be checked against membership.
 async function canAccessRoom(login, room) {
   if (!login || !parseRoom(room)) return false;
   if (room.startsWith("@dm:")) return room.slice(4).split("~").includes(login);
-  if (room.startsWith("@grp:")) { try { return await isGroupMember(room.slice(5), login); } catch { return false; } }
+  if (room.startsWith("@grp:")) { try { return (await isGroupMember(room.slice(5), login)) && !(await tooYoung(login, room)); } catch { return false; } }
   if (isChannel(room)) { try { return await seesChannel(login, room); } catch { return false; } }
   return false;
 }
@@ -3677,8 +3685,8 @@ app.get("/api/export", async (req, res) => {
 app.get("/api/directory", async (req, res) => {
   try {
     const me = await authUser(req); if (!me) return res.status(401).json({ error: "unauth" });
-    const [groups, bots] = await Promise.all([listPublicGroups(60), listPublicBots(60)]);
-    res.json({ groups, bots });
+    const [groups, bots, adult] = await Promise.all([listPublicGroups(60), listPublicBots(60), isAdult(me.login)]);
+    res.json({ groups: groups.filter((g) => !(g.nsfw && adult === false)), bots });
   } catch (e) { console.error("directory", e.message); res.status(500).json({ error: "server error" }); }
 });
 app.post("/api/groups/:id/public", async (req, res) => {
@@ -3698,7 +3706,7 @@ app.post("/api/groups/:id/join", async (req, res) => {
     const id = req.params.id;
     if (!/^\d+$/.test(id)) return res.status(400).json({ error: "bad id" });
     if (!(await isGroupPublic(id))) return res.status(403).json({ error: "not_public" });
-    const room = "@grp:" + id;
+    const room = "@grp:" + id; if (await tooYoung(me.login, room)) return res.status(403).json({ error: "age" });
     if ((await getGroupMembers(id)).includes(me.login)) return res.json({ ok: true, status: "already", room });
     await addGroupMembers(id, [me.login]);
     saveSystemMessage(room, me.login, me.name, "join", "");
@@ -3780,7 +3788,7 @@ const v2 = mountV2(app, io, {
     let disk = null; try { const s = await statfs("/"); disk = { total: s.blocks * s.bsize, free: s.bavail * s.bsize }; } catch {}
     return { mem: { total: totalmem(), free: freemem(), rss: process.memoryUsage().rss }, disk, load: loadavg(), cores: availableParallelism(), uptime: osUptime(), procUptime: process.uptime(), push: pushOn, fcm: fcmOn, mail: mailEnabled() };
   },
-  waitingUploads, UPLOAD_DIR, UPLOAD_TYPES, MIME_EXT, MAX_FILE_BYTES, vapidPublic: pushOn ? VAPID_PUBLIC : "",
+  safeFetch, groupChanged: (id) => notifyGroup(id, "group-updated", { id }), waitingUploads, UPLOAD_DIR, UPLOAD_TYPES, MIME_EXT, MAX_FILE_BYTES, vapidPublic: pushOn ? VAPID_PUBLIC : "",
 });
 
 // Content-Security-Policy for the messenger SPA. The whole point is script-src

@@ -14,7 +14,7 @@ export const useAct = create<{ acts: Record<string, Act[]>; prefs: ActPrefs | nu
 
 export const doing = (login?: string) => (s: { acts: Record<string, Act[]> }) => (login && s.acts[login]) || NONE;
 const NONE: Act[] = [];
-export const actLine = (a: Act) => (a.type === "listening" ? (a.detail ? [a.detail, a.by].filter(Boolean).join(" · ") : a.name) : t(a.type === "playing" ? "rp_playing" : "rp_watching", { name: a.name }));
+export const actLine = (a: Act) => (a.type === "listening" ? (a.detail ? [a.detail, a.by].filter(Boolean).join(" · ") : a.name) : t(a.type === "playing" ? "rp_playing" : "rp_watching", { name: a.name }) + (a.type === "playing" && a.detail ? " · " + a.detail : ""));
 export const clock = (ms: number) => { const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, p = (n: number) => String(n).padStart(2, "0"); return h ? `${h}:${p(m)}:${p(s % 60)}` : `${m}:${p(s % 60)}`; };
 
 // `since` is the server's time: a wrong clock on this device must not turn five minutes into an hour.

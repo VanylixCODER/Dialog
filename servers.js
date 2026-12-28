@@ -11,7 +11,7 @@ import {
   loadServer, serverIdsOf, serversOwned, createServer, updateServer, deleteServer, dropChannelRoom, serverPic, hookPic, addServerMember, dropServerMember,
   addChannel, editChannel, deleteChannel, orderChannels, addRole, editRole, placeRole, deleteRole, setMemberRoles, addHook, editHook, deleteHook, hookServer,
   addServerInvite, serverInvites, serverInvite, useServerInvite, dropServerInvite, banFromServer, unbanFromServer, isServerBanned, serverBans, channelPings,
-  lastMessagesFor, unreadCounts, messageHook, getUser,
+  lastMessagesFor, unreadCounts, messageHook, getUser, isAdult, serverBanner, channelPic, listedServers, ownVoiceChannels, serverMessageCount, isBot,
 } from "./db.js";
 import { channelRoom, linkTo, parseRoom, toNew, parseLink } from "./links.js";
 
@@ -37,18 +37,23 @@ const rightsOf = (s, login) => {
 const topOf = (s, login) => (s.owner === login ? Infinity : s.roles.reduce((a, r) => (s.members.get(login)?.roles.has(r.id) ? Math.max(a, r.pos) : a), 0));
 const listed = (s, login, list) => !list || list.some((r) => s.members.get(login)?.roles.has(r));
 const seesIn = (s, login, c) => { const p = rightsOf(s, login); return s.members.has(login) && (!!(p & PERM.admin) || listed(s, login, c.sees)); };
+// 18+ (a channel, or the whole server): it opens only for people who said they are adults. Someone younger doesn't even see it; someone never
+// asked sees it closed, and the app asks.
+const rough = (s, c) => s.nsfw || c.nsfw, shownIn = (s, login, c) => seesIn(s, login, c) && !(rough(s, c) && s.members.get(login).adult === false), opensIn = (s, login, c) => seesIn(s, login, c) && (!rough(s, c) || s.members.get(login).adult === true);
 // Whoever looks after the channels or their webhook bots can write in them as well.
-const writesIn = (s, login, c) => { const p = rightsOf(s, login); return seesIn(s, login, c) && (!!(p & (PERM.channels | PERM.hooks)) || (!!(p & PERM.write) && listed(s, login, c.writes))); };
+const writesIn = (s, login, c) => { const p = rightsOf(s, login); return opensIn(s, login, c) && (!!(p & (PERM.channels | PERM.hooks)) || (!!(p & PERM.write) && listed(s, login, c.writes))); };
 
 // ---------- questions from the rest of the server ----------
 async function at(room) { const r = parseRoom(room); if (r?.kind !== "server") return null; const s = await serverState(r.server), c = s?.channels.find((x) => x.id === Number(r.id)); return c ? { s, c } : null; }
 export const isChannel = (room) => typeof room === "string" && room.startsWith("@ch:");
-export async function seesChannel(login, room) { const x = await at(room); return !!x && seesIn(x.s, login, x.c); }
+export async function seesChannel(login, room) { const x = await at(room); return !!x && opensIn(x.s, login, x.c); }
+// Theirs, but 18+ and they never said how old they are.
+export async function asksAge(login, room) { const x = await at(room); return !!x && shownIn(x.s, login, x.c) && !opensIn(x.s, login, x.c); }
 export async function writesChannel(login, room) { const x = await at(room); return !!x && writesIn(x.s, login, x.c); }
-export async function mayInChannel(login, room, perm) { const x = await at(room); return !!x && seesIn(x.s, login, x.c) && !!(rightsOf(x.s, login) & perm); }
-export async function joinsVoice(login, room) { const x = await at(room); return !!x && x.c.kind === "voice" && seesIn(x.s, login, x.c) && !!(rightsOf(x.s, login) & PERM.join); }
+export async function mayInChannel(login, room, perm) { const x = await at(room); return !!x && opensIn(x.s, login, x.c) && !!(rightsOf(x.s, login) & perm); }
+export async function joinsVoice(login, room) { const x = await at(room); return !!x && x.c.kind === "voice" && opensIn(x.s, login, x.c) && !!(rightsOf(x.s, login) & PERM.join); }
 export async function outranks(login, other, room) { const x = await at(room); return !!x && topOf(x.s, login) > topOf(x.s, other); }
-export async function channelPeople(room) { const x = await at(room); return x ? [...x.s.members.keys()].filter((l) => seesIn(x.s, l, x.c)) : []; }
+export async function channelPeople(room) { const x = await at(room); return x ? [...x.s.members.keys()].filter((l) => opensIn(x.s, l, x.c)) : []; }
 export async function channelName(room) { const x = await at(room); return x ? `#${x.c.name} · ${x.s.name}` : ""; }
 // "all", "mentions" or "none": what of this server a person wants to be told about. Mentions, unless they chose.
 export const levelOf = (prefs, room) => ({ all: "all", none: "none" })[(prefs.servers || {})[parseRoom(room)?.server]] || "mentions";
@@ -59,7 +64,7 @@ export async function channelRights(login, room) {
 const colorOf = (s, login) => s.roles.find((r) => r.color && s.members.get(login)?.roles.has(r.id))?.color || "";
 export async function channelHeader(room, status, login) {
   const { s, c } = await at(room), people = [...s.members].filter(([l]) => seesIn(s, l, c));
-  return { kind: "server", id: String(c.id), name: c.name, about: c.topic, voice: c.kind === "voice", server: { id: String(s.id), name: s.name, pic: s.pic }, owner: s.owner,
+  return { kind: "server", id: String(c.id), name: c.name, about: c.topic, voice: c.kind === "voice", emoji: c.emoji, pic: c.pic ? String(c.id) : "", nsfw: rough(s, c), server: { id: String(s.id), name: s.name, pic: s.pic, banner: s.banner }, owner: s.owner,
     members: people.map(([l, m]) => { const top = s.roles.find((r) => !r.everyone && m.roles.has(r.id)); return { login: l, name: m.name, status: status(l), color: colorOf(s, l) || undefined, role: top?.name }; }),
     hooks: rightsOf(s, login) & PERM.hooks ? s.hooks.filter((h) => h.channel === c.id).map((h) => ({ id: h.id, name: h.name })) : [] };
 }
@@ -67,7 +72,9 @@ export async function channelHeader(room, status, login) {
 export async function speakAs(login, room, hook) { const x = await at(room), h = x && x.s.hooks.find((k) => k.id === Number(hook) && k.channel === x.c.id); return h && seesIn(x.s, login, x.c) && rightsOf(x.s, login) & PERM.hooks ? { id: h.id, name: h.name } : null; }
 
 // ---------- routes ----------
-let told = null;
+let told = null, voiceEmptied = null;
+// Nobody is in this voice channel any more (server.js). `ms`: how long to wait for somebody to come back.
+export const voiceEmpty = (room, ms) => voiceEmptied?.(room, ms);
 // After an account was deleted (eraseAccount): the servers it was in have changed hands or are gone.
 export async function serversErased(gone) { for (const id of gone.goneServers) forget(id); for (const id of gone.servers) { forget(id); const s = await serverState(id); if (s && told) told(s.members.keys(), id); } }
 
@@ -82,7 +89,7 @@ export function mountServers(app, route, d) {
   async function change(s, work) {
     try { await work(); } finally { forget(s.id); }
     const now = await serverState(s.id);
-    for (const c of s.channels) { const n = now?.channels.find((x) => x.id === c.id); for (const l of s.members.keys()) if (seesIn(s, l, c) && !(n && seesIn(now, l, n))) d.evict(l, room(s, c)); }
+    for (const c of s.channels) { const n = now?.channels.find((x) => x.id === c.id); for (const l of s.members.keys()) if (opensIn(s, l, c) && !(n && opensIn(now, l, n))) d.evict(l, room(s, c)); }
     tell([...s.members.keys(), ...(now ? now.members.keys() : [])], s.id); return now;
   }
   // `need`: the right this takes (0 = just be a member). Someone who isn't in the server gets the same answer as for one that doesn't exist.
@@ -92,18 +99,18 @@ export function mountServers(app, route, d) {
     const p = rightsOf(s, me.login); if (need && !(p & need)) return bad(res, "forbidden", 403);
     return fn({ s, p, top: topOf(s, me.login), me, body: req.body || {}, params: req.params }, res);
   });
-  const channel = (x, res) => { const c = x.s.channels.find((k) => k.id === Number(x.params.cid)); if (c && seesIn(x.s, x.me.login, c)) return c; bad(res, "not_found", 404); return null; };
+  const channel = (x, res) => { const c = x.s.channels.find((k) => k.id === Number(x.params.cid)); if (c && shownIn(x.s, x.me.login, c)) return c; bad(res, "not_found", 404); return null; };
 
   // Everything the list in the app shows: my servers, their channels, what's unread, who is talking where.
   async function list(me) {
     const [all, push, pings] = await Promise.all([serverIdsOf(me.login).then((l) => Promise.all(l.map(serverState))), d.prefsFor(me.login), channelPings(me.login)]);
-    const mine = all.filter((s) => s?.members.has(me.login)).map((s) => ({ s, channels: s.channels.filter((c) => seesIn(s, me.login, c)) })), rooms = mine.flatMap(({ s, channels }) => channels.map((c) => room(s, c)));
+    const mine = all.filter((s) => s?.members.has(me.login)).map((s) => ({ s, channels: s.channels.filter((c) => shownIn(s, me.login, c)) })), rooms = mine.flatMap(({ s, channels }) => channels.map((c) => room(s, c)));
     const [unread, lasts] = rooms.length ? await Promise.all([unreadCounts(me.login, rooms), lastMessagesFor(rooms)]) : [{}, []], ts = new Map(lasts.map((m) => [m.room, Number(m.ts)])), muted = push.muted || {};
     return mine.map(({ s, channels }) => {
       const p = rightsOf(s, me.login);
-      return { id: String(s.id), name: s.name, pic: s.pic, owner: s.owner === me.login, perms: p, level: levelOf(push, `@ch:${s.id}.1`), channels: channels.map((c) => {
+      return { id: String(s.id), name: s.name, about: s.about, members: s.members.size, pic: s.pic, banner: s.banner, nsfw: s.nsfw, owner: s.owner === me.login, perms: p, level: levelOf(push, `@ch:${s.id}.1`), channels: channels.map((c) => {
         const r = room(s, c), until = muted[r];
-        return { id: String(c.id), room: r, link: toNew(parseLink(linkTo(r, me.login), me.login)), voice: c.kind === "voice", name: c.name, topic: c.topic, cat: c.cat, closed: !!c.sees, write: writesIn(s, me.login, c), join: !!(p & PERM.join),
+        return { id: String(c.id), room: r, link: toNew(parseLink(linkTo(r, me.login), me.login)), voice: c.kind === "voice", name: c.name, topic: c.topic, cat: c.cat, closed: !!c.sees, emoji: c.emoji, pic: c.pic, nsfw: rough(s, c), locked: !opensIn(s, me.login, c), own: c.owner ?? undefined, write: writesIn(s, me.login, c), join: !!(p & PERM.join),
           unread: unread[r] || 0, pings: pings[r] || 0, ts: ts.get(r) || 0, muted: until !== undefined && (until === 0 || until > Date.now()), people: c.kind === "voice" ? d.inVoice(r) : [] };
       }) };
     });
@@ -120,20 +127,24 @@ export function mountServers(app, route, d) {
   });
   // The settings window. Each part is there only for those who may use it.
   inside("get", "", 0, async ({ s, p, top, me }, res) => {
-    const boss = (x) => !!(p & x), sees = s.channels.filter((c) => seesIn(s, me.login, c)), ok = new Set(sees.map((c) => c.id));
-    res.json({ id: String(s.id), name: s.name, about: s.about, pic: s.pic, owner: s.owner, perms: p, top: top === Infinity ? 1e9 : top, everything: EVERYTHING, forAll: FOR_ALL,
+    const boss = (x) => !!(p & x), sees = s.channels.filter((c) => shownIn(s, me.login, c)), ok = new Set(sees.map((c) => c.id));
+    res.json({ id: String(s.id), name: s.name, about: s.about, pic: s.pic, banner: s.banner, listed: s.listed, nsfw: s.nsfw, owner: s.owner, perms: p, top: top === Infinity ? 1e9 : top, everything: EVERYTHING, forAll: FOR_ALL,
       roles: s.roles.map((r) => ({ id: r.id, name: r.name, color: r.color || "", pos: r.pos, perms: r.perms, everyone: r.everyone })),
-      channels: sees.map((c) => ({ id: c.id, voice: c.kind === "voice", name: c.name, topic: c.topic, cat: c.cat, sees: c.sees, writes: c.writes })),
+      channels: sees.map((c) => ({ id: c.id, voice: c.kind === "voice", name: c.name, topic: c.topic, cat: c.cat, sees: c.sees, writes: c.writes, emoji: c.emoji, pic: c.pic, nsfw: c.nsfw, own: c.owner ?? undefined })),
       members: [...s.members].map(([login, m]) => ({ login, name: m.name, status: d.effectiveStatus(login), roles: [...m.roles], top: s.owner === login ? 1e9 : topOf(s, login) })),
       hooks: boss(PERM.hooks) ? s.hooks.filter((h) => ok.has(h.channel)).map((h) => ({ id: h.id, channel: h.channel, name: h.name, pic: h.pic, creator: h.creator, url: `${d.origin}/api/webhook/${h.id}/${h.secret}` })) : [],
       bans: boss(PERM.ban) ? await serverBans(s.id) : [], invites: boss(PERM.manage) ? await serverInvites(s.id) : [] });
   });
-  inside("post", "", PERM.manage, async ({ s, body: b }, res) => {
+  const picture = (s, id) => { for (const l of s.members.keys()) notifyUser(l, "server-pic", { id }); };
+  inside("post", "", PERM.manage, async ({ s, me, body: b }, res) => {
     const p = {};
     if (b.name !== undefined) { p.name = line(b.name, 64); if (!p.name) return bad(res, "sv_name"); }
     if (b.about !== undefined) p.about = String(b.about).trim().slice(0, 300) || null;
     if (b.avatar !== undefined) { if (!d.okImage(b.avatar)) return bad(res, "bad_image"); p.avatar = b.avatar || null; }
-    const now = await change(s, () => updateServer(s.id, p)); if (p.avatar !== undefined) for (const l of now.members.keys()) notifyUser(l, "server-pic", { id: "s" + s.id });
+    if (b.banner !== undefined) { if (!d.okImage(b.banner)) return bad(res, "bad_image"); p.banner = b.banner || null; }
+    if (typeof b.listed === "boolean") p.listed = b.listed ? 1 : 0;
+    if (typeof b.nsfw === "boolean") { if (b.nsfw && !(await isAdult(me.login))) return bad(res, "age", 403); p.nsfw = b.nsfw ? 1 : 0; }
+    const now = await change(s, () => updateServer(s.id, p)); for (const [k, x] of [["avatar", "s"], ["banner", "b"]]) if (p[k] !== undefined) picture(now, x + s.id);
     res.json({ ok: true });
   });
   inside("delete", "", 0, async ({ s, me }, res) => {
@@ -155,18 +166,56 @@ export function mountServers(app, route, d) {
     await d.savePushPrefs(me.login, p); tell([me.login], s.id); res.json({ ok: true });
   });
 
+  inside("get", "/stats", PERM.manage, async ({ s }, res) => {
+    const logins = [...s.members.keys()], bots = (await Promise.all(logins.map((l) => isBot(l)))).filter(Boolean).length, voice = s.channels.filter((c) => c.kind === "voice").length;
+    res.json({ people: logins.length - bots, bots: bots + s.hooks.length, text: s.channels.length - voice, voice, messages: await serverMessageCount(s.id), roles: s.roles.filter((r) => !r.everyone).length, bans: (await serverBans(s.id)).length });
+  });
+
+  // ---------- Discover ----------
+  // Servers whose owner listed them. 18+ ones aren't shown to anyone known to be younger.
+  route("get", "/api/v2/discover", async (req, res, me) => {
+    const adult = await isAdult(me.login), all = (await Promise.all((await listedServers()).map(serverState))).filter((s) => s && !(s.nsfw && adult === false));
+    res.json({ servers: all.map((s) => ({ id: String(s.id), name: s.name, about: s.about, pic: s.pic, banner: s.banner, nsfw: s.nsfw, members: s.members.size, online: [...s.members.keys()].filter((l) => !["offline", "invisible"].includes(d.effectiveStatus(l))).length, link: s.members.has(me.login) ? start(s, me.login).replace("/go/", "/app/") : "" })) });
+  });
+  route("post", "/api/v2/servers/:id/join", async (req, res, me) => {
+    const s = /^[1-9]\d{0,14}$/.test(req.params.id) ? await serverState(req.params.id) : null; if (!s?.listed && !s?.members.has(me.login)) return bad(res, "not_found", 404);
+    if (s.nsfw && (await isAdult(me.login)) !== true) return bad(res, "age", 403);
+    const r = await enter(s, me); return r.ok ? res.json({ ok: true, link: r.link.replace("/go/", "/app/") }) : bad(res, r.status === "used_up" ? "sv_full" : "not_found", r.status === "used_up" ? 400 : 404);
+  });
+
+  // ---------- a voice channel of your own ----------
+  // One per person and server. Asking again leads back to it while somebody is still in there; it goes when it's empty.
+  const dropOwn = async (id, sid) => { const s = await serverState(sid), c = s?.channels.find((x) => x.id === Number(id)); if (!c || c.owner === null || d.inVoice(room(s, c)).length) return; await change(s, () => deleteChannel(c.id)); await dropChannelRoom(room(s, c)); };
+  const later = (id, sid, ms) => setTimeout(() => dropOwn(id, sid).catch((e) => console.error("own voice", e.message)), ms).unref();
+  voiceEmptied = (r, wait) => { const x = parseRoom(r); if (x?.kind === "server") later(x.id, x.server, wait); };
+  setTimeout(() => ownVoiceChannels().then((l) => { for (const c of l) later(c.id, c.server, 0); }).catch(() => {}), d.voiceSweepMs || 120e3).unref();   // left over from before a restart
+  inside("post", "/voice", PERM.join, async ({ s, me, body }, res) => {
+    const old = s.channels.find((c) => c.owner === me.login); if (old) return res.json({ room: room(s, old), name: old.name, old: true });
+    if (s.channels.length >= MAX.channels) return bad(res, "sv_limit"); if (d.limited("svv:" + me.login, 20, 600e3)) return bad(res, "rate_limited", 429);
+    const name = nameOf(body.name, 48) || line(me.name, 48); let id;
+    // Two presses at once: the second one finds the first one's channel.
+    if (making.has(s.id + me.login)) return bad(res, "rate_limited", 429); making.add(s.id + me.login);
+    try { await change(s, async () => { id = await addChannel(s.id, { kind: "voice", name, topic: null, cat: null, sees: null, writes: null, owner: me.login }); }); } finally { making.delete(s.id + me.login); }
+    later(id, s.id, 45e3); res.json({ room: channelRoom(s.id, id), name });
+  });
+  const making = new Set();
+
   // ---------- channels ----------
   // A list of roles, or null for everyone. Roles that don't exist are dropped; an empty list means "only those who manage it".
   const some = (s, v) => (v === null || v === undefined || !Array.isArray(v) ? null : [...new Set(v.map(Number))].filter((id) => s.roles.some((r) => r.id === id && !r.everyone)));
   const channelOf = (s, b, old = {}) => ({ name: b.name === undefined ? old.name : nameOf(b.name, 48), topic: b.topic === undefined ? old.topic || null : line(b.topic, 200) || null, cat: b.cat === undefined ? old.cat || null : line(b.cat, 48) || null,
-    sees: b.sees === undefined ? old.sees || null : some(s, b.sees), writes: b.writes === undefined ? old.writes || null : some(s, b.writes) });
-  inside("post", "/channels", PERM.channels, async ({ s, body }, res) => {
+    sees: b.sees === undefined ? old.sees || null : some(s, b.sees), writes: b.writes === undefined ? old.writes || null : some(s, b.writes), nsfw: b.nsfw === undefined ? !!old.nsfw : !!b.nsfw, icon: b.icon === undefined ? undefined : b.icon || null });
+  // An icon is one emoji or a small picture.
+  const badIcon = (v) => v && !(typeof v === "string" && ((v.length <= 24 && /^(\p{RI}\p{RI}|[#*\d]\uFE0F?\u20E3|\p{Extended_Pictographic}[\p{Extended_Pictographic}\p{M}\u200D\uFE0F\u{E0020}-\u{E007F}\u{1F3FB}-\u{1F3FF}]*)$/u.test(v)) || (v.length < 400000 && d.okImage(v))));
+  const wrong = async (b, me, old) => (badIcon(b.icon) ? "bad_image" : b.nsfw && !old?.nsfw && !(await isAdult(me.login)) ? "age" : "");
+  inside("post", "/channels", PERM.channels, async ({ s, me, body }, res) => {
+    const no = await wrong(body, me); if (no) return bad(res, no, no === "age" ? 403 : 400);
     const c = { ...channelOf(s, body), kind: body.voice ? "voice" : "text" }; if (!c.name) return bad(res, "sv_name"); if (s.channels.length >= MAX.channels) return bad(res, "sv_limit");
     let id; await change(s, async () => { id = await addChannel(s.id, c); }); res.json({ id: String(id), link: `/app/s/${s.id}/${id}` });
   });
   inside("post", "/channels/:cid", PERM.channels, async (x, res) => {
-    const old = channel(x, res); if (!old) return; const c = channelOf(x.s, x.body, old); if (!c.name) return bad(res, "sv_name");
-    await change(x.s, () => editChannel(old.id, c)); res.json({ ok: true });
+    const old = channel(x, res); if (!old) return; const c = channelOf(x.s, x.body, old); if (!c.name) return bad(res, "sv_name"); const no = await wrong(x.body, x.me, old); if (no) return bad(res, no, no === "age" ? 403 : 400);
+    const now = await change(x.s, () => editChannel(old.id, c)); if (x.body.icon !== undefined) picture(now, "c" + old.id); res.json({ ok: true });
   });
   inside("delete", "/channels/:cid", PERM.channels, async (x, res) => {
     const c = channel(x, res); if (!c) return;
@@ -174,7 +223,7 @@ export function mountServers(app, route, d) {
   });
   // The channels I see, in the order I want; those hidden from me keep their places.
   inside("post", "/order", PERM.channels, async ({ s, me, body }, res) => {
-    const mine = s.channels.filter((c) => seesIn(s, me.login, c)).map((c) => c.id), want = (Array.isArray(body.ids) ? body.ids : []).map(Number);
+    const mine = s.channels.filter((c) => shownIn(s, me.login, c)).map((c) => c.id), want = (Array.isArray(body.ids) ? body.ids : []).map(Number);
     if (want.length !== mine.length || new Set(want).size !== want.length || want.some((id) => !mine.includes(id))) return bad(res, "bad_input");
     let i = 0; await change(s, () => orderChannels(s.id, s.channels.map((c) => (mine.includes(c.id) ? want[i++] : c.id)))); res.json({ ok: true });
   });
@@ -250,6 +299,7 @@ export function mountServers(app, route, d) {
     res.json({ id: Number(m.hook), name: m.name, server: s.name, gone: !h, ...(boss ? { boss, by: m.hookBy ? { login: m.hookBy, name: (await getUser(m.hookBy))?.name || m.hookBy } : null } : {}) });
   });
   app.get("/api/server-avatar/:id", (req, res) => sendPic(req, res, serverPic)); app.get("/api/hook-avatar/:id", (req, res) => sendPic(req, res, hookPic));
+  app.get("/api/server-banner/:id", (req, res) => sendPic(req, res, serverBanner)); app.get("/api/channel-avatar/:id", (req, res) => sendPic(req, res, channelPic));
 
   // POST { text, name?, buttons? }. The names Discord uses ("content", "username", "embeds") work too, so ready-made programs can post here.
   const pace = new Map(); setInterval(() => pace.clear(), 600e3).unref();
@@ -273,16 +323,19 @@ export function mountServers(app, route, d) {
     if (i.expires != null && Number(i.expires) < Date.now()) return { ok: false, status: "expired" }; if (i.max != null && i.uses >= i.max) return { ok: false, status: "used_up" };
     return { ok: true, i, s };
   }
-  const start = (s, login) => { const c = s.channels.find((x) => x.kind === "text" && seesIn(s, login, x)) || s.channels.find((x) => seesIn(s, login, x)); return c ? linkTo(room(s, c), login) : "/go/"; };
+  const start = (s, login) => { const c = s.channels.find((x) => x.kind === "text" && opensIn(s, login, x)) || s.channels.find((x) => shownIn(s, login, x)); return c ? linkTo(room(s, c), login) : "/go/"; };
+  // Into a server: the last checks are the same for a link and for Discover.
+  async function enter(s, me, take) {
+    if (s.members.has(me.login)) return { ok: true, status: "already", link: start(s, me.login) };
+    if (await isServerBanned(s.id, me.login)) return { ok: false, status: "invalid" };   // the same words as for a code that doesn't exist
+    if (s.members.size >= MAX.members || (await serverIdsOf(me.login)).length >= MAX.joined || (take && !(await take()))) return { ok: false, status: "used_up" };
+    const now = await change(s, () => addServerMember(s.id, me.login)); return { ok: true, status: "joined", link: start(now, me.login) };
+  }
   return {
     list,
     async lookInvite(code) { const r = await invite(code); return r.ok ? { ok: true, server: true, group: { id: "s" + r.s.id, name: r.s.name, members: r.s.members.size }, remaining: r.i.max == null ? null : Math.max(0, r.i.max - r.i.uses), expires: r.i.expires == null ? null : Number(r.i.expires) } : r; },
     async useInvite(me, code) {
-      const r = await invite(code); if (!r.ok) return r; const { s, i } = r;
-      if (s.members.has(me.login)) return { ok: true, status: "already", link: start(s, me.login) };
-      if (await isServerBanned(s.id, me.login)) return { ok: false, status: "invalid" };   // the same words as for a code that doesn't exist
-      if (s.members.size >= MAX.members || (await serverIdsOf(me.login)).length >= MAX.joined || !(await useServerInvite(i.id))) return { ok: false, status: "used_up" };
-      const now = await change(s, () => addServerMember(s.id, me.login)); return { ok: true, status: "joined", link: start(now, me.login) };
+      const r = await invite(code); return r.ok ? enter(r.s, me, () => useServerInvite(r.i.id)) : r;
     },
   };
 }

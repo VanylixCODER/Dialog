@@ -56,10 +56,14 @@ function gogName(exe) {
 }
 
 // procs: [{ pid, exe, cmd, start }] (start in ms), db: { steam, epic, mine: [{ exe, name }] }.
-// The game that was started last wins. → { name, steam?, since } or null
-function findGame(procs, db) {
-  let hit = null; const mine = new Map((db.mine || []).map((g) => [base(g.exe), g.name]));
-  const take = (p, name, steam) => { if (!name) return; if (hit && hit.name === name) { hit.since = Math.min(hit.since, p.start); hit.steam ||= steam; } else if (!hit || p.start > hit.since) hit = { name, since: p.start, ...(steam && { steam }) }; };
+// Windows also tells p.win (has a window) and which program is in front. The game in front wins, then the one that was in
+// front last, then one with a window, then the one started last. → { name, steam?, since } or null
+// Some games stay as a hidden program after they are closed (Roblox does): without a window they don't count.
+const LINGERS = new Set(["Roblox"]);
+let last = "";
+function findGame(procs, db, front = 0) {
+  const hits = new Map(); const mine = new Map((db.mine || []).map((g) => [base(g.exe), g.name]));
+  const take = (p, name, steam) => { if (!name) return; const h = hits.get(name) || { name, since: p.start }; h.since = Math.min(h.since, p.start); if (steam) h.steam ||= steam; h.win ||= p.win !== false; h.front ||= !!front && p.pid === front; hits.set(name, h); };
   for (const p of procs) {
     const cmd = p.cmd || "", args = cmd.split("\0"), files = [p.exe, ...(RUNNER.test(base(p.exe)) ? args.slice(1, 6) : [])].filter(Boolean);
     const launch = cmd.match(/SteamLaunch\0AppId=(\d+)\0/); if (launch) { const id = Number(launch[1]); if (db.steam.byId.has(id)) take(p, db.steam.byId.get(id), id); continue; }
@@ -74,7 +78,9 @@ function findGame(procs, db) {
       const g = p.exe === f && process.platform === "win32" ? gogName(f) : ""; if (g) { take(p, g); break; }
     }
   }
-  return hit;
+  const rank = (h) => (h.front ? 4 : 0) + (h.name === last ? 2 : 0) + (h.win ? 1 : 0), l = [...hits.values()].filter((h) => h.win || !LINGERS.has(h.name)).sort((a, b) => rank(b) - rank(a) || b.since - a.since), h = l[0];
+  if (!h) { last = ""; return null; } if (h.front) last = h.name; else if (!l.some((x) => x.name === last)) last = "";
+  return { name: h.name, since: h.since, ...(h.steam && { steam: h.steam }) };
 }
 
 // ---------- music ----------

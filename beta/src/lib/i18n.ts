@@ -5,7 +5,9 @@ import en from "../../locales/en.json";
 
 export type Key = keyof typeof en;
 type Dict = Partial<Record<Key, string>>;
-export const LANGS = { en: "English", ru: "Русский", es: "Español", "pt-BR": "Português (Brasil)", de: "Deutsch", fr: "Français", it: "Italiano", pl: "Polski", tr: "Türkçe", hy: "Հայերեն" } as const;
+export const LANGS = { en: "English", ru: "Русский", es: "Español", "pt-BR": "Português (Brasil)", de: "Deutsch", fr: "Français", it: "Italiano", pl: "Polski", tr: "Türkçe", hy: "Հայերեն", uk: "Українська", nl: "Nederlands", ro: "Română", id: "Bahasa Indonesia", vi: "Tiếng Việt", hi: "हिन्दी", "zh-CN": "简体中文", ja: "日本語", ko: "한국어", ar: "العربية", he: "עברית", fa: "فارسی" } as const;
+const RTL: string[] = ["ar", "he", "fa"];   // written from right to left: the whole layout is mirrored
+export const mirrored = () => RTL.includes(lang);
 export type Lang = keyof typeof LANGS;
 const files = import.meta.glob<{ default: Dict }>(["../../locales/*.json", "!../../locales/en.json"]);
 
@@ -14,7 +16,7 @@ function pick(): Lang {
   // The classic app only knows en/ru and shares `dialog_lang`; a language it lacks is kept apart.
   const own = localStorage.getItem("dialog_beta_lang") || localStorage.getItem("dialog_lang");
   if (isLang(own)) return own;
-  for (const n of navigator.languages) { const hit = (Object.keys(LANGS) as Lang[]).find((l) => l.toLowerCase() === n.toLowerCase() || l.split("-")[0] === n.split("-")[0].toLowerCase()); if (hit) return hit; }
+  for (const n0 of navigator.languages) { const n = n0.replace(/^iw\b/, "he").replace(/^in\b/, "id"); const hit = (Object.keys(LANGS) as Lang[]).find((l) => l.toLowerCase() === n.toLowerCase() || l.split("-")[0] === n.split("-")[0].toLowerCase()); if (hit) return hit; }
   return "en";
 }
 let lang: Lang = "en", dict: Dict = en;
@@ -22,7 +24,7 @@ const subs = new Set<() => void>();
 async function load(l: Lang) {
   let d: Dict = en;
   if (l !== "en") { try { d = (await files[`../../locales/${l}.json`]()).default; } catch { l = "en"; } }
-  lang = l; dict = d; document.documentElement.lang = l;
+  lang = l; dict = d; document.documentElement.lang = l; document.documentElement.dir = RTL.includes(l) ? "rtl" : "ltr";
 }
 await load(pick());
 
@@ -40,7 +42,7 @@ export function t(k: Key, v?: Record<string, string | number>): string {
 export function useT() { useSyncExternalStore((f) => (subs.add(f), () => subs.delete(f)), getLang); return t; }
 export function plural(n: number, one: Key, few: Key, many: Key) {
   const c = new Intl.PluralRules(lang).select(n);
-  return t(c === "one" ? one : c === "few" ? few : many, { n });
+  return t(c === "one" ? one : c === "few" || c === "two" ? few : many, { n });
 }
 // A server error code → a sentence. Unknown codes fall back to a general one.
 export function errText(code: string): string {

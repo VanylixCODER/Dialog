@@ -55,7 +55,7 @@ export function Profile({ login, shut, side }: { login: string; shut: () => void
         </span>
       </div>
       <div className="pf-card">
-        <div className="pf-id"><h3>{p.name}{main && <span title={`${t("md_main")}: ${medalName(main)}`}><Coin m={main} size={24} /></span>}</h3><p><b>@{login}</b><i>·</i>{p.bot ? t("bot") : t((st === "invisible" ? "offline" : st) as Key)}</p>{p.activity && <p className="pf-act">{p.activity}</p>}</div>
+        <div className="pf-id"><h3>{p.name}{main && <span title={`${t("md_main")}: ${medalName(main)}`}><Coin m={main} size={24} /></span>}</h3><p><b>&lrm;@{login}</b><i>·</i>{p.bot ? t("bot") : t((st === "invisible" ? "offline" : st) as Key)}</p>{p.activity && <p className="pf-act">{p.activity}</p>}</div>
         <ActCards login={login} />
         {p.medals.length > 0 && <div className="pf-med">
           {top.map((m) => <Pill key={m.id} m={m} onClick={() => setAll((x) => !x)} />)}
@@ -70,7 +70,7 @@ export function Profile({ login, shut, side }: { login: string; shut: () => void
             <Sec title={t("about")}>{p.about ? <p className="pre">{p.about}</p> : <p className="none">{t("pf_none")}</p>}</Sec>
             {p.commands.length > 0 && <Sec title={t("pf_commands")}>{p.commands.slice(0, 20).map((c, i) => <p key={i}><b>/{(c.command || c.name || "").replace(/^\//, "")}</b> {c.description}</p>)}</Sec>}
             {p.since > 0 && <Sec title={t("pf_since")}><p>{fullDate(p.since)}</p></Sec>}</>
-            : tab === "friends" ? (p.friends.length ? p.friends.map((f) => <button key={f.login} type="button" className="person" onClick={() => openDialog({ kind: "profile", login: f.login })}><Avatar login={f.login} name={f.name} size={36} status={f.status} /><span><b>{f.name}</b><small>@{f.login}</small></span></button>) : <p className="none">{t("pf_no_friends")}</p>)
+            : tab === "friends" ? (p.friends.length ? p.friends.map((f) => <button key={f.login} type="button" className="person" onClick={() => openDialog({ kind: "profile", login: f.login })}><Avatar login={f.login} name={f.name} size={36} status={f.status} /><span><b>{f.name}</b><small>&lrm;@{f.login}</small></span></button>) : <p className="none">{t("pf_no_friends")}</p>)
             : p.groups.length ? p.groups.map((g) => <button key={g.id} type="button" className="person" onClick={() => leave("/app/g/" + g.id)}><Avatar group={String(g.id)} channel={!!g.channel} name={g.name} size={36} /><span><b>{g.name}</b><small>{t(g.channel ? "channel" : "group")}</small></span></button>) : <p className="none">{t("pf_no_groups")}</p>}
         </div>
         {!side && r !== "me" && r !== "blocked" && <form className="pf-say" onSubmit={say}><input value={text} maxLength={4000} placeholder={t("pf_msg", { name: p.name })} aria-label={t("pf_msg", { name: p.name })} onChange={(e) => setText(e.target.value)} /><button className="ib" aria-label={t("send")} disabled={!text.trim()}><SendHorizontal size={18} /></button></form>}

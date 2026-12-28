@@ -11,6 +11,7 @@ const fs = require("fs");
 const path = require("path");
 const store = require("./store");
 const G = require("./games");
+const roblox = require("./roblox");
 
 const EVERY = 5000, run = (cmd, args, o = {}) => new Promise((r) => execFile(cmd, args, { timeout: 4000, maxBuffer: 8e6, windowsHide: true, ...o }, (e, out) => r(e ? "" : String(out))));
 let ctx = null, timer = null, ps = null, db = null, dbAt = 0, steamPath = "", told = "", now = [], track = null, busy = false, round = 0;
@@ -67,14 +68,17 @@ function startWin() {
   const file = path.join(__dirname, "activity-win.ps1").replace("app.asar" + path.sep, "app.asar.unpacked" + path.sep);
   const p = (ps = spawn("powershell.exe", ["-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", file, "-Parent", String(process.pid)], { windowsHide: true, stdio: ["ignore", "pipe", "ignore"] }));
   let rest = ""; p.stdout.setEncoding("utf8");
-  p.stdout.on("data", (d) => { const l = (rest + d).split("\n"); rest = l.pop(); for (const s of l) try { fromWin(JSON.parse(s)); } catch (e) { console.error("activity:", e.message); } });
+  p.stdout.on("data", (d) => { const l = (rest + d).split("\n"); rest = l.pop(); for (const s of l) try { fromWin(JSON.parse(s)).catch((e) => console.error("activity:", e.message)); } catch (e) { console.error("activity:", e.message); } });
   p.on("error", (e) => console.error("activity:", e.message)); p.on("close", () => { if (ps === p) ps = null; });
 }
-let game = null;
-function fromWin(x) {
+// Protected games (Roblox, anything with a kernel anti-cheat) don't say when they started: then it is when we first saw them.
+let game = null, seen = new Map();
+const started = (l) => { const old = seen; seen = new Map(); return l.map((q) => { const start = q.start || old.get(q.pid) || Date.now(); seen.set(q.pid, start); return { ...q, start }; }); };
+const withPlace = async (g) => { if (g?.name === "Roblox") { const d = await roblox.playing().catch(() => ""); if (d) return { ...g, detail: d }; } return g; };
+async function fromWin(x) {
   if (!timer) return; const p = prefs();
   if (x.steam && x.steam !== steamPath) { steamPath = x.steam; db = null; }
-  if (x.procs) game = p.games ? G.findGame([].concat(x.procs).map((q) => ({ ...q, start: q.start || Date.now() })), games()) : null;
+  if (x.procs) { const g = p.games ? await withPlace(G.findGame(started([].concat(x.procs)), games(), Number(x.front) || 0)) : null; if (!timer) return; game = prefs().games ? g : null; }
   report(game, p.music ? best([].concat(x.media || []).map(G.readTrack)) : null);
 }
 
@@ -83,7 +87,7 @@ function fromWin(x) {
 function report(g, t) {
   const at = Date.now(), key = t && [t.name, t.detail, t.by].join("\n");
   if (!t) track = null; else { const start = t.pos >= 0 ? at - t.pos : track && track.key === key ? track.start : at; if (!track || track.key !== key || Math.abs(track.start - start) > 4000) track = { key, start, t }; }
-  now = [...(g ? [{ type: "playing", name: g.name, since: g.since, ...(g.steam && { steam: g.steam }) }] : []), ...(track ? [{ type: "listening", name: track.t.name, detail: track.t.detail, by: track.t.by, since: track.start, ...(track.t.len && track.t.pos >= 0 && { len: track.t.len }), ...(track.t.cover && { cover: track.t.cover }) }] : [])];
+  now = [...(g ? [{ type: "playing", name: g.name, ...(g.detail && { detail: g.detail }), since: g.since, ...(g.steam && { steam: g.steam }) }] : []), ...(track ? [{ type: "listening", name: track.t.name, detail: track.t.detail, by: track.t.by, since: track.start, ...(track.t.len && track.t.pos >= 0 && { len: track.t.len }), ...(track.t.cover && { cover: track.t.cover }) }] : [])];
   const s = JSON.stringify(now); if (s !== told) { told = s; ctx.tell(list()); }
 }
 const list = () => now.map(({ since, ...a }) => ({ ...a, ago: Math.max(0, Date.now() - since) }));
@@ -93,7 +97,7 @@ async function tick() {
     const p = prefs();
     if (process.platform === "win32") { if (!ps) startWin(); return; }
     const mac = process.platform === "darwin", procs = (p.games && round++ % 2 === 0) || mac ? (mac ? await macProcs() : linuxProcs()) : null;
-    if (!p.games) game = null; else if (procs) game = G.findGame(procs, games());
+    if (!p.games) game = null; else if (procs) game = await withPlace(G.findGame(procs, games()));
     const t = p.music ? (mac ? await macTrack(procs) : await linuxTrack()) : null;
     if (timer) report(game, t);
   } catch (e) { console.error("activity:", e.message); } finally { busy = false; }

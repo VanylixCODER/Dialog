@@ -23,6 +23,7 @@ If `ELECTRON_RUN_AS_NODE` is set in your terminal (VS Code does this), start it 
 | `src/updater.js` | Updates, see below |
 | `src/activity.js`, `src/games.js`, `src/activity-win.ps1` | Rich presence, see below |
 | `src/sound.js` | Shared sound on Linux, see below |
+| `src/roblox.js` | Which Roblox game is open, read from Roblox's own log |
 | `src/notify.js` | Every notification |
 | `src/links.js` | What stays in the window and what opens in the browser |
 | `src/titlebar/` | The title bar on Windows and Linux |

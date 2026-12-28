@@ -95,7 +95,7 @@
   },
   "language": {
    "q": "Comment changer la langue ?",
-   "a": "Dans Réglages, Général. Dialog parle dix langues.",
+   "a": "Dans Réglages, Général, tout en haut. Dialog parle 22 langues, dont l'arabe, l'hébreu et le persan, qui s'écrivent de droite à gauche. Ces réponses et le site existent en dix d'entre elles, les autres les voient en anglais.",
    "k": "langue traduire français"
   },
   "notif": {
@@ -152,6 +152,26 @@
    "q": "Comment créer un bot ?",
    "a": "Appuyez sur le plus au-dessus de vos discussions et choisissez Nouveau bot, ou ouvrez Réglages, Bots. Donnez-lui un nom, enregistrez le jeton et lancez le petit programme fourni. Le bot répond tant qu'il tourne. Un bot peut aussi avoir une mini-application, une page web qui s'ouvre dans Dialog.",
    "k": "bot jeton token api programme code developpeur mini application webhook creer"
+  },
+  "emoji": {
+   "q": "Comment trouver un emoji par son nom ?",
+   "a": "Tapez deux-points et le début du nom, par exemple :salut, puis choisissez dans la liste. Avec les deux-points à la fin, comme dans :fire:, il devient tout de suite un emoji. Vous pouvez aussi chercher dans la fenêtre des emojis.",
+   "k": "emoji nom deux points recherche gif lien"
+  },
+  "offline": {
+   "q": "Puis-je lire mes discussions sans internet ?",
+   "a": "Oui. Le mode hors ligne est activé d'office : les derniers messages, photos et messages vocaux restent sur l'appareil. Les vidéos ne sont gardées que si vous les choisissez dans Téléchargements, Photos et vidéos. Vous pouvez le désactiver dans Réglages, Préférences.",
+   "k": "hors ligne internet connexion video garder telecharger"
+  },
+  "adult": {
+   "q": "Que veut dire 18+ sur un groupe ou un serveur ?",
+   "a": "Il contient du contenu pour adultes. Tout le monde est prévenu avant de l'ouvrir et les moins de 18 ans ne peuvent pas entrer. Dialog demande votre date de naissance une seule fois. Ce sont les propriétaires qui mettent la marque, Dialog ne reconnaît pas ces images lui-même.",
+   "k": "nsfw adulte age avertissement naissance"
+  },
+  "myvoice": {
+   "q": "Comment avoir mon propre salon vocal ?",
+   "a": "Sur un serveur, appuyez sur Créer mon salon vocal. Vous pouvez en avoir un par serveur. Il disparaît quand tout le monde est parti. S'il reste du monde dedans, le bouton vous y ramène.",
+   "k": "salon vocal propre personnel temporaire serveur"
   }
  },
  "title": "Aide",

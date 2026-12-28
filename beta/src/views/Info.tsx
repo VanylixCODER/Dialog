@@ -2,7 +2,7 @@
 // the server; it is hidden when `can` says no, and refused there anyway.
 import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
-import { Ban, Camera, Check, Copy, Crown, EllipsisVertical, Flag, Hash, Link2, LogOut, MessageCircle, Settings as Cog, Star, Trash2, UserMinus, UserPlus, Volume2, X } from "lucide-react";
+import { Ban, Camera, Check, Copy, Crown, EllipsisVertical, Flag, Link2, LogOut, MessageCircle, Star, Trash2, UserMinus, UserPlus, X } from "lucide-react";
 import { act, fail, reload, toast, useStore } from "../lib/store";
 import { api, ApiError } from "../lib/api";
 import { go } from "../lib/router";
@@ -11,23 +11,21 @@ import { when } from "../lib/format";
 import { isSecret, peerReady, safetyNumber, setSecret } from "../lib/e2e";
 import type { Room } from "../lib/types";
 import { Switch } from "../bencho/Switch";
-import { can, findChannel, runs } from "../lib/servers";
 import { Avatar, confirm, IconBtn, openMenu, type Item } from "../ui/ui";
 import { cropped, pickImage } from "../ui/image";
 import { copy } from "./Message";
-import { openDialog } from "./Dialogs";
+import { asAdult, openDialog } from "./Dialogs";
 import { Profile } from "./Profile";
+import { ChIcon } from "./ServerList";
 
 export function Info({ room, onClose }: { room: Room; onClose: () => void }) {
   const t = useT();
   return (
     <motion.aside className="info panel" aria-label={t(room.kind === "dm" ? "profile" : "members")} initial={{ opacity: 0, x: 40 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 40, transition: { duration: 0.14 } }} transition={{ type: "spring", stiffness: 420, damping: 38 }} onKeyDown={(e) => { if (e.key === "Escape") onClose(); }}>
-      <header className="info-head"><h2>{t(room.kind === "dm" ? "profile" : room.kind === "channel" || room.kind === "server" ? "channel" : "group")}</h2><IconBtn label={t("close")} tip={false} onClick={onClose}><X size={18} /></IconBtn></header>
+      <header className="info-head"><h2>{room.server ? <><ChIcon c={room} size={18} />{room.name}</> : t(room.kind === "dm" ? "profile" : room.kind === "channel" ? "channel" : "group")}</h2><IconBtn label={t("close")} tip={false} onClick={onClose}><X size={18} /></IconBtn></header>
       <div className="info-body">
         {room.kind === "dm" ? <Dm room={room} /> : room.server ? <Channel room={room} /> : <Group room={room} />}
-        <Favs room={room} />
-        <AutoClear room={room} />
-        <Danger room={room} />
+        {!room.server && <><Favs room={room} /><AutoClear room={room} /><Danger room={room} /></>}
       </div>
     </motion.aside>
   );
@@ -49,15 +47,16 @@ function Dm({ room }: { room: Room }) {
   );
 }
 
-// A channel of a server: what it's for and who can see it, under their highest role.
+// What the panel of a channel leaves out: opened from the chat's menu.
+export const ChannelMore = ({ room }: { room: Room }) => <div className="stack"><Favs room={useStore((s) => s.rooms[room.room]) || room} /><AutoClear room={useStore((s) => s.rooms[room.room]) || room} /></div>;
+// A channel of a server: who can see it, under their highest role. Nothing else, so it can stay open.
 function Channel({ room }: { room: Room }) {
-  const t = useT(), me = useStore((s) => s.me!), at = findChannel(useStore((s) => s.servers), room.room), Icon = room.voice ? Volume2 : Hash, rank = { online: 0, dnd: 0, invisible: 1, offline: 1 };
+  const t = useT(), me = useStore((s) => s.me!), rank = { online: 0, dnd: 0, invisible: 1, offline: 1 };
   const groups = useMemo(() => { const m = new Map<string, NonNullable<Room["members"]>>(); for (const x of room.members || []) { const y = x.login === me.login ? { ...x, status: me.status } : x, k = rank[y.status] ? "\0" : y.role || ""; m.set(k, [...(m.get(k) || []), y]); } const last = (k: string) => (k === "\0" ? 2 : k ? 0 : 1); return [...m].sort(([a], [b]) => last(a) - last(b)).map(([k, l]) => [k, l.sort((a, b) => a.name.localeCompare(b.name))] as const); }, [room.members, me.login, me.status]);
   return (
     <>
-      <div className="info-top"><Avatar server={room.server!.id} name={room.server!.name} size={92} /><h3><Icon size={17} /> {room.name}</h3><p className="dim">{room.server!.name}</p>{room.about && <p className="pre">{room.about}</p>}</div>
-      {at && (can(at.s, "invite") || runs(at.s)) && <div className="set">{can(at.s, "invite") && <button type="button" className="set-btn" onClick={() => openDialog({ kind: "svinvite", id: at.s.id })}><UserPlus size={18} /> {t("sv_invite")}</button>}{runs(at.s) && <button type="button" className="set-btn" onClick={() => openDialog({ kind: "svset", id: at.s.id })}><Cog size={18} /> {t("sv_settings")}</button>}</div>}
-      {groups.map(([k, l]) => <div key={k} className="set"><h4>{k === "\0" ? t("offline") : k || t("members")} {l.length}</h4>{l.map((m) => <button key={m.login} type="button" className="person" onClick={() => openDialog({ kind: "profile", login: m.login })}><Avatar login={m.login} name={m.name} size={34} status={m.status} /><span><b className={m.color ? "rc" : undefined} style={{ "--rc": m.color } as React.CSSProperties}>{m.name}{m.login === room.owner && <Crown size={13} aria-label={t("owner")} />}</b></span></button>)}</div>)}
+      {room.about && <p className="pre dim small">{room.about}</p>}
+      {groups.map(([k, l]) => <div key={k} className="mems" data-off={k === "\0" || undefined}><h4>{k === "\0" ? t("offline") : k || t("members")} {l.length}</h4>{l.map((m) => <button key={m.login} type="button" className="person" onClick={() => openDialog({ kind: "profile", login: m.login })}><Avatar login={m.login} name={m.name} size={34} status={m.status} /><span><b className={m.color ? "rc" : undefined} style={{ "--rc": m.color } as React.CSSProperties}>{m.name}{m.login === room.owner && <Crown size={13} aria-label={t("owner")} />}</b></span></button>)}</div>)}
     </>
   );
 }
@@ -78,8 +77,9 @@ function Group({ room }: { room: Room }) {
         {own ? <form className="inline" onSubmit={(e) => { e.preventDefault(); if (name.trim() && name !== room.name) void act(api(g, { name: name.trim() }), t("saved")); }}><input className="plain title-in" value={name} maxLength={64} aria-label={t("group_name")} onChange={(e) => setName(e.target.value)} />{name.trim() && name !== room.name && <button className="ib" aria-label={t("save")}><Check size={18} /></button>}</form> : <h3>{room.name}</h3>}
         <p className="dim">{plural(room.members?.length || 0, "members_one", "members_few", "members_many")}</p>{!own && room.about && <p className="pre">{room.about}</p>}</div>
       {own && <div className="set"><div className="set-row"><span><b>{t("public")}</b><small>{t("public_d")}</small></span><Switch on={!!room.isPublic} label={t("public")} onChange={(on) => act(api(g + "/public", { on, about })).then(() => reload())} /></div>
+        <div className="set-row"><span><b>{t("adult_group")}</b><small>{t("adult_group_d")}</small></span><Switch on={!!room.nsfw} label={t("adult_group")} onChange={(nsfw) => void asAdult(nsfw, () => act(api(g, { nsfw })).then(() => reload()))} /></div>
         <form className="inline" onSubmit={(e) => { e.preventDefault(); void act(api(g + "/public", { on: !!room.isPublic, about }), t("saved")).then(() => reload()); }}><input className="plain" value={about} maxLength={200} placeholder={t("description")} aria-label={t("description")} onChange={(e) => setAbout(e.target.value)} />{about !== (room.about || "") && <button className="ib" aria-label={t("save")}><Check size={18} /></button>}</form></div>}
-      {wait.length > 0 && <div className="set"><h4>{t("approvals")}</h4>{wait.map((w) => <div key={w.id} className="person"><Avatar login={w.login} name={w.name} size={36} /><span><b>{w.name}</b><small>@{w.login}</small></span><IconBtn label={t("approve")} onClick={() => act(api(`${g}/pending/${w.id}`, { action: "approve" })).then(waiting)}><Check size={18} /></IconBtn><IconBtn label={t("decline")} onClick={() => act(api(`${g}/pending/${w.id}`, { action: "decline" })).then(waiting)}><X size={18} /></IconBtn></div>)}</div>}
+      {wait.length > 0 && <div className="set"><h4>{t("approvals")}</h4>{wait.map((w) => <div key={w.id} className="person"><Avatar login={w.login} name={w.name} size={36} /><span><b>{w.name}</b><small>&lrm;@{w.login}</small></span><IconBtn label={t("approve")} onClick={() => act(api(`${g}/pending/${w.id}`, { action: "approve" })).then(waiting)}><Check size={18} /></IconBtn><IconBtn label={t("decline")} onClick={() => act(api(`${g}/pending/${w.id}`, { action: "decline" })).then(waiting)}><X size={18} /></IconBtn></div>)}</div>}
       <div className="set">
         <button type="button" className="set-btn" onClick={() => openDialog({ kind: "add", room })}><UserPlus size={18} /> {t("add_people")}</button>
         {link ? <div className="link-box"><code>{link}</code><IconBtn label={t("copy")} onClick={() => copy(link)}><Copy size={17} /></IconBtn><small className="dim">{t("link_note")}</small></div> : <button type="button" className="set-btn" onClick={mk}><Link2 size={18} /> {t("invite_link")}</button>}
@@ -102,7 +102,6 @@ function AutoClear({ room }: { room: Room }) {
 function Danger({ room }: { room: Room }) {
   const tt = useT(), name = room.name, g = `/api/groups/${room.id}`;
   if (room.kind === "dm") return <div className="set">{room.can.why === "blocked" ? null : <button type="button" className="set-btn bad" onClick={() => block(room.login!, name)}><Ban size={18} /> {tt("block")}</button>}{!room.bot && <button type="button" className="set-btn bad" onClick={() => openDialog({ kind: "report", login: room.login!, name })}><Flag size={18} /> {tt("report")}</button>}</div>;
-  if (room.server) return room.owner === useStore.getState().me?.login ? null : <div className="set"><button type="button" className="set-btn bad" onClick={async () => { if (await confirm(tt("leave_q", { name: room.server!.name }), tt("leave"))) await act(api(`/api/v2/servers/${room.server!.id}/leave`, {})); }}><LogOut size={18} /> {tt("sv_leave")}</button></div>;
   return <div className="set">{room.can.manage ? <button type="button" className="set-btn bad" onClick={async () => { if (await confirm(tt("delete_group_q", { name }), tt("del"))) await act(api(g, undefined, "DELETE")); }}><Trash2 size={18} /> {tt("delete_group")}</button>
     : <button type="button" className="set-btn bad" onClick={async () => { if (await confirm(tt("leave_q", { name }), tt("leave")) && await act(api(g + "/leave", {}))) go("/app", { replace: true }); }}><LogOut size={18} /> {tt("leave")}</button>}</div>;
 }

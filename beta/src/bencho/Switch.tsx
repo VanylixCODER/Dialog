@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { animate, motion, useMotionValue, useSpring, useTransform, useVelocity } from "framer-motion";
 import { motionOff } from "../lib/theme";
 import { ui } from "../lib/sound";
+import { mirrored } from "../lib/i18n";
 
 const TRACK = 48, THUMB = 20, PAD = 4, OPEN = TRACK - THUMB - PAD;
 export function Switch({ on, onChange: change, label, disabled }: { on: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
@@ -19,7 +20,7 @@ export function Switch({ on, onChange: change, label, disabled }: { on: boolean;
   return (
     <button ref={rail} type="button" role="switch" aria-checked={on} aria-label={label} disabled={disabled} className="sw" data-on={on || undefined}
       onPointerDown={(e) => { grip.current = { from: e.clientX, at: x.get(), moved: false }; setHeld(true); try { rail.current!.setPointerCapture(e.pointerId); } catch { /* synthetic */ } }}
-      onPointerMove={(e) => { const g = grip.current; if (!g) return; const d = e.clientX - g.from; if (Math.abs(d) > 3) g.moved = true; if (g.moved) x.set(Math.max(PAD, Math.min(OPEN, g.at + d))); }}
+      onPointerMove={(e) => { const g = grip.current; if (!g) return; const d = (e.clientX - g.from) * (mirrored() ? -1 : 1); if (Math.abs(d) > 3) g.moved = true; if (g.moved) x.set(Math.max(PAD, Math.min(OPEN, g.at + d))); }}
       onPointerUp={end} onPointerCancel={end} onClick={() => { if (!dragged.current) onChange(!on); }}>
       <motion.span style={{ x, scaleX: wide, scaleY: tall, width: THUMB, height: THUMB }} />
     </button>

@@ -170,6 +170,11 @@ export async function initSchema() {
     ["sv_invites", "id BIGINT AUTO_INCREMENT PRIMARY KEY, server_id BIGINT NOT NULL, creator VARCHAR(24) NOT NULL, code_hash CHAR(64) NOT NULL UNIQUE, created_at BIGINT NOT NULL, max_uses INT NULL, uses INT NOT NULL DEFAULT 0, expires BIGINT NULL, KEY idx_si_server (server_id)"],
     ["sv_bans", "server_id BIGINT NOT NULL, login VARCHAR(24) NOT NULL, by_login VARCHAR(24) NULL, at BIGINT NOT NULL, PRIMARY KEY (server_id, login), KEY idx_sb_login (login)"],
   ]) await pool.query(`CREATE TABLE IF NOT EXISTS ${name} (${cols}) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`);
+  // listed: anyone may find it in Discover and walk in. icon: an emoji, or a picture as a data URL. owner: a voice channel somebody
+  // made for themselves; it goes when the last one leaves ('' = its maker deleted their account).
+  for (const c of ["sv_servers ADD COLUMN banner LONGTEXT NULL", "sv_servers ADD COLUMN listed TINYINT NOT NULL DEFAULT 0", "sv_servers ADD COLUMN nsfw TINYINT NOT NULL DEFAULT 0",
+    "sv_channels ADD COLUMN icon LONGTEXT NULL", "sv_channels ADD COLUMN nsfw TINYINT NOT NULL DEFAULT 0", "sv_channels ADD COLUMN owner VARCHAR(24) NULL",
+    "chat_groups ADD COLUMN nsfw TINYINT NOT NULL DEFAULT 0", "users ADD COLUMN born DATE NULL", "users ADD COLUMN pref_group_auto TINYINT NOT NULL DEFAULT 1"]) try { await pool.query("ALTER TABLE " + c); } catch {}
 
   await pool.query(`CREATE TABLE IF NOT EXISTS sessions (
     token VARCHAR(64) PRIMARY KEY, login VARCHAR(24) NOT NULL,
@@ -748,6 +753,11 @@ export async function recentMessages(room, limit = 100) {
   if (json.length < HIST_MAX_CACHE) await cacheSet("hist:" + room, json, HIST_TTL);
   return rows;
 }
+// Pictures, GIFs and films of many chats, newest first (the app's "Pictures and videos").
+export async function mediaIn(rooms, beforeId, limit = 60) {
+  if (!rooms.length) return [];
+  return await query(`SELECT id, room, type, name, media, media_name AS mediaName, media_size AS mediaSize, ts FROM messages WHERE room IN (${rooms.map(() => "?").join(",")}) AND type IN ('image','gif','video') AND media LIKE '/uploads/%' AND id<? ORDER BY id DESC LIMIT ${Number(limit)}`, [...rooms, beforeId]);
+}
 export async function messagesBefore(room, beforeId, limit = 50) {
   const lim = Math.max(1, Math.min(500, parseInt(limit, 10) || 50));
   const rows = await query(
@@ -901,7 +911,7 @@ export async function lastMessageIds(rooms) {
 }
 export async function getUserGroups(login) {
   return await query(
-    `SELECT g.id, g.name, g.owner FROM chat_groups g
+    `SELECT g.id, g.name, g.owner, g.nsfw FROM chat_groups g
      JOIN group_members m ON m.group_id=g.id WHERE m.login=? ORDER BY g.id DESC`, [login]
   );
 }
@@ -913,7 +923,12 @@ export async function getGroupMembers(groupId) {
   const r = await query("SELECT login FROM group_members WHERE group_id=?", [groupId]);
   return r.map((x) => x.login);
 }
-export async function getGroup(id) { const r = await query("SELECT id, name, owner, channel, hook_secret, is_public, about FROM chat_groups WHERE id=?", [id]); return r[0] || null; }
+// Who gets this group's messages and calls: in an 18+ group only people who said they are adults.
+export async function groupPeople(id) {
+  const r = await query("SELECT m.login, g.nsfw, IF(u.is_bot, '1970-01-01', u.born) AS born FROM group_members m JOIN chat_groups g ON g.id=m.group_id LEFT JOIN users u ON u.login=m.login WHERE m.group_id=?", [id]);
+  return r.filter((x) => !x.nsfw || adultOf(x.born) === true).map((x) => x.login);
+}
+export async function getGroup(id) { const r = await query("SELECT id, name, owner, channel, hook_secret, is_public, about, nsfw FROM chat_groups WHERE id=?", [id]); return r[0] || null; }
 export async function leaveGroup(id, login) { await execute("DELETE FROM group_members WHERE group_id=? AND login=?", [id, login]); }
 export async function isGroupOwner(id, login) { const r = await query("SELECT 1 FROM chat_groups WHERE id=? AND owner=?", [id, login]); return r.length > 0; }
 export async function getGroupAvatar(id) { const r = await query("SELECT avatar FROM chat_groups WHERE id=?", [id]); return r[0] ? r[0].avatar : null; }
@@ -1099,11 +1114,12 @@ export async function mutualCounts(me) {
 
 // ---------- Privacy preferences ----------
 export async function getPrefs(login) {
-  const r = await query("SELECT pref_friend_req, pref_group_add, pref_read_receipts, pref_dm_open FROM users WHERE login=?", [login]);
+  const r = await query("SELECT pref_friend_req, pref_group_add, pref_group_auto, pref_read_receipts, pref_dm_open FROM users WHERE login=?", [login]);
   const u = r[0] || {};
   return {
     friendReq: u.pref_friend_req || "everyone",
     groupAdd: u.pref_group_add == null ? true : !!u.pref_group_add,
+    groupAuto: u.pref_group_auto == null ? true : !!u.pref_group_auto,   // an invitation into a group is accepted by itself
     readReceipts: u.pref_read_receipts == null ? true : !!u.pref_read_receipts,
     dmOpen: !!u.pref_dm_open,
   };
@@ -1116,6 +1132,7 @@ export async function dmOpen(login) {
 export async function setPrefs(login, patch) {
   const sets = [], vals = [];
   if (patch.friendReq !== undefined) { sets.push("pref_friend_req=?"); vals.push(patch.friendReq); }
+  if (patch.groupAuto !== undefined) { sets.push("pref_group_auto=?"); vals.push(patch.groupAuto ? 1 : 0); }
   if (patch.groupAdd !== undefined) { sets.push("pref_group_add=?"); vals.push(patch.groupAdd ? 1 : 0); }
   if (patch.readReceipts !== undefined) { sets.push("pref_read_receipts=?"); vals.push(patch.readReceipts ? 1 : 0); }
   if (patch.dmOpen !== undefined) { sets.push("pref_dm_open=?"); vals.push(patch.dmOpen ? 1 : 0); }
@@ -1466,7 +1483,7 @@ export async function setBotPublic(login, owner, isPublic) {
 export async function listPublicGroups(limit = 60) {
   const lim = Math.max(1, Math.min(200, parseInt(limit, 10) || 60));
   return await query(
-    `SELECT g.id, g.name, g.owner, g.about, g.channel, (g.banner IS NOT NULL) AS has_banner,
+    `SELECT g.id, g.name, g.owner, g.about, g.channel, g.nsfw, (g.banner IS NOT NULL) AS has_banner,
             UNIX_TIMESTAMP(g.created_at) * 1000 AS created,
             (SELECT COUNT(*) FROM group_members m WHERE m.group_id=g.id) AS members,
             (SELECT x.ts FROM messages x WHERE x.room=CONCAT('@grp:', g.id) ORDER BY x.id DESC LIMIT 1) AS last_ts
@@ -1510,7 +1527,7 @@ export async function deleteScheduled(id, login) {
 // value (a /uploads URL for anything recent) instead of re-inlining megabytes of base64.
 export async function exportAccount(login) {
   const [user] = await query(
-    "SELECT login, name, email, description, activity, status, created_at FROM users WHERE login=?", [login]
+    "SELECT login, name, email, description, activity, status, born, created_at FROM users WHERE login=?", [login]
   );
   const groups = await query(
     `SELECT g.id, g.name, g.owner, g.channel FROM chat_groups g
@@ -1580,6 +1597,7 @@ export async function eraseAccount(login) {
     for (const t of ["sv_members", "sv_member_roles", "sv_bans"]) await q(`DELETE FROM ${t} WHERE login IN (?)`, [all]);
     await q("UPDATE sv_bans SET by_login=NULL WHERE by_login=?", [login]);
     await q("UPDATE sv_hooks SET creator=NULL WHERE creator=?", [login]);
+    await q("UPDATE sv_channels SET owner='' WHERE owner=?", [login]);
     await q("UPDATE messages SET hook_by=NULL WHERE hook_by=?", [login]);
     await q("DELETE FROM sv_invites WHERE creator=?", [login]);
     for (const s of srv) {
@@ -1923,7 +1941,7 @@ export async function namesFor(logins) {
 }
 export async function groupsOf(login) {
   return await query(
-    `SELECT g.id, g.name, g.owner, g.channel FROM chat_groups g JOIN group_members m ON m.group_id=g.id
+    `SELECT g.id, g.name, g.owner, g.channel, g.nsfw FROM chat_groups g JOIN group_members m ON m.group_id=g.id
      WHERE m.login=? ORDER BY g.id DESC LIMIT 200`, [login]);
 }
 // { room: n } — messages from other people past your read cursor. Counting stops at 100 a room.
@@ -2057,21 +2075,30 @@ export async function adminTrends(days = 14) {
   return { from: first * DAY, users: line(users), messages: line(msgs), reports: line(reps) };
 }
 
+// ---------- age (18+ groups and channels) ----------
+// true, false, or null when they were never asked.
+export function adultOf(born) { if (!born) return null; const b = new Date(born), n = new Date(); return new Date(b.getFullYear() + 18, b.getMonth(), b.getDate()) <= n; }
+const ages = new Map();
+export async function isAdult(login) { const c = ages.get(login); if (c && c.till > Date.now()) return c.v; const v = adultOf((await query("SELECT IF(is_bot, '1970-01-01', born) AS born FROM users WHERE login=?", [login]))[0]?.born); if (ages.size > 5000) ages.clear(); ages.set(login, { v, till: Date.now() + 600e3 }); return v; }
+// Said once. A new date only replaces one that already made them an adult, or nothing.
+export async function setBorn(login, born) { const ok = (await isAdult(login)) !== false && (await execute("UPDATE users SET born=? WHERE login=?", [born, login])).affectedRows > 0; ages.delete(login); return ok; }
+export const setGroupNsfw = (id, on) => execute("UPDATE chat_groups SET nsfw=? WHERE id=?", [on ? 1 : 0, id]);
+
 // ---------- servers (rules in servers.js) ----------
 const SERVER_PARTS = ["sv_members", "sv_roles", "sv_member_roles", "sv_channels", "sv_hooks", "sv_invites", "sv_bans"];
 const ids = (v) => { try { const l = JSON.parse(v); return Array.isArray(l) ? l.map(Number) : null; } catch { return null; } };
 export async function loadServer(id) {
-  const [s] = await query("SELECT id, name, owner, about, avatar IS NOT NULL AS pic FROM sv_servers WHERE id=?", [id]); if (!s) return null;
+  const [s] = await query("SELECT id, name, owner, about, avatar IS NOT NULL AS pic, banner IS NOT NULL AS banner, listed, nsfw FROM sv_servers WHERE id=?", [id]); if (!s) return null;
   const [roles, channels, members, given, hooks] = await Promise.all([
     query("SELECT id, name, color, pos, perms, everyone FROM sv_roles WHERE server_id=? ORDER BY pos DESC, id", [id]),
-    query("SELECT id, kind, name, topic, cat, sees, writes FROM sv_channels WHERE server_id=? ORDER BY pos, id", [id]),
-    query("SELECT m.login, u.name, m.joined_at AS joined FROM sv_members m JOIN users u ON u.login=m.login WHERE m.server_id=?", [id]),
+    query("SELECT id, kind, name, topic, cat, sees, writes, nsfw, owner, IF(CHAR_LENGTH(icon)<=32, icon, '') AS emoji, CHAR_LENGTH(icon)>32 AS pic FROM sv_channels WHERE server_id=? ORDER BY pos, id", [id]),
+    query("SELECT m.login, u.name, IF(u.is_bot, '1970-01-01', u.born) AS born, m.joined_at AS joined FROM sv_members m JOIN users u ON u.login=m.login WHERE m.server_id=?", [id]),
     query("SELECT login, role_id AS role FROM sv_member_roles WHERE server_id=?", [id]),
     query("SELECT id, channel_id AS channel, name, avatar IS NOT NULL AS pic, secret, creator, created_at AS at FROM sv_hooks WHERE server_id=? ORDER BY id", [id])]);
-  const has = new Map(members.map((m) => [m.login, { name: m.name, joined: Number(m.joined), roles: new Set() }]));
+  const has = new Map(members.map((m) => [m.login, { name: m.name, adult: adultOf(m.born), joined: Number(m.joined), roles: new Set() }]));
   for (const g of given) has.get(g.login)?.roles.add(Number(g.role));
-  return { id: Number(s.id), name: s.name, owner: s.owner, about: s.about || "", pic: !!s.pic, roles: roles.map((r) => ({ ...r, id: Number(r.id), everyone: !!r.everyone })),
-    channels: channels.map((c) => ({ ...c, id: Number(c.id), topic: c.topic || "", cat: c.cat || "", sees: ids(c.sees), writes: ids(c.writes) })), members: has, hooks: hooks.map((h) => ({ ...h, id: Number(h.id), channel: Number(h.channel), pic: !!h.pic, at: Number(h.at) })) };
+  return { id: Number(s.id), name: s.name, owner: s.owner, about: s.about || "", pic: !!s.pic, banner: !!s.banner, listed: !!s.listed, nsfw: !!s.nsfw, roles: roles.map((r) => ({ ...r, id: Number(r.id), everyone: !!r.everyone })),
+    channels: channels.map((c) => ({ ...c, id: Number(c.id), topic: c.topic || "", cat: c.cat || "", sees: ids(c.sees), writes: ids(c.writes), nsfw: !!c.nsfw, emoji: c.emoji || "", pic: !!c.pic })), members: has, hooks: hooks.map((h) => ({ ...h, id: Number(h.id), channel: Number(h.channel), pic: !!h.pic, at: Number(h.at) })) };
 }
 export const serverIdsOf = async (login) => (await query("SELECT server_id AS id FROM sv_members WHERE login=? ORDER BY joined_at, server_id", [login])).map((r) => Number(r.id));
 export const serversOwned = async (login) => Number((await query("SELECT COUNT(*) AS n FROM sv_servers WHERE owner=?", [login]))[0].n);
@@ -2087,20 +2114,28 @@ export async function createServer({ name, owner, avatar, perms, everyone, text,
     await c.commit(); return { id: Number(id), channel: Number(ch) };
   } catch (e) { try { await c.rollback(); } catch {} throw e; } finally { c.release(); }
 }
-export async function updateServer(id, p) { for (const k of ["name", "about", "avatar", "owner"]) if (p[k] !== undefined) await execute(`UPDATE sv_servers SET ${k}=? WHERE id=?`, [p[k], id]); }
+export async function updateServer(id, p) { for (const k of ["name", "about", "avatar", "owner", "banner", "listed", "nsfw"]) if (p[k] !== undefined) await execute(`UPDATE sv_servers SET ${k}=? WHERE id=?`, [p[k], id]); }
 export async function deleteServer(id) { for (const t of SERVER_PARTS) await execute(`DELETE FROM ${t} WHERE server_id=?`, [id]); await execute("DELETE FROM sv_servers WHERE id=?", [id]); }
 // Everything that hangs on a channel's room goes with it.
 export async function dropChannelRoom(room) { await deleteRoomMessages(room); for (const t of ["watermarks", "notifications", "scheduled_posts", "dm_settings"]) await execute(`DELETE FROM ${t} WHERE room=?`, [room]); }
 export const serverPic = async (id) => ((await query("SELECT avatar FROM sv_servers WHERE id=?", [id]))[0] || {}).avatar || null;
+export const serverBanner = async (id) => ((await query("SELECT banner FROM sv_servers WHERE id=?", [id]))[0] || {}).banner || null;
+export const channelPic = async (id) => ((await query("SELECT icon FROM sv_channels WHERE id=? AND CHAR_LENGTH(icon)>32", [id]))[0] || {}).icon || null;
+export const listedServers = async () => (await query("SELECT s.id FROM sv_servers s WHERE s.listed=1 ORDER BY (SELECT COUNT(*) FROM sv_members m WHERE m.server_id=s.id) DESC, s.id DESC LIMIT 60")).map((r) => Number(r.id));
+export const ownVoiceChannels = () => query("SELECT id, server_id AS server FROM sv_channels WHERE owner IS NOT NULL");
+export const serverMessageCount = async (id) => Number((await query("SELECT COUNT(*) AS n FROM messages WHERE room LIKE ?", [`@ch:${Number(id)}.%`]))[0].n);
 export const hookPic = async (id) => ((await query("SELECT avatar FROM sv_hooks WHERE id=?", [id]))[0] || {}).avatar || null;
 export const addServerMember = async (id, login) => (await execute("INSERT IGNORE INTO sv_members (server_id, login, joined_at) VALUES (?,?,?)", [id, login, Date.now()])).affectedRows > 0;
 export async function dropServerMember(id, login) {
   await execute("DELETE FROM sv_member_roles WHERE server_id=? AND login=?", [id, login]); await execute("DELETE FROM sv_members WHERE server_id=? AND login=?", [id, login]);
   const own = `@ch:${id}.%`; await execute("DELETE FROM notifications WHERE login=? AND room LIKE ?", [login, own]); await execute("DELETE FROM scheduled_posts WHERE from_login=? AND room LIKE ?", [login, own]);
 }
-export const addChannel = async (id, c) => Number((await execute("INSERT INTO sv_channels (server_id, kind, name, topic, cat, pos, sees, writes) SELECT ?,?,?,?,?, COALESCE(MAX(pos),0)+1, ?,? FROM sv_channels WHERE server_id=?",
-  [id, c.kind, c.name, c.topic, c.cat, c.sees && JSON.stringify(c.sees), c.writes && JSON.stringify(c.writes), id])).insertId);
-export const editChannel = (id, c) => execute("UPDATE sv_channels SET name=?, topic=?, cat=?, sees=?, writes=? WHERE id=?", [c.name, c.topic, c.cat, c.sees && JSON.stringify(c.sees), c.writes && JSON.stringify(c.writes), id]);
+export const addChannel = async (id, c) => Number((await execute("INSERT INTO sv_channels (server_id, kind, name, topic, cat, pos, sees, writes, icon, nsfw, owner) SELECT ?,?,?,?,?, COALESCE(MAX(pos),0)+1, ?,?,?,?,? FROM sv_channels WHERE server_id=?",
+  [id, c.kind, c.name, c.topic, c.cat, c.sees && JSON.stringify(c.sees), c.writes && JSON.stringify(c.writes), c.icon || null, c.nsfw ? 1 : 0, c.owner || null, id])).insertId);
+export async function editChannel(id, c) {
+  await execute("UPDATE sv_channels SET name=?, topic=?, cat=?, sees=?, writes=?, nsfw=? WHERE id=?", [c.name, c.topic, c.cat, c.sees && JSON.stringify(c.sees), c.writes && JSON.stringify(c.writes), c.nsfw ? 1 : 0, id]);
+  if (c.icon !== undefined) await execute("UPDATE sv_channels SET icon=? WHERE id=?", [c.icon, id]);
+}
 export async function deleteChannel(id) { await execute("DELETE FROM sv_hooks WHERE channel_id=?", [id]); await execute("DELETE FROM sv_channels WHERE id=?", [id]); }
 export async function orderChannels(server, list) { for (const [i, id] of list.entries()) await execute("UPDATE sv_channels SET pos=? WHERE id=? AND server_id=?", [i, id, server]); }
 export const addRole = async (id, r) => Number((await execute("INSERT INTO sv_roles (server_id, name, color, pos, perms) VALUES (?,?,?,?,?)", [id, r.name, r.color, r.pos, r.perms])).insertId);

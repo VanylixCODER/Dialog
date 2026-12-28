@@ -67,8 +67,8 @@ export function Buddy() {
         <div hidden={word > 0}>
           <header>{hit ? <button type="button" onClick={() => { setId(""); input.current?.focus(); }}><ArrowLeft size={15} />{t("buddy_back")}</button> : <b>{t("buddy_hi")}</b>}<IconBtn label={t("close")} tip={false} className="small" onClick={close}><X size={15} /></IconBtn></header>
           <input ref={input} hidden={!!hit} value={q} maxLength={120} placeholder={t("buddy_ph")} aria-label={t("buddy_ph")} autoComplete="off" onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && found[0]) setId(found[0]); }} />
-          {hit ? <section aria-live="polite"><h3>{hit.q}</h3><p>{hit.a}</p>{to[id] && <button type="button" className="btn small primary" onClick={show}>{help!.show}</button>}</section>
-            : bad ? <p>{t("e_network")}</p> : help && (list.length ? <ul>{list.map((k) => <li key={k}><button type="button" onClick={() => setId(k)}>{help.q[k].q}</button></li>)}</ul> : <p role="status">{help.none}</p>)}
+          {hit ? <section dir="auto" aria-live="polite"><h3>{hit.q}</h3><p>{hit.a}</p>{to[id] && <button type="button" className="btn small primary" onClick={show}>{help!.show}</button>}</section>
+            : bad ? <p>{t("e_network")}</p> : help && (list.length ? <ul dir="auto">{list.map((k) => <li key={k}><button type="button" onClick={() => setId(k)}>{help.q[k].q}</button></li>)}</ul> : <p role="status">{help.none}</p>)}
           <a href={"/help" + (id ? "#" + id : "")} target="_blank" rel="noopener">{t("buddy_more")}<ArrowUpRight size={14} /></a><button type="button" className="buddy-bye" onClick={sendBuddyAway}>{t("buddy_bye")}</button>
         </div>
       </div>}

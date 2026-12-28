@@ -95,7 +95,7 @@
   },
   "language": {
    "q": "How do I change the language?",
-   "a": "In Settings, General. Dialog speaks ten languages.",
+   "a": "In Settings, General, at the top. Dialog speaks 22 languages, among them Arabic, Hebrew and Persian, which run from right to left. These answers and the website have ten of them, the rest see them in English.",
    "k": "translate english language"
   },
   "notif": {
@@ -152,6 +152,26 @@
    "q": "How do I make a bot?",
    "a": "Press the plus above your chats and choose New bot, or open Settings, Bots. Give it a name, save the token and run the small program you get there. The bot answers while it runs. A bot can also have a mini app, a web page that opens inside Dialog.",
    "k": "bot token api telegram program code developer mini app webhook create"
+  },
+  "emoji": {
+   "q": "How do I find an emoji by its name?",
+   "a": "Type a colon and the start of the name, for example :salut, and choose one from the list. With the closing colon, as in :fire:, it turns into the emoji at once. You can also search in the emoji window.",
+   "k": "emoji name colon shortcode search gif link"
+  },
+  "offline": {
+   "q": "Can I read my chats without internet?",
+   "a": "Yes. Offline mode is on by default: your latest messages, pictures and voice messages are kept on the device. Videos are kept only if you choose them in Downloads, Pictures and videos. You can turn it off in Settings, Preferences.",
+   "k": "offline mode internet connection video keep download media"
+  },
+  "adult": {
+   "q": "What does 18+ mean on a group or server?",
+   "a": "It has content for adults. Everybody is warned before opening it, and people under 18 can't get in. Dialog asks for your date of birth once. Owners set the mark themselves, Dialog doesn't recognise such pictures by itself.",
+   "k": "nsfw adult age warning birth date"
+  },
+  "myvoice": {
+   "q": "How do I get my own voice channel?",
+   "a": "On a server, press Create my voice channel. You can have one per server. It disappears when everybody has left. If people are still in it, the button brings you back to them.",
+   "k": "voice channel own personal temporary server"
   }
  },
  "title": "Help",

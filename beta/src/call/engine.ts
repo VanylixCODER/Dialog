@@ -5,7 +5,7 @@ import { emit, on, onReady, socket, toast, useStore } from "../lib/store";
 import { t } from "../lib/i18n";
 import { VOICE_MAX } from "../lib/servers";
 import { audioCtx, sfx, startLoop, stopLoop } from "../lib/sound";
-import { micError, micName, openMic, setMode, wanted, watchMic } from "./mic";
+import { micError, micName, openMic, picked, wanted, watchMic } from "./mic";
 import { IDLE, useCall, type Peer, type Ring } from "./state";
 
 const get = useCall.getState, set = useCall.setState;
@@ -24,7 +24,7 @@ export type Devices = { mic: string; spk: string; cam: string };
 export const devices = (): Devices => { try { return { mic: "", spk: "", cam: "", ...JSON.parse(localStorage.getItem("dialog_beta_devices") || "{}") }; } catch { return { mic: "", spk: "", cam: "" }; } };
 const remember = (k: keyof Devices, id: string) => localStorage.setItem("dialog_beta_devices", JSON.stringify({ ...devices(), [k]: id }));
 export async function setDevice(k: keyof Devices, id: string) {
-  remember(k, id); if (k === "mic") setMode(id, "usual");
+  remember(k, id); if (k === "mic") await picked(id);
   if (get().phase !== "active") return;
   if (k === "spk") for (const p of peers.values()) { sink(p.voice); sink(p.screenAudio); }
   if (k === "mic") { await newMic(); }
@@ -41,7 +41,8 @@ function mind(tr: MediaStreamTrack) {
 }
 function listen(tr: MediaStreamTrack, use: (st: MediaStream) => void) {
   return watchMic(tr, devices().mic, {
-    found(st, id, other) { if (other) { remember("mic", id); toast({ kind: "info", title: t("mic_switched", { name: micName(st.getAudioTracks()[0]) }), link: "/app/settings/sound" }, 9000); } use(st); },
+    found(st, _id, other) { if (other) toast({ kind: "info", title: t("mic_switched", { name: micName(st.getAudioTracks()[0]) }), link: "/app/settings/sound" }, 9000); use(st); },
+    others: () => [...meters.keys()].some((l) => l !== me() && l !== "~test" && level(l) > 0.06),
     silent() { toast({ kind: "info", title: t("mic_silent", { name: micName(tr) || t("microphone") }), body: t("mic_silent_d"), link: "/app/settings/sound" }, 12000); },
   });
 }

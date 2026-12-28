@@ -6,13 +6,14 @@ import { ChevronLeft, ChevronUp, Lock, Mic, SendHorizontal, Trash2 } from "lucid
 import { emit, toast } from "../lib/store";
 import { audioCtx } from "../lib/sound";
 import { devices } from "../call/engine";
-import { useT } from "../lib/i18n";
+import { mirrored, useT } from "../lib/i18n";
 import { dur } from "../lib/format";
 
 const MIN = 500, MAX = 15 * 60e3;
 const TYPE = () => ["audio/webm;codecs=opus", "audio/mp4", "audio/ogg;codecs=opus"].find((x) => window.MediaRecorder?.isTypeSupported(x)) || "";
 type Rec = { mr: MediaRecorder; st: MediaStream; parts: Blob[]; at: number; an?: AnalyserNode; src?: MediaStreamAudioSourceNode };
 
+const way = () => mirrored() ? -1 : 1;   // sideways moves go the other way in a mirrored language
 export function useRecorder(onDone: (b: Blob, ms: number) => void) {
   const t = useT(), [state, setState] = useState<"" | "asking" | "hold" | "locked">(""), rec = useRef<Rec | null>(null), start = useRef({ x: 0, y: 0, at: 0, held: false }), [pull, setPull] = useState({ x: 0, y: 0 }), run = useRef(0), st = useRef(state);
   st.current = state;
@@ -38,7 +39,7 @@ export function useRecorder(onDone: (b: Blob, ms: number) => void) {
   useEffect(() => () => { if (rec.current || st.current) end(false); }, []);
   const mic = {
     onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => { if (e.button || st.current) return; try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* synthetic */ } start.current = { x: e.clientX, y: e.clientY, at: Date.now(), held: true }; void begin(false); },
-    onPointerMove: (e: React.PointerEvent) => { if (st.current !== "hold" || !start.current.held) return; const x = Math.min(0, e.clientX - start.current.x), y = Math.min(0, e.clientY - start.current.y); if (x < -110) { start.current.held = false; end(false); } else if (y < -80) { start.current.held = false; setPull({ x: 0, y: 0 }); setState("locked"); } else setPull({ x, y }); },
+    onPointerMove: (e: React.PointerEvent) => { if (st.current !== "hold" || !start.current.held) return; const x = Math.min(0, (e.clientX - start.current.x) * way()), y = Math.min(0, e.clientY - start.current.y); if (x < -110) { start.current.held = false; end(false); } else if (y < -80) { start.current.held = false; setPull({ x: 0, y: 0 }); setState("locked"); } else setPull({ x, y }); },
     onPointerUp: () => { if (!start.current.held) return; start.current.held = false; setPull({ x: 0, y: 0 }); if (Date.now() - start.current.at < 350 || st.current === "asking") { if (st.current === "hold") setState("locked"); } else if (st.current === "hold") end(true); },
     onPointerCancel: () => { if (start.current.held) { start.current.held = false; if (st.current === "hold") setState("locked"); } },
     onKeyDown: (e: React.KeyboardEvent) => { if ((e.key === "Enter" || e.key === " ") && !e.repeat) { e.preventDefault(); void begin(true); } },
@@ -60,7 +61,7 @@ export function RecBar({ r }: { r: R }) {
     <motion.div className="rec" data-locked={r.state === "locked" || undefined} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onKeyDown={(e) => { if (e.key === "Escape") r.end(false); }}>
       {r.state === "locked" ? <button type="button" className="ib rec-del" autoFocus aria-label={t("cancel")} onClick={() => r.end(false)}><Trash2 size={19} /></button> : <i className="rec-dot" />}
       <time ref={time} role="timer">0:00</time><span className="rec-bars" ref={bars} aria-hidden="true">{Array.from({ length: 34 }, (_, i) => <i key={i} />)}</span>
-      {r.state === "hold" && <span className="rec-hint" style={{ transform: `translateX(${r.pull.x / 2}px)`, opacity: 1 + r.pull.x / 110 }}><ChevronLeft size={15} /> {t("rec_cancel")}</span>}
+      {r.state === "hold" && <span className="rec-hint" style={{ transform: `translateX(${(r.pull.x / 2) * way()}px)`, opacity: 1 + r.pull.x / 110 }}><ChevronLeft size={15} /> {t("rec_cancel")}</span>}
       {r.state === "hold" && <span className="rec-lock" style={{ transform: `translateY(${r.pull.y / 2}px)` }} title={t("rec_lock")}><Lock size={15} /><ChevronUp size={14} /></span>}
     </motion.div>
   );
@@ -68,5 +69,5 @@ export function RecBar({ r }: { r: R }) {
 export function MicButton({ r }: { r: R }) {
   const t = useT();
   return r.state === "locked" ? <button type="button" className="ib send" aria-label={t("send")} onClick={() => r.end(true)}><SendHorizontal size={20} /></button>
-    : <button type="button" className="ib mic" data-rec={r.state === "hold" || undefined} aria-label={t("hold_voice")} data-tip={r.state ? undefined : t("hold_voice")} style={{ transform: r.state === "hold" ? `translate(${r.pull.x / 3}px, ${r.pull.y / 3}px) scale(1.25)` : undefined }} {...r.mic}><Mic size={20} /></button>;
+    : <button type="button" className="ib mic" data-rec={r.state === "hold" || undefined} aria-label={t("hold_voice")} data-tip={r.state ? undefined : t("hold_voice")} style={{ transform: r.state === "hold" ? `translate(${(r.pull.x / 3) * way()}px, ${r.pull.y / 3}px) scale(1.25)` : undefined }} {...r.mic}><Mic size={20} /></button>;
 }

@@ -17,7 +17,7 @@ import { CallBar, useCallMode } from "./CallPanel";
 import { Pull } from "../ui/Pull";
 import { openDialog } from "./Dialogs";
 import { ActSign } from "./Activity";
-import { joinVoice, ServerList } from "./ServerList";
+import { Adult, ChIcon, joinVoice, ServerList } from "./ServerList";
 
 export function useSorted() {
   const chats = useStore((s) => s.chats);
@@ -73,11 +73,11 @@ function Hits({ q, at, setCount, done }: { q: string; at: number; setCount: (n: 
   useEffect(() => { if (q.length < 2) return; let on = true; const i = setTimeout(() => api<{ users: Person[] }>("/api/users/search?q=" + encodeURIComponent(q)).then((r) => on && setFound({ q, l: r.users }), () => on && setFound({ q, l: [] })), 160); return () => { on = false; clearTimeout(i); }; }, [q]);
   const servers = useStore((s) => s.servers), phone = usePhone(), chans = servers.flatMap((s) => s.channels.filter((c) => has(c.name) || has(s.name)).map((c) => ({ s, c }))).slice(0, 12), mine = chats.filter((c) => has(c.name, c.login)), dm = new Set(chats.map((c) => c.login)), known = people.friends.filter((f) => !dm.has(f.login) && has(f.name, f.login)), skip = new Set([...dm, ...people.friends.map((f) => f.login), useStore.getState().me?.login]), more = (found?.l || []).filter((p) => !skip.has(p.login) && (found!.q === q || has(p.name, p.login))), wait = q.length > 1 && found?.q !== q;
   const m = mine.length + chans.length, n = m + known.length + more.length; setCount(n); useEffect(() => { box.current?.querySelector("[data-hit]")?.scrollIntoView({ block: "nearest" }); }, [at]);
-  const Man = ({ p, i }: { p: Person; i: number }) => <div className="chat-row hit" data-hit={i === at || undefined} role="option" aria-selected={i === at} onClick={() => { go("/app/dm/" + p.login); done(); }}><Avatar login={p.login} name={p.name} size={42} status={p.bot ? undefined : p.status} /><span className="row-main"><span className="row-top"><b>{p.name}</b></span><span className="row-sub"><span>@{p.login}{p.bot ? " · " + t("bot") : ""}</span></span></span>{!skip.has(p.login) && !p.bot && (people.sent.some((s) => s.login === p.login) ? <small className="dim">{t("request_sent")}</small> : <IconBtn label={t("add_friend")} onClick={(e) => { e.stopPropagation(); void act(api("/api/friend", { target: p.login, action: "request" }), t("request_sent")); }}><UserRoundPlus size={18} /></IconBtn>)}</div>;
+  const Man = ({ p, i }: { p: Person; i: number }) => <div className="chat-row hit" data-hit={i === at || undefined} role="option" aria-selected={i === at} onClick={() => { go("/app/dm/" + p.login); done(); }}><Avatar login={p.login} name={p.name} size={42} status={p.bot ? undefined : p.status} /><span className="row-main"><span className="row-top"><b>{p.name}</b></span><span className="row-sub"><span>&lrm;@{p.login}{p.bot ? " · " + t("bot") : ""}</span></span></span>{!skip.has(p.login) && !p.bot && (people.sent.some((s) => s.login === p.login) ? <small className="dim">{t("request_sent")}</small> : <IconBtn label={t("add_friend")} onClick={(e) => { e.stopPropagation(); void act(api("/api/friend", { target: p.login, action: "request" }), t("request_sent")); }}><UserRoundPlus size={18} /></IconBtn>)}</div>;
   return (
     <nav className="list hits" id="side-hits" role="listbox" aria-label={t("search")} ref={box}>
       {mine.length > 0 && <h4>{t("chats")}</h4>}{mine.map((c, i) => <div key={c.room} data-hit={i === at || undefined} className="hit-wrap" onClick={done}><Row c={c} /></div>)}
-      {chans.length > 0 && <h4>{t("servers")}</h4>}{chans.map(({ s, c }, i) => { const Icon = c.voice ? Volume2 : Hash, at2 = mine.length + i; return <div key={c.room} className="chat-row hit" data-hit={at2 === at || undefined} role="option" aria-selected={at2 === at} onClick={() => { if (c.voice && c.join) joinVoice(s, c); else go(c.link); if (phone && c.voice) return; done(); }}><Avatar server={s.id} name={s.name} size={42} /><span className="row-main"><span className="row-top"><b className="hit-ch"><Icon size={15} />{c.name}</b></span><span className="row-sub"><span>{s.name}</span></span></span></div>; })}
+      {chans.length > 0 && <h4>{t("servers")}</h4>}{chans.map(({ s, c }, i) => { const Icon = c.voice ? Volume2 : Hash, at2 = mine.length + i; return <div key={c.room} className="chat-row hit" data-hit={at2 === at || undefined} role="option" aria-selected={at2 === at} onClick={() => { if (c.voice && c.join) joinVoice(s, c); else go(c.link); if (phone && c.voice) return; done(); }}><Avatar server={s.id} name={s.name} size={42} /><span className="row-main"><span className="row-top"><b className="hit-ch"><ChIcon c={c} size={15}><Icon size={15} /></ChIcon>{c.name}</b></span><span className="row-sub"><span>{s.name}</span></span></span></div>; })}
       {known.length > 0 && <h4>{t("friends")}</h4>}{known.map((p, i) => <Man key={p.login} p={p} i={m + i} />)}
       {(more.length > 0 || wait) && <h4>{t("people")}</h4>}{more.map((p, i) => <Man key={p.login} p={p} i={m + known.length + i} />)}{wait && !more.length && <SkRows n={3} size={42} />}
       {!n && !wait && <Empty icon={<Search size={26} />} title={t("nothing_found")} sub={t(q.length < 2 ? "search_min" : "side_none")} />}
@@ -92,7 +92,7 @@ async function meMenu(el: HTMLElement) {
     openMenu(el, [
       { icon: <UserRound size={17} />, label: t("tab_profile"), run: () => go("/app/settings/profile") }, "-", { head: t("status") },
       ...(["online", "dnd", "invisible"] as const).map((s): Item => ({ icon: <i className="st in" data-st={s === "invisible" ? "offline" : s} />, label: t(s), radio: true, checked: me.status === s, run: () => setStatus(s) })), ...(phone ? [] : ["-", { head: `${t("accounts")} ${list.length}/${MAX_ACCOUNTS}` },
-      ...list.map((a): Item => ({ icon: <Avatar login={a.login} name={a.name} size={28} />, label: a.name, note: "@" + a.login, radio: true, checked: a.login === me.login, run: async () => { if (a.login !== me.login && !(await switchAccount(a.login))) fail(new ApiError("unauth", 401, null)); } })),
+      ...list.map((a): Item => ({ icon: <Avatar login={a.login} name={a.name} size={28} />, label: a.name, note: "\u200e@" + a.login, radio: true, checked: a.login === me.login, run: async () => { if (a.login !== me.login && !(await switchAccount(a.login))) fail(new ApiError("unauth", 401, null)); } })),
       { icon: <Plus size={17} />, label: t(full ? "accounts_full" : "add_account"), off: full, run: () => signedOut() }] as Item[]), "-",
       ...(me.admin ? [{ icon: <Gauge size={17} />, label: t("admin"), note: todo ? t("admin_wait", { n: todo }) : undefined, run: () => go("/app/admin") }] : []),
       { icon: <Cog size={17} />, label: t("settings"), run: () => go("/app/settings") },
@@ -116,7 +116,7 @@ function Row({ c }: { c: Chat }) {
     <a href={c.link} className="chat-row" data-on={on || undefined} aria-current={on ? "page" : undefined} {...hold} onClick={(e) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); go(c.link, { replace: r.view === "chat" }); }}>
       <Avatar login={c.login} group={c.id} channel={c.kind === "channel"} name={c.name} size={46} status={c.kind === "dm" && !c.bot ? c.status : undefined} />
       <span className="row-main">
-        <span className="row-top"><b>{c.name}</b>{c.kind === "dm" && <ActSign login={c.login} />}{c.muted && <BellOff size={13} aria-label={t("mute")} />}<time>{when(c.ts)}</time></span>
+        <span className="row-top"><b>{c.name}</b>{c.nsfw && <Adult />}{c.kind === "dm" && <ActSign login={c.login} />}{c.muted && <BellOff size={13} aria-label={t("mute")} />}<time>{when(c.ts)}</time></span>
         <span className="row-sub">
           {c.call > 0 ? <em className="live"><Phone size={13} /> {t("on_call")}{here ? "" : ` · ${c.call}`}</em> : who ? <em className="typing">{c.kind === "dm" ? "" : who.name + " "}{t(who.kind === "voice" ? "recording" : who.kind === "file" ? "sending_file" : "typing")}<Dots /></em> : <span>{preview(c.last)}</span>}
           {c.unread > 0 ? <motion.i key={c.unread > 0 ? 1 : 0} initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 600, damping: 24 }} className={cx("badge", c.muted && !c.mention && "quiet")}>{c.mention ? "@" : ""}{c.unread > 99 ? "99+" : c.unread}</motion.i> : c.pinned && <Pin size={13} className="pinned" aria-label={t("pin")} />}
@@ -134,7 +134,7 @@ export function Dock() {
   // Five equal places: the labels all shrink together until the longest fits, and leave when they'd be too small.
   const box = useRef<HTMLElement>(null), names = items.map((x) => t(x[1])).join();
   useLayoutEffect(() => {
-    const el = box.current!, fit = () => { el.style.setProperty("--dl", "11.5px"); delete el.dataset.bare; const l = [...el.querySelectorAll("small")]; if (!l[0]?.offsetWidth) return; const k = Math.min(...l.map((x) => (x.parentElement!.clientWidth - 2) / x.scrollWidth)); if (k < 1) el.style.setProperty("--dl", 11.5 * k + "px"); if (11.5 * k < 8.4) el.dataset.bare = ""; };
+    const el = box.current!, room = (a: HTMLElement) => { const c = getComputedStyle(a); return a.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight) - 2; }, fit = () => { el.style.setProperty("--dl", "11.5px"); delete el.dataset.bare; const l = [...el.querySelectorAll("small")]; if (!l[0]?.offsetWidth) return; const k = Math.min(...l.map((x) => room(x.parentElement!) / x.scrollWidth)); if (k < 1) el.style.setProperty("--dl", 11.5 * k + "px"); if (11.5 * k < 8.4) el.dataset.bare = ""; };
     fit(); const o = new ResizeObserver(fit); o.observe(el); void document.fonts?.ready.then(fit); return () => o.disconnect();
   }, [names]);
   return (

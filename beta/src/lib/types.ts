@@ -1,9 +1,10 @@
 export type Status = "online" | "dnd" | "invisible" | "offline";
 export type Last = { type: string; text: string; mediaName: string | null; ts?: number; name?: string; from?: string };   // name, from: who started a call
-export type Chat = { room: string; link: string; kind: "dm" | "group" | "channel"; name: string; login?: string; id?: string; bot?: boolean; status?: Status; owner?: boolean; last: Last | null; ts: number; unread: number; mention?: boolean; pinned: boolean; muted: boolean; call: number };
+export type Chat = { room: string; link: string; kind: "dm" | "group" | "channel"; name: string; login?: string; id?: string; bot?: boolean; status?: Status; owner?: boolean; last: Last | null; ts: number; unread: number; mention?: boolean; pinned: boolean; muted: boolean; call: number; nsfw?: boolean };
 // A server and its channels, as the list draws them. perms: a sum of PERM (lib/servers.ts); cat: the category.
-export type Channel = { id: string; room: string; link: string; voice: boolean; name: string; topic: string | null; cat: string | null; closed: boolean; write: boolean; join: boolean; unread: number; pings: number; ts: number; muted: boolean; people: { login: string; name: string }[] };
-export type Server = { id: string; name: string; pic: boolean; owner: boolean; perms: number; level: "all" | "mentions" | "none"; channels: Channel[] };
+export type Channel = { id: string; room: string; link: string; voice: boolean; name: string; topic: string | null; cat: string | null; closed: boolean; write: boolean; join: boolean; unread: number; pings: number; ts: number; muted: boolean; people: { login: string; name: string }[];
+  emoji: string; pic: boolean; nsfw?: boolean; locked?: boolean; own?: string };   // icon: an emoji or a picture; locked: 18+ and I never said how old I am; own: whose personal voice channel
+export type Server = { id: string; name: string; about: string; members: number; pic: boolean; banner: boolean; nsfw?: boolean; owner: boolean; perms: number; level: "all" | "mentions" | "none"; channels: Channel[] };
 export type Person = { login: string; name: string; bot?: boolean; status?: Status };
 export type Invite = { id: number; groupId: string; name: string; channel: boolean; from: string; fromName: string };
 export type People = { friends: Person[]; incoming: Person[]; sent: Person[]; blocked: Person[]; invites: Invite[] };
@@ -19,9 +20,9 @@ export type Can = { post: boolean; why: string; call: boolean; pin: boolean; man
 export type Pinned = { id: number; name: string; type: string; text: string; mediaName: string | null } | null;
 export type Room = {
   room: string; link: string; kind: "dm" | "group" | "channel" | "server"; name: string; login?: string; id?: string; bot?: boolean; status?: Status; about?: string; accountStatus?: string; owner?: string; isPublic?: boolean;
-  voice?: boolean; server?: { id: string; name: string; pic: boolean }; hooks?: { id: number; name: string }[];   // kind "server": a channel in one
+  nsfw?: boolean; emoji?: string; pic?: string; voice?: boolean; server?: { id: string; name: string; pic: boolean; banner: boolean }; hooks?: { id: number; name: string }[];   // kind "server": a channel in one
   members?: (Person & { status: Status; color?: string; role?: string })[]; can: Can; msgs: Msg[]; more: boolean; newer: boolean; pinned: Pinned; marks: Record<string, { delivered: number; seen: number }>; favs: number[]; autoClearMs: number; focus: number; focusTick?: number; readTo?: number; commands?: { command: string; description: string }[]; miniApp?: string; mine?: boolean;   // a bot: its mini app, and whether I made it
 };
 export type Push = { dm?: boolean; group?: boolean; mention?: boolean; call?: boolean; friend?: boolean; invite?: boolean; preview?: boolean; alerts?: boolean; muted?: Record<string, number>; quiet?: { on: boolean; from: string; to: string; tz: number } | null };
-export type Prefs = { friendReq: "everyone" | "fof" | "nobody"; groupAdd: boolean; readReceipts: boolean; dmOpen: boolean };
-export type Me = { login: string; name: string; description: string; status: Status; activity: string; accountStatus: string; admin: boolean };
+export type Prefs = { friendReq: "everyone" | "fof" | "nobody"; groupAdd: boolean; groupAuto: boolean; readReceipts: boolean; dmOpen: boolean };
+export type Me = { login: string; name: string; description: string; status: Status; activity: string; accountStatus: string; admin: boolean; adult: boolean | null };

@@ -1308,7 +1308,7 @@ function loadPreviews() {
 async function loadGroups() {
   const { ok, data } = await api("/api/groups", null, "GET");
   if (!ok) return;
-  data.groups.forEach((g) => { const key = "@grp:" + g.id; if (!chats.has(key)) chats.set(key, { key, type: "group", id: g.id, name: g.name, last: "", ts: 0, unread: 0, pinned: false }); });
+  data.groups.forEach((g) => { const key = "@grp:" + g.id; if (g.nsfw) adultRooms.add(key); if (!chats.has(key)) chats.set(key, { key, type: "group", id: g.id, name: g.name, last: "", ts: 0, unread: 0, pinned: false }); });
   applyPins();
   renderChatList($("searchInput").value);
   loadPreviews();
@@ -2339,7 +2339,17 @@ async function refreshGroupInvites() {
 }
 
 // ---------- Открытие чата ----------
+// 18+ groups: a warning first, once until the tab is closed. Who never said how old they are is asked by the server's "age-needed".
+const adultRooms = new Set(), adultSeen = (room) => { const l = JSON.parse(sessionStorage.getItem("dialog_adult_ok") || "[]"); if (room) sessionStorage.setItem("dialog_adult_ok", JSON.stringify([...l, room])); return l; };
+function askAge(room) {
+  const m = document.createElement("div"); m.className = "modal"; m.innerHTML = `<div class="modal-card age-card"><div class="modal-title">${escapeHtml(t("adult_title"))}</div><p>${escapeHtml(t("adult_ask"))}</p><input type="date" class="field" min="1900-01-01" max="${new Date().toISOString().slice(0, 10)}"/><small>${escapeHtml(t("adult_born_d"))}</small><div class="modal-actions"><button type="button" class="btn-ghost">${escapeHtml(t("no"))}</button><button type="button" class="btn-primary">${escapeHtml(t("adult_go"))}</button></div></div>`;
+  const [no, go] = m.querySelectorAll("button"); no.onclick = () => m.remove();
+  go.onclick = async () => { const born = m.querySelector("input").value; if (!born) return; const { ok, data } = await api("/api/v2/age", { born }); m.remove(); if (!ok) return notify(t("err_generic")); if (!data.adult) return notify(t("adult_young")); adultRooms.add(room); const c = chats.get(room); if (c) openChat(c); };
+  document.body.appendChild(m); m.querySelector("input").focus();
+}
+socket.on("age-needed", ({ room, young }) => { if (myRoom === room) { $("messages").innerHTML = ""; $("composer").classList.add("hidden"); } if (young) notify(t("adult_young")); else askAge(room); });
 function openChat(c) {
+  if (adultRooms.has(c.key) && !adultSeen().includes(c.key)) { if (!confirm(t("adult_warn", { name: c.name }))) return; adultSeen(c.key); }
   c = upsertChat(c);
   // How many messages were unread when we walked in — the "unread from here" divider is placed
   // that many messages up once history lands. Read before c.unread is cleared below.
@@ -4845,7 +4855,7 @@ function spamBlock(text, isMedia) {
 }
 function spamNotify(reason) { notify(t(reason === "duplicate" ? "spam_duplicate" : "spam_flood")); }
 function sendText() {
-  const input = $("msgInput"); const text = input.value.trim();
+  const input = $("msgInput"); const text = emojiLib ? emojiLib.swap(input.value.trim()) : input.value.trim();
   if (pendingSend.length) { sendPending(); return; }   // queued media → send it (text becomes the caption)
   if (!text || !myRoom) return;
   const blocked = spamBlock(text, false);
@@ -4860,6 +4870,7 @@ function sendText() {
     replyTo: rt ? rt.id : null, replyName: rt ? rt.name : null, replyText: rt ? rt.text : null,
   };
   const finishSend = () => { clearReply(); input.value = ""; input.style.height = "auto"; socket.emit("typing", false); updateSendMode(); closeMention(); saveDraft(""); };
+  if (!isSecret(myRoom) && isMediaLink(text)) { sendMediaLink(text); finishSend(); return; }
   if (isSecret(myRoom)) {
     // Secret DM: encrypt BEFORE anything leaves the device, and FAIL CLOSED — if
     // encryption can't complete, nothing is sent and the text stays in the box.
@@ -4902,9 +4913,18 @@ function mentionCandidates(query) {
   return list.slice(0, 8);
 }
 function mentionElm() { let el = document.getElementById("mentionMenu"); if (!el) { el = document.createElement("div"); el.id = "mentionMenu"; el.className = "mention-menu hidden"; document.body.appendChild(el); } return el; }
+// ":fire:" and ":fi" → emoji (public/js/emoji-find.js, shared with the new design; loaded at the first colon or when the picker opens).
+let emojiLib = null; const loadEmojiLib = async () => { if (!emojiLib) { const m = await import("/js/emoji-find.js"); await m.load(lang === "ru" ? "ru" : "en"); emojiLib = m; } return emojiLib; };
+function emojiNames(input) {
+  const pos = input.selectionStart, head = input.value.slice(0, pos); if (!head.includes(":")) return false; if (!emojiLib) { loadEmojiLib().catch(() => {}); return false; }
+  const whole = /(?:^|[^\w`]):([a-z0-9_+-]{2,40}):$/i.exec(head), e = whole && emojiLib.byName(whole[1]);
+  if (e) { const at = pos - whole[1].length - 2; input.value = head.slice(0, at) + e + input.value.slice(pos); input.setSelectionRange(at + e.length, at + e.length); return false; }
+  const m = /(?:^|[^\p{L}\d:`])(:[\p{L}\d_+-]{2,30})$/u.exec(head), items = m ? emojiLib.find(m[1].slice(1), 8).map((x) => ({ emoji: x.e, name: `:${x.codes[0]}:` })) : [];
+  if (!items.length) return false; mentionState = { start: pos - m[1].length, items, sel: 0 }; renderMentionMenu(); return true;
+}
 function closeMention() { mentionState = null; const el = document.getElementById("mentionMenu"); if (el) el.classList.add("hidden"); }
 function updateMentionMenu() {
-  const input = $("msgInput"); if (!input || !myRoom) return closeMention();
+  const input = $("msgInput"); if (!input || !myRoom) return closeMention(); if (emojiNames(input)) return;
   const pos = input.selectionStart;
   const m = input.value.slice(0, pos).match(/(?:^|\s)@([\w.Ѐ-ӿ-]*)$/);   // an @token ending at the caret
   if (!m) return closeMention();
@@ -4918,9 +4938,9 @@ function renderMentionMenu() {
   const el = mentionElm();
   el.innerHTML = mentionState.items.map((it, i) =>
     `<button type="button" class="mm-item${i === mentionState.sel ? " sel" : ""}" data-i="${i}">` +
-    (it.all ? `<span class="mm-ava mm-all">@</span>` : `<span class="avatar mm-ava"><img src="${avaUrl(it.login)}" data-fallback="remove">${initials(it.name || it.login)}</span>`) +
+    (it.emoji ? `<span class="mm-ava mm-emo">${it.emoji}</span>` : it.all ? `<span class="mm-ava mm-all">@</span>` : `<span class="avatar mm-ava"><img src="${avaUrl(it.login)}" data-fallback="remove">${initials(it.name || it.login)}</span>`) +
     `<span class="mm-name">${escapeHtml(it.name || it.login)}</span>` +
-    (it.all ? `<span class="mm-login">${escapeHtml(t("mention_all_hint"))}</span>` : `<span class="mm-login">@${escapeHtml(it.login)}</span>`) +
+    (it.emoji ? "" : it.all ? `<span class="mm-login">${escapeHtml(t("mention_all_hint"))}</span>` : `<span class="mm-login">@${escapeHtml(it.login)}</span>`) +
     `</button>`).join("");
   el.classList.remove("hidden");
   const r = $("msgInput").getBoundingClientRect();
@@ -4933,7 +4953,7 @@ function acceptMention(i) {
   if (!mentionState) return;
   const it = mentionState.items[i]; if (!it) return;
   const input = $("msgInput"); const pos = input.selectionStart;
-  const ins = "@" + it.login + " ";
+  const ins = (it.emoji || "@" + it.login) + " ";
   input.value = input.value.slice(0, mentionState.start) + ins + input.value.slice(pos);
   const caret = mentionState.start + ins.length;
   closeMention();
@@ -5791,6 +5811,8 @@ function buildEmoji() {
   const show = (cat) => { grid.innerHTML = ""; E[cat].forEach((em) => { const b = document.createElement("button"); b.textContent = em; b.onclick = () => insertEmoji(em); grid.appendChild(b); }); [...tabs.children].forEach((c) => c.classList.toggle("active", c.dataset.cat === cat)); };
   cats.forEach((cat) => { const b = document.createElement("button"); b.textContent = cat; b.dataset.cat = cat; b.onclick = () => show(cat); tabs.appendChild(b); });
   show(cats[0]);
+  const q = $("emojiFind"); q.value = ""; loadEmojiLib().catch(() => {});
+  q.oninput = async () => { const s = q.value.trim(); if (!s) return show(cats[0]); const lib = await loadEmojiLib(); if (q.value.trim() !== s) return; grid.innerHTML = ""; lib.find(s, 80).forEach((x) => { const b = document.createElement("button"); b.textContent = x.e; b.title = `:${x.codes[0]}:`; b.onclick = () => insertEmoji(x.e); grid.appendChild(b); }); };
 }
 function insertEmoji(em) {
   recentEmoji = [em, ...recentEmoji.filter((x) => x !== em)].slice(0, 32); try { localStorage.setItem("dialog_recent_emoji", JSON.stringify(recentEmoji)); } catch {}
@@ -5831,8 +5853,12 @@ const gifPanel = $("gifPanel"); let gifTimer;
 function toggleGif(e) { e.stopPropagation(); picker.classList.add("hidden"); const show = gifPanel.classList.contains("hidden"); gifPanel.classList.toggle("hidden"); if (show) { loadGifs(""); $("gifSearch").focus(); } }
 $("gifBtn").onclick = toggleGif;
 $("gifSearch").addEventListener("input", (e) => { clearTimeout(gifTimer); gifTimer = setTimeout(() => loadGifs(e.target.value.trim()), 400); });
+// A link to a GIF, picture or film → the thing itself: our server fetches and checks it (same rule as beta/src/lib/links.ts).
+const isMediaLink = (s) => { let u; try { u = new URL(s); } catch { return false; } return /^https?:$/.test(u.protocol) && !/\s/.test(s) && (/\.(gif|png|jpe?g|webp|avif|bmp|mp4|webm|mov|mp3|ogg|wav|m4a|opus)$/i.test(u.pathname) || (/^(cdn\.discordapp\.com|media\.discordapp\.net|images-ext-\d+\.discordapp\.net)$/.test(u.hostname) && /^\/(ephemeral-)?attachments\/|^\/external\//.test(u.pathname)) || /^((www\.)?tenor\.com\/([a-z]{2}(-[a-zA-Z]+)?\/)?view\/|(www\.)?giphy\.com\/(gifs|clips|stickers)\/)/.test(u.hostname + u.pathname) || /^(media\d*|c)\.tenor\.com$|^(media\d*|i)\.giphy\.com$/.test(u.hostname)); };
+async function sendMediaLink(url) { const room = myRoom, { ok, data } = await api("/api/v2/fetch-media", { url }); if (myRoom !== room) return; socket.emit("message", ok ? { type: data.type, media: data.media, mediaName: data.name } : { type: "text", text: url }); }
 async function loadGifs(q) {
   const grid = $("gifGrid");
+  if (isMediaLink(q) && myRoom && !isSecret(myRoom)) { $("gifSearch").value = ""; gifPanel.classList.add("hidden"); return sendMediaLink(q); }
   const res = await fetch("/api/gif?q=" + encodeURIComponent(q));
   const d = await res.json(); $("gifNote").classList.toggle("hidden", !d.nokey); grid.innerHTML = "";
   (d.results || []).forEach((g) => { const img = new Image(); img.src = g.preview; img.className = "gif-item"; img.loading = "lazy"; img.onclick = () => { if (myRoom) socket.emit("message", { type: "gif", media: g.url, mediaName: "gif" }); gifPanel.classList.add("hidden"); }; grid.appendChild(img); });
@@ -6961,7 +6987,8 @@ async function micMind(track) {
   micUnwatch(); micGroup = track.getSettings().groupId; track.onended = () => setTimeout(micFollow, 600);
   const lib = await micLib; if (!lib || !call.active || !call.localStream || call.localStream.getAudioTracks()[0] !== track) return;
   micUnwatch(); micUnwatch = lib.watchMic(track, micId(), {
-    found(st, id, other) { if (other) { call.audioInId = id; saveDevicePrefs(); notify(t("mic_switched", { name: lib.micName(st.getAudioTracks()[0]) })); } micSwap(st); },
+    found(st, id, other) { if (other) notify(t("mic_switched", { name: lib.micName(st.getAudioTracks()[0]) })); micSwap(st); },
+    others: () => !!document.querySelector("#callStage .tile.speaking:not(#tile-me)"),
     silent() { notify(t("mic_silent", { name: lib.micName(track) || t("mic_device") })); },
   });
 }
@@ -6986,7 +7013,7 @@ async function micFollow() {
   const d = await lib.wanted(micId()); if (tr.readyState === "ended" || (d && d.groupId && micGroup && d.groupId !== micGroup)) await micRenew();
 }
 if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener("devicechange", () => { clearTimeout(micDevT); micDevT = setTimeout(micFollow, 900); });
-async function micPick(id) { call.audioInId = id; saveDevicePrefs(); const lib = await micLib; if (lib) lib.setMode(micId(), "usual"); await micRenew(); }
+async function micPick(id) { call.audioInId = id; saveDevicePrefs(); const lib = await micLib; if (lib) await lib.picked(micId()); await micRenew(); }
 
 async function joinCall() {
   if (call.active || call.joining) return;
@@ -9264,6 +9291,7 @@ async function refreshPrefsPane() {
   profile.prefReadReceipts = p.readReceipts; profile.prefDmOpen = p.dmOpen;
   if ($("prefFriendReq")) $("prefFriendReq").value = p.friendReq || "everyone";
   if ($("prefGroupAdd")) $("prefGroupAdd").checked = p.groupAdd !== false;
+  if ($("prefGroupAuto")) $("prefGroupAuto").checked = p.groupAuto !== false;
   if ($("prefReadReceipts")) $("prefReadReceipts").checked = p.readReceipts !== false;
   if ($("prefDmOpen")) $("prefDmOpen").checked = p.dmOpen === true;
   // Background mode is native-only + local (no server round-trip).
@@ -9286,6 +9314,7 @@ async function savePref(patch) {
 }
 $("prefFriendReq") && ($("prefFriendReq").onchange = (e) => savePref({ friendReq: e.target.value }));
 $("prefGroupAdd") && ($("prefGroupAdd").onchange = (e) => savePref({ groupAdd: e.target.checked }));
+$("prefGroupAuto") && ($("prefGroupAuto").onchange = (e) => savePref({ groupAuto: e.target.checked }));
 $("prefReadReceipts") && ($("prefReadReceipts").onchange = (e) => savePref({ readReceipts: e.target.checked }));
 $("prefDmOpen") && ($("prefDmOpen").onchange = (e) => savePref({ dmOpen: e.target.checked }));
 

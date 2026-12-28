@@ -11,14 +11,15 @@ import { join } from "path";
 import {
   getUser, getGroup, isBot, getBot, isGroupMember, isGroupPublic, getGroupMembersDetailed, getProfileCard, getRelationsFull, getPrefs,
   getUserDMs, groupsOf, getPinnedChats, savePinnedChats, lastMessagesFor, namesFor, unreadCounts, markRead, hideDm,
-  messagesBefore, messagesFrom, getPinned, getDmSettings, favMessageIds, listGroupAddRequests,
+  allDmAutoClear, mediaIn, messagesBefore, messagesFrom, getPinned, getDmSettings, favMessageIds, listGroupAddRequests,
   listNotifications, getNotification, unreadNotifications, readNotifications, deleteNotifications, pendingWarnings, isBlockedBy, mutualGroups,
-  addFeedback, feedbackSince, feedbackOf, getFeedback, setFeedback, adminFeedback, adminReports, adminUsers, adminTrends, adminStats, reportMediaSummary, countPendingReports,
+  isAdult, setBorn, addFeedback, feedbackSince, feedbackOf, getFeedback, setFeedback, adminFeedback, adminReports, adminUsers, adminTrends, adminStats, reportMediaSummary, countPendingReports,
   listAwards, createAward, updateAward, deleteAward, grantAward, revokeAward, userAwards, awardOwners, shownAwards, setShownAwards, listAwardCodes, addAwardCode, dropAwardCode, redeemAwardCode, mutualFriends,
 } from "./db.js";
 import { mountShares } from "./shares.js";
-import { channelHeader, channelRights, isChannel, mountServers, speakAs } from "./servers.js";
+import { asksAge, forgetPerson, channelHeader, channelRights, isChannel, mountServers, speakAs } from "./servers.js";
 import { bigIsFine, MAX_IMAGE_BYTES, pictureInfo, pictureKind, tooManyPixels } from "./pictures.js";
+import { mediaLink, pullMedia } from "./media-links.js";
 import { parseLink, parseRoom, partnerOf, linkTo, toNew, toClassic } from "./links.js";
 
 const PAGE = 40;
@@ -83,12 +84,13 @@ export function mountV2(app, io, d) {
     const [dms, groups, pins, push] = await Promise.all([getUserDMs(me.login), groupsOf(me.login), getPinnedChats(me.login), d.prefsFor(me.login)]);
     const people = dms.filter((x) => partnerOf(x.key, me.login) === x.login);   // the classic client writes this list itself
     const rooms = [...people.map((x) => x.key), ...groups.map((g) => "@grp:" + g.id)];
+    const adult = groups.some((g) => g.nsfw) ? await isAdult(me.login) : true, shut = new Set(groups.filter((g) => g.nsfw && adult !== true).map((g) => "@grp:" + g.id));   // 18+ and not theirs to read
     const [names, lasts, unread] = await Promise.all([namesFor(people.map((x) => x.login)), rooms.length ? lastMessagesFor(rooms) : [], unreadCounts(me.login, rooms)]);
     const last = new Map(lasts.map((m) => [m.room, { type: m.type, text: m.type === "e2e" ? "" : String(m.text || "").slice(0, 120), mediaName: m.mediaName || null, ts: Number(m.ts), ...(m.type === "call_started" && { name: m.name, from: m.fromLogin }) }]));
     const pinned = new Set(pins), muted = push.muted || {};
     const common = (room) => {
-      const until = muted[room], l = last.get(room) || null;
-      return { room, link: toNew(parseLink(linkTo(room, me.login), me.login)), last: l, ts: l ? l.ts : 0, unread: unread[room] || 0, pinned: pinned.has(room),
+      const until = muted[room], l = (!shut.has(room) && last.get(room)) || null;
+      return { room, link: toNew(parseLink(linkTo(room, me.login), me.login)), last: l, ts: l ? l.ts : 0, unread: shut.has(room) ? 0 : unread[room] || 0, pinned: pinned.has(room),
         muted: until !== undefined && (until === 0 || until > Date.now()), call: d.callStatePayload(room).count };
     };
     return [
@@ -96,7 +98,7 @@ export function mountV2(app, io, d) {
         const c = common(x.key), u = names.get(x.login);
         return { ...c, ts: c.ts || x.ts, kind: "dm", login: x.login, name: u.name, bot: u.bot, status: d.effectiveStatus(x.login) };
       }),
-      ...groups.map((g) => ({ ...common("@grp:" + g.id), kind: g.channel ? "channel" : "group", id: String(g.id), name: g.name, owner: g.owner === me.login })),
+      ...groups.map((g) => ({ ...common("@grp:" + g.id), kind: g.channel ? "channel" : "group", id: String(g.id), name: g.name, owner: g.owner === me.login, nsfw: !!g.nsfw || undefined })),
     ];
   }
   async function peopleOf(me) {
@@ -111,10 +113,10 @@ export function mountV2(app, io, d) {
   }
   const adminTodo = async () => (await countPendingReports()) + ((await adminFeedback({ limit: 1 })).counts.new || 0);
   route("get", "/api/v2/boot", async (req, res, me) => {
-    const [chats, mine, people, card, prefs, push, alerts, warnings] = await Promise.all([
-      chatsOf(me), servers.list(me), peopleOf(me), getProfileCard(me.login), getPrefs(me.login), d.prefsFor(me.login), unreadNotifications(me.login), pendingWarnings(me.login)]);
+    const [chats, mine, people, card, prefs, push, alerts, warnings, adult] = await Promise.all([
+      chatsOf(me), servers.list(me), peopleOf(me), getProfileCard(me.login), getPrefs(me.login), d.prefsFor(me.login), unreadNotifications(me.login), pendingWarnings(me.login), isAdult(me.login)]);
     const playing = Object.fromEntries((await Promise.all([me.login, ...people.friends.map((f) => f.login)].map(async (l) => [l, await d.activitiesFor(l, me.login)]))).filter((x) => x[1].length));
-    res.json({ now: Date.now(), playing, me: { login: me.login, name: card.name, description: card.description || "", status: card.status, activity: card.activity, accountStatus: card.accountStatus, admin: d.isAdmin(me.login) },
+    res.json({ now: Date.now(), playing, me: { login: me.login, name: card.name, description: card.description || "", status: card.status, activity: card.activity, accountStatus: card.accountStatus, admin: d.isAdmin(me.login), adult },
       chats, servers: mine, people, prefs, push, alerts, warnings, todo: d.isAdmin(me.login) ? await adminTodo() : 0, pushKey: d.vapidPublic, maxFile: d.MAX_FILE_BYTES, maxImage: MAX_IMAGE_BYTES });
   });
 
@@ -160,6 +162,10 @@ export function mountV2(app, io, d) {
       const g = (await isGroupPublic(t.id)) ? await getGroup(t.id) : null;
       return g ? res.status(403).json({ error: "join", id: String(g.id), name: g.name, channel: !!g.channel, about: g.about || "" }) : res.status(404).json({ error: "not_found" });
     }
+    // Theirs, but 18+: the app asks for the date of birth, or says no (`young`).
+    const old = await isAdult(me.login);
+    if (t.kind === "group" && old !== true) { const g = await getGroup(t.id); if (g.nsfw) return res.status(403).json({ error: "age", name: g.name, young: old === false }); }
+    if (t.kind === "server" && old === null && (await asksAge(me.login, t.room))) return res.status(403).json({ error: "age", name: "", young: false });
     if (t.kind === "server" && !(await canAccessRoom(me.login, t.room))) return res.status(404).json({ error: "not_found" });
     const room = t.room;
     const [head, can, hist, pinned, marks, favs, settings] = await Promise.all([
@@ -174,14 +180,26 @@ export function mountV2(app, io, d) {
     }
     if (t.kind === "server") return channelHeader(t.room, d.effectiveStatus, me.login);
     const g = await getGroup(t.id), members = await getGroupMembersDetailed(t.id);
-    return { kind: g.channel ? "channel" : "group", id: String(g.id), name: g.name, about: g.about || "", isPublic: !!g.is_public, owner: g.owner,
+    return { kind: g.channel ? "channel" : "group", id: String(g.id), name: g.name, about: g.about || "", isPublic: !!g.is_public, nsfw: !!g.nsfw, owner: g.owner,
       members: members.map((m) => ({ login: m.login, name: m.name, bot: !!m.is_bot, status: d.effectiveStatus(m.login) })) };
   }
+  // The date of birth, asked once, when something 18+ is opened. Only "adult or not" ever leaves the server.
+  route("post", "/api/v2/age", async (req, res, me) => {
+    const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(String((req.body || {}).born || "")), t = m && new Date(Date.UTC(+m[1], m[2] - 1, +m[3]));
+    if (!m || t.getUTCDate() !== +m[3] || +m[1] < 1900 || t > new Date()) return res.status(400).json({ error: "bad_input" });
+    await setBorn(me.login, m[0]); await forgetPerson(me.login); res.json({ adult: await isAdult(me.login) });
+  });
   route("get", "/api/v2/history", async (req, res, me) => {
     const room = String(req.query.room || "");
     if (!(await canAccessRoom(me.login, room))) return res.status(403).json({ error: "no_access" });
     const n = (k) => Math.max(0, Math.floor(Number(req.query[k]) || 0));
     res.json(await page(me, room, { before: n("before"), after: n("after"), around: n("around") }));
+  });
+  // Every picture, GIF and film of the chats I can read, newest first, 60 at a time.
+  route("get", "/api/v2/media", async (req, res, me) => {
+    const before = Number(req.query.before) || Number.MAX_SAFE_INTEGER, [chats, servs, clear] = await Promise.all([chatsOf(me), servers.list(me), allDmAutoClear(me.login)]), adult = await isAdult(me.login);
+    const links = new Map([...chats, ...servs.flatMap((s) => s.channels.filter((c) => !c.locked))].filter((c) => !c.nsfw || adult === true).map((c) => [c.room, c.link])), rows = await mediaIn([...links.keys()], before);
+    res.json({ items: rows.filter((m) => !clear[m.room] || Number(m.ts) > Date.now() - clear[m.room]).map((m) => ({ ...m, ts: Number(m.ts), mediaSize: Number(m.mediaSize) || 0, link: links.get(m.room) })), next: rows.length === 60 ? rows.at(-1).id : 0 });
   });
   route("get", "/api/v2/profile/:login", async (req, res, me) => {
     const login = String(req.params.login).toLowerCase(), c = await getProfileCard(login);
@@ -348,6 +366,22 @@ export function mountV2(app, io, d) {
       unlink(tmp, () => {});
       if (!req.aborted) fail(over ? 413 : !real ? 415 : e.message === "empty" ? 400 : 500, over ? "file_too_big" : !real ? "not_picture" : e.message === "empty" ? "empty" : "save_failed");
     } finally { u.active--; }
+  });
+
+  // A link to a GIF, picture, film or a file from Discord → a copy of it here, sent like any upload. This server fetches it, so the
+  // reader's device never talks to a stranger's site, and links that stop working after a day (Discord's do) don't matter.
+  let pulling = 0;
+  route("post", "/api/v2/fetch-media", async (req, res, me) => {
+    const url = mediaLink(String((req.body || {}).url || "")), no = (code, error) => res.status(code).json({ error }); if (!url) return no(400, "not_media");
+    if (d.limited("pull:" + me.login, 40, 600e3)) return no(429, "rate_limited"); if (pulling >= 6) return no(429, "upload_limit");
+    let u = usage.get(me.login); if (!u || Date.now() - u.since > HOUR) usage.set(me.login, (u = { since: Date.now(), bytes: 0, active: u ? u.active : 0 })); if (u.active >= 4 || u.bytes > HOURLY_BYTES) return no(429, "upload_limit");
+    const id = crypto.randomBytes(18).toString("base64url"), tmp = join(d.UPLOAD_DIR, ".tmp-" + id); pulling++; u.active++;
+    try {
+      const f = await pullMedia(url, tmp, { safeFetch: d.safeFetch, mimeExt: d.MIME_EXT }); u.bytes += f.size;
+      const file = f.hash + "." + f.ext, to = join(d.UPLOAD_DIR, file); if (existsSync(to)) unlink(tmp, () => {}); else renameSync(tmp, to);
+      const up = { login: me.login, media: "/uploads/" + file, size: f.size, name: f.name, type: f.type, exp: Date.now() + HOUR }; uploads.set(id, up);
+      res.json({ id, type: up.type, size: up.size, name: up.name, media: up.media });
+    } catch (e) { unlink(tmp, () => {}); no(e.code === "big" ? 413 : 415, e.code === "big" ? "file_too_big" : "not_media"); } finally { pulling--; u.active--; }
   });
 
   // A smaller copy of a heavy picture, made by the sender's device: chats show this one, the original comes on request.

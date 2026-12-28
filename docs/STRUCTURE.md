@@ -9,7 +9,8 @@ One repository holds a server, two web clients, two apps and the public website.
 | `server.js` | HTTP routes, live events (Socket.IO), call signalling, the Bot API, file uploads, security headers, deploy webhook |
 | `db.js` | MySQL: the tables (`initSchema`, safe to run again) and every query. No SQL anywhere else |
 | `v2.js` | `/api/v2` for the new client |
-| `servers.js` | Servers: text and voice channels, roles, invites, webhook bots. Room key `@ch:<server>.<channel>` |
+| `media-links.js` | A link to a GIF, picture, film or sound becomes the file itself; decides by the first bytes, 25 MB at most |
+| `servers.js` | Servers: text and voice channels, own voice channels, roles, invites, webhook bots, statistics. Room key `@ch:<server>.<channel>` |
 | `shares.js` | Files over the upload limit: names, fingerprints, who has one right now, and the relay for devices that can't connect directly. The bytes are never stored |
 | `pictures.js` | Is an upload really a picture, and how many pixels: pictures may be up to 300 MB, other files 75 |
 | `links.js` | `/go/...` links: who may follow them and which client opens |
@@ -48,6 +49,7 @@ Plain pages in `public/`, no framework, nothing loaded from other sites.
 | `css/site-2003.css` | The landing and help pages as a 2003 desktop, only in the `aero` theme |
 | `js/site-i18n.js` | Picks the language: the saved choice, else the browser's. Dial OS keeps its own English and Russian texts |
 | `locales/` | Texts of the landing, download, invite and reset pages in ten languages. Checked by `npm run i18n:check` in `beta/` |
+| `emoji/`, `js/emoji-find.js` | Emoji names in 22 languages, and the search by name (`:fire:`) both designs use |
 | `js/mic.js` | Opens a microphone that really hears; used by both designs |
 | `js/downloads-data.js` | Version and files for the download page |
 | `src/site/` | Screenshots and pictures |
