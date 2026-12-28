@@ -14,12 +14,13 @@
    Language: what somebody picked here or in the app, else the browser's own.
    ========================================================================= */
 window.DialogI18n = (function () {
-  var LANGS = { en: "English", ru: "Русский", hy: "Հայերեն", es: "Español", fr: "Français", de: "Deutsch", "pt-BR": "Português (Brasil)", it: "Italiano", pl: "Polski", tr: "Türkçe" };
+  var LANGS = { en: "English", ru: "Русский", hy: "Հայերեն", es: "Español", fr: "Français", de: "Deutsch", "pt-BR": "Português (Brasil)", it: "Italiano", pl: "Polski", tr: "Türkçe", uk: "Українська", nl: "Nederlands", ro: "Română", id: "Bahasa Indonesia", vi: "Tiếng Việt", hi: "हिन्दी", "zh-CN": "简体中文", ja: "日本語", ko: "한국어", ar: "العربية", he: "עברית", fa: "فارسی" };
+  var side = function (l) { return /^(ar|he|fa)$/.test(l) ? "rtl" : "ltr"; };   // written from right to left: the page is mirrored
   var root = document.documentElement, files = {}, get = function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } };
 
   function browser() {
     var want = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || "en"];
-    for (var i = 0; i < want.length; i++) for (var l in LANGS) if (l.split("-")[0] === want[i].split("-")[0].toLowerCase()) return l;
+    for (var i = 0; i < want.length; i++) { var w = want[i].split("-")[0].toLowerCase(); w = { iw: "he", in: "id" }[w] || w; for (var l in LANGS) if (l.split("-")[0] === w) return l; }
     return "en";
   }
   function pick() {
@@ -34,7 +35,7 @@ window.DialogI18n = (function () {
   function save(l) { try { localStorage.setItem("dialog_beta_lang", l); if (l === "en" || l === "ru") localStorage.setItem("dialog_lang", l); } catch (e) { /* private mode */ } }
 
   var lang = pick(), show = function () { root.classList.remove("wait"); };
-  root.lang = lang; load(lang).catch(function () {});
+  root.lang = lang; root.dir = side(lang); load(lang).catch(function () {});
   // The page is written in English: another language stays hidden until its text is in, but never for long.
   if (lang !== "en") { root.classList.add("wait"); setTimeout(show, 1500); }
 
@@ -44,10 +45,10 @@ window.DialogI18n = (function () {
       box.innerHTML = '<b aria-hidden="true"></b><svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><select aria-label="Language"></select>';
       sel = box.querySelector("select"); code = box.querySelector("b");
       for (var l in LANGS) if (known[l]) sel.add(new Option(LANGS[l], l));
-      sel.onchange = function () { save(sel.value); apply(sel.value); };
+      sel.onchange = function () { choose(sel.value); };
     }
     function put(l, dict) {
-      lang = root.lang = l; if (sel) { sel.value = l; code.textContent = l.split("-")[0].toUpperCase(); }
+      lang = root.lang = l; root.dir = side(l); if (sel) { sel.value = l; code.textContent = l.split("-")[0].toUpperCase(); }
       document.querySelectorAll("[data-t]").forEach(function (el) { var v = dict[el.getAttribute("data-t")]; if (v != null) el.textContent = v; });
       document.querySelectorAll("[data-t-html]").forEach(function (el) { var v = dict[el.getAttribute("data-t-html")]; if (v != null) el.innerHTML = v; });
       const title = dict.title || dict.join || dict.h; if (title) document.title = dict.title ? title : title + " | Dialog";
@@ -57,8 +58,10 @@ window.DialogI18n = (function () {
       if (inline) return put(source[l] ? l : "en", source[l] || source.en);
       var me = ++turn; load(l).then(function (d) { if (me === turn) put(l, Object.assign({}, d.common, d[source])); }, function () { if (me === turn && l !== "en") apply("en"); else show(); });
     }
+    choose = function (l) { save(l); apply(l); };
     apply(lang);
   }
+  var choose = function () {};
 
-  return { init: init, LANGS: LANGS, lang: function () { return lang; } };
+  return { init: init, LANGS: LANGS, set: function (l) { choose(l); }, lang: function () { return lang; } };
 })();

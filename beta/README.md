@@ -45,7 +45,7 @@ npm run test:ui                         # real browsers, all parts at once
 node beta/test/ui.mjs calls             # one part: messages links calls mic mixed screens desk files doing tongues leaving servers; ONLY="busy|muted" picks steps by name
 node beta/test/servers.mjs               # server rules of servers: channels, roles, invites, webhook bots, voice
 node beta/test/activity.mjs             # which game and which song (no server needed)
-node beta/test/landing.mjs              # the main page: its window, the logo, ten languages
+node beta/test/landing.mjs              # the main page: its window, the logo, 22 languages, the mirrored pages
 beta/test/run-ui.sh /path/to/folder     # also saves screenshots
 ```
 
@@ -69,7 +69,7 @@ npm run build
 Read the changes with `git diff locales/` before committing. For another language, add it to
 `gt.config.json` and to `LANGS` in `src/lib/i18n.ts`, and make its emoji names in `public/emoji/`.
 
-The app has 22 languages; the website, the help and the desktop app's own words have ten and fall back to English.
+The app and the website have 22 languages; the help and the desktop app's own words have ten and fall back to English.
 
 **Right to left** (`ar`, `he`, `fa`): `postcss-rtlcss` in `vite.config.ts` adds the mirrored rules by itself, so write
 `left` and `right` as usual. Something placed by script, or that must never turn round, needs `/*rtl:ignore*/` before the

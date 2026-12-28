@@ -50,7 +50,7 @@
   <div><p id="none" class="hidden" role="status"></p><div id="list"></div></div>
 </main>
 
-<footer class="footer"><div class="wrap"><span>© <span id="yr"></span> Dialog, AGPL-3.0</span><div class="links"><a href="/" data-t="fH">Home</a><a href="/terms" data-t="fT">Terms</a><a href="/privacy" data-t="fP">Privacy</a><a href="/guidelines" data-t="fG">Guidelines</a><a href="https://github.com/VanylixCODER/Dialog" target="_blank" rel="noopener">GitHub</a></div></div></footer>
+<footer class="footer"><div class="wrap"><span dir="ltr">© <span id="yr"></span> Dialog, AGPL-3.0</span><div class="links"><a href="/" data-t="fH">Home</a><a href="/terms" data-t="fT">Terms</a><a href="/privacy" data-t="fP">Privacy</a><a href="/guidelines" data-t="fG">Guidelines</a><a href="https://github.com/VanylixCODER/Dialog" target="_blank" rel="noopener">GitHub</a></div></div></footer>
 
 <script src="/js/icons.js"></script><script src="/js/site-play.js"></script>
 <script type="module">
@@ -68,7 +68,8 @@
   }
   const jump = () => { const d = document.getElementById(decodeURIComponent(location.hash.slice(1))); if (d?.matches("details")) { d.open = true; d.scrollIntoView({ block: "center" }); d.querySelector("summary").focus({ preventScroll: true }); } };
   async function draw(l) {
-    const me = ++turn, [groups, t] = await Promise.all([order, text(l).catch(() => text("en"))]); if (me !== turn) return;
+    const me = ++turn, [groups, t] = await Promise.all([order, text(l).catch(() => { l = "en"; return text(l); })]); if (me !== turn) return; Object.assign($(".helpw"), { lang: l, dir: "ltr" });   // no answers in this language yet: English, and the English way round
+   
     const open = $$("details[open]", list).map((d) => d.id); T = t;
     document.title = t.title + " | Dialog"; $("#h").textContent = $(".helpw").dataset.title = t.title; $("#sub").textContent = t.sub; $("#ql").textContent = t.find; $("#none").textContent = t.none;
     list.replaceChildren(...Object.entries(groups).map(([g, ids], n) => {
