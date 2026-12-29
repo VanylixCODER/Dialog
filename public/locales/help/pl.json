@@ -177,6 +177,11 @@
    "q": "Jak mieć własny kanał głosowy?",
    "a": "Na serwerze naciśnij Utwórz mój kanał głosowy. Znika, gdy wszyscy wyjdą. Jeśli ktoś w nim jeszcze jest, przycisk utworzy ci kolejny.",
    "k": "kanal glosowy wlasny prywatny tymczasowy serwer"
+  },
+  "sounds": {
+   "q": "Jak ustawić własny dzwonek i dźwięki?",
+   "a": "Otwórz Ustawienia, Dźwięk i rozmowy, i znajdź „Twoje dźwięki”. Naciśnij Zmień obok dzwonka, wiadomości, wzmianek lub dźwięku rozmowy i wybierz piosenkę, nagranie lub film. Przeciągnij dwa uchwyty wokół wybranego fragmentu i zapisz. Z jednego pliku możesz wyciąć kilka dźwięków. Dzwonek może trwać do minuty, inne dźwięki do dziesięciu sekund. Zostają na tym urządzeniu.",
+   "k": "dzwonek własny dźwięk muzyka mp3 wyciąć przyciąć piosenka zmienić"
   }
  },
  "title": "Pomoc",

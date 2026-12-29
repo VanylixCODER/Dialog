@@ -153,7 +153,7 @@ const patchRoom = (room: string, f: (r: Room) => Partial<Room>) => set((s) => (s
 export { patchRoom };
 const patchChat = (room: string, p: Partial<Chat>) => set((s) => ({ chats: s.chats.map((c) => (c.room === room ? { ...c, ...p } : c)) }));
 const patchChannel = (room: string, f: (c: Channel) => Partial<Channel>) => set((s) => (findChannel(s.servers, room) ? { servers: s.servers.map((x) => (x.channels.some((c) => c.room === room) ? { ...x, channels: x.channels.map((c) => (c.room === room ? { ...c, ...f(c) } : c)) } : x)) } : {}));
-function joinRoom(room: string) { sock?.emit("join", { room, token: getBearer() || undefined, login: get().me?.login, light: true }, (r: any) => { if (r?.error && get().room === room) void boot(); }); }
+function joinRoom(room: string) { sock?.emit("join", { room, token: getBearer() || undefined, login: get().me?.login, light: true }, (r: any) => { if (get().room !== room) return; if (r?.error) return void boot(); const x = get().rooms[room]; if (r?.fresh && x && !x.newer && !x.msgs.some((m) => m.id >= r.fresh)) { reload(); refresh(); } }); }
 
 let openSeq = 0;
 // `path` is the address; the server says which room it is and what's in it. A chat opened before

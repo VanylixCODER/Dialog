@@ -177,6 +177,11 @@
    "q": "Wie bekomme ich meinen eigenen Sprachkanal?",
    "a": "Drücke auf einem Server auf Meinen Sprachkanal erstellen. Er verschwindet, wenn alle gegangen sind. Sind noch Leute darin, macht der Knopf dir einen weiteren.",
    "k": "sprachkanal eigener persönlich server"
+  },
+  "sounds": {
+   "q": "Wie stelle ich einen eigenen Klingelton und eigene Töne ein?",
+   "a": "Öffne Einstellungen, Ton & Anrufe, und suche „Eigene Töne“. Drücke „Ändern“ neben Klingelton, Nachrichten, Erwähnungen oder einem Ton im Anruf und wähle ein Lied, eine Aufnahme oder ein Video. Ziehe die beiden Griffe um die gewünschte Stelle und speichere. Aus derselben Datei kannst du mehrere Töne schneiden. Ein Klingelton darf eine Minute lang sein, andere Töne zehn Sekunden. Sie bleiben auf diesem Gerät.",
+   "k": "klingelton eigener ton musik mp3 schneiden kürzen lied ändern"
   }
  },
  "title": "Hilfe",

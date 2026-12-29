@@ -200,6 +200,17 @@ class WebAppInterface(
         notifications.friendRequest(login, if (name.isNotBlank()) name else login)
     }
 
+    // ---- your own sounds, heard with the app closed too (Sounds.kt) ----
+    // {"ringtone": when the one here was made, "message": …}; 0 = the usual sound
+    @JavascriptInterface
+    fun soundState(): String = if (Build.VERSION.SDK_INT < 29) "" else Sounds.SLOTS.joinToString(",", "{", "}") { "\"$it\":${Sounds.stamp(context, it)}" }
+    @JavascriptInterface
+    fun soundChunk(slot: String, first: Boolean, b64: String): Boolean = Sounds.chunk(context, slot, first, b64)
+    @JavascriptInterface
+    fun soundSave(slot: String, name: String, at: String): Boolean = Sounds.save(context, slot, name, at.toLongOrNull() ?: 0L)
+    @JavascriptInterface
+    fun soundClear(slot: String) = Sounds.clear(context, slot)
+
     // What another app shared into this one (ShareIn.kt).
     @JavascriptInterface
     fun sharedTake(): String = ShareIn.take(context)

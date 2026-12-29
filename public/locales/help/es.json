@@ -177,6 +177,11 @@
    "q": "¿Cómo tengo mi propio canal de voz?",
    "a": "En un servidor, pulsa Crear mi canal de voz. Desaparece cuando todos han salido. Si aún queda gente dentro, el botón te crea otro.",
    "k": "canal voz propio personal temporal servidor"
+  },
+  "sounds": {
+   "q": "¿Cómo pongo mi propio tono y mis sonidos?",
+   "a": "Abre Ajustes, Sonido y llamadas, y busca «Tus sonidos». Pulsa Cambiar junto al tono, los mensajes, las menciones o cualquier sonido de llamada y elige una canción, una grabación o un vídeo. Arrastra los dos bordes alrededor de la parte que quieras y guárdala. Puedes cortar varios sonidos del mismo archivo. El tono puede durar hasta un minuto y los demás sonidos hasta diez segundos. Se quedan en este dispositivo.",
+   "k": "tono llamada sonido propio música mp3 cortar recortar canción cambiar"
   }
  },
  "title": "Ayuda",

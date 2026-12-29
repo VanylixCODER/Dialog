@@ -177,6 +177,11 @@
    "q": "Comment avoir mon propre salon vocal ?",
    "a": "Sur un serveur, appuyez sur Créer mon salon vocal. Il disparaît quand tout le monde est parti. S'il reste du monde dedans, le bouton vous en crée un autre.",
    "k": "salon vocal propre personnel temporaire serveur"
+  },
+  "sounds": {
+   "q": "Comment mettre ma propre sonnerie et mes sons ?",
+   "a": "Ouvrez Réglages, Son et appels, puis cherchez « Vos sons ». Appuyez sur Modifier à côté de la sonnerie, des messages, des mentions ou d'un son d'appel, puis choisissez une chanson, un enregistrement ou une vidéo. Faites glisser les deux poignées autour du passage voulu et enregistrez. Vous pouvez découper plusieurs sons dans le même fichier. Une sonnerie dure au plus une minute, les autres sons dix secondes. Ils restent sur cet appareil.",
+   "k": "sonnerie son personnalisé musique mp3 couper découper chanson changer"
   }
  },
  "title": "Aide",

@@ -44,16 +44,27 @@ class NotificationHelper(private val context: Context) {
         private val BUZZ = longArrayOf(0, 700, 900)
     }
 
+    // The person's own sound (Sounds.kt) has a channel of its own, named after the moment it was made; "" = the usual one.
+    // Looked up each time: it can change while this object lives.
+    private val ringChannel get() = CHANNEL_RING + own("ringtone")
+    private val messageChannel get() = CHANNEL_MESSAGES + own("message")
+    private fun own(slot: String) = Sounds.stamp(context, slot).let { if (it == 0L || Sounds.uri(context, slot) == null) "" else "-$it" }
+
     private fun s(id: Int, vararg a: Any) = context.getString(id, *a)
 
     init {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val ring = ringChannel; val message = messageChannel
             fun channel(id: String, name: Int, importance: Int, more: NotificationChannel.() -> Unit = {}) =
                 system.createNotificationChannel(NotificationChannel(id, s(name), importance).apply(more))
-            channel(CHANNEL_MESSAGES, R.string.messages, NotificationManager.IMPORTANCE_HIGH)
+            // Sounds that are no longer in use, and the usual channel while there is one of your own.
+            system.notificationChannels.map { it.id }.filter { (it.startsWith(CHANNEL_RING) && it != ring) || (it.startsWith(CHANNEL_MESSAGES) && it != message) }.forEach { system.deleteNotificationChannel(it) }
+            channel(message, R.string.messages, NotificationManager.IMPORTANCE_HIGH) {
+                if (message != CHANNEL_MESSAGES) setSound(Sounds.uri(context, "message"), AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+            }
             channel(CHANNEL_CALLS, R.string.calls, NotificationManager.IMPORTANCE_HIGH) { setSound(null, null) }
-            channel(CHANNEL_RING, R.string.ringing, NotificationManager.IMPORTANCE_HIGH) {
-                setSound(Settings.System.DEFAULT_RINGTONE_URI, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+            channel(ring, R.string.ringing, NotificationManager.IMPORTANCE_HIGH) {
+                setSound(if (ring != CHANNEL_RING) Sounds.uri(context, "ringtone") else Settings.System.DEFAULT_RINGTONE_URI, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
                 enableVibration(true); vibrationPattern = BUZZ
                 lockscreenVisibility = Notification.VISIBILITY_PUBLIC
             }
@@ -101,7 +112,7 @@ class NotificationHelper(private val context: Context) {
     }
 
     private fun post(room: String, link: String, style: NotificationCompat.MessagingStyle, icon: Bitmap?, quiet: Boolean) {
-        val b = NotificationCompat.Builder(context, CHANNEL_MESSAGES)
+        val b = NotificationCompat.Builder(context, messageChannel)
             .setSmallIcon(R.drawable.ic_notification)
             .setStyle(style)
             .setAutoCancel(true)
@@ -126,7 +137,7 @@ class NotificationHelper(private val context: Context) {
         }
         notify(room, CHAT_ID, b.build())
         // Several chats fold under one header.
-        notify("", SUMMARY_ID, NotificationCompat.Builder(context, CHANNEL_MESSAGES)
+        notify("", SUMMARY_ID, NotificationCompat.Builder(context, messageChannel)
             .setSmallIcon(R.drawable.ic_notification).setGroup(GROUP).setGroupSummary(true)
             .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN).setAutoCancel(true)
             .setContentIntent(open("", "")).build())
@@ -183,7 +194,7 @@ class NotificationHelper(private val context: Context) {
         val answer = open(room, link, answer = true)
         val decline = action(CallActionReceiver.ACTION_CALL_DECLINE, room)
         fun build(callStyle: Boolean): Notification {
-            val b = NotificationCompat.Builder(context, CHANNEL_RING)
+            val b = NotificationCompat.Builder(context, ringChannel)
                 .setSmallIcon(R.drawable.ic_notification)
                 .setContentTitle(name).setContentText(s(if (isGroup) R.string.incoming_group else R.string.incoming_call))
                 .setPriority(NotificationCompat.PRIORITY_MAX).setCategory(NotificationCompat.CATEGORY_CALL)

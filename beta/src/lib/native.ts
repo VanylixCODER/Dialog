@@ -10,6 +10,7 @@ import { t } from "./i18n";
 import { useCall } from "../call/state";
 import { answer, decline, endCall, joinCall, setMic } from "../call/engine";
 import { create } from "zustand";
+import { clip, useClips } from "./clips";
 import { useFiles } from "../files/library";
 import type { Status } from "./types";
 
@@ -36,6 +37,7 @@ export type AndroidShell = {
   notifState?: () => string; openNotifSettings?: (what: string) => void; pageOpened?: () => void; keepAlive?: (on: boolean) => void; setSpeaker?: (on: boolean) => void;
   transfer?: (title: string, text: string, pct: number) => void; transferEnd?: () => void; fileDone?: (title: string, name: string) => void;
   sharedTake?: () => string; sharedRead?: (i: number) => string;   // from 1.8: what another app shared into this one
+  soundState?: () => string; soundChunk?: (slot: string, first: boolean, b64: string) => boolean; soundSave?: (slot: string, name: string, at: string) => boolean; soundClear?: (slot: string) => void;   // from 1.9: your own sounds
   saveStart?: (name: string, mime: string) => string; saveChunk?: (id: string, b64: string) => boolean; saveEnd?: (id: string, open: boolean) => boolean;
 };
 export const desktop = window.dialogDesktop?.notify ? window.dialogDesktop : null, android = window.Android?.getFcmToken ? window.Android : null;
@@ -95,6 +97,20 @@ if (android) {
     if (s.phase === "active" && (o.phase !== "active" || s.mic !== o.mic || s.peers.length !== o.peers.length)) android.callUpdate?.(s.title, s.peers.map((p) => p.name).join(", "), s.mic, s.since || Date.now(), s.room);
     if (s.phase === "idle" && o.phase !== "idle") android.callEnded?.();
   });
+}
+
+// Your own ringtone and message sound: the phone plays those itself while the app is closed, so it gets a copy.
+if (android?.soundState) {
+  const give = async () => {
+    let has: Record<string, number>; try { has = JSON.parse(android!.soundState!() || "null"); } catch { return; } if (!has) return;
+    for (const slot of ["ringtone", "message"] as const) {
+      const c = useClips.getState().list[slot]; if ((c?.at || 0) === has[slot]) continue; if (!c) { android!.soundClear!(slot); continue; }
+      const b = await clip(slot); if (!b) continue; const d = new Uint8Array(await b.arrayBuffer()), STEP = 3 << 17; let ok = true;
+      for (let i = 0; i < d.length && ok; i += STEP) { let s = ""; for (let k = i; k < Math.min(d.length, i + STEP); k += 8192) s += String.fromCharCode(...d.subarray(k, Math.min(d.length, i + STEP, k + 8192))); ok = android!.soundChunk!(slot, i === 0, btoa(s)); await new Promise((r) => setTimeout(r)); }
+      if (ok && useClips.getState().list[slot]?.at === c.at) android!.soundSave!(slot, c.name, String(c.at));
+    }
+  };
+  let turn = Promise.resolve(); const next = () => { turn = turn.then(give, give); }; useClips.subscribe(next); setTimeout(next, 4000);
 }
 
 // ---------- what the shells call ----------

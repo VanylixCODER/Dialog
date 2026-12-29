@@ -177,6 +177,11 @@
    "q": "Kendi ses kanalımı nasıl açarım?",
    "a": "Bir sunucuda Ses kanalımı oluştur'a bas. Herkes çıkınca kaybolur. İçinde hâlâ biri varsa düğme sana bir tane daha açar.",
    "k": "ses kanali kendi kisisel gecici sunucu"
+  },
+  "sounds": {
+   "q": "Kendi zil sesimi ve seslerimi nasıl ayarlarım?",
+   "a": "Ayarlar, Ses ve aramalar bölümünü aç ve \"Kendi seslerin\" kısmını bul. Zil sesi, mesajlar, bahsetmeler ya da bir arama sesinin yanındaki Değiştir'e bas ve bir şarkı, kayıt ya da video seç. İki tutamacı istediğin bölümün çevresine sürükle ve kaydet. Aynı dosyadan birden çok ses kesebilirsin. Zil sesi en fazla bir dakika, diğer sesler en fazla on saniye olabilir. Bu cihazda kalırlar.",
+   "k": "zil sesi melodi özel ses müzik mp3 kes kırp şarkı değiştir"
   }
  },
  "title": "Yardım",

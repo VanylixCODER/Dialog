@@ -177,6 +177,11 @@
    "q": "Come ottengo un canale vocale tutto mio?",
    "a": "In un server premi Crea il mio canale vocale. Sparisce quando tutti sono usciti. Se c'è ancora qualcuno, il pulsante te ne crea un altro.",
    "k": "canale vocale proprio personale temporaneo server"
+  },
+  "sounds": {
+   "q": "Come imposto la mia suoneria e i miei suoni?",
+   "a": "Apri Impostazioni, Audio e chiamate, e cerca «I tuoi suoni». Premi Cambia accanto a suoneria, messaggi, menzioni o a un suono di chiamata e scegli una canzone, una registrazione o un video. Trascina i due bordi intorno alla parte che vuoi e salva. Puoi tagliare più suoni dallo stesso file. Una suoneria può durare fino a un minuto, gli altri suoni fino a dieci secondi. Restano su questo dispositivo.",
+   "k": "suoneria suono personalizzato musica mp3 tagliare canzone cambiare"
   }
  },
  "title": "Aiuto",

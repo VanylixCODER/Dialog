@@ -177,6 +177,11 @@
    "q": "How do I get my own voice channel?",
    "a": "On a server, press Create my voice channel. It disappears when everybody has left. If people are still in it, pressing the button again makes you another one.",
    "k": "voice channel own personal temporary server"
+  },
+  "sounds": {
+   "q": "How do I set my own ringtone and sounds?",
+   "a": "Open Settings, Sound & calls, and look for Your sounds. Press Change next to the ringtone, messages, mentions or any sound in a call, then choose a song, a recording or a video. Drag the two handles around the part you want and save it. You can cut several sounds from the same file. A ringtone can be up to one minute long, other sounds up to ten seconds. They stay on this device.",
+   "k": "ringtone custom sound music mp3 cut trim own change song"
   }
  },
  "title": "Help",

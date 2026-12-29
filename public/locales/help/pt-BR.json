@@ -177,6 +177,11 @@
    "q": "Como tenho meu próprio canal de voz?",
    "a": "Em um servidor, toque em Criar meu canal de voz. Ele some quando todos saem. Se ainda houver gente nele, o botão cria outro para você.",
    "k": "canal voz proprio pessoal temporario servidor"
+  },
+  "sounds": {
+   "q": "Como uso meu próprio toque e meus sons?",
+   "a": "Abra Configurações, Som e chamadas, e procure \"Seus sons\". Toque em Trocar ao lado do toque, das mensagens, das menções ou de um som de chamada e escolha uma música, uma gravação ou um vídeo. Arraste as duas alças em volta da parte que quiser e salve. Você pode cortar vários sons do mesmo arquivo. Um toque pode ter até um minuto, os outros sons até dez segundos. Eles ficam neste aparelho.",
+   "k": "toque ringtone som próprio música mp3 cortar canção trocar"
   }
  },
  "title": "Ajuda",

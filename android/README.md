@@ -37,6 +37,7 @@ In `app/src/main/java/xyz/dialogmsg/app/`:
 | `WebAppInterface.kt` | `window.Android`, the bridge for the page |
 | `FcmService.kt`, `NotificationHelper.kt` | Notifications through Firebase, also while the app is closed |
 | `IncomingCallActivity.kt`, `CallActionReceiver.kt` | A ringing call: full screen, answer, decline |
+| `Sounds.kt` | The person's own ringtone and message sound, for when the app is closed (Android 10 and later) |
 | `CallService.kt`, `ConnectionService.kt` | Keep a call, or the connection, alive in the background |
 | `Links.kt` | What opens in the app and what in the browser |
 | `Updater.kt` | Updates |

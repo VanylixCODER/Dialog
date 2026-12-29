@@ -2811,7 +2811,8 @@ io.on("connection", (socket) => {
     const peers = getPeers(currentRoom);
     socket.join(currentRoom);
     peers.set(socket.id, { name: userName, login: userLogin });
-    if (light) { if (typeof ack === "function") ack({ ok: true }); }
+    // The page loaded the messages before it got here: it is told of one that came in between.
+    if (light) { if (typeof ack === "function") { const m = (await recentMessages(newRoom, HISTORY_LIMIT).catch(() => [])).at(-1); ack({ ok: true, fresh: m && Date.now() - m.ts < 30e3 ? m.id : 0 }); } }
     else try {
       let hist = await recentMessages(currentRoom, HISTORY_LIMIT);
       if ((await hiddenIn(userLogin, hist.map((m) => m.id))).size) hist = await messagesBefore(currentRoom, Number.MAX_SAFE_INTEGER, HISTORY_LIMIT, userLogin);   // some are deleted for this person
