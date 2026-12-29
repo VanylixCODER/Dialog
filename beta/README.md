@@ -30,7 +30,7 @@ npm run beta:build            # language check + types + build into public/beta/
 | `src/lib/share.ts`, `src/views/Share.tsx` | Forwarding to several chats at once. The same window opens for what another app shares into Dialog: from Android through `sharedTake`/`sharedRead`, from an installed web app through `share_target` and `public/sw.js` |
 | `src/lib/binds.ts`, `src/views/Keys.tsx` | Which key does what: push to talk, mute, answer… `bindTo(action, down)` gives an action its work. In the desktop app the person's own keys work in games too (`../desktop/src/keys.js`) |
 | `src/views/Sound.tsx`, `src/views/SoundCut.tsx` | Settings, Sound & calls: devices, the microphone test (`testMic` in `src/call/engine.ts`), how you speak, every sound, and cutting your own |
-| `src/lib/emoji.tsx` | Emoji as pictures from `../public/emoji/` (3D, flat, or the device's own), and the film of a single one |
+| `src/lib/emoji.tsx` | Emoji as pictures from `../public/emoji/` (Material, flat, or the device's own), and the film of a single one |
 | `src/lib/embed.ts`, `src/views/Embed.tsx` | Spotify and YouTube links that play in the chat. Titles and pictures come through `../outside.js`; the player loads on a press |
 | `src/ui/Glide.tsx` | The highlight that glides to the chosen row in lists and menus, and the timings for opening things |
 | `locales/` | Text, one file per language. `en.json` is the source |

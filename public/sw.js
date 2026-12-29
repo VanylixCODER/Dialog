@@ -11,7 +11,7 @@ self.addEventListener("fetch", (event) => {
   const r = event.request; if (r.method !== "GET") return;
   if (u.origin !== self.location.origin) { if (/^fonts\.(googleapis|gstatic)\.com$/.test(u.hostname)) event.respondWith(kept(r, true)); return; }
   if (r.mode === "navigate") { if (/^\/(app|go)(\/|$)/.test(u.pathname)) event.respondWith(page(r, u)); }
-  else if (/^\/emoji\/(3d|flat|move)[/.]/.test(u.pathname) || (u.pathname.startsWith("/beta/assets/") && !u.pathname.endsWith("/files.json"))) event.respondWith(kept(r, true));
+  else if (/^\/emoji\/(material(-colr)?|flat|film)[/.]/.test(u.pathname) || (u.pathname.startsWith("/beta/assets/") && !u.pathname.endsWith("/files.json"))) event.respondWith(kept(r, true));
   else if (/^\/uploads\/[a-f0-9]{64}\.(png|jpg|jpeg|gif|webp|avif|bmp|thumb|mp4|webm|mov|mkv|mp3|ogg|oga|opus|wav|m4a|weba)$/.test(u.pathname)) event.respondWith(media(r, u));
   else if (/^\/(src|js|emoji)\/|^\/(help\.json|ringtone\.mp3|manifest\.json)$|^\/api\/(avatar|group-avatar|server-avatar|server-banner|channel-avatar|hook-avatar)\//.test(u.pathname) && !r.headers.get("range")) event.respondWith(kept(r, false, u.pathname + (u.searchParams.has("still") ? "?still=1" : "")));
 });
@@ -20,18 +20,19 @@ self.addEventListener("fetch", (event) => {
 // "Offline mode" (beta/src/lib/copy.ts, offline.ts) is on unless somebody turned it off. Without it the caches don't exist
 // and everything goes to the network as before. "dialog-app": the app's own files; "dialog-media": pictures and voice.
 const APP = "dialog-app", MEDIA = "dialog-media", SHELL = "/app-shell";
-const box = async () => ((await caches.has(APP)) ? caches.open(APP) : null);
-self.addEventListener("message", (e) => { if (e.data?.type === "offline") e.waitUntil(e.data.on ? pack().catch(() => {}) : caches.delete(APP)); });
+let off = false;   // turned off a moment ago: what is still under way must not make the copy anew
+const box = async () => (!off && (await caches.has(APP)) && !off ? caches.open(APP) : null);
+self.addEventListener("message", (e) => { if (e.data?.type === "offline") { off = !e.data.on; e.waitUntil(e.data.on ? pack().catch(() => {}) : caches.delete(APP)); } });
 // The page and every file of the same version. The page is written last: a half-made set is never started.
 let packing = null;
 const pack = () => (packing ||= (async () => {
   const res = await fetch("/app", { cache: "no-store" }), html = await res.text(); if (!res.ok || !html.includes("/beta/assets/")) return;   // the old design is chosen
-  const c = await caches.open(APP), old = await c.match(SHELL); if (old && (await old.text()) === html) return;
+  if (off) return; const c = await caches.open(APP), old = await c.match(SHELL); if (old && (await old.text()) === html) return;
   const list = await (await fetch("/beta/assets/files.json", { cache: "no-store" })).json(); if ((html.match(/\/beta\/assets\/[^"]+/g) || []).some((f) => !list.includes(f))) return;   // caught in the middle of an update
   await Promise.all(list.map(async (f) => { if (await c.match(f)) return; const r = await fetch(f); if (!r.ok) throw new Error(f); await c.put(f, r); }));
   for (const f of ["/js/e2e.js", "/emoji/en.json", "/src/lil_dialog.webp"]) if (!(await c.match(f))) await fetch(f).then((r) => r.ok && c.put(f, r));
   await c.put(SHELL, new Response(html, { headers: res.headers }));
-  for (const k of await c.keys()) { const p = new URL(k.url).pathname; if (p.startsWith("/beta/assets/") && !list.includes(p)) await c.delete(k); }
+  for (const k of await c.keys()) { const p = new URL(k.url).pathname; if ((p.startsWith("/beta/assets/") && !list.includes(p)) || /^\/emoji\/(3d|move)[/.]/.test(p)) await c.delete(k); }
 })().finally(() => { packing = null; }));
 async function page(r, u) {
   const c = await box(), shell = c && (await c.match(SHELL)); if (!shell) return fetch(r);

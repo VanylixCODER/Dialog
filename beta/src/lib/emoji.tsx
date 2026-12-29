@@ -1,23 +1,25 @@
-// The emoji people see: 3D pictures (Microsoft Fluent Emoji), flat ones (Twemoji, the set Discord uses) or the device's own.
+// The emoji people see: Material ones (Google Noto Emoji), flat ones (Twemoji, the set Discord uses) or the device's own.
 // Pictures where they are big or many (messages, reactions, the picker); everywhere else, also in text fields, the same set as a
 // font, "Dialog Emoji", first in every font list of the app. Files: public/emoji/, made by dev/emoji-pictures.mjs and emoji-font.py.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { create } from "zustand";
 import { motionOff } from "./theme";
 
-export const SETS = ["3d", "flat", "own"] as const;
+export const SETS = ["material", "flat", "own"] as const;
 export type Set3 = (typeof SETS)[number];
-const KEY = "dialog_emoji", read = (): Set3 => { const v = localStorage.getItem(KEY) as Set3; return SETS.includes(v) ? v : "3d"; };
+const KEY = "dialog_emoji", read = (): Set3 => { const v = localStorage.getItem(KEY) as Set3; return SETS.includes(v) ? v : "material"; };
 export const useEmoji = create<{ set: Set3 }>(() => ({ set: read() }));
 export function setEmoji(set: Set3) { localStorage.setItem(KEY, set); useEmoji.setState({ set }); }
 addEventListener("storage", (e) => { if (e.key === KEY) useEmoji.setState({ set: read() }); });
 
-// Firefox draws picture fonts only on Apple's systems, so its text fields get the flat set, which is made of shapes.
+// The Material font is made of shapes. Safari can't draw those, so it has one made of pictures: it skips what it doesn't know in the
+// second "src" (an old one skips all of it and keeps the first).
 const RANGE = "U+200D,U+231A-231B,U+23E9-23EC,U+23F0,U+23F3,U+25FD-25FE,U+2600-2603,U+2614-2615,U+261D,U+2620,U+2639-263A,U+2648-2653,U+267F,U+2693,U+26A0-26A1,U+26AA-26AB,U+26BD-26BE,U+26C4-26C5,U+26CE,U+26D4,U+26EA,U+26F2-26F3,U+26F5,U+26FA,U+26FD,U+2705,U+2708,U+270A-270D,U+2728,U+2744,U+274C,U+274E,U+2753-2755,U+2757,U+2763-2764,U+2795-2797,U+27B0,U+27BF,U+2B1B-2B1C,U+2B50,U+2B55,U+1F004,U+1F0CF,U+1F170-1F171,U+1F17E-1F17F,U+1F18E,U+1F191-1F19A,U+1F1E6-1F1FF,U+1F201-1F202,U+1F21A,U+1F22F,U+1F232-1F23A,U+1F250-1F251,U+1F300-1F64F,U+1F680-1F6FC,U+1F7E0-1F7F0,U+1F90C-1F9FF,U+1FA70-1FAF8,U+FE0F,U+E0062-E007F";
-const shapes = /Firefox/.test(navigator.userAgent) && !/Mac|iPhone|iPad/.test(navigator.userAgent);
+const at = (f: string, tech = "") => `url("/emoji/${f}.woff2") format("woff2")${tech}`;
+const SRC = { flat: `src:${at("flat")}`, material: `src:${at("material")};src:${at("material-colr", " tech(color-COLRv1)")},${at("material")}` };
 function font(set: Set3) {
   let el = document.getElementById("emoji-font"); if (!el) { el = document.createElement("style"); el.id = "emoji-font"; document.head.appendChild(el); }
-  el.textContent = set === "own" ? "" : `@font-face{font-family:"Dialog Emoji";src:url("/emoji/${set === "flat" || shapes ? "flat" : "3d"}.woff2") format("woff2");font-weight:100 900;font-display:swap;unicode-range:${RANGE}}`;
+  el.textContent = set === "own" ? "" : `@font-face{font-family:"Dialog Emoji";${SRC[set]};font-weight:100 900;font-display:swap;unicode-range:${RANGE}}`;
 }
 font(useEmoji.getState().set); useEmoji.subscribe((s, o) => { if (s.set !== o.set) font(s.set); });
 
@@ -29,11 +31,11 @@ export const bigEmoji = (s: string) => s.length < 60 && FEW.test(s.trim());
 export const loneEmoji = (s: string) => s.length < 40 && ALONE.test(s.trim());
 
 const file = (e: string) => [...e].map((c) => c.codePointAt(0)!).filter((c) => c !== 0xfe0f && c !== 0xe007f).map((c) => c.toString(16)).join("-");
-export const emojiSrc = (e: string, set: Set3) => `/emoji/${set}/${file(e)}.${set === "3d" ? "webp" : "svg"}`;
+export const emojiSrc = (e: string, set: Set3) => `/emoji/${set}/${file(e)}.${set === "material" ? "webp" : "svg"}`;
 const none = new Set<string>();   // what a set has no picture of: the other set's, then the letter itself
 export function Emo({ e, lazy = true }: { e: string; lazy?: boolean }): ReactNode {
   const set = useEmoji((s) => s.set), [, again] = useState(0); if (set === "own") return e;
-  const use = none.has(set + e) ? (set === "3d" && !none.has("flat" + e) ? "flat" : null) : set; if (!use) return e;
+  const use = none.has(set + e) ? (set === "material" && !none.has("flat" + e) ? "flat" : null) : set; if (!use) return e;
   return <img className="em" src={emojiSrc(e, use)} alt={e} draggable={false} loading={lazy ? "lazy" : undefined} decoding="async" onError={() => { if (!navigator.onLine) return; none.add(use + e); again((n) => n + 1); }} />;
 }
 // Text with its emoji as pictures.
@@ -51,15 +53,15 @@ let films: Promise<Set<string>> | null = null;
 const moving = () => (films ||= fetch("/emoji/pictures.json").then((r) => r.json()).then((j) => new Set<string>(j.move), () => { films = null; return new Set<string>(); }));
 const got = new Map<string, Promise<Blob | null>>();
 function film(e: string) {
-  const k = file(e).replace(/-1f3f[b-f]/g, ""); let p = got.get(k); if (p) return p;
-  p = file(e) !== k ? Promise.resolve(null) : moving().then(async (l) => { if (!l.has(k)) return null; const r = await fetch(`/emoji/move/${k}.avif`); return r.ok ? r.blob() : null; }).catch(() => { got.delete(k); return null; });
+  const k = file(e); let p = got.get(k); if (p) return p;
+  p = moving().then(async (l) => { if (!l.has(k)) return null; const r = await fetch(`/emoji/film/${k}.avif`); return r.ok ? r.blob() : null; }).catch(() => { got.delete(k); return null; });
   got.set(k, p); if (got.size > 60) got.delete(got.keys().next().value!); return p;
 }
 export function Lone({ e }: { e: string }) {
   const set = useEmoji((s) => s.set), box = useRef<HTMLSpanElement>(null), [url, setUrl] = useState(""), busy = useRef(0), was = useRef("");
   const play = async (asked: boolean) => {
     const now = Date.now(); if (now - busy.current < (asked ? 900 : 1500) || (!asked && motionOff())) return; busy.current = now;
-    const b = set === "3d" ? await film(e) : null; if (!box.current) return;
+    const b = set === "material" ? await film(e) : null; if (!box.current) return;
     if (b) { const u = URL.createObjectURL(b); setUrl(u); return; }
     box.current.animate([{ transform: "none" }, { transform: "scale(1.18, .84) translateY(4%)", offset: 0.2 }, { transform: "scale(.92, 1.1) translateY(-14%)", offset: 0.5 }, { transform: "scale(1.06, .95)", offset: 0.78 }, { transform: "none" }], { duration: 620, easing: "ease-in-out" });
   };

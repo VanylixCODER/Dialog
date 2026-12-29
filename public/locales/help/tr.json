@@ -160,7 +160,7 @@
   },
   "emoji": {
    "q": "Emojiyi adıyla nasıl bulurum?",
-   "a": "İki nokta ve adın başını yaz, örneğin :salut, sonra listeden seç. Sonuna da iki nokta koyarsan, :fire: gibi, hemen emojiye dönüşür. Emoji penceresinde de arayabilirsin. Emojilerin görünüşü, 3B, düz ya da cihazınki gibi, Ayarlar, Tercihler bölümünde seçilir. Tek başına gönderilen emoji hareket eder.",
+   "a": "İki nokta ve adın başını yaz, örneğin :salut, sonra listeden seç. Sonuna da iki nokta koyarsan, :fire: gibi, hemen emojiye dönüşür. Emoji penceresinde de arayabilirsin. Emojilerin görünüşü, Material, düz ya da cihazınki gibi, Ayarlar, Tercihler bölümünde seçilir. Tek başına gönderilen emoji hareket eder.",
    "k": "emoji ad iki nokta ara gif baglanti"
   },
   "offline": {

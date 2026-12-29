@@ -160,7 +160,7 @@
   },
   "emoji": {
    "q": "Como acho um emoji pelo nome?",
-   "a": "Digite dois-pontos e o começo do nome, por exemplo :salut, e escolha na lista. Com os dois-pontos no fim, como em :fire:, ele vira emoji na hora. Você também pode buscar na janela de emojis. A aparência dos emojis, 3D, planos ou os do seu aparelho, fica em Configurações, Preferências. Um emoji enviado sozinho se mexe.",
+   "a": "Digite dois-pontos e o começo do nome, por exemplo :salut, e escolha na lista. Com os dois-pontos no fim, como em :fire:, ele vira emoji na hora. Você também pode buscar na janela de emojis. A aparência dos emojis, Material, planos ou os do seu aparelho, fica em Configurações, Preferências. Um emoji enviado sozinho se mexe.",
    "k": "emoji nome dois pontos buscar gif link"
   },
   "offline": {

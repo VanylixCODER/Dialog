@@ -160,7 +160,7 @@
   },
   "emoji": {
    "q": "How do I find an emoji by its name?",
-   "a": "Type a colon and the start of the name, for example :salut, and choose one from the list. With the closing colon, as in :fire:, it turns into the emoji at once. You can also search in the emoji window. How emoji look, 3D, flat or like on your device, is in Settings, Preferences. One emoji sent alone moves.",
+   "a": "Type a colon and the start of the name, for example :salut, and choose one from the list. With the closing colon, as in :fire:, it turns into the emoji at once. You can also search in the emoji window. How emoji look, Material, flat or like on your device, is in Settings, Preferences. One emoji sent alone moves.",
    "k": "emoji name colon shortcode search gif link"
   },
   "offline": {

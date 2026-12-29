@@ -1,0 +1,1 @@
+import{q as e,wn as t}from"./store-GS0S6oKN.js";import{j as n}from"./engine-B7wbq2QX.js";var r=t(()=>({open:!1,used:!1})),i=()=>r.setState({open:!1});n(`palette`,()=>r.setState(e=>({open:!e.open,used:!0})),{when:()=>e.getState().phase===`ready`});export{r as n,i as t};

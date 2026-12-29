@@ -1158,7 +1158,7 @@
   "cs_long": "This file is too long. {n} minutes at most.",
   "cs_bad": "Dialog can't find any sound it can read in this file.",
   "emo_set": "Emoji",
-  "emo_3d": "3D",
+  "emo_material": "Material",
   "emo_flat": "Flat",
   "emo_own": "This device's",
   "emo_set_d": "How emoji look to you. One sent alone moves.",

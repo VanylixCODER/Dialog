@@ -160,7 +160,7 @@
   },
   "emoji": {
    "q": "Comment trouver un emoji par son nom ?",
-   "a": "Tapez deux-points et le début du nom, par exemple :salut, puis choisissez dans la liste. Avec les deux-points à la fin, comme dans :fire:, il devient tout de suite un emoji. Vous pouvez aussi chercher dans la fenêtre des emojis. L'aspect des emojis, 3D, plats ou ceux de votre appareil, se choisit dans Réglages, Préférences. Un emoji envoyé seul s'anime.",
+   "a": "Tapez deux-points et le début du nom, par exemple :salut, puis choisissez dans la liste. Avec les deux-points à la fin, comme dans :fire:, il devient tout de suite un emoji. Vous pouvez aussi chercher dans la fenêtre des emojis. L'aspect des emojis, Material, plats ou ceux de votre appareil, se choisit dans Réglages, Préférences. Un emoji envoyé seul s'anime.",
    "k": "emoji nom deux points recherche gif lien"
   },
   "offline": {

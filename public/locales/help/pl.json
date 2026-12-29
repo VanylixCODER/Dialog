@@ -160,7 +160,7 @@
   },
   "emoji": {
    "q": "Jak znaleźć emoji po nazwie?",
-   "a": "Wpisz dwukropek i początek nazwy, na przykład :salut, i wybierz z listy. Z dwukropkiem na końcu, jak w :fire:, od razu zmieni się w emoji. Możesz też szukać w oknie emoji. Wygląd emoji, 3D, płaskie lub jak na urządzeniu, wybierzesz w Ustawieniach, Preferencje. Emoji wysłane pojedynczo się rusza.",
+   "a": "Wpisz dwukropek i początek nazwy, na przykład :salut, i wybierz z listy. Z dwukropkiem na końcu, jak w :fire:, od razu zmieni się w emoji. Możesz też szukać w oknie emoji. Wygląd emoji, Material, płaskie lub jak na urządzeniu, wybierzesz w Ustawieniach, Preferencje. Emoji wysłane pojedynczo się rusza.",
    "k": "emoji nazwa dwukropek szukaj gif link"
   },
   "offline": {

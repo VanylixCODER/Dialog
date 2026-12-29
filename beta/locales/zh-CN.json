@@ -1158,7 +1158,7 @@
   "cs_long": "文件太长，最多 {n} 分钟。",
   "cs_bad": "Dialog 在这个文件中找不到可以读取的声音。",
   "emo_set": "表情",
-  "emo_3d": "立体",
+  "emo_material": "Material",
   "emo_flat": "扁平",
   "emo_own": "本设备自带",
   "emo_set_d": "你看到的表情样式。单独发送一个时会动。",

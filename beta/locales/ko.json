@@ -1158,7 +1158,7 @@
   "cs_long": "파일이 너무 깁니다. 최대 {n}분입니다.",
   "cs_bad": "이 파일에서 Dialog가 읽을 수 있는 소리를 찾지 못했습니다.",
   "emo_set": "이모지",
-  "emo_3d": "3D",
+  "emo_material": "Material",
   "emo_flat": "평면",
   "emo_own": "이 기기의 이모지",
   "emo_set_d": "내게 보이는 이모지 모양입니다. 하나만 보내면 움직입니다.",
