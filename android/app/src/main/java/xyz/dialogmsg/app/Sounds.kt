@@ -35,7 +35,7 @@ object Sounds {
         val f = part(ctx, slot); if (slot !in SLOTS || Build.VERSION.SDK_INT < 29 || f.length() == 0L) return false
         var made: Uri? = null
         return try {
-            val ring = slot == "ringtone", v = ContentValues().apply {
+            val ring = slot == "ringtone"; val v = ContentValues().apply {
                 put(MediaStore.MediaColumns.DISPLAY_NAME, "Dialog " + name.replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}]"), "_").take(60) + " $at.wav")
                 put(MediaStore.MediaColumns.TITLE, name.take(60).ifBlank { "Dialog" }); put(MediaStore.MediaColumns.MIME_TYPE, "audio/x-wav")
                 put(MediaStore.MediaColumns.RELATIVE_PATH, (if (ring) Environment.DIRECTORY_RINGTONES else Environment.DIRECTORY_NOTIFICATIONS) + "/Dialog")
