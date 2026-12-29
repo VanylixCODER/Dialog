@@ -160,8 +160,18 @@
   },
   "emoji": {
    "q": "Comment trouver un emoji par son nom ?",
-   "a": "Tapez deux-points et le début du nom, par exemple :salut, puis choisissez dans la liste. Avec les deux-points à la fin, comme dans :fire:, il devient tout de suite un emoji. Vous pouvez aussi chercher dans la fenêtre des emojis. L'aspect des emojis, Material, plats ou ceux de votre appareil, se choisit dans Réglages, Préférences. Un emoji envoyé seul s'anime.",
+   "a": "Tapez deux-points et le début du nom, par exemple :salut, puis choisissez dans la liste. Avec les deux-points à la fin, comme dans :fire:, il devient tout de suite un emoji. Vous pouvez aussi chercher dans la fenêtre des emojis. L'aspect des emojis, plats, Material ou ceux de votre appareil, se choisit dans Réglages, Préférences. Un emoji envoyé seul s'anime.",
    "k": "emoji nom deux points recherche gif lien"
+  },
+  "studio": {
+   "q": "Puis-je modifier une photo ou une vidéo avant de l'envoyer ?",
+   "a": "Oui. Ajoutez-la à votre message et touchez le crayon. Vous pouvez recadrer, pivoter, dessiner, masquer un visage ou un numéro, écrire, poser des stickers et changer les couleurs. Une vidéo peut aussi être raccourcie et envoyée sans le son. Pour en prendre une nouvelle, touchez le trombone puis Caméra. Tout se passe sur votre appareil.",
+   "k": "modifier photo video image recadrer couper dessiner texte flouter filtre camera selfie sticker"
+  },
+  "stickers": {
+   "q": "Comment créer des stickers ?",
+   "a": "Ouvrez la fenêtre des emojis, puis Stickers, et touchez le plus. Choisissez une image, découpez-la à la main ou selon une forme, et donnez-lui un nom. Les stickers peuvent être rangés dans des packs : la personne qui en reçoit un peut le toucher et ajouter le pack entier. Vous pouvez aussi garder le doigt sur une photo dans une discussion et choisir Créer un sticker.",
+   "k": "sticker pack creer decouper favori autocollant"
   },
   "offline": {
    "q": "Puis-je lire mes discussions sans internet ?",

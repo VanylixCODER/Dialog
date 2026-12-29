@@ -160,8 +160,18 @@
   },
   "emoji": {
    "q": "Emojiyi adıyla nasıl bulurum?",
-   "a": "İki nokta ve adın başını yaz, örneğin :salut, sonra listeden seç. Sonuna da iki nokta koyarsan, :fire: gibi, hemen emojiye dönüşür. Emoji penceresinde de arayabilirsin. Emojilerin görünüşü, Material, düz ya da cihazınki gibi, Ayarlar, Tercihler bölümünde seçilir. Tek başına gönderilen emoji hareket eder.",
+   "a": "İki nokta ve adın başını yaz, örneğin :salut, sonra listeden seç. Sonuna da iki nokta koyarsan, :fire: gibi, hemen emojiye dönüşür. Emoji penceresinde de arayabilirsin. Emojilerin görünüşü, düz, Material ya da cihazınki gibi, Ayarlar, Tercihler bölümünde seçilir. Tek başına gönderilen emoji hareket eder.",
    "k": "emoji ad iki nokta ara gif baglanti"
+  },
+  "studio": {
+   "q": "Bir fotoğrafı veya videoyu göndermeden önce düzenleyebilir miyim?",
+   "a": "Evet. Mesajına ekle ve üzerindeki kaleme bas. Kırpabilir, döndürebilir, çizebilir, bir yüzü veya numarayı gizleyebilir, yazı ve çıkartma ekleyebilir, renkleri değiştirebilirsin. Video ayrıca kısaltılabilir ve sessiz gönderilebilir. Yenisini çekmek için ataşa, sonra Kamera'ya bas. Hepsi kendi cihazında olur.",
+   "k": "fotoğraf video resim düzenle kırp kısalt çiz yazı bulanık filtre kamera selfie çıkartma"
+  },
+  "stickers": {
+   "q": "Nasıl çıkartma yaparım?",
+   "a": "Emoji penceresini, sonra Çıkartmalar'ı aç ve artıya bas. Bir resim seç, elle ya da bir şekille kes ve ad ver. Çıkartmalar setlerde tutulabilir: birini alan kişi ona basıp setin tamamını ekleyebilir. Sohbetteki bir fotoğrafa basılı tutup Çıkartma yap'ı da seçebilirsin.",
+   "k": "çıkartma set paket yap kes favori sticker"
   },
   "offline": {
    "q": "Sohbetlerimi internetsiz okuyabilir miyim?",

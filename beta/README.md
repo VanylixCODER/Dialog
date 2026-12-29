@@ -30,7 +30,10 @@ npm run beta:build            # language check + types + build into public/beta/
 | `src/lib/share.ts`, `src/views/Share.tsx` | Forwarding to several chats at once. The same window opens for what another app shares into Dialog: from Android through `sharedTake`/`sharedRead`, from an installed web app through `share_target` and `public/sw.js` |
 | `src/lib/binds.ts`, `src/views/Keys.tsx` | Which key does what: push to talk, mute, answer… `bindTo(action, down)` gives an action its work. In the desktop app the person's own keys work in games too (`../desktop/src/keys.js`) |
 | `src/views/Sound.tsx`, `src/views/SoundCut.tsx` | Settings, Sound & calls: devices, the microphone test (`testMic` in `src/call/engine.ts`), how you speak, every sound, and cutting your own |
-| `src/lib/emoji.tsx` | Emoji as pictures from `../public/emoji/` (Material, flat, or the device's own), and the film of a single one |
+| `src/lib/emoji.tsx` | Emoji as pictures from `../public/emoji/` (flat, Material, or the device's own), and the film of a single one |
+| `src/edit/` | The camera and the editor for photos, videos and stickers: `open.ts` + `ways.ts` how to get in, `Camera.tsx`, `Editor.tsx` the window, `draw.ts` what the result looks like, `tint.ts` colours, `film.ts` reading and writing videos on the device with [Mediabunny](https://github.com/Vanilagy/mediabunny) (MPL-2.0, used unchanged) |
+| `src/views/Stickers.tsx`, `src/lib/stickers.ts` | Stickers in the picker: search, sets, favourites; and the window behind a sticker somebody sent |
+| `src/views/MiniCall.tsx` | What Android's little window shows during a call |
 | `src/lib/embed.ts`, `src/views/Embed.tsx` | Spotify and YouTube links that play in the chat. Titles and pictures come through `../outside.js`; the player loads on a press |
 | `src/ui/Glide.tsx` | The highlight that glides to the chosen row in lists and menus, and the timings for opening things |
 | `locales/` | Text, one file per language. `en.json` is the source |
@@ -48,7 +51,7 @@ They need a local server on a **throwaway** database (the root `.env` points at 
 DOTENV_CONFIG_PATH=/path/to/test.env node server.js
 npm run test:v2                         # server rules (api.mjs, then servers.mjs)
 npm run test:ui                         # real browsers, all parts at once
-node beta/test/ui.mjs calls             # one part: messages links calls mic mixed screens desk files doing tongues leaving servers extras oldextras sounds emoji keys players; ONLY="busy|muted" picks steps by name
+node beta/test/ui.mjs calls             # one part: messages links calls mic mixed screens desk files doing tongues leaving servers extras oldextras sounds emoji keys players editor stickers pip; ONLY="busy|muted" picks steps by name
 node beta/test/servers.mjs               # server rules of servers: channels, roles, invites, webhook bots, voice
 node beta/test/activity.mjs             # which game and which song (no server needed)
 node beta/test/keys-desktop.mjs         # push to talk while a game is in front, in the real desktop app (Linux)

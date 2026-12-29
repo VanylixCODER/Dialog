@@ -160,8 +160,18 @@
   },
   "emoji": {
    "q": "Wie finde ich ein Emoji über seinen Namen?",
-   "a": "Tippe einen Doppelpunkt und den Anfang des Namens, zum Beispiel :salut, und wähle aus der Liste. Mit dem schließenden Doppelpunkt, wie bei :fire:, wird es sofort zum Emoji. Du kannst auch im Emoji-Fenster suchen. Wie Emojis aussehen, Material, flach oder wie auf deinem Gerät, stellst du in Einstellungen, Vorlieben ein. Ein einzeln gesendetes Emoji bewegt sich.",
+   "a": "Tippe einen Doppelpunkt und den Anfang des Namens, zum Beispiel :salut, und wähle aus der Liste. Mit dem schließenden Doppelpunkt, wie bei :fire:, wird es sofort zum Emoji. Du kannst auch im Emoji-Fenster suchen. Wie Emojis aussehen, flach, Material oder wie auf deinem Gerät, stellst du in Einstellungen, Vorlieben ein. Ein einzeln gesendetes Emoji bewegt sich.",
    "k": "emoji name doppelpunkt suche gif link"
+  },
+  "studio": {
+   "q": "Kann ich ein Foto oder Video vor dem Senden bearbeiten?",
+   "a": "Ja. Füge es deiner Nachricht hinzu und drücke auf den Stift. Du kannst zuschneiden, drehen, zeichnen, ein Gesicht oder eine Nummer verdecken, schreiben, Sticker daraufsetzen und die Farben ändern. Ein Video lässt sich auch kürzen und ohne Ton senden. Für ein neues Bild drücke die Büroklammer und dann Kamera. Alles passiert auf deinem Gerät.",
+   "k": "foto video bild bearbeiten zuschneiden kürzen zeichnen text verpixeln filter kamera selfie sticker"
+  },
+  "stickers": {
+   "q": "Wie mache ich Sticker?",
+   "a": "Öffne das Emoji-Fenster, dann Sticker, und drücke auf das Plus. Wähle ein Bild, schneide es von Hand oder in einer Form aus und gib ihm einen Namen. Sticker lassen sich in Sets ordnen: Wer einen bekommt, kann ihn antippen und das ganze Set hinzufügen. Du kannst auch ein Foto im Chat gedrückt halten und Sticker erstellen wählen.",
+   "k": "sticker set paket erstellen ausschneiden favorit"
   },
   "offline": {
    "q": "Kann ich meine Chats ohne Internet lesen?",

@@ -160,8 +160,18 @@
   },
   "emoji": {
    "q": "Jak znaleźć emoji po nazwie?",
-   "a": "Wpisz dwukropek i początek nazwy, na przykład :salut, i wybierz z listy. Z dwukropkiem na końcu, jak w :fire:, od razu zmieni się w emoji. Możesz też szukać w oknie emoji. Wygląd emoji, Material, płaskie lub jak na urządzeniu, wybierzesz w Ustawieniach, Preferencje. Emoji wysłane pojedynczo się rusza.",
+   "a": "Wpisz dwukropek i początek nazwy, na przykład :salut, i wybierz z listy. Z dwukropkiem na końcu, jak w :fire:, od razu zmieni się w emoji. Możesz też szukać w oknie emoji. Wygląd emoji, płaskie, Material lub jak na urządzeniu, wybierzesz w Ustawieniach, Preferencje. Emoji wysłane pojedynczo się rusza.",
    "k": "emoji nazwa dwukropek szukaj gif link"
+  },
+  "studio": {
+   "q": "Czy mogę zmienić zdjęcie lub film przed wysłaniem?",
+   "a": "Tak. Dodaj plik do wiadomości i naciśnij ołówek. Możesz przyciąć, obrócić, rysować, ukryć twarz lub numer, pisać, dodać naklejki i zmienić kolory. Film można też skrócić i wysłać bez dźwięku. Aby zrobić nowe zdjęcie, naciśnij spinacz i Kamera. Wszystko dzieje się na twoim urządzeniu.",
+   "k": "edytować zdjęcie film obraz przyciąć skrócić rysować tekst zamazać filtr kamera selfie naklejka"
+  },
+  "stickers": {
+   "q": "Jak zrobić naklejki?",
+   "a": "Otwórz okno emoji, potem Naklejki, i naciśnij plus. Wybierz obraz, wytnij go odręcznie lub w kształcie i nadaj mu nazwę. Naklejki można trzymać w zestawach: kto dostanie jedną, może ją nacisnąć i dodać cały zestaw. Możesz też przytrzymać zdjęcie w czacie i wybrać Utwórz naklejkę.",
+   "k": "naklejka zestaw paczka utworzyć wyciąć ulubione"
   },
   "offline": {
    "q": "Czy mogę czytać czaty bez internetu?",

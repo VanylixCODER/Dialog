@@ -160,8 +160,18 @@
   },
   "emoji": {
    "q": "Come trovo un'emoji dal nome?",
-   "a": "Scrivi i due punti e l'inizio del nome, per esempio :salut, e scegli dall'elenco. Con i due punti finali, come in :fire:, diventa subito un'emoji. Puoi cercare anche nella finestra delle emoji. L'aspetto delle emoji, Material, piatte o quelle del tuo dispositivo, si sceglie in Impostazioni, Preferenze. Un'emoji inviata da sola si muove.",
+   "a": "Scrivi i due punti e l'inizio del nome, per esempio :salut, e scegli dall'elenco. Con i due punti finali, come in :fire:, diventa subito un'emoji. Puoi cercare anche nella finestra delle emoji. L'aspetto delle emoji, piatte, Material o quelle del tuo dispositivo, si sceglie in Impostazioni, Preferenze. Un'emoji inviata da sola si muove.",
    "k": "emoji nome due punti cerca gif link"
+  },
+  "studio": {
+   "q": "Posso modificare una foto o un video prima di inviarli?",
+   "a": "Sì. Aggiungi il file al messaggio e premi la matita. Puoi ritagliare, ruotare, disegnare, nascondere un volto o un numero, scrivere, mettere sticker e cambiare i colori. Un video si può anche accorciare e inviare senza audio. Per farne uno nuovo, premi la graffetta e poi Fotocamera. Tutto avviene sul tuo dispositivo.",
+   "k": "modificare foto video immagine ritagliare tagliare disegnare testo sfocare filtro fotocamera selfie sticker"
+  },
+  "stickers": {
+   "q": "Come creo gli sticker?",
+   "a": "Apri la finestra delle emoji, poi Sticker, e premi il più. Scegli un'immagine, ritagliala a mano o con una forma e dalle un nome. Gli sticker si possono tenere in raccolte: chi ne riceve uno può premerlo e aggiungere tutta la raccolta. Puoi anche tenere premuta una foto in una chat e scegliere Crea uno sticker.",
+   "k": "sticker raccolta pacchetto creare ritagliare preferito adesivo"
   },
   "offline": {
    "q": "Posso leggere le chat senza internet?",

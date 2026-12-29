@@ -72,7 +72,7 @@ import {
   getRichPresencePref, setRichPresencePref, listPresenceHidden, setPresenceHidden,
   listAwards, getAwardByCode, createAward, deleteAward, grantAward, revokeAward, userAwards, hasAward, awardStats, updateAward,
   getDmSettings, setDmAutoClear, allDmAutoClear,
-  createSticker, listStickers, deleteSticker, listFavStickers, favSticker, unfavSticker,
+  createSticker, editSticker, stickerSet, addStickerSet, listStickers, deleteSticker, listFavStickers, favSticker, unfavSticker,
   setSessionExpiry, getSessionExpiry, sweepExpiredSessions,
   groupPeople, isAdult, setGroupNsfw, touchDm, getMessage, addNotification, readNotifications, pruneNotifications, removeMessage, editHookMessage, messageHook, hiddenIn,
 } from "./db.js";
@@ -3485,10 +3485,37 @@ app.post("/api/stickers", async (req, res) => {
     if (!off.media || off.media.startsWith("data:"))
       return res.status(500).json({ error: "store_failed" });
 
-    const out = await createSticker(me.login, req.body.name, off.media);
+    const out = await createSticker(me.login, req.body.name, off.media, req.body.pack);
     if (out.error) return res.status(409).json(out);
     res.json({ ok: true, sticker: out });
   } catch (e) { console.error("sticker create", e.message); res.status(500).json({ error: "server error" }); }
+});
+
+// Another name, or another set ("" = none).
+app.post("/api/stickers/edit", async (req, res) => {
+  try {
+    const me = await authUser(req); if (!me) return res.status(401).json({ error: "unauth" });
+    const { id, name, pack } = req.body || {};
+    res.json({ ok: await editSticker(me.login, id, { name, pack }) });
+  } catch (e) { console.error("sticker edit", e.message); res.status(500).json({ error: "server error" }); }
+});
+// The whole set behind a sticker in a chat I can read. The way in is the message, so nobody can go through other people's sets.
+async function setOf(req, me) {
+  const m = await getMessage(req.params.msg);
+  return m && m.type === "sticker" && m.fromLogin && (await canAccessRoom(me.login, m.room)) ? stickerSet(m.fromLogin, m.media) : null;
+}
+app.get("/api/stickers/set/:msg", async (req, res) => {
+  try {
+    const me = await authUser(req); if (!me) return res.status(401).json({ error: "unauth" });
+    res.json({ set: await setOf(req, me) });
+  } catch (e) { console.error("sticker set", e.message); res.status(500).json({ error: "server error" }); }
+});
+app.post("/api/stickers/set/:msg", async (req, res) => {
+  try {
+    const me = await authUser(req); if (!me) return res.status(401).json({ error: "unauth" });
+    const set = await setOf(req, me); if (!set) return res.status(404).json({ error: "not_found" });
+    const r = await addStickerSet(me.login, set); res.status(r.error ? 409 : 200).json(r);
+  } catch (e) { console.error("sticker set add", e.message); res.status(500).json({ error: "server error" }); }
 });
 
 app.delete("/api/stickers/:id", async (req, res) => {

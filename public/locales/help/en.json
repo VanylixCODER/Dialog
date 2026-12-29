@@ -160,8 +160,18 @@
   },
   "emoji": {
    "q": "How do I find an emoji by its name?",
-   "a": "Type a colon and the start of the name, for example :salut, and choose one from the list. With the closing colon, as in :fire:, it turns into the emoji at once. You can also search in the emoji window. How emoji look, Material, flat or like on your device, is in Settings, Preferences. One emoji sent alone moves.",
+   "a": "Type a colon and the start of the name, for example :salut, and choose one from the list. With the closing colon, as in :fire:, it turns into the emoji at once. You can also search in the emoji window. How emoji look, flat, Material or like on your device, is in Settings, Preferences. One emoji sent alone moves.",
    "k": "emoji name colon shortcode search gif link"
+  },
+  "studio": {
+   "q": "Can I change a photo or video before I send it?",
+   "a": "Yes. Add it to your message and press the pencil on it. You can crop, turn, draw, hide a face or a number, write, put stickers on it and change its colours. A video can also be made shorter and sent without its sound. To take a new one, press the paperclip and Camera. It all happens on your device.",
+   "k": "edit photo video picture crop trim cut draw text blur filter camera selfie sticker"
+  },
+  "stickers": {
+   "q": "How do I make stickers?",
+   "a": "Open the emoji window, then Stickers, and press the plus. Pick a picture, cut it out by hand or in a shape, and give it a name. Stickers can be kept in sets: whoever gets one can press it and add the whole set. You can also hold a photo in a chat and choose Make a sticker.",
+   "k": "sticker set pack make create cut out favourite"
   },
   "offline": {
    "q": "Can I read my chats without internet?",

@@ -41,7 +41,7 @@ export function Sidebar() {
   const t = useT(), mode = useCallMode(), phone = usePhone(), me = useStore((s) => s.me)!, live = useStore((s) => s.live), was = useStore((s) => s.everLive || s.stale), all = useSorted(), [tab, setTab] = useState<"all" | "unread" | "groups">("all"), [part, setPart] = usePart();
   const [q, setQ] = useState(""), [hit, setHit] = useState(0), box = useRef<HTMLInputElement>(null), nav = useRef<HTMLElement>(null), count = useRef(0), x = q.trim().toLowerCase().replace(/^@/, "");
   // "/" goes to the search from anywhere that isn't a text field.
-  useEffect(() => { const f = (e: KeyboardEvent) => { if (e.defaultPrevented || e.key !== "/" || e.ctrlKey || e.metaKey || document.querySelector(".scrim, .adm") || (e.target as HTMLElement).matches?.("input, textarea, [contenteditable]")) return; e.preventDefault(); box.current?.focus(); }; addEventListener("keydown", f); return () => removeEventListener("keydown", f); }, []);
+  useEffect(() => { const f = (e: KeyboardEvent) => { if (e.defaultPrevented || e.key !== "/" || e.ctrlKey || e.metaKey || document.querySelector(".scrim, .adm, .ed") || (e.target as HTMLElement).matches?.("input, textarea, [contenteditable]")) return; e.preventDefault(); box.current?.focus(); }; addEventListener("keydown", f); return () => removeEventListener("keydown", f); }, []);
   const keys = (e: React.KeyboardEvent) => {
     if (e.key === "Escape") { if (q) { e.stopPropagation(); setQ(""); } else box.current?.blur(); }
     else if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); if (count.current) setHit((h) => (h + (e.key === "ArrowDown" ? 1 : -1) + count.current) % count.current); }

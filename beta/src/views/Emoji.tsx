@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Clock3, Delete, Plus, Search, Send, Star, X } from "lucide-react";
-import { act, fail } from "../lib/store";
-import { api, ApiError } from "../lib/api";
+import { Clock3, Delete, Search, Send, X } from "lucide-react";
+import { api } from "../lib/api";
 import { getLang, t as tr, useT, type Key } from "../lib/i18n";
 import { Emo, useEmoji } from "../lib/emoji";
 import { mediaLink } from "../lib/links";
 import { find, load, TABS, type E } from "../../../public/js/emoji-find.js";
-import { closeMenu, confirm, cx, Empty, IconBtn, openMenu, Spinner, usePhone } from "../ui/ui";
+import { closeMenu, Empty, IconBtn, openMenu, usePhone } from "../ui/ui";
+import { Stickers } from "./Stickers";
 
 const recent = (): string[] => { try { return JSON.parse(localStorage.getItem("dialog_beta_emoji") || "[]"); } catch { return []; } };
 const DEF = ["👍", "❤️", "😂", "🔥", "🎉", "😮", "😢", "🙏"];
@@ -45,21 +45,4 @@ function Gifs({ onPick, onLink }: { onPick: (u: string) => void; onLink: (u: str
   useEffect(() => { if (mediaLink(q)) return; let live = true; setList(null); const i = setTimeout(() => get(0).then((r) => live && setList(r), () => live && setList([])), q ? 300 : 0); return () => { live = false; clearTimeout(i); }; }, [q]);
   const scroll = async (e: React.UIEvent<HTMLDivElement>) => { const b = e.currentTarget; if (busy.current || !more.current || !list || b.scrollHeight - b.scrollTop - b.clientHeight > 300) return; busy.current = true; try { const r = await get(list.length); setList((l) => [...(l || []), ...r]); } catch { /* scroll again */ } finally { busy.current = false; } };
   return <div className="gifs"><input className="plain" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("gif_find")} aria-label={t("gifs")} />{link ? <div className="gif-link"><p className="dim">{t("gif_link_d")}</p><button type="button" className="btn primary" onClick={() => onLink(link)}><Send size={16} />{t("gif_link")}</button></div> : <div className="gif-box" onScroll={scroll}>{!list ? GIFSK : list.length ? list.map((g, i) => <button key={g.url + i} type="button" onClick={() => onPick(g.url)}><img src={g.preview} alt="GIF" loading="lazy" /></button>) : <Empty title={t(off ? "gifs_off" : "no_gifs")} sub={t("gifs_paste")} />}</div>}</div>;
-}
-
-type S = { id?: number; name: string | null; media: string };
-// A sticker is a 512 px square at most, kept transparent.
-async function shrink(f: File) {
-  const b = await createImageBitmap(f), k = Math.min(1, 512 / Math.max(b.width, b.height)), c = document.createElement("canvas"); c.width = Math.max(1, Math.round(b.width * k)); c.height = Math.max(1, Math.round(b.height * k));
-  c.getContext("2d")!.drawImage(b, 0, 0, c.width, c.height); const w = c.toDataURL("image/webp", 0.9); return w.startsWith("data:image/webp") ? w : c.toDataURL("image/png");
-}
-function Stickers({ onPick }: { onPick: (m: string, n: string) => void }) {
-  const t = useT(), [d, setD] = useState<{ mine: S[]; favs: S[] } | null>(null), [busy, setBusy] = useState(false), file = useRef<HTMLInputElement>(null);
-  const get = () => api("/api/stickers").then(setD, (e) => { fail(e); setD({ mine: [], favs: [] }); });
-  useEffect(() => { void get(); }, []);
-  const add = async (f?: File) => { if (!f) return; setBusy(true); try { await api("/api/stickers", { name: f.name.replace(/\.[^.]+$/, ""), media: await shrink(f) }); await get(); } catch (e) { fail(e instanceof ApiError ? e : new ApiError("bad_image", 0, null)); } finally { setBusy(false); } };
-  const drop = async (s: S, mine: boolean) => { if (await confirm(tr("remove") + "?", tr("remove"))) { await act(mine ? api(`/api/stickers/${s.id}`, undefined, "DELETE") : api("/api/stickers/fav", { media: s.media, on: false })); void get(); } };
-  if (!d) return <div className="stk-box">{Array.from({ length: 12 }, (_, i) => <i key={i} className="sk" style={{ aspectRatio: 1 }} />)}</div>;
-  const one = (s: S, mine: boolean) => <button key={(mine ? "m" : "f") + s.media} type="button" title={s.name || ""} onClick={() => onPick(s.media, s.name || "")} onContextMenu={(e) => { e.preventDefault(); void drop(s, mine); }}><img src={s.media} alt={s.name || t("sticker")} loading="lazy" />{!mine && <Star size={11} />}</button>;
-  return <div className="stk-box"><button type="button" className={cx("stk-add")} disabled={busy} onClick={() => file.current?.click()} aria-label={t("add_sticker")}>{busy ? <Spinner /> : <Plus size={24} />}</button><input ref={file} type="file" hidden accept="image/png,image/webp,image/jpeg,image/gif" onChange={(e) => { void add(e.target.files?.[0]); e.target.value = ""; }} />{d.mine.map((s) => one(s, true))}{d.favs.map((s) => one(s, false))}{!d.mine.length && !d.favs.length && <p className="dim">{t("no_stickers")}</p>}</div>;
 }

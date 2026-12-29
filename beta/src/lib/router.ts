@@ -52,7 +52,7 @@ let last: { finished: Promise<void> } | null = null;
 // chat comes in from the side and leaves the same way. null = no movement.
 function how(a: Route, b: Route): string | null {
   const key = (r: Route) => (r.view === "chat" ? r.key : ""), x = key(a), y = key(b);
-  if (x === y || floats(route) || motionOff() || document.hidden || document.querySelector(".scrim, .lb, .call-panel[data-mode=full]")) return null;
+  if (x === y || floats(route) || motionOff() || document.hidden || document.querySelector(".scrim, .lb, .ed, .call-panel[data-mode=full]")) return null;
   if (isPhone()) return y ? "in" : "out";
   if (!y) return null;
   const rows = [...document.querySelectorAll(".chat-row[href], .ch-row[href]")].map((e) => e.getAttribute("href")), i = rows.indexOf(x), j = rows.indexOf(y);

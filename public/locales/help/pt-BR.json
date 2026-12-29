@@ -160,8 +160,18 @@
   },
   "emoji": {
    "q": "Como acho um emoji pelo nome?",
-   "a": "Digite dois-pontos e o começo do nome, por exemplo :salut, e escolha na lista. Com os dois-pontos no fim, como em :fire:, ele vira emoji na hora. Você também pode buscar na janela de emojis. A aparência dos emojis, Material, planos ou os do seu aparelho, fica em Configurações, Preferências. Um emoji enviado sozinho se mexe.",
+   "a": "Digite dois-pontos e o começo do nome, por exemplo :salut, e escolha na lista. Com os dois-pontos no fim, como em :fire:, ele vira emoji na hora. Você também pode buscar na janela de emojis. A aparência dos emojis, planos, Material ou os do seu aparelho, fica em Configurações, Preferências. Um emoji enviado sozinho se mexe.",
    "k": "emoji nome dois pontos buscar gif link"
+  },
+  "studio": {
+   "q": "Posso editar uma foto ou um vídeo antes de enviar?",
+   "a": "Sim. Adicione o arquivo à mensagem e toque no lápis. Você pode cortar, girar, desenhar, ocultar um rosto ou um número, escrever, colocar figurinhas e mudar as cores. Um vídeo também pode ser encurtado e enviado sem som. Para fazer um novo, toque no clipe e em Câmera. Tudo acontece no seu aparelho.",
+   "k": "editar foto video imagem cortar encurtar desenhar texto desfocar filtro camera selfie figurinha"
+  },
+  "stickers": {
+   "q": "Como faço figurinhas?",
+   "a": "Abra a janela de emojis, depois Figurinhas, e toque no mais. Escolha uma imagem, recorte à mão ou em uma forma e dê um nome. As figurinhas podem ficar em pacotes: quem recebe uma pode tocar nela e adicionar o pacote inteiro. Você também pode segurar uma foto na conversa e escolher Criar uma figurinha.",
+   "k": "figurinha pacote sticker criar recortar favorito"
   },
   "offline": {
    "q": "Posso ler minhas conversas sem internet?",

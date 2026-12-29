@@ -46,6 +46,7 @@ class DialogWebChromeClient(activity: AppCompatActivity) : WebChromeClient() {
         filePathCallback = callback
         return try {
             val intent = params.createIntent()
+            MainActivity.staying = android.os.SystemClock.elapsedRealtime()
             fileChooserLauncher.launch(intent)
             true
         } catch (e: Exception) {

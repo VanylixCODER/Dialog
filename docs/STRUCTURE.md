@@ -50,7 +50,7 @@ Plain pages in `public/`, no framework, nothing loaded from other sites.
 | `css/site-2003.css` | The landing and help pages as a 2003 desktop, only in the `aero` theme |
 | `js/site-i18n.js` | Picks the language: the saved choice, else the browser's. Dial OS keeps its own English and Russian texts |
 | `locales/` | Texts of the landing, download, invite and reset pages in 22 languages (`ar`, `he` and `fa` mirrored through `dir="rtl"`, so write logical CSS). Checked by `npm run i18n:check` in `beta/` |
-| `emoji/`, `js/emoji-find.js` | Emoji names in 22 languages, and the search by name (`:fire:`) both designs use. Also the emoji pictures of the app: `material/` (the usual ones), `flat/`, the films in `film/` and three fonts for text fields. Sources and licences: `emoji/NOTICE.md` |
+| `emoji/`, `js/emoji-find.js` | Emoji names in 22 languages, and the search by name (`:fire:`) both designs use. Also the emoji pictures of the app: `flat/` (the usual ones), `material/`, the films in `film/` and three fonts for text fields. Sources and licences: `emoji/NOTICE.md` |
 | `js/mic.js` | Opens a microphone that really hears; used by both designs |
 | `js/downloads-data.js` | Version and files for the download page |
 | `src/site/` | Screenshots and pictures |

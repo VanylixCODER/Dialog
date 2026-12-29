@@ -21,6 +21,8 @@ import { usePalette } from "./palette-open";
 import { useBuddy } from "./buddy-open";
 import { Dialogs } from "./Dialogs";
 import { Lightbox } from "./Lightbox";
+import { MiniCall } from "./MiniCall";
+import { useStudio } from "../edit/open";
 import { Viewer } from "./Viewer";
 import { UpdateAsk } from "./Update";
 import { ActAsk } from "./Activity";
@@ -45,8 +47,11 @@ export function App() {
   );
 }
 
+// Loaded with the first picture that is edited, and then kept for the closing animation.
+const Studio = lazy(() => import("../edit/Studio").then((m) => ({ default: m.Studio })));
+function useUsed() { const on = useStudio((s) => !!s.job), [used, set] = useState(on); useEffect(() => { if (on) set(true); }, [on]); return used; }
 function Shell() {
-  const now = useRoute(), below = useUnder(), t = useT(), phone = usePhone(), over = !phone && now.view === "settings", r = over ? below : now, live = useStore((s) => s.live), was = useStore((s) => s.everLive || s.stale), pal = usePalette((s) => s.used), buddy = useBuddy((s) => s.here), mode = useCallMode(), win = useWin(), [side, setSide] = useWidth("side", Math.min(372, Math.max(290, win.w * 0.26)), 250, Math.min(520, win.w * 0.4)), [call, setCall] = useWidth("call", Math.min(460, win.w * 0.27), 330, Math.max(330, win.w - side - 380)), [tall, setTall] = useWidth("calltop", Math.min(400, win.h * 0.42), 230, Math.max(230, win.h - 320)), at = useSide((s) => s.at), dock = mode === "dock", top = dock && at === "top";
+  const now = useRoute(), below = useUnder(), t = useT(), phone = usePhone(), over = !phone && now.view === "settings", r = over ? below : now, live = useStore((s) => s.live), was = useStore((s) => s.everLive || s.stale), pal = usePalette((s) => s.used), buddy = useBuddy((s) => s.here), studio = useUsed(), mode = useCallMode(), win = useWin(), [side, setSide] = useWidth("side", Math.min(372, Math.max(290, win.w * 0.26)), 250, Math.min(520, win.w * 0.4)), [call, setCall] = useWidth("call", Math.min(460, win.w * 0.27), 330, Math.max(330, win.w - side - 380)), [tall, setTall] = useWidth("calltop", Math.min(400, win.h * 0.42), 230, Math.max(230, win.h - 320)), at = useSide((s) => s.at), dock = mode === "dock", top = dock && at === "top";
   const key = r.view === "chat" ? r.key : "", path = r.view === "chat" ? r.path : "";
   useEffect(() => { if (path) void openPath(path, key); else leaveRoom(); }, [path, key]);
   useEffect(() => { if (!over) maybeRead(); }, [over]);   // messages that came while settings covered the chat
@@ -65,7 +70,7 @@ function Shell() {
       {(mode === "dock" || mode === "full") && <CallPanel mode={mode} />}{dock && (top ? <Grip col="2 / 5" side="top" w={tall} set={setTall} /> : <Grip col={at === "right" ? 4 : 2} side={at} w={call} set={setCall} />)}<CallWindow /><DropZones />
       {(!phone || main) && <main className="main" key={phone ? (r.view === "chat" ? key : r.view) : "main"}><Suspense fallback={<SkPage />}>{main || <Blank />}</Suspense></main>}
       {phone && r.view !== "chat" && !(r.view === "settings" && r.tab) && <Dock />}
-      <Incoming />{!phone && <Suspense fallback={null}><SettingsWindow open={over} tab={now.view === "settings" ? now.tab : ""} /></Suspense>}<Suspense fallback={null}>{pal && <Palette />}</Suspense><Suspense fallback={null}>{buddy && <Buddy />}</Suspense><Dialogs /><Lightbox /><Viewer /><Warning /><UpdateAsk /><ActAsk /><AddTorrent /><MiniApp />
+      <Incoming />{!phone && <Suspense fallback={null}><SettingsWindow open={over} tab={now.view === "settings" ? now.tab : ""} /></Suspense>}<Suspense fallback={null}>{pal && <Palette />}</Suspense><Suspense fallback={null}>{buddy && <Buddy />}</Suspense><Dialogs /><Lightbox /><MiniCall /><Suspense fallback={null}>{studio && <Studio />}</Suspense><Viewer /><Warning /><UpdateAsk /><ActAsk /><AddTorrent /><MiniApp />
       <span className="sr" aria-live="polite">{was && !live ? t("offline_banner") : ""}</span>
     </div>
   );

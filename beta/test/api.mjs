@@ -353,6 +353,23 @@ console.log("deleting an account");
   y.sock.disconnect(); z.sock.disconnect();
 }
 
+console.log("sticker sets");
+{
+  const e = await user("e"), f = await user("f"), g = await user("g"), EF = dm(e, f), px = (n) => "data:image/png;base64," + Buffer.concat([Buffer.from("89504e470d0a1a0a", "hex"), crypto.randomBytes(n)]).toString("base64");
+  await e.api("/api/friend", { target: f.login, action: "request" }); await f.api("/api/friend", { target: e.login, action: "accept" });
+  const mk = async (name, pack) => (await e.api("/api/stickers", { name, pack, media: px(300) })).data.sticker, one = await mk("sun", "Weather"), two = await mk("rain", "Weather"), lone = await mk("cat"); await mk("secret", "Private");
+  check("a sticker keeps its name and set", (await e.api("/api/stickers")).data.mine.map((x) => `${x.name}/${x.pack}`).sort().join() === "cat/,rain/Weather,secret/Private,sun/Weather");
+  const r1 = await e.send(EF, { sticker: one.media, name: "sun" }), r2 = await e.send(EF, { sticker: lone.media, name: "cat" }), set = (await f.api("/api/stickers/set/" + r1.msg.id)).data.set; check("whoever gets one sees its set, and only that one", set?.pack === "Weather" && set.items.map((x) => x.name).join() === "sun,rain", set);
+  check("a sticker without a set has none", (await f.api("/api/stickers/set/" + r2.msg.id)).data.set === null);
+  check("somebody outside the chat sees nothing", (await g.api("/api/stickers/set/" + r1.msg.id)).data.set === null && (await g.api("/api/stickers/set/" + r1.msg.id, {})).status === 404);
+  const add = [(await f.api("/api/stickers/set/" + r1.msg.id, {})).data.added, (await f.api("/api/stickers/set/" + r1.msg.id, {})).data.added]; check("the set is added once", add.join() === "2,0", add);
+  const own = (await f.api("/api/stickers")).data.mine; check("…with its order", own.map((x) => x.name).join() === "sun,rain", own);
+  check("nobody edits another's sticker", (await f.api("/api/stickers/edit", { id: two.id, name: "mine now" })).data.ok === false && (await e.api("/api/stickers/edit", { id: two.id, name: "storm", pack: "" })).data.ok === true);
+  check("moved out of the set: gone from it, untouched elsewhere", (await f.api("/api/stickers/set/" + r1.msg.id)).data.set.items.length === 1 && (await f.api("/api/stickers")).data.mine.some((x) => x.name === "rain" && x.pack === "Weather"));
+  await e.api("/api/account/delete", { password: "secret12" }); await wait(1000); check("the maker's account goes, the copies stay whole", (await fetch(BASE + two.media)).status === 200 && (await f.api("/api/stickers")).data.mine.length === 2);
+  for (const u of [f, g]) u.sock.disconnect();
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 for (const u of [a, b, c, d]) u.sock.disconnect();
 process.exit(fail ? 1 : 0);

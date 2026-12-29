@@ -1,1 +1,0 @@
-export{t as back,o as openLink}from"./router-D5V_BS-3.js";

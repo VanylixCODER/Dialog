@@ -3,9 +3,12 @@ package xyz.dialogmsg.app
 import android.Manifest
 import android.animation.ObjectAnimator
 import android.annotation.SuppressLint
+import android.app.PendingIntent
 import android.app.PictureInPictureParams
+import android.app.RemoteAction
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.drawable.Icon
 import android.net.ConnectivityManager
 import android.net.Uri
 import android.util.Rational
@@ -38,7 +41,24 @@ class MainActivity : AppCompatActivity() {
         private val ui = Handler(Looper.getMainLooper())
         // Set by the web app via the bridge — gates Picture-in-Picture on leaving the app.
         @Volatile private var callActive = false
-        fun setCallActive(active: Boolean) { callActive = active }
+        private var self: java.lang.ref.WeakReference<MainActivity>? = null
+        private var micOn = true
+        private var shape = Rational(9, 16)
+        // Set just before a file picker or the like covers the app: that is no leaving, so no little window.
+        @Volatile var staying = 0L
+        fun setCallActive(active: Boolean) {
+            callActive = active
+            if (active) micOn = true
+            ui.post { self?.get()?.callChanged() }
+        }
+        fun setMic(on: Boolean) { if (micOn != on) { micOn = on; ui.post { self?.get()?.callChanged() } } }
+        // The page knows whether a tall phone camera or a wide screen is shown. Android allows up to 2.39 to 1.
+        fun setShape(w: Int, h: Int) {
+            if (w <= 0 || h <= 0) return
+            val r = (w.toDouble() / h).coerceIn(0.45, 2.3)
+            shape = Rational((r * 1000).toInt(), 1000)
+            ui.post { self?.get()?.callChanged() }
+        }
         fun isCallActive() = callActive
         // The app is in front of the person: the page shows messages and calls itself.
         @Volatile var onScreen = false
@@ -51,20 +71,37 @@ class MainActivity : AppCompatActivity() {
     override fun onStart() { super.onStart(); onScreen = true; Updater.back(this) }
     override fun onStop() { onScreen = false; android.webkit.CookieManager.getInstance().flush(); Updater.left(this); super.onStop() }
 
-    // Leaving the app (Home / recents) during a call → shrink into Picture-in-Picture.
+    // Leaving the app (Home / recents) during a call → shrink into Picture-in-Picture. From Android 12 the system does it by
+    // itself, with its smooth animation (setAutoEnterEnabled); before that, here.
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
-        if (isCallActive() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            runCatching {
-                enterPictureInPictureMode(
-                    PictureInPictureParams.Builder().setAspectRatio(Rational(9, 16)).build()
-                )
-            }
-        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) return
+        if (isCallActive() && SystemClock.elapsedRealtime() - staying > 1500) runCatching { enterPictureInPictureMode(pip()) }
     }
 
-    // In the little PiP window the page swaps its whole UI for a clean view (caller video or
-    // avatar, name, time — no buttons); see window.__dialogPip in app.js.
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.O)
+    private fun pip(): PictureInPictureParams {
+        fun button(icon: Int, text: Int, what: String, code: Int): RemoteAction {
+            val tap = PendingIntent.getBroadcast(this, code, Intent(this, CallActionReceiver::class.java).setAction(what), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            return RemoteAction(Icon.createWithResource(this, icon), getString(text), getString(text), tap)
+        }
+        val b = PictureInPictureParams.Builder().setAspectRatio(shape).setActions(if (!callActive) emptyList() else listOf(
+            button(if (micOn) R.drawable.ic_mic else R.drawable.ic_mic_off, if (micOn) R.string.mute else R.string.unmute, CallActionReceiver.ACTION_CALL_MUTE, 9001),
+            button(R.drawable.ic_call_end, R.string.end_call, CallActionReceiver.ACTION_CALL_END, 9002)))
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) b.setAutoEnterEnabled(callActive).setSeamlessResizeEnabled(false)
+        return b.build()
+    }
+
+    // The call began or ended, the microphone went on or off, or another shape fits better.
+    private fun callChanged() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        runCatching { setPictureInPictureParams(pip()) }
+        // Nothing left to show: the little window goes away, the app stays among the recent ones.
+        if (!callActive && isInPictureInPictureMode) main.postDelayed({ if (!callActive && isInPictureInPictureMode) runCatching { moveTaskToBack(true) } }, 1200)
+    }
+
+    // In the little window the page swaps its whole UI for a clean view (video or faces, name, time):
+    // beta/src/views/MiniCall.tsx, and __dialogPip in the classic app.js. The buttons are Android's, see pip().
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: android.content.res.Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         evalJs("window.__dialogPip && window.__dialogPip(" + isInPictureInPictureMode + ")")
@@ -111,6 +148,7 @@ class MainActivity : AppCompatActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        self = java.lang.ref.WeakReference(this)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 

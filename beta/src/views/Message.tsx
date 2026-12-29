@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Check, CheckCheck, Clock, Copy, CornerUpLeft, Download, Ellipsis, EyeOff, FileText, Flag, Forward, Link2, Lock, Pencil, Phone, PhoneMissed, PhoneOff, Pin, PinOff, RotateCw, SmilePlus, Star, StarOff, Trash2, Video, X, ImageIcon } from "lucide-react";
+import { Check, CheckCheck, Clock, Copy, CornerUpLeft, Download, Ellipsis, EyeOff, FileText, Flag, Forward, Link2, Lock, Pencil, Phone, PhoneMissed, PhoneOff, Pin, PinOff, RotateCw, SmilePlus, Star, StarOff, Trash2, Video, X, ImageIcon, Sticker, Wand2 } from "lucide-react";
 import { act, discard, emit, hideForMe, on, patchRoom, preview, retry, toast, useStore } from "../lib/store";
 import { api } from "../lib/api";
 import { go } from "../lib/router";
@@ -21,6 +21,9 @@ import { openDialog } from "./Dialogs";
 import { openMedia } from "./Lightbox";
 import { heavy, smallOf } from "../lib/picture";
 import { openEmoji } from "./Emoji";
+import { canEdit } from "../edit/open";
+import { editSent, fileOf, makeSticker } from "../edit/ways";
+import { isFav, loadStickers, setFav, useStickers } from "../lib/stickers";
 import type { Mode } from "./Composer";
 
 export function SysLine({ m, k }: { m: Msg; k: string }) {
@@ -39,13 +42,15 @@ export function Bubble({ k, m, room, first, last, group, color, mine, fav, seen,
   // A webhook bot has no profile, only a card with its name and picture.
   const who = () => openDialog(m.hook ? { kind: "hook", id: m.id, hook: m.hook, name: m.name } : { kind: "profile", login: m.fromLogin! });
   function menu(e: { clientX: number; clientY: number } | HTMLElement) {
-    if (!m.id) return;
+    if (!m.id) return; if (m.type === "sticker" && !useStickers.getState().mine) void loadStickers().catch(() => {});
     const r = useStore.getState().rooms[room], pinned = r?.pinned?.id === m.id, sel = String(getSelection() || ""), plain = m.type === "text", hook = !!m.hook && (r?.can.hooks || r?.hooks?.some((h) => h.id === m.hook)), all = mine || (r?.kind === "server" && r.can.moderate) || hook;
     const items: Item[] = [
       ...(r?.can.post ? [{ icon: <CornerUpLeft size={17} />, label: t("reply"), run: reply }] : []),
       ...(m.text && m.type !== "e2e" ? [{ icon: <Copy size={17} />, label: t("copy_text"), run: () => copy(sel || m.text) }] : []),
       ...((mine || hook) && plain ? [{ icon: <Pencil size={17} />, label: t("edit"), run: () => setMode({ kind: "edit", m }) }] : []),
       ...(m.type !== "e2e" ? [{ icon: <Forward size={17} />, label: t("forward"), run: () => openDialog({ kind: "forward", m }) }] : []),
+      ...(["image", "video"].includes(m.type) && m.media?.startsWith("/uploads/") && !/\.(gif|svg)$/i.test(m.media) && canEdit({ type: m.type + "/x" }) ? [...(r?.can.post ? [{ icon: <Wand2 size={17} />, label: t("ed_send"), run: () => void editSent(m, room) }] : []), ...(m.type === "image" ? [{ icon: <Sticker size={17} />, label: t("stk_make"), run: () => void fileOf(m.media!, m.mediaName || "photo.jpg").then(makeSticker, () => toast({ kind: "error", title: t("ed_bad") })) }] : [])] : []),
+      ...(m.type === "sticker" && m.media?.startsWith("/uploads/") ? [{ icon: <Sticker size={17} />, label: t(isFav(m.media) ? "stk_unfav" : "stk_fav"), run: () => void setFav(m.media!, m.mediaName || "", !isFav(m.media!)) }] : []),
       { icon: fav ? <StarOff size={17} /> : <Star size={17} />, label: t(fav ? "unstar" : "star"), run: star },
       ...(r?.can.pin ? [{ icon: pinned ? <PinOff size={17} /> : <Pin size={17} />, label: t(pinned ? "unpin_msg" : "pin_msg"), run: () => act(api("/api/pin", { room, id: pinned ? null : m.id })) }] : []),
       // A DM's address is "the other person", so it would point somewhere else for whoever gets it.
@@ -101,7 +106,7 @@ function Body({ m, me, room, big }: { m: Msg; me: string; room: string; big: boo
   switch (m.type) {
     case "e2e": return <Secret env={m.text} me={me} />;
     case "image": case "gif": return <><div className="pic"><button type="button" aria-label={t("photo")} onClick={() => openMedia(room, m.id || 0, src)}><Photo m={m} src={src} /></button>{up}</div>{cap}</>;
-    case "sticker": return <img className="stick" src={src} alt={m.mediaName || t("sticker")} loading="lazy" />;
+    case "sticker": return <button type="button" className="stick-go" aria-label={m.mediaName || t("sticker")} onClick={() => openDialog({ kind: "sticker", m })}><img className="stick" src={src} alt={m.mediaName || t("sticker")} loading="lazy" /></button>;
     case "video": return <><div className="pic"><Clip m={m} src={src} />{up}</div>{cap}</>;
     case "audio": return m.mediaName === "voice" ? <><Voice src={src} id={m.id} />{up}</> : <><div className="song"><b>{m.mediaName}</b><audio src={src} controls preload="none" />{up}</div>{cap}</>;
     case "text": return <><div className={cx("txt", big && "big")}>{big && loneEmoji(m.text) ? <Lone e={m.text.trim()} /> : format(m.text, me)}</div>{!big && m.id > 0 && <LinkCard text={m.text} id={m.id} />}</>;

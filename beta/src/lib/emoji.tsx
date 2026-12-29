@@ -1,13 +1,13 @@
-// The emoji people see: Material ones (Google Noto Emoji), flat ones (Twemoji, the set Discord uses) or the device's own.
+// The emoji people see: flat ones (Twemoji, the set Discord uses), Material ones (Google Noto Emoji) or the device's own.
 // Pictures where they are big or many (messages, reactions, the picker); everywhere else, also in text fields, the same set as a
 // font, "Dialog Emoji", first in every font list of the app. Files: public/emoji/, made by dev/emoji-pictures.mjs and emoji-font.py.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { create } from "zustand";
 import { motionOff } from "./theme";
 
-export const SETS = ["material", "flat", "own"] as const;
+export const SETS = ["flat", "material", "own"] as const;
 export type Set3 = (typeof SETS)[number];
-const KEY = "dialog_emoji", read = (): Set3 => { const v = localStorage.getItem(KEY) as Set3; return SETS.includes(v) ? v : "material"; };
+const KEY = "dialog_emoji", read = (): Set3 => { const v = localStorage.getItem(KEY) as Set3; return SETS.includes(v) ? v : "flat"; };
 export const useEmoji = create<{ set: Set3 }>(() => ({ set: read() }));
 export function setEmoji(set: Set3) { localStorage.setItem(KEY, set); useEmoji.setState({ set }); }
 addEventListener("storage", (e) => { if (e.key === KEY) useEmoji.setState({ set: read() }); });

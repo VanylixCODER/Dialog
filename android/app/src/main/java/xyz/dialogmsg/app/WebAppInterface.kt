@@ -165,8 +165,13 @@ class WebAppInterface(
     @JavascriptInterface
     fun callUpdate(title: String, sub: String, micOn: Boolean, startMs: Long, room: String) {
         if (!MainActivity.isCallActive()) return
+        MainActivity.setMic(micOn)
         CallService.update(context, title, sub, micOn, startMs, room)
     }
+
+    // Which shape the little call window should have: that of the picture in it.
+    @JavascriptInterface
+    fun callShape(w: Int, h: Int) = MainActivity.setShape(w, h)
 
     @JavascriptInterface
     fun callEnded() {

@@ -474,6 +474,9 @@ export async function initSchema() {
     KEY idx_stickers_media (media(191))
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`);
 
+  // pack: the name of the set it belongs to, "" = none. Whoever gets a sticker out of a set may add the whole set.
+  try { await pool.query("ALTER TABLE stickers ADD COLUMN pack VARCHAR(40) NOT NULL DEFAULT ''"); } catch {}
+
   // Favourites are keyed by the media URL, not the sticker row: you can favourite a
   // sticker someone sent you without owning it, and it survives the creator deleting
   // theirs. name is denormalised so a favourite still renders after that.
@@ -1848,23 +1851,43 @@ export async function allDmAutoClear(login) {
 // ============================ Stickers ============================
 // A sticker is just an image the user saved under a name. Sending one is an
 // ordinary message with type "sticker"; these tables only power the picker.
-const STICKER_CAP = 120;   // per account — keeps one user from filling the disk
+const STICKER_CAP = 300;   // per account — keeps one user from filling the disk
 
 export async function stickerCount(login) {
   const r = await query("SELECT COUNT(*) n FROM stickers WHERE owner=?", [login]);
   return Number(r[0]?.n || 0);
 }
-export async function createSticker(login, name, media) {
+export async function createSticker(login, name, media, pack = "") {
   if (await stickerCount(login) >= STICKER_CAP) return { error: "sticker_limit", cap: STICKER_CAP };
   const r = await execute(
-    "INSERT INTO stickers (owner, name, media, created_at) VALUES (?,?,?,?)",
-    [login, String(name || "").slice(0, 40) || "sticker", media, Date.now()]
+    "INSERT INTO stickers (owner, name, media, pack, created_at) VALUES (?,?,?,?,?)",
+    [login, String(name || "").slice(0, 40) || "sticker", media, String(pack || "").trim().slice(0, 40), Date.now()]
   );
-  return { id: r.insertId, name, media, cap: STICKER_CAP };
+  return { id: r.insertId, name, media, pack, cap: STICKER_CAP };
+}
+export async function editSticker(login, id, { name, pack }) {
+  const r = await execute("UPDATE stickers SET name=COALESCE(?, name), pack=COALESCE(?, pack) WHERE id=? AND owner=?",
+    [name === undefined ? null : String(name).trim().slice(0, 40) || "sticker", pack === undefined ? null : String(pack).trim().slice(0, 40), Number(id) || 0, login]);
+  return r.affectedRows > 0;
+}
+// The set a sticker that somebody sent belongs to, null when it is in none.
+export async function stickerSet(owner, media) {
+  const [s] = await query("SELECT pack FROM stickers WHERE owner=? AND media=? AND pack<>'' ORDER BY id DESC LIMIT 1", [owner, media]);
+  if (!s) return null;
+  return { pack: s.pack, items: await query("SELECT name, media FROM stickers WHERE owner=? AND pack=? ORDER BY id", [owner, s.pack]) };
+}
+// Adds a set to my own; what I have already stays as it is. The answer is how many are new.
+export async function addStickerSet(login, set) {
+  const mine = new Set((await listStickers(login)).map((s) => s.media)), fresh = set.items.filter((x, i, l) => !mine.has(x.media) && l.findIndex((y) => y.media === x.media) === i);
+  if (mine.size + fresh.length > STICKER_CAP) return { error: "sticker_limit", cap: STICKER_CAP };
+  const at = Date.now();
+  // The newest is shown first, so the order of the set is turned round.
+  for (const [i, x] of fresh.entries()) await execute("INSERT INTO stickers (owner, name, media, pack, created_at) VALUES (?,?,?,?,?)", [login, x.name, x.media, set.pack, at + fresh.length - i]);
+  return { added: fresh.length };
 }
 export async function listStickers(login) {
   return (await query(
-    "SELECT id, name, media, created_at AS createdAt FROM stickers WHERE owner=? ORDER BY created_at DESC",
+    "SELECT id, name, media, pack, created_at AS createdAt FROM stickers WHERE owner=? ORDER BY created_at DESC, id DESC",
     [login]
   )).map((s) => ({ ...s, id: Number(s.id), createdAt: Number(s.createdAt) }));
 }

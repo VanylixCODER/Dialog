@@ -38,6 +38,7 @@ export type AndroidShell = {
   transfer?: (title: string, text: string, pct: number) => void; transferEnd?: () => void; fileDone?: (title: string, name: string) => void;
   sharedTake?: () => string; sharedRead?: (i: number) => string;   // from 1.8: what another app shared into this one
   soundState?: () => string; soundChunk?: (slot: string, first: boolean, b64: string) => boolean; soundSave?: (slot: string, name: string, at: string) => boolean; soundClear?: (slot: string) => void;   // from 1.9: your own sounds
+  callShape?: (w: number, h: number) => void;   // from 1.9: which shape the little call window should have
   saveStart?: (name: string, mime: string) => string; saveChunk?: (id: string, b64: string) => boolean; saveEnd?: (id: string, open: boolean) => boolean;
 };
 export const desktop = window.dialogDesktop?.notify ? window.dialogDesktop : null, android = window.Android?.getFcmToken ? window.Android : null;
@@ -131,7 +132,7 @@ W.__dialogCall = {
 };
 // Android's Back button: close what's on top, else go back a screen; false = leave the app.
 W.dialogOnBack = () => {
-  const top = [...document.querySelectorAll<HTMLElement>(".pick-key, .menu-wrap, .lb, .sheet, .buddy-say")].at(-1);
+  const top = [...document.querySelectorAll<HTMLElement>(".pick-key, .ed, .menu-wrap, .lb, .sheet, .buddy-say")].at(-1);
   if (top) { (top.contains(document.activeElement) ? document.activeElement! : top).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); return true; }
   if (useCall.getState().phase !== "idle" && useCall.getState().view === "full") { useCall.setState({ view: "mini" }); return true; }
   if (getRoute().view === "home" || getRoute().view === "auth") return false;
