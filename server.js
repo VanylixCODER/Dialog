@@ -324,7 +324,7 @@ app.get(/^\/beta(?:\/(?!assets\/).*)?$/, (req, res) => res.redirect(302, "/app" 
 app.use("/beta/assets", express.static(join(__dirname, "public", "beta", "assets"), { immutable: true, maxAge: "1y", fallthrough: false }));
 
 // The emoji pictures and fonts never change under one name.
-app.use("/emoji", express.static(join(__dirname, "public", "emoji"), { index: false, setHeaders: (res, f) => { if (!f.endsWith(".json")) res.setHeader("Cache-Control", "public, max-age=2592000, immutable"); } }));
+app.use("/emoji", express.static(join(__dirname, "public", "emoji"), { index: false, setHeaders: (res, f) => { if (f.endsWith(".avif")) res.type("image/avif"); if (!f.endsWith(".json")) res.setHeader("Cache-Control", "public, max-age=2592000, immutable"); } }));
 
 // index:false so "/" is not auto-served as the SPA — the marketing landing
 // page owns "/", the messenger SPA lives at /login and /{lang}/... routes.
