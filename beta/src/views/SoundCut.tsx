@@ -1,39 +1,22 @@
-// Settings, Sound & calls: your own sounds, and the window that cuts them out of a song, a recording or a film.
+// Settings, Sound & calls: the window that cuts your own sounds out of a song, a recording or a film. The list is in Sound.tsx.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { AudioLines, ChevronDown, FileAudio, Play, RotateCcw, Scissors, Square, ZoomIn, ZoomOut } from "lucide-react";
+import { FileAudio, Play, Square, ZoomIn, ZoomOut } from "lucide-react";
 import { useT, type Key } from "../lib/i18n";
 import { toast } from "../lib/store";
-import { audioCtx, listen } from "../lib/sound";
-import { ALERTS, CALLS, dropClip, most, RINGS, saveClip, SLOTS, useClips, type Slot } from "../lib/clips";
+import { audioCtx } from "../lib/sound";
+import { most, saveClip, SLOTS, useClips, type Slot } from "../lib/clips";
 import { clock, loudest, MB, MINUTES, peaksOf, ramp, readSound, unclock, wav, type Bad, type Peaks } from "../lib/cut";
-import { devices } from "../call/engine";
 import { Switch } from "../bencho/Switch";
-import { cx, IconBtn, Sheet, Spinner } from "../ui/ui";
-import { Card, Row } from "./Settings";
+import { cx, IconBtn, Spinner } from "../ui/ui";
+import { Row } from "./Settings";
 
-const NAME: Record<Slot, Key> = { ringtone: "snd_ring", ringback: "snd_ringback", message: "snd_msg", mention: "snd_mention", call_start: "cs_start", call_end: "cs_end", user_join: "cs_join", user_leave: "cs_leave", mic_on: "mic_on", mic_off: "mic_off", deafen_on: "deafen", deafen_off: "undeafen", camera_on: "cam_on", camera_off: "cam_off", screen_start: "share", screen_stop: "share_stop" };
-
-export function OwnSounds() {
-  const t = useT(), list = useClips((s) => s.list), [cut, setCut] = useState<Slot | null>(null), [more, setMore] = useState(false), [on, setOn] = useState<Slot | null>(null), stop = useRef<(() => void) | null>(null);
-  useEffect(() => () => stop.current?.(), []);
-  const hear = (s: Slot) => { const was = on; stop.current?.(); if (was === s) return; setOn(s); stop.current = listen(s, devices().spk, () => { setOn((x) => (x === s ? null : x)); }); };
-  const row = (s: Slot) => { const c = list[s], l = t(NAME[s]); return (
-    <Row key={s} title={l} sub={c ? <span className="cs-mine"><AudioLines size={13} /><span>{c.name}</span> <bdi>{clock(c.sec).slice(0, -3)}</bdi></span> : t("cs_default")}><span className="cs-acts">
-      {c && <IconBtn label={`${t("cs_reset")}: ${l}`} data-tip={t("cs_reset")} className="small" onClick={() => { if (on === s) stop.current?.(); void dropClip(s); }}><RotateCcw size={15} /></IconBtn>}
-      <IconBtn label={`${t(on === s ? "cs_stop" : "play")}: ${l}`} tip={false} className="small" onClick={() => hear(s)}>{on === s ? <Square size={14} /> : <Play size={15} />}</IconBtn>
-      <button type="button" className="btn small" aria-label={`${t("cs_change")}: ${l}`} onClick={() => { stop.current?.(); setCut(s); }}><Scissors size={14} /> {t("cs_change")}</button></span></Row>); };
-  return (
-    <Card title={t("cs_title")}><p className="dim small">{t("cs_sub")}</p>{[...RINGS, ...ALERTS].map(row)}
-      <button type="button" className="set-btn cs-more" aria-expanded={more} onClick={() => setMore(!more)}><ChevronDown size={17} />{t("cs_more")}</button>{more && CALLS.map(row)}
-      <Sheet open={!!cut} onClose={() => setCut(null)} title={t("cs_cut")} wide className="cs-win">{cut && <Cutter first={cut} onDone={() => setCut(null)} />}</Sheet></Card>
-  );
-}
+export const SOUND_NAME: Record<Slot, Key> = { ringtone: "snd_ring", ringback: "snd_ringback", message: "snd_msg", mention: "snd_mention", call_start: "cs_start", call_end: "cs_end", user_join: "cs_join", user_leave: "cs_leave", mic_on: "mic_on", mic_off: "mic_off", deafen_on: "deafen", deafen_off: "undeafen", camera_on: "cam_on", camera_off: "cam_off", screen_start: "share", screen_stop: "share_stop" };
 
 type Sound = { name: string; buf: AudioBuffer; peaks: Peaks };
 const LEAST = 0.1, clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 type Span = { a: number; b: number }; type Look = { at: number; len: number };
 
-function Cutter({ first, onDone }: { first: Slot; onDone: () => void }) {
+export function Cutter({ first, onDone }: { first: Slot; onDone: () => void }) {
   const t = useT(), list = useClips((s) => s.list), pick = useRef<HTMLInputElement>(null), [s, setS] = useState<Sound | null>(null), [busy, setBusy] = useState(false), [bad, setBad] = useState<Bad | "">(""), [over, setOver] = useState(false), turn = useRef(0);
   const [slot, setSlot] = useState(first), max = most(slot), [span, setSpan] = useState<Span>({ a: 0, b: 0 }), [look, setLook] = useState<Look>({ at: 0, len: 1 }), [soft, setSoft] = useState(true), [playing, setPlaying] = useState(false), [done, setDone] = useState(""), [saving, setSaving] = useState(false);
   const src = useRef<{ stop: () => void } | null>(null), head = useRef<HTMLElement>(null), dur = s?.buf.duration || 0;
@@ -65,7 +48,7 @@ function Cutter({ first, onDone }: { first: Slot; onDone: () => void }) {
   };
   const save = async () => {
     if (!s) return; hush(); setSaving(true);
-    try { await saveClip(slot, wav(s.buf, span.a, span.b, soft), s.name, span.b - span.a); setDone(t("cs_saved", { name: t(NAME[slot]) })); } catch { toast({ kind: "error", title: t("dl_no_space") }); }
+    try { await saveClip(slot, wav(s.buf, span.a, span.b, soft), s.name, span.b - span.a); setDone(t("cs_saved", { name: t(SOUND_NAME[slot]) })); } catch { toast({ kind: "error", title: t("dl_no_space") }); }
     setSaving(false);
   };
   const file = <input ref={pick} type="file" accept={window.Android ? undefined : "audio/*,video/*,.mp3,.m4a,.ogg,.opus,.flac,.wav"} hidden onChange={(e) => { void take(e.target.files?.[0]); e.target.value = ""; }} />;
@@ -80,7 +63,7 @@ function Cutter({ first, onDone }: { first: Slot; onDone: () => void }) {
       <div className="cs-tools"><button type="button" className="btn small" data-autofocus onClick={play}>{playing ? <Square size={14} /> : <Play size={14} />} {t(playing ? "cs_stop" : "play")}</button>
         <Time label={t("cs_from")} v={span.a} onSet={(v) => { const x = { a: v, b: Math.max(span.b, v + LEAST) }; put(x, "a"); if (v < look.at || v > look.at + look.len) frame(fit(x, "a")); }} /><Time label={t("cs_to")} v={span.b} onSet={(v) => { const x = { a: Math.min(span.a, v - LEAST), b: v }; put(x, "b"); if (v < look.at || v > look.at + look.len) frame(fit(x, "b")); }} />
         <span className="cs-zoom"><IconBtn label={t("cs_out")} className="small" disabled={look.len >= dur - 0.01} onClick={() => zoom(1.8)}><ZoomOut size={17} /></IconBtn><IconBtn label={t("cs_in")} className="small" disabled={look.len <= 0.51} onClick={() => zoom(1 / 1.8)}><ZoomIn size={17} /></IconBtn></span></div>
-      <Row title={t("cs_for")} sub={t("cs_len", { n: clock(n).slice(0, -1), max: clock(max).slice(0, -3) })}><select value={slot} aria-label={t("cs_for")} onChange={(e) => choose(e.target.value as Slot)}>{SLOTS.map((k) => <option key={k} value={k}>{t(NAME[k])}{list[k] ? " ✓" : ""}</option>)}</select></Row>
+      <Row title={t("cs_for")} sub={t("cs_len", { n: clock(n).slice(0, -1), max: clock(max).slice(0, -3) })}><select value={slot} aria-label={t("cs_for")} onChange={(e) => choose(e.target.value as Slot)}>{SLOTS.map((k) => <option key={k} value={k}>{t(SOUND_NAME[k])}{list[k] ? " ✓" : ""}</option>)}</select></Row>
       <Row title={t("cs_fade")}><Switch on={soft} label={t("cs_fade")} onChange={(v) => { hush(); setSoft(v); setDone(""); }} /></Row>
       <p className="cs-done" role="status">{done}</p>
       <div className="row end" style={{ marginTop: 0 }}><button type="button" className="btn ghost" onClick={onDone}>{t(done ? "done" : "cancel")}</button><button type="button" className="btn primary" disabled={saving || !!done || busy} onClick={() => void save()}>{t(done ? "saved" : "save")}</button></div>

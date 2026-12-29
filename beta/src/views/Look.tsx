@@ -9,6 +9,7 @@ import { api, ApiError, upload } from "../lib/api";
 import { go, useRoute } from "../lib/router";
 import { useT, type Key } from "../lib/i18n";
 import { applyDisplay, applyTheme, BUBBLES, contrast, currentTheme, DEF, fromPicture, inkOf, patternCss, PATTERNS, PRESETS, readableInk, readCode, rgb, surprise, textSize, themeCode, THEMES, userTokens, washCss, WASHES, zoom, type Tokens } from "../lib/theme";
+import { emojiSrc, SETS, setEmoji, useEmoji } from "../lib/emoji";
 import { Switch } from "../bencho/Switch";
 import { confirm, cx, Empty, IconBtn, openMenu, Sheet, usePhone, type Item } from "../ui/ui";
 import { TAB } from "../ui/Glide";
@@ -130,7 +131,7 @@ function Studio() {
             <Slide label={t("s_glow")} min={0} max={1} step={0.05} value={k.glow || 0} show={(v) => Math.round(v * 100) + "%"} onChange={(glow) => set({ glow })} />
             <Slide label={t("s_solid")} min={0.4} max={1} step={0.02} value={k.alpha ?? 1} show={(v) => Math.round(v * 100) + "%"} onChange={(alpha) => set({ alpha })} />
             <Slide label={t("s_blur")} min={0} max={30} step={1} value={k.blur || 0} show={(v) => v + " px"} onChange={(blur) => set({ blur })} /></Card>
-          <Card title={t("font")}><div className="fonts" role="radiogroup" aria-label={t("font")}>{FONTS.map((f) => <button key={f} type="button" role="radio" aria-checked={(k.font || "") === f} style={f ? { fontFamily: `"${f}", var(--font-ui)` } : undefined} onClick={() => jump({ font: f })}>{f || t("auto")}</button>)}</div><FontLinks /></Card>
+          <Card title={t("font")}><div className="fonts" role="radiogroup" aria-label={t("font")}>{FONTS.map((f) => <button key={f} type="button" role="radio" aria-checked={(k.font || "") === f} style={f ? { fontFamily: `"Dialog Emoji", "${f}", var(--font-ui)` } : undefined} onClick={() => jump({ font: f })}>{f || t("auto")}</button>)}</div><FontLinks /></Card>
         </div>
       </div>
       <Sheet open={code !== null} onClose={() => setCode(null)} title={t("use_code")}><textarea className="plain" rows={4} data-autofocus value={code || ""} placeholder={t("paste_code")} aria-label={t("paste_code")} spellCheck={false} onChange={(e) => setCode(e.target.value)} />{!!code?.trim() && !pasted && <p className="field-err">{t("bad_code_theme")}</p>}{pasted && <div className="code-mock"><Mock t={pasted} /></div>}<div className="row end"><button type="button" className="btn primary" disabled={!pasted} onClick={() => { jump({ ...DEF, ...pasted }); setCode(null); }}>{t("use_it")}</button></div></Sheet>
@@ -190,8 +191,14 @@ export function Sizes() {
     <>
       <Card title={t("sizes")}><Scale /><Slide label={t("text_size")} min={0.85} max={1.5} step={0.05} value={text} show={(v) => Math.round(v * 100) + "%"} onChange={(v) => { setText(v); put("dialog_beta_text", String(v)); }} /><Row title={t("dense")} sub={t("dense_d")}><Switch on={dense} label={t("dense")} onChange={(v) => { setDense(v); put("dialog_beta_dense", v ? "1" : "0"); }} /></Row></Card>
       <Card title={t("ava_shape")}><div className="opts" role="radiogroup" aria-label={t("ava_shape")}>{(["theme", "circle", "rounded", "square"] as const).map((k) => <button key={k} type="button" role="radio" aria-checked={shape === k} onClick={() => { setShape(k); put("dialog_ava_shape", k); }}><i className="opt-a" data-a={k} /><small>{t(("av_" + k) as Key)}</small></button>)}</div></Card>
+      <EmojiSet />
     </>
   );
+}
+const FACES = ["😂", "❤️", "👍"];
+function EmojiSet() {
+  const t = useT(), set = useEmoji((s) => s.set);
+  return <Card title={t("emo_set")}><p className="dim small">{t("emo_set_d")}</p><div className="opts" role="radiogroup" aria-label={t("emo_set")}>{SETS.map((k) => <button key={k} type="button" role="radio" aria-checked={set === k} onClick={() => setEmoji(k)}><i className="opt-e" data-e={k}>{FACES.map((e) => (k === "own" ? <span key={e}>{e}</span> : <img key={e} src={emojiSrc(e, k)} alt="" draggable={false} />))}</i><small>{t(("emo_" + k) as Key)}</small></button>)}</div></Card>;
 }
 export function Motion() { const t = useT(), [mot, setMot] = useState(localStorage.getItem("dialog_beta_motion") !== "0"); return <Row title={t("motion")} sub={t("motion_d")}><Switch on={mot} label={t("motion")} onChange={(v) => { setMot(v); put("dialog_beta_motion", v ? "1" : "0"); }} /></Row>; }
 function Display() {

@@ -150,7 +150,7 @@
   },
   "playing": {
    "q": "Wie sehen Freunde, was ich spiele oder höre?",
-   "a": "Die App für Computer erkennt Spiele aus Steam, Epic Games, GOG und andere bekannte sowie Musik aus Spotify, YouTube Music und anderen Playern. Sie fragt vorher. Was wem gezeigt wird, steht in den Einstellungen unter Privatsphäre.",
+   "a": "Die App für Computer erkennt Spiele aus Steam, Epic Games, GOG und andere bekannte sowie Musik aus Spotify, YouTube Music und anderen Playern. Sie fragt vorher. Was wem gezeigt wird, steht in den Einstellungen unter Privatsphäre. Drück auf den Song eines Freundes, um ihn im Musikdienst zu öffnen. Bei einem Spiel steht, worum es geht, und wenn es das in Steam gibt, öffnet es ein Knopf dort.",
    "k": "aktivität spiel spielen hören musik spotify rich presence discord"
   },
   "bot": {
@@ -160,7 +160,7 @@
   },
   "emoji": {
    "q": "Wie finde ich ein Emoji über seinen Namen?",
-   "a": "Tippe einen Doppelpunkt und den Anfang des Namens, zum Beispiel :salut, und wähle aus der Liste. Mit dem schließenden Doppelpunkt, wie bei :fire:, wird es sofort zum Emoji. Du kannst auch im Emoji-Fenster suchen.",
+   "a": "Tippe einen Doppelpunkt und den Anfang des Namens, zum Beispiel :salut, und wähle aus der Liste. Mit dem schließenden Doppelpunkt, wie bei :fire:, wird es sofort zum Emoji. Du kannst auch im Emoji-Fenster suchen. Wie Emojis aussehen, 3D, flach oder wie auf deinem Gerät, stellst du in Einstellungen, Vorlieben ein. Ein einzeln gesendetes Emoji bewegt sich.",
    "k": "emoji name doppelpunkt suche gif link"
   },
   "offline": {
@@ -180,8 +180,18 @@
   },
   "sounds": {
    "q": "Wie stelle ich einen eigenen Klingelton und eigene Töne ein?",
-   "a": "Öffne Einstellungen, Ton & Anrufe, und suche „Eigene Töne“. Drücke „Ändern“ neben Klingelton, Nachrichten, Erwähnungen oder einem Ton im Anruf und wähle ein Lied, eine Aufnahme oder ein Video. Ziehe die beiden Griffe um die gewünschte Stelle und speichere. Aus derselben Datei kannst du mehrere Töne schneiden. Ein Klingelton darf eine Minute lang sein, andere Töne zehn Sekunden. Sie bleiben auf diesem Gerät.",
+   "a": "Öffne Einstellungen, Ton & Anrufe. Drück auf die Schere neben Klingelton, Nachrichten, Erwähnungen oder einem Ton im Anruf und wähle ein Lied, eine Aufnahme oder ein Video. Ziehe die beiden Griffe um die gewünschte Stelle und speichere. Aus derselben Datei kannst du mehrere Töne schneiden. Ein Klingelton darf eine Minute lang sein, andere Töne zehn Sekunden. Sie bleiben auf diesem Gerät.",
    "k": "klingelton eigener ton musik mp3 schneiden kürzen lied ändern"
+  },
+  "talk": {
+   "q": "Wie benutze ich Push-to-Talk, auch im Spiel?",
+   "a": "Öffne Einstellungen, Ton & Anrufe, und wähle Push-to-Talk oder „Per Taste umschalten“: einmal drücken an, noch einmal aus. Drück dann auf das Tastenfeld und auf die gewünschte Taste oder Maustaste. In der Computer-App funktioniert eine selbst gewählte Taste auch, während ein Spiel oder ein anderes Programm vorne ist. Dialog achtet nur auf deine Tasten, nur während eines Anrufs oder wenn es klingelt, und speichert nichts. Weitere Aktionen und ihre Tasten stehen in Einstellungen, Tastenbelegung.",
+   "k": "push to talk ptt taste tastenkürzel belegung hotkey spiel stumm umschalten discord"
+  },
+  "players": {
+   "q": "Kann ich Spotify und YouTube im Chat abspielen?",
+   "a": "Ja. Schick einen Link zu einem Song, Album, einer Playlist, einem Podcast oder Video von Spotify, YouTube oder YouTube Music, und er wird zu einer Karte mit Abspielknopf. Vorher wird von dort nichts geladen. Wie viel du hörst, entscheidet Spotify: ohne Spotify-Anmeldung in diesem Browser meist nur eine kurze Vorschau, in der Computer-App bei Songs immer. Der Pfeil öffnet alles in Spotify oder YouTube. Ob ein Video Werbung hat, entscheidet YouTube.",
+   "k": "spotify youtube musik playlist podcast song video player anhören werbung"
   }
  },
  "title": "Hilfe",

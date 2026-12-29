@@ -150,7 +150,7 @@
   },
   "playing": {
    "q": "¿Cómo ven mis amigos a qué juego o qué escucho?",
-   "a": "La app para ordenador detecta juegos de Steam, Epic Games, GOG y otros conocidos, y la música de Spotify, YouTube Music y otros reproductores. Pregunta antes de mostrar nada. Qué se muestra y a quién se elige en Ajustes, Privacidad.",
+   "a": "La app para ordenador detecta juegos de Steam, Epic Games, GOG y otros conocidos, y la música de Spotify, YouTube Music y otros reproductores. Pregunta antes de mostrar nada. Qué se muestra y a quién se elige en Ajustes, Privacidad. Pulsa la canción de un amigo para abrirla en el servicio de música. Un juego muestra de qué trata y, si está en Steam, un botón lo abre allí.",
    "k": "actividad juego jugando escuchando música spotify rich presence discord"
   },
   "bot": {
@@ -160,7 +160,7 @@
   },
   "emoji": {
    "q": "¿Cómo busco un emoji por su nombre?",
-   "a": "Escribe dos puntos y el principio del nombre, por ejemplo :salut, y elige uno de la lista. Con los dos puntos finales, como en :fire:, se convierte en emoji al momento. También puedes buscar en la ventana de emojis.",
+   "a": "Escribe dos puntos y el principio del nombre, por ejemplo :salut, y elige uno de la lista. Con los dos puntos finales, como en :fire:, se convierte en emoji al momento. También puedes buscar en la ventana de emojis. El aspecto de los emojis, 3D, planos o los de tu dispositivo, está en Ajustes, Preferencias. Un emoji enviado solo se mueve.",
    "k": "emoji nombre dos puntos buscar gif enlace"
   },
   "offline": {
@@ -180,8 +180,18 @@
   },
   "sounds": {
    "q": "¿Cómo pongo mi propio tono y mis sonidos?",
-   "a": "Abre Ajustes, Sonido y llamadas, y busca «Tus sonidos». Pulsa Cambiar junto al tono, los mensajes, las menciones o cualquier sonido de llamada y elige una canción, una grabación o un vídeo. Arrastra los dos bordes alrededor de la parte que quieras y guárdala. Puedes cortar varios sonidos del mismo archivo. El tono puede durar hasta un minuto y los demás sonidos hasta diez segundos. Se quedan en este dispositivo.",
+   "a": "Abre Ajustes, Sonido y llamadas. Pulsa las tijeras junto al tono, los mensajes, las menciones o cualquier sonido de llamada y elige una canción, una grabación o un vídeo. Arrastra los dos bordes alrededor de la parte que quieras y guárdala. Puedes cortar varios sonidos del mismo archivo. El tono puede durar hasta un minuto y los demás sonidos hasta diez segundos. Se quedan en este dispositivo.",
    "k": "tono llamada sonido propio música mp3 cortar recortar canción cambiar"
+  },
+  "talk": {
+   "q": "¿Cómo uso pulsar para hablar, también en un juego?",
+   "a": "Abre Ajustes, Sonido y llamadas, y elige Pulsar para hablar o Activar con una tecla: una pulsación lo enciende, la siguiente lo apaga. Luego pulsa el campo y la tecla o botón del ratón que quieras. En la app para ordenador, una tecla elegida por ti también funciona con un juego u otro programa delante. Dialog solo atiende a tus teclas, solo durante una llamada o mientras suena, y no guarda nada. Las demás acciones y sus teclas están en Ajustes, Atajos de teclado.",
+   "k": "pulsar para hablar push to talk ptt tecla botón atajo juego silenciar discord"
+  },
+  "players": {
+   "q": "¿Puedo reproducir Spotify y YouTube en un chat?",
+   "a": "Sí. Envía un enlace a una canción, álbum, lista, pódcast o vídeo de Spotify, YouTube o YouTube Music y se convierte en una tarjeta con botón de reproducir. Hasta que lo pulses no se carga nada de allí. Spotify decide cuánto oyes: sin sesión de Spotify en ese navegador suele ser un fragmento corto, y en la app para ordenador siempre lo es en las canciones. La flecha lo abre en Spotify o YouTube. Si un vídeo tiene anuncios lo decide YouTube.",
+   "k": "spotify youtube música lista pódcast canción vídeo reproductor escuchar anuncios"
   }
  },
  "title": "Ayuda",

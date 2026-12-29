@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Check, CheckCheck, Clock, Copy, CornerUpLeft, Download, Ellipsis, EyeOff, FileText, Flag, Forward, Link2, Lock, Pencil, Phone, PhoneMissed, PhoneOff, Pin, PinOff, RotateCw, SmilePlus, Star, StarOff, Trash2, Video, X, ImageIcon } from "lucide-react";
 import { act, discard, emit, hideForMe, on, patchRoom, preview, retry, toast, useStore } from "../lib/store";
 import { api } from "../lib/api";
 import { go } from "../lib/router";
 import { mirrored, t, useT } from "../lib/i18n";
-import { bigEmoji, clock, exact, format, size } from "../lib/format";
+import { clock, exact, format, size } from "../lib/format";
+import { bigEmoji, emo, Lone, loneEmoji, useEmoji } from "../lib/emoji";
 import { decrypt } from "../lib/e2e";
 import { ui } from "../lib/sound";
 import type { Msg } from "../lib/types";
@@ -14,6 +15,8 @@ import { ShareCard } from "./ShareCard";
 import { note } from "../files/swarm";
 import { addTorrent } from "../files/torrents";
 import { Voice } from "./Voice";
+import { embedOf } from "../lib/embed";
+import { aboutEmbed, EmbedCard, type Info } from "./Embed";
 import { openDialog } from "./Dialogs";
 import { openMedia } from "./Lightbox";
 import { heavy, smallOf } from "../lib/picture";
@@ -70,7 +73,7 @@ export function Bubble({ k, m, room, first, last, group, color, mine, fav, seen,
         <div className={cx("bub", bare && "bare", media && "media", media && !m.text && !m.replyTo && !m.fwdName && "only")} {...hold}>
           {group && !mine && first && <button type="button" className="who" data-role={color ? "" : undefined} style={{ "--h": hue(m.fromLogin || m.name), "--rc": color } as React.CSSProperties} onClick={who}>{m.name}{m.hook && <em className="tag">{t("sv_tag")}</em>}</button>}
           {m.fwdName && <span className="fwd"><Forward size={13} /> {t("forwarded", { name: m.fwdName })}</span>}
-          {!!m.replyTo && <button type="button" className="quote" onClick={() => { const l = useStore.getState().rooms[room]?.link; if (l && m.replyType) go(`${l}?m=${m.replyTo}`, { replace: true }); }}><b>{m.replyName || "…"}</b><span>{m.replyType ? preview({ type: m.replyType, text: m.replyText }) : t("quote_gone")}</span></button>}
+          {!!m.replyTo && <button type="button" className="quote" onClick={() => { const l = useStore.getState().rooms[room]?.link; if (l && m.replyType) go(`${l}?m=${m.replyTo}`, { replace: true }); }}><b>{m.replyName || "…"}</b><span>{m.replyType ? emo(preview({ type: m.replyType, text: m.replyText })) : t("quote_gone")}</span></button>}
           <Body m={m} me={me.login} room={room} big={bare} />
           <span className="meta" title={m.id ? exact(m.ts) : undefined}>{fav && <Star size={11} fill="currentColor" aria-label={t("favourites")} />}{m.edited && <i>{t("edited")}</i>}<time>{clock(m.ts)}</time>{mine && <Ticks state={m.state} seen={seen} />}</span>
         </div>
@@ -93,7 +96,7 @@ function Ticks({ state, seen }: { state?: string; seen: number }) {
 }
 
 function Body({ m, me, room, big }: { m: Msg; me: string; room: string; big: boolean }): ReactNode {
-  const t = useT(), src = m.blob || m.media || "", cap = m.text ? <div className="txt">{format(m.text, me)}</div> : null;
+  useEmoji((s) => s.set); const t = useT(), src = m.blob || m.media || "", cap = m.text ? <div className="txt">{format(m.text, me)}</div> : null;
   const up = m.state === "sending" && m.progress !== undefined ? <Progress p={m.progress} id={m.localId!} /> : null;
   switch (m.type) {
     case "e2e": return <Secret env={m.text} me={me} />;
@@ -101,7 +104,7 @@ function Body({ m, me, room, big }: { m: Msg; me: string; room: string; big: boo
     case "sticker": return <img className="stick" src={src} alt={m.mediaName || t("sticker")} loading="lazy" />;
     case "video": return <><div className="pic"><Clip m={m} src={src} />{up}</div>{cap}</>;
     case "audio": return m.mediaName === "voice" ? <><Voice src={src} id={m.id} />{up}</> : <><div className="song"><b>{m.mediaName}</b><audio src={src} controls preload="none" />{up}</div>{cap}</>;
-    case "text": return <><div className={cx("txt", big && "big")}>{format(m.text, me)}</div>{!big && m.id > 0 && <LinkCard text={m.text} />}</>;
+    case "text": return <><div className={cx("txt", big && "big")}>{big && loneEmoji(m.text) ? <Lone e={m.text.trim()} /> : format(m.text, me)}</div>{!big && m.id > 0 && <LinkCard text={m.text} id={m.id} />}</>;
     default: if (src.startsWith("share:")) return <><ShareCard m={m} room={room} mine={m.fromLogin === me} />{cap}</>;
       return <><div className="doc">{up || <a className="doc-ic" href={src} onClick={() => note(m, useStore.getState().rooms[room]?.link || "")} download={m.mediaName || "file"} aria-label={`${t("download")} ${m.mediaName || ""}`}><FileText size={22} className="a" /><Download size={20} className="b" /></a>}<span><b>{m.mediaName || t("file")}</b><small>{size(m.mediaSize)}{up && (m.mediaSize || 0) > useStore.getState().maxFile && ` · ${t("big_prep")} ${Math.round((m.progress || 0) * 100)}%`}</small>{m.id > 0 && /\.torrent$/i.test(m.mediaName || "") && <button type="button" className="btn small" onClick={() => addTorrent({ url: src })}>{t("tor_open")}</button>}</span></div>{cap}</>;
   }
@@ -129,14 +132,15 @@ function Secret({ env, me }: { env: string; me: string }) {
 // A small card for the first outside link; the server fetches the page, not this device.
 type Card = { title?: string; description?: string; site?: string; image?: string };
 const cards = new Map<string, Promise<Card>>();
-function LinkCard({ text }: { text: string }) {
-  const url = /https?:\/\/[^\s<>"']+/.exec(text)?.[0].replace(/[.,!?;:)\]]+$/, ""), [c, set] = useState<Card | null>(null), ref = useRef<HTMLSpanElement>(null), ours = !url || url.startsWith(location.origin);
+function LinkCard({ text, id }: { text: string; id: number }) {
+  const url = /https?:\/\/[^\s<>"']+/.exec(text)?.[0].replace(/[.,!?;:)\]]+$/, ""), [c, set] = useState<Card | null>(null), [inf, setInf] = useState<Info | null>(null), em = useMemo(() => (url ? embedOf(url) : null), [url]), ref = useRef<HTMLSpanElement>(null), ours = !url || url.startsWith(location.origin);
   useEffect(() => {
     if (ours || !ref.current) return; let live = true;
-    const o = new IntersectionObserver(([e]) => { if (!e.isIntersecting) return; o.disconnect(); let p = cards.get(url!); if (!p) cards.set(url!, (p = api<Card>("/api/link-preview?url=" + encodeURIComponent(url!)).catch(() => ({})))); void p.then((x) => { if (live && x.title) set(x); }); }, { rootMargin: "300px" });
+    const o = new IntersectionObserver(([e]) => { if (!e.isIntersecting) return; o.disconnect(); if (em) return void aboutEmbed(em.key).then((x) => { if (!live) return; if (x.title) setInf(x); else plain(); }); plain(); }, { rootMargin: "300px" });
+    const plain = () => { let p = cards.get(url!); if (!p) cards.set(url!, (p = api<Card>("/api/link-preview?url=" + encodeURIComponent(url!)).catch(() => ({})))); void p.then((x) => { if (live && x.title) set(x); }); };
     o.observe(ref.current); return () => { live = false; o.disconnect(); };
-  }, [url, ours]);
-  if (ours) return null;
+  }, [url, ours, em]);
+  if (ours) return null; if (em && inf) return <EmbedCard e={em} i={inf} url={url!} id={id} />;
   return c ? <a className="card" href={url} target="_blank" rel="noopener noreferrer"><small>{c.site}</small><b>{c.title}</b>{c.description && <span>{c.description}</span>}</a> : <span ref={ref} />;
 }
 

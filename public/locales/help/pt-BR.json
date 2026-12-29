@@ -150,7 +150,7 @@
   },
   "playing": {
    "q": "Como meus amigos veem o que eu jogo ou ouço?",
-   "a": "O app para computador percebe jogos da Steam, Epic Games, GOG e outros conhecidos, e músicas do Spotify, YouTube Music e outros players. Ele pergunta antes de mostrar. O que aparece, e para quem, fica em Configurações, Privacidade.",
+   "a": "O app para computador percebe jogos da Steam, Epic Games, GOG e outros conhecidos, e músicas do Spotify, YouTube Music e outros players. Ele pergunta antes de mostrar. O que aparece, e para quem, fica em Configurações, Privacidade. Aperte a música de um amigo para abri-la no serviço de música. Um jogo mostra do que se trata e, se estiver na Steam, um botão o abre lá.",
    "k": "atividade jogo jogando ouvindo música spotify rich presence discord"
   },
   "bot": {
@@ -160,7 +160,7 @@
   },
   "emoji": {
    "q": "Como acho um emoji pelo nome?",
-   "a": "Digite dois-pontos e o começo do nome, por exemplo :salut, e escolha na lista. Com os dois-pontos no fim, como em :fire:, ele vira emoji na hora. Você também pode buscar na janela de emojis.",
+   "a": "Digite dois-pontos e o começo do nome, por exemplo :salut, e escolha na lista. Com os dois-pontos no fim, como em :fire:, ele vira emoji na hora. Você também pode buscar na janela de emojis. A aparência dos emojis, 3D, planos ou os do seu aparelho, fica em Configurações, Preferências. Um emoji enviado sozinho se mexe.",
    "k": "emoji nome dois pontos buscar gif link"
   },
   "offline": {
@@ -180,8 +180,18 @@
   },
   "sounds": {
    "q": "Como uso meu próprio toque e meus sons?",
-   "a": "Abra Configurações, Som e chamadas, e procure \"Seus sons\". Toque em Trocar ao lado do toque, das mensagens, das menções ou de um som de chamada e escolha uma música, uma gravação ou um vídeo. Arraste as duas alças em volta da parte que quiser e salve. Você pode cortar vários sons do mesmo arquivo. Um toque pode ter até um minuto, os outros sons até dez segundos. Eles ficam neste aparelho.",
+   "a": "Abra Configurações, Som e chamadas. Aperte a tesoura ao lado do toque, das mensagens, das menções ou de um som de chamada e escolha uma música, uma gravação ou um vídeo. Arraste as duas alças em volta da parte que quiser e salve. Você pode cortar vários sons do mesmo arquivo. Um toque pode ter até um minuto, os outros sons até dez segundos. Eles ficam neste aparelho.",
    "k": "toque ringtone som próprio música mp3 cortar canção trocar"
+  },
+  "talk": {
+   "q": "Como uso o apertar para falar, inclusive em um jogo?",
+   "a": "Abra Configurações, Som e chamadas, e escolha Apertar para falar ou Ligar com uma tecla: um toque liga, o próximo desliga. Depois aperte o campo e a tecla ou botão do mouse que quiser. No app para computador, uma tecla escolhida por você também funciona com um jogo ou outro programa na frente. O Dialog observa só as suas teclas, só durante uma chamada ou enquanto toca, e não guarda nada. As outras ações e suas teclas estão em Configurações, Atalhos de teclado.",
+   "k": "apertar para falar push to talk ptt tecla botão atalho jogo silenciar discord"
+  },
+  "players": {
+   "q": "Posso tocar Spotify e YouTube em um chat?",
+   "a": "Sim. Envie um link de uma música, álbum, playlist, podcast ou vídeo do Spotify, YouTube ou YouTube Music e ele vira um cartão com botão de tocar. Até você apertar, nada é carregado de lá. O Spotify decide quanto você ouve: sem uma conta do Spotify conectada nesse navegador costuma ser um trecho curto, e no app para computador as músicas são sempre um trecho. A seta abre no Spotify ou no YouTube. Se um vídeo tem anúncios, quem decide é o YouTube.",
+   "k": "spotify youtube música playlist podcast vídeo player ouvir anúncios"
   }
  },
  "title": "Ajuda",

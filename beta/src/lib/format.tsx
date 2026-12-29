@@ -2,6 +2,7 @@
 // Same syntax as the classic app: **bold**, *italic*, ~~strike~~, ||spoiler||, `code`, ```blocks```, > quotes.
 import { useState, type ReactNode } from "react";
 import { getLang, t } from "./i18n";
+import { emo } from "./emoji";
 
 function Spoiler({ children }: { children: ReactNode }) { const [open, set] = useState(false); return <span className="spoiler" data-open={open || undefined} role="button" tabIndex={0} onClick={() => set(true)} onKeyDown={(e) => { if (e.key === "Enter") set(true); }}>{children}</span>; }
 const RULES: [RegExp, (m: RegExpExecArray, me: string) => ReactNode][] = [
@@ -19,8 +20,8 @@ function inline(s: string, me: string): ReactNode[] {
   while (s) {
     let best: RegExpExecArray | null = null, fn = RULES[0][1];
     for (const [re, f] of RULES) { const m = re.exec(s); if (m && (!best || m.index < best.index)) { best = m; fn = f; } }
-    if (!best) { out.push(s); break; }
-    if (best.index) out.push(s.slice(0, best.index));
+    if (!best) { out.push(emo(s)); break; }
+    if (best.index) out.push(emo(s.slice(0, best.index)));
     out.push(<span key={k++}>{fn(best, me)}</span>); s = s.slice(best.index + best[0].length);
   }
   return out;
@@ -32,8 +33,6 @@ export function format(text: string, me: string): ReactNode {
   for (const l of lines) { const q = /^> ?(.*)$/.exec(l); if (q) { flush(); out.push(<blockquote key={out.length}>{inline(q[1], me)}</blockquote>); } else plain.push(l); }
   flush(); return out;
 }
-// One to three emoji on their own are drawn big.
-export const bigEmoji = (s: string) => s.length < 24 && /^(?:\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic}|\p{Emoji_Modifier})*\s?){1,3}$/u.test(s.trim());
 
 const loc = () => (getLang() === "en" ? undefined : getLang());
 const fmt = new Map<string, Intl.DateTimeFormat>();

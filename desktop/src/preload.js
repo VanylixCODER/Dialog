@@ -68,6 +68,12 @@ contextBridge.exposeInMainWorld("dialogDesktop", {
     do: (what, x) => ipcRenderer.invoke("activity", String(what), x),
     on: (f) => { ipcRenderer.on("activity", (_e, l) => f(l)); }
   },
+  // src/keys.js: the chosen keys while another program is in front.
+  keys: {
+    set: (l) => { ipcRenderer.invoke("keys", "set", l); }, names: (l) => { ipcRenderer.invoke("keys", "names", l); },
+    state: () => ipcRenderer.invoke("keys", "state"), allow: () => ipcRenderer.invoke("keys", "allow"),
+    on: (f) => { ipcRenderer.on("key", (_e, id, down) => f(id, down)); }
+  },
   // src/updater.js, drawn by the page.
   update: { on: (f) => { ipcRenderer.on("update", (_e, s, ask) => f(s, ask)); ipcRenderer.send("update", "hello"); }, act: (id) => ipcRenderer.send("update", String(id)) },
   isDesktop: true,

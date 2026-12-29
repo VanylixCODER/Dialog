@@ -21,6 +21,7 @@ If `ELECTRON_RUN_AS_NODE` is set in your terminal (VS Code does this), start it 
 | `src/preload.js` | `window.dialogDesktop`, the bridge for the page |
 | `src/loader/` | The start screen: rotating logo, "Starting Dialog", and the update |
 | `src/updater.js` | Updates, see below |
+| `src/keys.js`, `src/keys-hook.js`, `src/keys-portal.js` | Keys that work in other programs, see below |
 | `src/activity.js`, `src/games.js`, `src/activity-win.ps1` | Rich presence, see below |
 | `src/sound.js` | Shared sound on Linux, see below |
 | `src/roblox.js` | Which Roblox game is open, read from Roblox's own log |
@@ -63,6 +64,17 @@ Friends see the game that runs and the song that plays. The page asks once per c
 `games.js` has the rules: Steam, Epic and GOG by their own files, a short list of other games, and what the person added. A browser plays everything there is, so only a music site, or something with both an artist and an album, is passed on. The server decides who sees it (`activitiesFor` in `server.js`). Test: `node beta/test/activity.mjs`.
 
 In the *Dialog 2003* theme the title bar is Windows XP's, and `layout()` leaves room for the blue frame.
+
+A press on a game or a song on somebody's profile opens Steam or Spotify when they are installed (`inProgram` in `links.js` builds `steam://store/<id>` and `spotify:…` itself, from a normal https link), otherwise the browser.
+
+## Keys in games and other programs
+
+The page (`beta/src/lib/binds.ts`) sends the keys the person chose, and only while they matter: during a call, while it rings, always only for "show Dialog". `keys.js` then starts `keys-hook.js`, a process of its own with [uiohook-napi](https://github.com/SnosMe/uiohook-napi), which reports "this one went down / up" and nothing else. With no key wanted it isn't running. The keys still reach the game.
+
+- **macOS** asks for Accessibility once.
+- **Wayland** hides keys from other programs. Through XWayland (most games) the hook hears them. For the rest `keys-portal.js` asks the system (GlobalShortcuts portal, KDE and GNOME 48+); those keys then go to Dialog alone, which is why the person has to turn it on.
+
+Test on a hidden screen, so it never touches your own desktop: `node beta/test/keys-desktop.mjs` (needs `kwin_wayland`, `Xwayland`, `python3`).
 
 ## Shared sound without the call
 

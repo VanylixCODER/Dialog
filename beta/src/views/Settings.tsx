@@ -1,13 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowLeft, Bell, Bot, Bug, Camera, ChevronDown, ChevronRight, CircleHelp, Copy, Download, Flag, Gauge, ImageIcon, ImagePlus, KeyRound, Languages, LayoutGrid, Lightbulb, LogOut, Medal, MessageSquareHeart, Mic, MonitorSmartphone, Paintbrush, Palette, Play, Plus, Search, Shield, SlidersHorizontal, Smartphone, Trash2, UserRound, UserRoundPlus, UsersRound, Volume2, X } from "lucide-react";
-import { PLACES, setPlace, usePlace, type Place } from "../call/state";
+import { ArrowLeft, Bell, Bot, Bug, Camera, ChevronDown, ChevronRight, CircleHelp, Copy, Download, Flag, Gauge, ImageIcon, ImagePlus, KeyRound, Keyboard, Languages, LayoutGrid, Lightbulb, LogOut, Medal, MessageSquareHeart, Mic, MonitorSmartphone, Paintbrush, Palette, Play, Plus, Search, Shield, SlidersHorizontal, Smartphone, Trash2, UserRound, UserRoundPlus, UsersRound, Volume2, X } from "lucide-react";
 import { accountGone, accounts, loadAccounts, MAX_ACCOUNTS, act, boot, dropAccount, fail, setStatus, showAlerts, signedOut, signOut, switchAccount, toast, useStore } from "../lib/store";
 import { api, ApiError, upload } from "../lib/api";
 import { back, go, useUnder } from "../lib/router";
 import { getLang, LANGS, setLang, errText, t as t0, useT, type Key, type Lang } from "../lib/i18n";
 import { fullDate, size, when } from "../lib/format";
-import { preview, setSoundPrefs, soundPrefs, type SoundPrefs, type VolKey } from "../lib/sound";
-import { devices, level, noise, noiseOn, ptt, setDevice, setPtt, testMic } from "../call/engine";
 import { pushOff, pushOn, pushState } from "../lib/push";
 import { android, appVersion, autoUpdates, checkUpdate, desktop, useUpdate, type ShellPrefs } from "../lib/native";
 import type { Prefs, Push } from "../lib/types";
@@ -27,14 +24,15 @@ import { Bots } from "./Bots";
 import { ActSettings } from "./Activity";
 import { turn, useOffline } from "../lib/offline";
 import { possible } from "../lib/copy";
-import { OwnSounds } from "./SoundCut";
+import { Sound } from "./Sound";
+import { Keys } from "./Keys";
 
-type Tab = "general" | "prefs" | "profile" | "medals" | "account" | "look" | "sound" | "notifications" | "privacy" | "devices" | "bots" | "feedback";
-const TABS: [Tab, Key, typeof Bell, number][] = [["general", "tab_general", LayoutGrid, 210], ["prefs", "tab_prefs", SlidersHorizontal, 100], ["profile", "tab_profile", UserRound, 160], ["medals", "tab_medals", Medal, 60], ["account", "tab_account", KeyRound, 40], ["look", "tab_look", Palette, 285], ["sound", "tab_sound", Volume2, 330], ["notifications", "tab_notifications", Bell, 4], ["privacy", "tab_privacy", Shield, 130], ["devices", "tab_devices", MonitorSmartphone, 235], ["bots", "tab_bots", Bot, 190], ["feedback", "tab_feedback", MessageSquareHeart, 350]];
+type Tab = "general" | "prefs" | "profile" | "medals" | "account" | "look" | "sound" | "keys" | "notifications" | "privacy" | "devices" | "bots" | "feedback";
+const TABS: [Tab, Key, typeof Bell, number][] = [["general", "tab_general", LayoutGrid, 210], ["prefs", "tab_prefs", SlidersHorizontal, 100], ["profile", "tab_profile", UserRound, 160], ["medals", "tab_medals", Medal, 60], ["account", "tab_account", KeyRound, 40], ["look", "tab_look", Palette, 285], ["sound", "tab_sound", Volume2, 330], ["keys", "tab_keys", Keyboard, 30], ["notifications", "tab_notifications", Bell, 4], ["privacy", "tab_privacy", Shield, 130], ["devices", "tab_devices", MonitorSmartphone, 235], ["bots", "tab_bots", Bot, 190], ["feedback", "tab_feedback", MessageSquareHeart, 350]];
 // What the search box knows: a setting's name and the page it is on.
-const FIND: [Tab, Key[]][] = [["general", ["language", "shortcuts", "k_buddy", "old_ui"]], ["prefs", ["ui_scale", "text_size", "dense", "ava_shape", "motion", "pv_group", "pv_auto", "pv_friend", "pv_dm", "pv_receipts", "offl", "rp_title", "ring_place", "snd_all"]], ["profile", ["change_photo", "change_banner", "display_name", "about", "activity"]], ["medals", ["md_shown", "md_inv", "md_code", "md_locked"]], ["account", ["accounts", "add_account", "change_password", "change_email", "twofa", "export", "del_acc"]], ["look", ["theme", "studio", "workshop", "wallpaper"]],
-  ["sound", ["snd_all", "snd_ui", "snd_msg", "snd_mention", "snd_ring", "snd_call", "cs_title", "cs_cut", "microphone", "speaker", "camera", "ring_place", "noise", "ptt"]], ["notifications", ["nt_push", "nt_dm", "nt_group", "nt_mention", "nt_call", "nt_preview", "nt_quiet", "alerts_show"]], ["privacy", ["blocked", "rp_hide"]], ["devices", ["devices_others"]], ["bots", ["new_bot", "mapp"]], ["feedback", ["fb_idea", "fb_problem", "fb_question", "fb_person"]]];
-const PANES = { general: General, prefs: Preferences, profile: Profile, medals: Medals, account: Account, look: Look, sound: Sound, notifications: Notifications, privacy: Privacy, devices: Devices, bots: Bots, feedback: Feedback };
+const FIND: [Tab, Key[]][] = [["general", ["language", "shortcuts", "old_ui"]], ["prefs", ["ui_scale", "text_size", "dense", "ava_shape", "emo_set", "motion", "pv_group", "pv_auto", "pv_friend", "pv_dm", "pv_receipts", "offl", "rp_title"]], ["profile", ["change_photo", "change_banner", "display_name", "about", "activity"]], ["medals", ["md_shown", "md_inv", "md_code", "md_locked"]], ["account", ["accounts", "add_account", "change_password", "change_email", "twofa", "export", "del_acc"]], ["look", ["theme", "studio", "workshop", "wallpaper"]],
+  ["sound", ["microphone", "speaker", "camera", "test_mic", "noise", "talk_title", "snd_on", "snd_ring", "snd_ringback", "snd_msg", "snd_mention", "snd_call", "snd_ui", "ring_place"]], ["keys", ["ka_talk", "ka_mic", "ka_deaf", "ka_answer", "k_search", "k_buddy", "keys_out"]], ["notifications", ["nt_push", "nt_dm", "nt_group", "nt_mention", "nt_call", "nt_preview", "nt_quiet", "alerts_show"]], ["privacy", ["blocked", "rp_hide"]], ["devices", ["devices_others"]], ["bots", ["new_bot", "mapp"]], ["feedback", ["fb_idea", "fb_problem", "fb_question", "fb_person"]]];
+const PANES = { general: General, prefs: Preferences, profile: Profile, medals: Medals, account: Account, look: Look, sound: Sound, keys: Keys, notifications: Notifications, privacy: Privacy, devices: Devices, bots: Bots, feedback: Feedback };
 const open = (tab: string, replace = false) => go("/app/settings/" + tab, { replace });
 const leave = async () => { if (await confirm(t0("sign_out_q"), t0("sign_out"))) void signOut(); };
 
@@ -59,14 +57,14 @@ export function SettingsWindow({ tab, open: on }: { tab: string; open: boolean }
   return <Sheet open={on} onClose={() => back("/app")} title={t("settings")} className="setwin"><Settings tab={keep.current} onClose={() => back("/app")} /></Sheet>;
 }
 function Nav({ cur, phone, onHit }: { cur: string; phone: boolean; onHit: (s: string) => void }) {
-  const t = useT(), [q, setQ] = useState(""), admin = useStore((s) => s.me!.admin), todo = useStore((s) => s.todo), x = q.trim().toLowerCase();
-  const hits = x ? FIND.flatMap(([tab, keys]) => keys.filter((k) => t(k).toLowerCase().includes(x) || t(TABS.find((y) => y[0] === tab)![1]).toLowerCase().includes(x)).map((k) => [tab, k] as const)).slice(0, 14) : [];
+  const t = useT(), [q, setQ] = useState(""), tabs = phone ? TABS.filter((y) => y[0] !== "keys") : TABS, admin = useStore((s) => s.me!.admin), todo = useStore((s) => s.todo), x = q.trim().toLowerCase();
+  const hits = x ? FIND.filter(([y]) => tabs.some((z) => z[0] === y)).flatMap(([tab, keys]) => keys.filter((k) => t(k).toLowerCase().includes(x) || t(TABS.find((y) => y[0] === tab)![1]).toLowerCase().includes(x)).map((k) => [tab, k] as const)).slice(0, 14) : [];
   const pick = (tab: string, k: Key) => { open(tab, !phone); onHit(t(k)); if (phone) setQ(""); };
   return (
     <nav className="set-nav" aria-label={t("settings")}>{!phone && <Glide of="[aria-current]" />}
       <label className="find-in"><Search size={16} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("set_find")} aria-label={t("set_find")} onKeyDown={(e) => { if (e.key === "Enter" && hits[0]) pick(...hits[0]); if (e.key === "Escape" && q) { e.stopPropagation(); setQ(""); } }} />{q && <IconBtn label={t("close")} tip={false} className="small" onClick={() => setQ("")}><X size={15} /></IconBtn>}</label>
       {x ? (hits.length ? hits.map(([tab, k]) => { const [, l, Icon, h] = TABS.find((y) => y[0] === tab)!; return <button type="button" key={tab + k} onClick={() => pick(tab, k)}><Tile h={h}><Icon size={16} /></Tile><span>{t(k)}<small>{t(l)}</small></span></button>; }) : <p className="dim">{t("nothing_found")}</p>) : <>
-        {TABS.map(([k, l, Icon, h]) => <a key={k} href={"/app/settings/" + k} aria-current={cur === k ? "page" : undefined} data-autofocus={cur === k || undefined} onClick={(e) => { e.preventDefault(); open(k, !phone); }}><Tile h={h}><Icon size={16} /></Tile><span>{t(l)}</span>{phone && <ChevronRight size={17} />}</a>)}
+        {tabs.map(([k, l, Icon, h]) => <a key={k} href={"/app/settings/" + k} aria-current={cur === k ? "page" : undefined} data-autofocus={cur === k || undefined} onClick={(e) => { e.preventDefault(); open(k, !phone); }}><Tile h={h}><Icon size={16} /></Tile><span>{t(l)}</span>{phone && <ChevronRight size={17} />}</a>)}
         {admin && <a href="/app/admin" onClick={(e) => { e.preventDefault(); go("/app/admin", { replace: !phone }); }}><Tile h={265}><Gauge size={16} /></Tile><span>{t("admin")}</span>{todo > 0 && <b className="badge">{todo}</b>}</a>}
         <button type="button" className="bad" onClick={leave}><Tile h={0}><LogOut size={16} /></Tile><span>{t("sign_out")}</span></button></>}
     </nav>
@@ -94,11 +92,10 @@ function Language() {
 }
 // One page with what people change most, the way the old design had it. Everything here is also where it belongs by topic.
 function Preferences() {
-  const t = useT(), place = usePlace((s) => s.at), [snd, setSnd] = useState(() => soundPrefs().sound);
   return (
     <>
       <Sizes />
-      <Card><Motion /><Row title={t("snd_all")}><Switch on={snd} label={t("snd_all")} onChange={(sound) => { setSoundPrefs({ sound }); setSnd(sound); }} /></Row><Row title={t("ring_place")}><select value={place} aria-label={t("ring_place")} onChange={(e) => setPlace(e.target.value as Place)}>{PLACES.map((k) => <option key={k} value={k}>{t(("ring_" + k) as Key)}</option>)}</select></Row></Card>
+      <Card><Motion /></Card>
       <Reach />
       <OfflineCard />
       <ActSettings />
@@ -107,9 +104,8 @@ function Preferences() {
 }
 const APPS = "/download";
 function General() {
-  const t = useT(), phone = usePhone(), me = useStore((s) => s.me!), [ban, setBan] = useState(true), [snd, setSnd] = useState(() => soundPrefs().sound), up = useUpdate();
-  const tiles: [Key, typeof Bell, number, () => void][] = [["studio", Paintbrush, 285, () => open("look-studio", !phone)], ["test_mic", Mic, 330, () => open("sound", !phone)], ["tab_notifications", Bell, 4, () => open("notifications", !phone)], ["switch_account", UsersRound, 40, () => open("account", !phone)], ["tab_devices", MonitorSmartphone, 235, () => open("devices", !phone)], ["tab_feedback", MessageSquareHeart, 350, () => open("feedback", !phone)], ["find_people", UserRoundPlus, 160, () => go("/app/people")], ["k_buddy", CircleHelp, 100, () => { if (!phone) back("/app"); callBuddy(); }], ...(appVersion ? [] : [["sc_apps", Download, 210, () => window.open(APPS, "_blank", "noopener")] as [Key, typeof Bell, number, () => void]])];
-  const mod = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl";
+  const t = useT(), phone = usePhone(), me = useStore((s) => s.me!), [ban, setBan] = useState(true), up = useUpdate();
+  const tiles: [Key, typeof Bell, number, () => void][] = [["studio", Paintbrush, 285, () => open("look-studio", !phone)], ["test_mic", Mic, 330, () => open("sound", !phone)], ["tab_notifications", Bell, 4, () => open("notifications", !phone)], ["switch_account", UsersRound, 40, () => open("account", !phone)], ["tab_devices", MonitorSmartphone, 235, () => open("devices", !phone)], ...(phone ? [] : [["tab_keys", Keyboard, 30, () => open("keys", true)] as [Key, typeof Bell, number, () => void]]), ["tab_feedback", MessageSquareHeart, 350, () => open("feedback", !phone)], ["find_people", UserRoundPlus, 160, () => go("/app/people")], ["k_buddy", CircleHelp, 100, () => { if (!phone) back("/app"); callBuddy(); }], ...(appVersion ? [] : [["sc_apps", Download, 210, () => window.open(APPS, "_blank", "noopener")] as [Key, typeof Bell, number, () => void]])];
   return (
     <>
       <Language />
@@ -117,9 +113,7 @@ function General() {
       {up.version && <div className="set update"><Row title={t("update_ready", { v: up.version })} sub={up.state === "downloading" ? t("up_down", { n: up.pct }) : up.state === "installing" ? t("up_inst") : up.state === "needperm" ? t("up_perm") : up.state === "error" ? t("up_fail") : undefined}><button type="button" className="btn primary small" disabled={up.state === "downloading"} onClick={() => android?.installUpdate?.(up.apk)}>{t("update_now")}</button></Row></div>}
       <Card title={t("status")}><div className="seg" role="radiogroup" aria-label={t("status")}>{(["online", "dnd", "invisible"] as const).map((s) => <button key={s} type="button" role="radio" aria-checked={me.status === s} onClick={() => setStatus(s)}><i className="st in" data-st={s === "invisible" ? "offline" : s} />{t(s)}</button>)}</div></Card>
       <Card title={t("shortcuts")}><div className="tiles-g">{tiles.map(([k, Icon, h, run]) => <button key={k} type="button" onClick={run}><Tile h={h}><Icon size={19} /></Tile><span>{t(k)}</span></button>)}</div></Card>
-      <OfflineCard />
-      <Card title={t("quick")}><Scale /><Row title={t("snd_all")}><Switch on={snd} label={t("snd_all")} onChange={(sound) => { setSoundPrefs({ sound }); setSnd(sound); }} /></Row><Row title={t("old_ui")} sub={t("old_ui_d")}><button type="button" className="btn small" onClick={async () => { if (await act(api("/api/v2/ui", { classic: true }))) location.href = "/app"; }}>{t("old_ui_go")}</button></Row></Card>
-      {!phone && <Card title={t("keys")}>{([["k_search", mod + " K"], ["settings", mod + " ,"], ["k_buddy", mod + " B"], ["k_edit", "↑"], ["k_close", "Esc"]] as [Key, string][]).map(([k, x]) => <Row key={k} title={t(k)}><span className="row">{x.split(" ").map((y) => <kbd key={y}>{y}</kbd>)}</span></Row>)}</Card>}
+      <Card title={t("quick")}><Scale /><Row title={t("old_ui")} sub={t("old_ui_d")}><button type="button" className="btn small" onClick={async () => { if (await act(api("/api/v2/ui", { classic: true }))) location.href = "/app"; }}>{t("old_ui_go")}</button></Row></Card>
       <Card title="Dialog">{appVersion && <Row title={t("version", { v: appVersion })} sub={autoUpdates() ? t("up_auto") : undefined}><button type="button" className="btn small" onClick={() => void checkUpdate(true)}>{t("check_update")}</button></Row>}<a className="set-btn" href="/help" target="_blank" rel="noopener"><CircleHelp size={18} />{t("buddy_more")}</a></Card>
     </>
   );
@@ -210,25 +204,6 @@ function TwoFa() {
     <Card title={t("twofa")}><Row title={on === null ? "…" : t(on ? "twofa_on" : "twofa_off")}>{on !== null && <button type="button" className="btn small" onClick={async () => { if (on) return setOff(true); try { setSet(await api("/api/2fa/setup", {})); } catch (e) { fail(e); } }}>{t(on ? "twofa_disable" : "twofa_setup")}</button>}</Row>
       <Sheet open={!!set} onClose={() => setSet(null)} title={t("twofa")}><p>{t("twofa_scan")}</p><div className="link-box"><code>{set?.secret.replace(/(.{4})/g, "$1 ")}</code><IconBtn label={t("copy")} onClick={() => copy(set!.secret)}><Copy size={17} /></IconBtn></div><a className="btn small" href={set?.uri}>{t("open")}</a><Code label={t("code_title")} wrong={bad} onDone={enable} /></Sheet>
       <Sheet open={off} onClose={() => setOff(false)} title={t("twofa_disable")}><form className="stack" onSubmit={async (e) => { e.preventDefault(); if (await act(api("/api/2fa/disable", { password: pw }))) { setOn(false); setOff(false); setPw(""); } }}><p>{t("twofa_password")}</p><Field label={t("password")} type="password" autoComplete="current-password" required value={pw} onChange={(e) => setPw(e.target.value)} /><div className="row end"><button className="btn danger" disabled={!pw}>{t("twofa_disable")}</button></div></form></Sheet></Card>
-  );
-}
-
-function Sound() {
-  const t = useT(), place = usePlace((s) => s.at), [p, setP] = useState(soundPrefs), [d, setD] = useState<MediaDeviceInfo[]>([]), [cur, setCur] = useState(devices), [nz, setNz] = useState(noiseOn), [hold, setHold] = useState(ptt), [test, setTest] = useState(false), bar = useRef<HTMLElement>(null), stop = useRef<(() => void) | null>(null);
-  const put = (x: Partial<SoundPrefs>) => { setSoundPrefs(x); setP(soundPrefs()); };
-  useEffect(() => { const f = () => navigator.mediaDevices?.enumerateDevices().then(setD, () => {}); void f(); navigator.mediaDevices?.addEventListener("devicechange", f); return () => { navigator.mediaDevices?.removeEventListener("devicechange", f); stop.current?.(); }; }, []);
-  useEffect(() => { if (!test) return; let r = 0; const f = () => { if (bar.current) bar.current.style.transform = `scaleX(${Math.max(0.02, level("~test"))})`; r = requestAnimationFrame(f); }; f(); return () => cancelAnimationFrame(r); }, [test]);
-  const tryMic = async () => { stop.current?.(); stop.current = await testMic(() => setCur(devices())); setTest(!!stop.current); if (stop.current) setD(await navigator.mediaDevices.enumerateDevices()); };
-  const vols: [VolKey, Key][] = [["volMsg", "snd_msg"], ["volMention", "snd_mention"], ["volRing", "snd_ring"], ["volRingback", "snd_ringback"], ["volCall", "snd_call"]];
-  const dev = (k: "mic" | "spk" | "cam", kind: MediaDeviceKind, l: Key) => { const list = d.filter((x) => x.kind === kind && x.deviceId && x.deviceId !== "default"); return <Row title={t(l)}><select value={list.some((x) => x.deviceId === cur[k]) ? cur[k] : ""} aria-label={t(l)} onChange={(e) => { void setDevice(k, e.target.value); setCur({ ...cur, [k]: e.target.value }); if (k === "mic" && stop.current) void tryMic(); }}><option value="">{t("default_dev")}</option>{list.map((x) => <option key={x.deviceId} value={x.deviceId}>{x.label || t(l)}</option>)}</select></Row>; };
-  return (
-    <>
-      <Card title={t("snd_all")}><Row title={t("snd_all")}><Switch on={p.sound} label={t("snd_all")} onChange={(sound) => put({ sound })} /></Row>{vols.map(([k, l]) => <Row key={k} title={t(l)}><span className="range"><input type="range" min={0} max={1} step={0.05} disabled={!p.sound} value={p[k]} aria-label={t(l)} onChange={(e) => put({ [k]: Number(e.target.value) })} /><IconBtn label={t("play")} tip={false} className="small" onClick={() => void preview(k)}><Play size={15} /></IconBtn></span></Row>)}<Row title={t("snd_ui")} sub={t("snd_ui_d")}><Switch on={p.sndUi} label={t("snd_ui")} onChange={(sndUi) => put({ sndUi })} /></Row><Row title={t("snd_open")}><Switch on={p.sndOpenChat} label={t("snd_open")} onChange={(sndOpenChat) => put({ sndOpenChat })} /></Row><Row title={t("snd_quiet_call")}><Switch on={p.sndQuietInCall} label={t("snd_quiet_call")} onChange={(sndQuietInCall) => put({ sndQuietInCall })} /></Row></Card>
-      <OwnSounds />
-      <Card title={t("tab_sound")}>{dev("mic", "audioinput", "microphone")}{"setSinkId" in HTMLMediaElement.prototype && dev("spk", "audiooutput", "speaker")}{dev("cam", "videoinput", "camera")}
-        <div className="mic-test"><button type="button" className="btn small" onClick={() => { if (!stop.current) return void tryMic(); stop.current(); stop.current = null; setTest(false); }}>{t(test ? "test_stop" : "test_mic")}</button><span><i ref={bar} /></span></div>
-        <Row title={t("ring_place")}><select value={place} aria-label={t("ring_place")} onChange={(e) => setPlace(e.target.value as Place)}>{PLACES.map((k) => <option key={k} value={k}>{t(("ring_" + k) as Key)}</option>)}</select></Row><Row title={t("noise")}><Switch on={nz} label={t("noise")} onChange={(v) => { setNz(v); void noise(v); }} /></Row><Row title={t("ptt")}><Switch on={hold} label={t("ptt")} onChange={(v) => { setHold(v); setPtt(v); }} /></Row></Card>
-    </>
   );
 }
 

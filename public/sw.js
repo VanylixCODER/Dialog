@@ -11,7 +11,7 @@ self.addEventListener("fetch", (event) => {
   const r = event.request; if (r.method !== "GET") return;
   if (u.origin !== self.location.origin) { if (/^fonts\.(googleapis|gstatic)\.com$/.test(u.hostname)) event.respondWith(kept(r, true)); return; }
   if (r.mode === "navigate") { if (/^\/(app|go)(\/|$)/.test(u.pathname)) event.respondWith(page(r, u)); }
-  else if (u.pathname.startsWith("/beta/assets/") && !u.pathname.endsWith("/files.json")) event.respondWith(kept(r, true));
+  else if (/^\/emoji\/(3d|flat|move)[/.]/.test(u.pathname) || (u.pathname.startsWith("/beta/assets/") && !u.pathname.endsWith("/files.json"))) event.respondWith(kept(r, true));
   else if (/^\/uploads\/[a-f0-9]{64}\.(png|jpg|jpeg|gif|webp|avif|bmp|thumb|mp4|webm|mov|mkv|mp3|ogg|oga|opus|wav|m4a|weba)$/.test(u.pathname)) event.respondWith(media(r, u));
   else if (/^\/(src|js|emoji)\/|^\/(help\.json|ringtone\.mp3|manifest\.json)$|^\/api\/(avatar|group-avatar|server-avatar|server-banner|channel-avatar|hook-avatar)\//.test(u.pathname) && !r.headers.get("range")) event.respondWith(kept(r, false, u.pathname + (u.searchParams.has("still") ? "?still=1" : "")));
 });

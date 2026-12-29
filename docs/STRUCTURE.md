@@ -11,6 +11,7 @@ One repository holds a server, two web clients, two apps and the public website.
 | `v2.js` | `/api/v2` for the new client |
 | `media-links.js` | A link to a GIF, picture, film or sound becomes the file itself; decides by the first bytes, 25 MB at most |
 | `servers.js` | Servers: text and voice channels, auditoriums, headings, own voice channels, roles, invites by link and by name, webhook bots, ordinary bots, statistics. Room key `@ch:<server>.<channel>` |
+| `outside.js` | What Spotify, YouTube, Steam and Wikipedia say about a link or a game: titles, pictures (passed through), descriptions |
 | `shares.js` | Files over the upload limit: names, fingerprints, who has one right now, and the relay for devices that can't connect directly. The bytes are never stored |
 | `pictures.js` | Is an upload really a picture, and how many pixels: pictures may be up to 300 MB, other files 75 |
 | `links.js` | `/go/...` links: who may follow them and which client opens |
@@ -49,7 +50,7 @@ Plain pages in `public/`, no framework, nothing loaded from other sites.
 | `css/site-2003.css` | The landing and help pages as a 2003 desktop, only in the `aero` theme |
 | `js/site-i18n.js` | Picks the language: the saved choice, else the browser's. Dial OS keeps its own English and Russian texts |
 | `locales/` | Texts of the landing, download, invite and reset pages in 22 languages (`ar`, `he` and `fa` mirrored through `dir="rtl"`, so write logical CSS). Checked by `npm run i18n:check` in `beta/` |
-| `emoji/`, `js/emoji-find.js` | Emoji names in 22 languages, and the search by name (`:fire:`) both designs use |
+| `emoji/`, `js/emoji-find.js` | Emoji names in 22 languages, and the search by name (`:fire:`) both designs use. Also the emoji pictures of the app: `3d/`, `flat/`, the films in `move/` and two fonts for text fields. Sources and licences: `emoji/NOTICE.md` |
 | `js/mic.js` | Opens a microphone that really hears; used by both designs |
 | `js/downloads-data.js` | Version and files for the download page |
 | `src/site/` | Screenshots and pictures |

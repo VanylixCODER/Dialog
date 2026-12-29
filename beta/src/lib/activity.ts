@@ -2,11 +2,22 @@
 // this file passes it to the server, and the server decides who may see it (activitiesFor in server.js).
 import { create } from "zustand";
 import { api } from "./api";
-import { t } from "./i18n";
+import { getLang, t } from "./i18n";
 import { desktop } from "./native";
 import { emit, on, onReady, useStore } from "./store";
 
-export type Act = { type: "playing" | "listening" | "watching"; name: string; detail?: string; by?: string; since: number; len?: number; steam?: number; cover?: string };
+export type Act = { type: "playing" | "listening" | "watching"; name: string; detail?: string; by?: string; since: number; len?: number; steam?: number; cover?: string; track?: string };
+export type Game = { steam?: number; text?: string; free?: boolean; from?: string };
+const games = new Map<string, Promise<Game>>();
+// What a game is about, in the reader's language, and its number in Steam (outside.js).
+export function aboutGame(a: Act): Promise<Game> { const q = new URLSearchParams({ name: a.name, lang: getLang(), ...(a.steam && { steam: String(a.steam) }) }).toString(); let p = games.get(q); if (!p) games.set(q, (p = api<Game>("/api/v2/game?" + q).catch(() => { games.delete(q); return {}; }))); return p; }
+// Where a song opens: the very song if the player said which one, otherwise a search for it by name.
+const SEARCH: Record<string, string> = { Spotify: "https://open.spotify.com/search/", "YouTube Music": "https://music.youtube.com/search?q=", SoundCloud: "https://soundcloud.com/search?q=", Deezer: "https://www.deezer.com/search/", TIDAL: "https://listen.tidal.com/search?q=", "Apple Music": "https://music.apple.com/search?term=", "Yandex Music": "https://music.yandex.com/search?text=" };
+export function songLink(a: Act): { url: string; site: string } | null {
+  if (a.type !== "listening") return null; const [k, id] = (a.track || "").split(":");
+  if (k === "s") return { url: "https://open.spotify.com/track/" + id, site: "Spotify" }; if (k === "y") return { url: "https://music.youtube.com/watch?v=" + id, site: "YouTube Music" };
+  const site = SEARCH[a.name] ? a.name : "YouTube Music"; return a.detail ? { url: SEARCH[site] + encodeURIComponent([a.detail, a.by].filter(Boolean).join(" ")), site } : null;
+}
 export type ActPrefs = { games: boolean; music: boolean; asked: boolean; mine: { exe: string; name: string }[] };
 export type ActShell = { do: (what: "watch" | "get" | "set" | "add" | "rename" | "drop", x?: unknown) => Promise<any>; on: (f: (l: object[]) => void) => void };
 export const shell = desktop?.activity || null;

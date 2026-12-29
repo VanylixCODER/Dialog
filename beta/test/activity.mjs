@@ -45,6 +45,15 @@ if (process.argv[2] !== "bus") {
   check("a browser without an address: only with an album", [T({ app: "firefox.instance_1_2", album: "LP" }), T({ app: "firefox.instance_1_2" })], [["", "Song", "Band"], null]);
   check("a video in the browser stays private", [T({ app: "chrome", url: "https://www.youtube.com/watch?v=1", album: "x" }), T({ app: "MSEdge", title: "Private video", artist: "Someone" })], [null, null]);
   check("video players stay private", T({ app: "vlc", album: "x" }), null);
+  const song = (x) => G.readTrack({ title: "Song", artist: "Band", len: 0, pos: -1, ...x })?.track, id = "4PTG3Z6ehGkBFwjybzWkR8";
+  check("the very song, where the player says which", [song({ app: "spotify", url: "https://open.spotify.com/track/" + id }), song({ app: "spotify", id: "/com/spotify/track/" + id }), song({ app: "Spotify", id: "spotify:track:" + id }), song({ app: "firefox.instance1", url: "https://music.youtube.com/watch?v=dQw4w9WgXcQ&list=x" }), song({ app: "Spotify.exe" }), song({ app: "spotify", url: "https://open.spotify.com/episode/" + id })], ["s:" + id, "s:" + id, "s:" + id, "y:dQw4w9WgXcQ", undefined, undefined]);
+  {
+    const Module = require("module"), load = Module._load, opened = []; let there = true; Module._load = (n, ...a) => (n === "electron" ? { app: { isPackaged: true, getApplicationNameForProtocol: () => (there ? "x" : "") , getVersion: () => "0" }, shell: { openExternal: async (u) => { opened.push(u); } } } : load(n, ...a));
+    const K = require(ROOT + "/desktop/src/links.js"); Module._load = load;
+    check("only a game's and a song's address become Steam's and Spotify's own", ["https://store.steampowered.com/app/730/CS2/", "https://open.spotify.com/intl-de/track/" + id + "?si=1", "https://open.spotify.com/search/a%20b%22", "https://store.steampowered.com/app/730x", "https://evil.example/app/730", "http://open.spotify.com/track/" + id, "steam://run/730"].map(K.inProgram), ["steam://store/730", "spotify:track:" + id, "spotify:search:a%20b%22", "", "", "", ""]);
+    check("a page can't open such an address itself", [K.decide("steam://run/730"), K.decide("spotify:track:" + id)], [{}, {}]);
+    await K.openOut("https://store.steampowered.com/app/730"); there = false; await K.openOut("https://store.steampowered.com/app/730"); check("without Steam the browser gets it", opened, ["steam://store/730", "https://store.steampowered.com/app/730"]);
+  }
   rmSync(tmp, { recursive: true, force: true });
   if (process.platform === "linux" && !spawnSync("busctl", ["--version"]).error && !spawnSync("dbus-run-session", ["--version"]).error) { const r = spawnSync("dbus-run-session", ["--", process.execPath, import.meta.filename, "bus"], { encoding: "utf8", timeout: 40000 }); process.stdout.write(r.stdout); if (r.status !== 0) { fail++; console.log("  FAIL the real thing on Linux", r.stderr.slice(-600)); } else pass += Number(r.stdout.match(/(\d+) passed/)?.[1] || 0); }
 } else {

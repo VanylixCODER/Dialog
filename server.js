@@ -323,6 +323,9 @@ app.get("/src/sounds/manifest.json", async (req, res) => {
 app.get(/^\/beta(?:\/(?!assets\/).*)?$/, (req, res) => res.redirect(302, "/app" + req.originalUrl.slice(5)));
 app.use("/beta/assets", express.static(join(__dirname, "public", "beta", "assets"), { immutable: true, maxAge: "1y", fallthrough: false }));
 
+// The emoji pictures and fonts never change under one name.
+app.use("/emoji", express.static(join(__dirname, "public", "emoji"), { index: false, setHeaders: (res, f) => { if (!f.endsWith(".json")) res.setHeader("Cache-Control", "public, max-age=2592000, immutable"); } }));
+
 // index:false so "/" is not auto-served as the SPA — the marketing landing
 // page owns "/", the messenger SPA lives at /login and /{lang}/... routes.
 app.use(express.static(join(__dirname, "public"), { index: false }));
@@ -2656,6 +2659,7 @@ function normalizeActivity(a) {
   if (a.by) o.by = line(a.by, 96);
   if (n(a.steam, 4294967295)) o.steam = n(a.steam, 4294967295);
   if (/^[0-9a-f]{32,64}$/.test(a.cover || "")) o.cover = a.cover;
+  if (type === "listening" && /^(?:s:[A-Za-z0-9]{22}|y:[\w-]{11})$/.test(a.track || "")) o.track = a.track;   // Spotify or YouTube Music, by number
   return o;
 }
 
@@ -3041,7 +3045,7 @@ io.on("connection", (socket) => {
   });
   socket.on("msg-react", async ({ id, emoji }) => {
     if (!currentRoom || !userLogin) return;
-    const e = String(emoji || "").slice(0, 8); if (!e) return;
+    const e = String(emoji || "").slice(0, 32); if (!e) return;
     try { const r = await toggleReaction(id, userLogin, e, currentRoom); if (r) io.to(currentRoom).emit("msg-reaction", { id, reactions: r.reactions }); } catch (err) { console.error("react", err.message); }
   });
 

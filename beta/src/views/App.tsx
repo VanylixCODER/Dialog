@@ -4,13 +4,15 @@ import { AnimatePresence } from "framer-motion";
 import { MessageCircle, WifiOff } from "lucide-react";
 import { act, boot, leaveRoom, maybeRead, openPath, useStore } from "../lib/store";
 import { go, useRoute, useUnder } from "../lib/router";
-import { useT } from "../lib/i18n";
+import { t as t0, useT } from "../lib/i18n";
+import { bindTo, shareKeys } from "../lib/binds";
+import { KEY_NAME } from "./Keys";
 import { api } from "../lib/api";
 import { Confirm, cx, Empty, MenuHost, Sheet, usePhone, useWin } from "../ui/ui";
 import { SkApp, SkPage } from "../ui/Skeleton";
 import { Toasts } from "../bencho/Toasts";
 import { Auth } from "./Auth";
-import { Dock, Sidebar } from "./Sidebar";
+import { Dock, Sidebar, sorted } from "./Sidebar";
 import { ChatView } from "./Chat";
 import { CallBar, CallPanel, CallWindow, DropZones, Incoming, useCallMode } from "./CallPanel";
 import { useSide } from "../call/state";
@@ -48,7 +50,10 @@ function Shell() {
   const key = r.view === "chat" ? r.key : "", path = r.view === "chat" ? r.path : "";
   useEffect(() => { if (path) void openPath(path, key); else leaveRoom(); }, [path, key]);
   useEffect(() => { if (!over) maybeRead(); }, [over]);   // messages that came while settings covered the chat
-  useEffect(() => { const f = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key === ",") { e.preventDefault(); go("/app/settings"); } }; addEventListener("keydown", f); return () => removeEventListener("keydown", f); }, []);
+  useEffect(() => {
+    const step = (n: number) => { const l = sorted(useStore.getState().chats), at = l.findIndex((c) => location.pathname.startsWith(c.link)), c = l[at < 0 ? 0 : (at + n + l.length) % l.length]; if (c) go(c.link); };
+    bindTo("settings", () => go("/app/settings")); bindTo("next", () => step(1), { when: () => !document.querySelector(".scrim") }); bindTo("prev", () => step(-1), { when: () => !document.querySelector(".scrim") }); shareKeys((a) => t0(KEY_NAME[a]));
+  }, []);
   const main = r.view === "chat" ? <ChatView key={r.key} link={r.key} wantCall={r.call} /> : r.view === "server" ? (phone ? null : <ServerHome key={r.id} id={r.id} />) : r.view === "people" ? <People tab={r.tab} /> : r.view === "alerts" ? <Alerts /> : r.view === "downloads" ? <Downloads /> : r.view === "settings" ? <Settings tab={r.tab} /> : r.view === "admin" ? <Admin tab={r.tab} /> : null;
   // On a phone the list and the open screen are two layers; on a wide window they sit side by side.
   return (

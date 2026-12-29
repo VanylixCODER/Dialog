@@ -2,7 +2,7 @@
 // reader's language. Loaded the first time somebody needs it (public/emoji/, made by dev/emoji-names.cjs).
 export const TABS = ["😀", "👍", "🐶", "🍔", "🚗", "⚽", "💡", "❤️", "🏳️"];
 const json = (l) => fetch(`/emoji/${l}.json`).then((r) => (r.ok ? r.json() : [])).catch(() => []);
-let list = null, codes = new Map(), going = null, lang = "";
+let list = null, codes = new Map(), going = null, lang = "", sure = true;
 
 // Newer emoji are left out where the system can't draw them (they would be empty boxes).
 const known = {};
@@ -15,11 +15,11 @@ function drawn(v) {
     return (known[v] = color && x.measureText(sample).width <= x.measureText("😀").width * 1.3);
   } catch { return (known[v] = true); }
 }
-// → [{ e, g, codes: [], words }]
-export function load(l = "en") {
-  if (list && lang === l) return Promise.resolve(list); if (going && lang === l) return going; lang = l;
+// check: only what this system can draw (false when the pictures are ours, which go up to Emoji 15). → [{ e, g, codes: [], words }]
+export function load(l = "en", check = true) {
+  const same = lang === l && sure === check; if (list && same) return Promise.resolve(list); if (going && same) return going; lang = l; sure = check;
   return (going = Promise.all([json("en"), l === "en" ? [] : json(l)]).then(([en, own]) => {
-    const got = en.map((x, i) => ({ e: x[0], g: x[1], codes: x[2] ? x[2].split(" ") : [], words: (x[3] + " " + (own[i] || "")).toLowerCase(), v: x[4] || 0 })).filter((x) => drawn(x.v));
+    const got = en.map((x, i) => ({ e: x[0], g: x[1], codes: x[2] ? x[2].split(" ") : [], words: (x[3] + " " + (own[i] || "")).toLowerCase(), v: x[4] || 0 })).filter((x) => (!check && x.v <= 15) || drawn(x.v));
     if (got.length) { list = got; codes = new Map(); for (const x of got) for (const c of x.codes) if (!codes.has(c)) codes.set(c, x.e); } going = null; return got;
   }));
 }

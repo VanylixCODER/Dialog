@@ -109,11 +109,6 @@ export function startLoop(slot: "ringtone" | "ringback", sink = "") {
   });
 }
 export const stopLoop = (slot: "ringtone" | "ringback") => loops.get(slot)?.stop();
-export async function preview(k: VolKey) {
-  const slot = { volMsg: "message", volMention: "mention", volRing: "ringtone", volRingback: "ringback", volCall: "call_start" }[k];
-  if (slot === "ringtone" || slot === "ringback") { stopLoop(slot); startLoop(slot); setTimeout(() => stopLoop(slot), 3000); return; }
-  awake = true; await Promise.all([preload(), again()]); last.delete(slot); play(slot, () => beep(660, 0.12), soundPrefs()[k]);
-}
 // One slot from start to end, for the list in Settings. Gives back a way to stop it.
 const loud = (s: Slot) => { const p = soundPrefs(); return s === "ringtone" ? p.volRing : s === "ringback" ? p.volRingback : s === "message" ? p.volMsg : s === "mention" ? p.volMention : p.volCall; };
 export function listen(slot: Slot, sink: string, done: () => void) {

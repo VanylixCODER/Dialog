@@ -95,6 +95,8 @@ function readTrack(t) {
   let on = (PLAYERS.find(([r]) => r.test(t.app)) || [])[1];
   if (!on) { if (!BROWSER.test(t.app)) return null; on = (SITES.find(([r]) => r.test(t.url || "")) || [])[1] || ""; if (!on && (t.url || !(t.artist && t.album))) return null; }
   const cover = (String(t.art || "").match(/^https:\/\/i\.scdn\.co\/image\/([0-9a-f]{32,64})$/) || [])[1];
-  return { type: "listening", name: on, detail: clean(t.title), by: clean(t.artist).replace(/ - Topic$/, ""), len: t.len > 0 ? t.len : 0, pos: t.pos >= 0 ? t.pos : -1, ...(cover && { cover }) };
+  // The very song, where the player says which one it is (Spotify, YouTube Music): friends can open it.
+  const song = String(t.url || "") + "\n" + String(t.id || ""), track = on === "Spotify" ? (song.match(/(?:open\.spotify\.com\/(?:intl-\w+\/)?track\/|spotify[:/]track[:/])([A-Za-z0-9]{22})\b/) || [])[1] : on === "YouTube Music" ? (song.match(/^https:\/\/(?:music|www)\.youtube\.com\/watch\?(?:[^\n]*&)?v=([\w-]{11})(?![\w-])/) || [])[1] : "";
+  return { type: "listening", name: on, detail: clean(t.title), by: clean(t.artist).replace(/ - Topic$/, ""), len: t.len > 0 ? t.len : 0, pos: t.pos >= 0 ? t.pos : -1, ...(cover && { cover }), ...(track && { track: (on === "Spotify" ? "s:" : "y:") + track }) };
 }
 module.exports = { findGame, readTrack, steamRoots, steamGames, epicGames, base, clean };

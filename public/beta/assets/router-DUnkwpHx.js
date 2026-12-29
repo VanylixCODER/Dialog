@@ -1,0 +1,1 @@
+export{t as back,o as openLink}from"./router-CeCD3pB7.js";

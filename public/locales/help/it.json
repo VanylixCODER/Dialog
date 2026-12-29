@@ -150,7 +150,7 @@
   },
   "playing": {
    "q": "Come vedono gli amici a cosa gioco o cosa ascolto?",
-   "a": "L'app per computer riconosce i giochi di Steam, Epic Games, GOG e altri noti, e la musica di Spotify, YouTube Music e altri lettori. Chiede prima di mostrare qualcosa. Cosa si vede, e da chi, si sceglie in Impostazioni, Privacy.",
+   "a": "L'app per computer riconosce i giochi di Steam, Epic Games, GOG e altri noti, e la musica di Spotify, YouTube Music e altri lettori. Chiede prima di mostrare qualcosa. Cosa si vede, e da chi, si sceglie in Impostazioni, Privacy. Premi la canzone di un amico per aprirla nel servizio musicale. Un gioco mostra di cosa parla e, se è su Steam, un pulsante lo apre lì.",
    "k": "attività gioco giocare ascolto musica spotify rich presence discord"
   },
   "bot": {
@@ -160,7 +160,7 @@
   },
   "emoji": {
    "q": "Come trovo un'emoji dal nome?",
-   "a": "Scrivi i due punti e l'inizio del nome, per esempio :salut, e scegli dall'elenco. Con i due punti finali, come in :fire:, diventa subito un'emoji. Puoi cercare anche nella finestra delle emoji.",
+   "a": "Scrivi i due punti e l'inizio del nome, per esempio :salut, e scegli dall'elenco. Con i due punti finali, come in :fire:, diventa subito un'emoji. Puoi cercare anche nella finestra delle emoji. L'aspetto delle emoji, 3D, piatte o quelle del tuo dispositivo, si sceglie in Impostazioni, Preferenze. Un'emoji inviata da sola si muove.",
    "k": "emoji nome due punti cerca gif link"
   },
   "offline": {
@@ -180,8 +180,18 @@
   },
   "sounds": {
    "q": "Come imposto la mia suoneria e i miei suoni?",
-   "a": "Apri Impostazioni, Audio e chiamate, e cerca «I tuoi suoni». Premi Cambia accanto a suoneria, messaggi, menzioni o a un suono di chiamata e scegli una canzone, una registrazione o un video. Trascina i due bordi intorno alla parte che vuoi e salva. Puoi tagliare più suoni dallo stesso file. Una suoneria può durare fino a un minuto, gli altri suoni fino a dieci secondi. Restano su questo dispositivo.",
+   "a": "Apri Impostazioni, Audio e chiamate. Premi le forbici accanto a suoneria, messaggi, menzioni o a un suono di chiamata e scegli una canzone, una registrazione o un video. Trascina i due bordi intorno alla parte che vuoi e salva. Puoi tagliare più suoni dallo stesso file. Una suoneria può durare fino a un minuto, gli altri suoni fino a dieci secondi. Restano su questo dispositivo.",
    "k": "suoneria suono personalizzato musica mp3 tagliare canzone cambiare"
+  },
+  "talk": {
+   "q": "Come uso premi per parlare, anche in un gioco?",
+   "a": "Apri Impostazioni, Audio e chiamate, e scegli Premi per parlare o Attiva con un tasto: una pressione accende, la successiva spegne. Poi premi il campo e il tasto o il pulsante del mouse che vuoi. Nell'app per computer un tasto scelto da te funziona anche con un gioco o un altro programma davanti. Dialog guarda solo i tuoi tasti, solo durante una chiamata o mentre squilla, e non conserva nulla. Le altre azioni e i loro tasti sono in Impostazioni, Scorciatoie.",
+   "k": "premi per parlare push to talk ptt tasto pulsante scorciatoia gioco silenzia discord"
+  },
+  "players": {
+   "q": "Posso ascoltare Spotify e YouTube in una chat?",
+   "a": "Sì. Invia un link a un brano, album, playlist, podcast o video di Spotify, YouTube o YouTube Music e diventa una scheda con il pulsante di riproduzione. Finché non lo premi, da lì non si carica nulla. È Spotify a decidere quanto senti: senza accesso a Spotify in quel browser di solito è una breve anteprima, e nell'app per computer lo è sempre per i brani. La freccia lo apre in Spotify o YouTube. Se un video ha pubblicità lo decide YouTube.",
+   "k": "spotify youtube musica playlist podcast canzone video lettore ascoltare pubblicità"
   }
  },
  "title": "Aiuto",

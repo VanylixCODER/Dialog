@@ -5,7 +5,8 @@
 import { create } from "zustand";
 import { toast } from "../lib/store";
 import { t } from "../lib/i18n";
-import { bindTalkKey, stopScreenOf } from "./engine";
+import { listenKeys } from "../lib/binds";
+import { stopScreenOf } from "./engine";
 import { useCall } from "./state";
 import { alignRects } from "../lib/theme";
 
@@ -22,7 +23,7 @@ export function popOut() {
   const win = window.open("about:blank", "dialog-call", `popup=yes,width=${w},height=${h},left=${x},top=${y}`);
   if (!win) return toast({ kind: "error", title: t("popup_blocked") });
   const doc = win.document, root = doc.createElement("div"); doc.body.replaceChildren(root); root.id = "call-root"; alignRects(win as Window & typeof globalThis);
-  const looks = dress(doc), unkey = bindTalkKey(win);
+  const looks = dress(doc), unkey = listenKeys(win);
   // Its place is remembered; "closed" is asked for as well, a crashed window sends no event.
   const save = () => { if (win.closed || !win.innerWidth) return; localStorage.setItem(KEY, JSON.stringify({ x: win.screenX, y: win.screenY, w: win.innerWidth, h: win.innerHeight })); };
   const gone = () => { clearInterval(watch); looks.disconnect(); unkey(); removeEventListener("pagehide", quit); stopScreenOf(win); if (useCallWin.getState().win !== win) return; useCallWin.setState({ win: null, pinned: false }); if (useCall.getState().view === "window") useCall.setState({ view: "dock" }); };

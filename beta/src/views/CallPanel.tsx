@@ -11,8 +11,9 @@ import { can, findChannel } from "../lib/servers";
 import { go, useRoute } from "../lib/router";
 import { mirrored, t as tr, useT, type Key } from "../lib/i18n";
 import { dur } from "../lib/format";
-import { answer, askStage, camOf, canShare, decline, devices, endCall, flipCam, mod, noise, noiseOn, ptt, refuseStage, screenTrackOf, setDeaf, setDevice, setMic, setPtt, setVolume, speak, stepDown, toggleCam, toggleScreen, volumeOf } from "../call/engine";
-import { PLACES, setPlace, setSide, SIDES, useCall, usePlace, useSide, type Ring, type Side } from "../call/state";
+import { answer, askStage, camOf, canShare, decline, devices, endCall, flipCam, mod, noise, noiseOn, refuseStage, screenTrackOf, setDeaf, setDevice, setMic, setVolume, speak, stepDown, toggleCam, toggleScreen, volumeOf } from "../call/engine";
+import { bindOf, keyNames, useBinds } from "../lib/binds";
+import { PLACES, setPlace, setSide, setTalk, SIDES, talkMode, useCall, usePlace, useSide, useTalk, type Ring, type Side } from "../call/state";
 import { focusWin, pin, popIn, popOut, shell, useCallWin } from "../call/window";
 import { isPhone, zoom } from "../lib/theme";
 import { Wave } from "../bencho/Wave";
@@ -120,7 +121,7 @@ export function DropZones() {
 }
 
 export function CallPanel({ mode, doc = document }: { mode: "dock" | "full" | "window"; doc?: Document }) {
-  const t = useT(), here = useRoute(), s = useCall(), link = useStore((x) => x.chats.find((c) => c.room === s.room)?.link || findChannel(x.servers, s.room)?.c.link), full = useFull(doc), dock = mode === "dock", own = mode === "window", small = usePhone(), phone = small && !own, win = useWin(), canDock = !small && win.w >= 980, side = useSide((x) => x.at), pinned = useCallWin((x) => x.pinned), sh = own ? shell() : null, pick = !small && canPop, under = dock && side === "top" && !!link && here.view === "chat" && here.key === link, mac = /Mac/.test(navigator.platform), me = useStore((x) => x.me!), touch = useMedia("(pointer: coarse)"), area = useRef<HTMLDivElement>(null), [box, setBox] = useState({ w: 0, h: 0 }), [focus, setFocus] = useState(""), root = useRef<HTMLDivElement>(null);
+  const t = useT(), talk = useTalk((x) => x.mode), key = useBinds((x) => bindOf("talk", x.own)), here = useRoute(), s = useCall(), link = useStore((x) => x.chats.find((c) => c.room === s.room)?.link || findChannel(x.servers, s.room)?.c.link), full = useFull(doc), dock = mode === "dock", own = mode === "window", small = usePhone(), phone = small && !own, win = useWin(), canDock = !small && win.w >= 980, side = useSide((x) => x.at), pinned = useCallWin((x) => x.pinned), sh = own ? shell() : null, pick = !small && canPop, under = dock && side === "top" && !!link && here.view === "chat" && here.key === link, mac = /Mac/.test(navigator.platform), me = useStore((x) => x.me!), touch = useMedia("(pointer: coarse)"), area = useRef<HTMLDivElement>(null), [box, setBox] = useState({ w: 0, h: 0 }), [focus, setFocus] = useState(""), root = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => { const el = area.current!, f = () => setBox({ w: el.clientWidth, h: el.clientHeight }); f(); const o = new (doc.defaultView as typeof window || window).ResizeObserver(f); o.observe(el); return () => o.disconnect(); }, [doc]);
   useEffect(() => { closeMenu(); if (!dock) root.current?.focus({ preventScroll: true }); }, [dock]);
   useEffect(() => () => { if (doc.fullscreenElement) void doc.exitFullscreen(); }, [doc]);
@@ -140,7 +141,7 @@ export function CallPanel({ mode, doc = document }: { mode: "dock" | "full" | "w
       <div className="tiles" ref={area} data-pip={pip || undefined}>{tiles.map((x, i) => at[x.key] && <TileView key={x.key} x={x} r={at[x.key]} pip={pip && i === 0} focused={on === x.key} onFocus={() => setFocus(on === x.key ? "" : x.key)} />)}{hall && !tiles.length && <p className="hall-none"><Podcast size={30} />{t("stage_none")}</p>}</div>
       {hall && <Audience />}
       <footer className="stage-bar">
-        {!up ? <HandBtn /> : <><Split label={pick ? t("microphone") : ""} off={!s.mic} open={(el) => void choose(el, "mic")}><CB label={t(s.mic ? "mic_off" : "mic_on")} off={!s.mic} onClick={() => setMic(!s.mic)}>{s.mic ? <Mic size={21} /> : <MicOff size={21} />}</CB></Split>
+        {!up ? <HandBtn /> : <><Split label={pick ? t("microphone") : ""} off={!s.mic} open={(el) => void choose(el, "mic")}><CB label={talk === "open" || !key ? t(s.mic ? "mic_off" : "mic_on") : t(talk === "hold" ? "talk_hint_hold" : "talk_hint_toggle", { k: keyNames(key, t).join(" + ") })} off={!s.mic} onClick={() => setMic(!s.mic)}>{s.mic ? <Mic size={21} /> : <MicOff size={21} />}</CB></Split>
         <CB label={t(s.cam ? "cam_off" : "cam_on")} on={s.cam} onClick={() => void toggleCam()}>{s.cam ? <Camera size={21} /> : <CameraOff size={21} />}</CB>
         {s.cam && touch && <CB label={t("flip_cam")} onClick={() => void flipCam()}><SwitchCamera size={21} /></CB>}
         {canShare && <CB label={t(s.sharing ? "share_stop" : "share")} on={s.sharing} onClick={(e) => (s.sharing ? void toggleScreen() : openMenu(e.currentTarget, [{ icon: <MonitorUp size={17} />, label: t("share"), run: () => void toggleScreen(false, doc.defaultView || window) }, { icon: <Ear size={17} />, label: t("share_sound"), run: () => void toggleScreen(true, doc.defaultView || window) }]))}>{s.sharing ? <MonitorX size={21} /> : <MonitorUp size={21} />}</CB>}{hall && <CB label={t("stage_leave")} onClick={stepDown}><Headphones size={21} /></CB>}</>}
@@ -182,7 +183,7 @@ function choices(all: MediaDeviceInfo[], k: "mic" | "spk" | "cam"): Item[] {
   const now = devices()[k], list = all.filter((d) => d.kind === KINDS[k] && d.deviceId && d.deviceId !== "default" && d.deviceId !== "communications"), here = list.some((d) => d.deviceId === now);   // an unplugged one falls back to the system's
   return [{ label: tr("default_dev"), radio: true, checked: !here, run: () => void setDevice(k, "") }, ...list.map((d): Item => ({ label: d.label || tr(k === "mic" ? "microphone" : k === "spk" ? "speaker" : "camera"), radio: true, checked: d.deviceId === now, run: () => void setDevice(k, d.deviceId) }))];
 }
-const voice = (): Item[] => [{ label: tr("noise"), checked: noiseOn(), run: () => void noise(!noiseOn()) }, { label: tr("ptt"), checked: ptt(), run: () => setPtt(!ptt()) }];
+const voice = (): Item[] => [{ label: tr("noise"), checked: noiseOn(), run: () => void noise(!noiseOn()) }, { label: tr("talk_title"), sub: [...(["open", "hold", "toggle"] as const).map((k): Item => ({ label: tr(("talk_" + k) as Key), radio: true, checked: talkMode() === k, run: () => setTalk({ mode: k }) })), "-", { label: tr("tab_keys"), run: () => go("/app/settings/keys") }] }];
 async function choose(el: HTMLElement, k: "mic" | "spk") { const all = await found(); openMenu(el, [{ head: tr(k === "mic" ? "microphone" : "speaker") }, ...choices(all, k), ...(k === "mic" ? ["-" as const, ...voice()] : [])]); }
 
 async function settings(el: HTMLElement) {

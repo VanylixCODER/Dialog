@@ -6,6 +6,7 @@ import { limitOf, act, emit, fail, preview, reload, send, setAtBottom, toast, us
 import { api, ApiError } from "../lib/api";
 import { getLang, useT, type Key } from "../lib/i18n";
 import { mediaLink } from "../lib/links";
+import { Emo, useEmoji } from "../lib/emoji";
 import { byName, find, load as loadEmoji, ready as emojiReady, swap } from "../../../public/js/emoji-find.js";
 import { size } from "../lib/format";
 import { isSecret } from "../lib/e2e";
@@ -58,7 +59,7 @@ function Box({ room, mode, setMode }: { room: Room; mode: Mode; setMode: (m: Mod
   useEffect(() => { if (edit) { setText(edit.text); area.current?.focus(); } else if (reply) area.current?.focus(); return () => { if (edit) setText(drafts.get(room.room)); }; }, [mode]);
   useEffect(() => { if (!phone) area.current?.focus({ preventScroll: true }); return () => { filesRef.current.forEach((f) => f.url && URL.revokeObjectURL(f.url)); if (typed.current) emit("typing", false); }; }, []);
   // Typing anywhere in the chat lands in the box.
-  useEffect(() => { const f = (e: KeyboardEvent) => { if (e.key.length !== 1 || e.metaKey || e.ctrlKey || e.altKey || e.key === " " || document.querySelector(".scrim,.menu-veil,.lb") || (e.target as Element)?.closest?.("input,textarea,select,[contenteditable],button")) return; area.current?.focus(); }; addEventListener("keydown", f); return () => removeEventListener("keydown", f); }, []);
+  useEffect(() => { const f = (e: KeyboardEvent) => { if (e.defaultPrevented || e.key.length !== 1 || e.metaKey || e.ctrlKey || e.altKey || e.key === " " || document.querySelector(".scrim,.menu-veil,.lb") || (e.target as Element)?.closest?.("input,textarea,select,[contenteditable],button")) return; area.current?.focus(); }; addEventListener("keydown", f); return () => removeEventListener("keydown", f); }, []);
   // Files dropped anywhere on the chat.
   useEffect(() => {
     const box = root.current?.closest<HTMLElement>(".chat"); if (!box) return; let n = 0; const has = (e: DragEvent) => !!e.dataTransfer?.types.includes("Files");
@@ -91,7 +92,7 @@ function Box({ room, mode, setMode }: { room: Room; mode: Mode; setMode: (m: Mod
   const stop = () => { if (typed.current) { typed.current = 0; emit("typing", false); } };
   // ":fire:" turns into the emoji as soon as its second colon is typed.
   const change = (v: string, c: number) => {
-    if (v.includes(":") && !emo) void loadEmoji(getLang()).then(() => setEmo(true));
+    if (v.includes(":") && !emo) void loadEmoji(getLang(), useEmoji.getState().set === "own").then(() => setEmo(true));
     const m = v.length > text.length && v[c - 1] === ":" && /(?:^|[^\w`]):([a-z0-9_+-]{2,40}):$/i.exec(v.slice(0, c)), e = m && byName(m[1]);
     if (e) { const i = c - m[1].length - 2; v = v.slice(0, i) + e + v.slice(c); c = i + e.length; requestAnimationFrame(() => area.current?.setSelectionRange(c, c)); }
     setText(v); setCaret(c); setSel(0); setShut(""); if (!v.trim()) return stop(); if (!edit && !as && Date.now() - typed.current > 2500) { typed.current = Date.now(); emit("typing", "text"); }
@@ -134,7 +135,7 @@ function Box({ room, mode, setMode }: { room: Room; mode: Mode; setMode: (m: Mod
   return (
     <div className="composer" ref={root}>
       <AnimatePresence>{over && <motion.div className="drop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}><Paperclip size={26} />{t(secret ? "secret_text_only" : "drop_here")}</motion.div>}</AnimatePresence>
-      <AnimatePresence>{sugs.length > 0 && <motion.div className="sugs" role="listbox" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 8 }} transition={{ duration: 0.12 }}>{sugs.map((s, i) => <button key={s.key} type="button" role="option" aria-selected={i === sel} onPointerDown={(e) => e.preventDefault()} onPointerEnter={() => setSel(i)} onClick={() => take(s)}>{s.login && <Avatar login={s.login} name={s.label} size={28} />}{s.emoji && <i className="sug-emo">{s.emoji}</i>}<b>{s.label}</b><span>{s.sub}</span></button>)}</motion.div>}</AnimatePresence>
+      <AnimatePresence>{sugs.length > 0 && <motion.div className="sugs" role="listbox" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 8 }} transition={{ duration: 0.12 }}>{sugs.map((s, i) => <button key={s.key} type="button" role="option" aria-selected={i === sel} onPointerDown={(e) => e.preventDefault()} onPointerEnter={() => setSel(i)} onClick={() => take(s)}>{s.login && <Avatar login={s.login} name={s.label} size={28} />}{s.emoji && <i className="sug-emo"><Emo e={s.emoji} lazy={false} /></i>}<b>{s.label}</b><span>{s.sub}</span></button>)}</motion.div>}</AnimatePresence>
       <AnimatePresence>{pick && !phone && <motion.div className="pick-pop" initial={{ opacity: 0, y: 14, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 10, scale: 0.98, transition: { duration: 0.1 } }} transition={{ type: "spring", stiffness: 480, damping: 36 }}>{picker}</motion.div>}</AnimatePresence>
       <div className="comp-box" data-secret={secret || undefined}>
         <AnimatePresence initial={false}>{mode && <motion.div key={mode.m.id} className="comp-mode" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.14 }}><div>{edit ? <Pencil size={17} /> : <Reply size={17} />}<span><b>{edit ? t("editing") : t("replying", { name: mode.m.name })}</b><span>{preview(mode.m)}</span></span><IconBtn label={t("cancel")} tip={false} className="small" onClick={() => setMode(null)}><X size={16} /></IconBtn></div></motion.div>}</AnimatePresence>

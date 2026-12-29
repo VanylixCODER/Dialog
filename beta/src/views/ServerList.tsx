@@ -1,5 +1,6 @@
 // The "Servers" side of the list: your servers, and the channels of the one you are in. A text channel is a chat; a voice
 // channel is walked into with one press, and the call sits in the small bar until you open it.
+import { Emo } from "../lib/emoji";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowDown, ArrowLeft, ArrowUp, AtSign, Bell, BellOff, ChevronDown, Compass, EllipsisVertical, FolderPlus, Hash, Headphones, House, Link2, Lock, LogOut, MessageSquare, MicOff, Pencil, Plus, Podcast, Settings as Cog, Trash2, UserPlus, Volume2 } from "lucide-react";
@@ -97,7 +98,7 @@ export function Banner({ id, className = "", still }: { id: string; className?: 
 // A channel's own icon (an emoji or a picture); without one: what is given as the children.
 export function ChIcon({ c, size = 17, children }: { c: { id?: string; emoji?: string; pic?: boolean | string }; size?: number; children?: ReactNode }) {
   const v = useStore((s) => s.ava["c" + c.id]);
-  return c.emoji ? <i className="ch-emo" style={{ fontSize: size }}>{c.emoji}</i> : c.pic ? <img className="ch-pic" src={`/api/channel-avatar/${c.id}${v ? "?v=" + v : ""}`} alt="" width={size + 3} height={size + 3} draggable={false} /> : <>{children}</>;
+  return c.emoji ? <i className="ch-emo" style={{ fontSize: size }}><Emo e={c.emoji} /></i> : c.pic ? <img className="ch-pic" src={`/api/channel-avatar/${c.id}${v ? "?v=" + v : ""}`} alt="" width={size + 3} height={size + 3} draggable={false} /> : <>{children}</>;
 }
 type Drag = { id: number } | null;
 function Pane({ s, back, hero }: { s: Server; back: () => void; hero: boolean }) {

@@ -26,3 +26,13 @@ export type Side = (typeof SIDES)[number];
 const side = localStorage.getItem("dialog_beta_call_side") as Side;
 export const useSide = create<{ at: Side; over: Side | "window" | ""; drag: { x: number; y: number } | null }>(() => ({ at: SIDES.includes(side) ? side : "left", over: "", drag: null }));
 export const setSide = (at: Side) => { localStorage.setItem("dialog_beta_call_side", at); useSide.setState({ at }); };
+
+// When the microphone is on in a call: always, while a key is held, or from one press of it to the next. "dialog_ptt" is
+// the old design's switch, so it stays right for both. wait: how long it stays on after the key is let go, in ms.
+export type Talk = "open" | "hold" | "toggle";
+const talk = () => ({ mode: (localStorage.getItem("dialog_ptt") !== "1" ? "open" : localStorage.getItem("dialog_talk") === "toggle" ? "toggle" : "hold") as Talk, wait: Math.min(1000, Math.max(0, Number(localStorage.getItem("dialog_talk_wait") ?? 150) || 0)) });
+export const useTalk = create<{ mode: Talk; wait: number }>(talk);
+export const talkMode = () => useTalk.getState().mode;
+export function setTalk(x: { mode?: Talk; wait?: number }) {
+  if (x.mode) { localStorage.setItem("dialog_ptt", x.mode === "open" ? "0" : "1"); localStorage.setItem("dialog_talk", x.mode); } if (x.wait !== undefined) localStorage.setItem("dialog_talk_wait", String(x.wait)); useTalk.setState(talk());
+}

@@ -44,7 +44,7 @@ async function linuxTrack() {
   for (const n of names.filter((x) => x.startsWith("org.mpris.MediaPlayer2.") && !x.endsWith(".playerctld") && !new RegExp(`\\D${process.pid}$`).test(x))) {
     const p = await bus(n, "/org/mpris/MediaPlayer2", "org.freedesktop.DBus.Properties", "GetAll", "s", "org.mpris.MediaPlayer2.Player"); if (p?.PlaybackStatus?.data !== "Playing") continue;
     const m = p.Metadata?.data || {}, v = (k) => { const x = m[k]?.data; return Array.isArray(x) ? x.join(", ") : x; };
-    l.push(G.readTrack({ app: n.slice(23), title: v("xesam:title"), artist: v("xesam:artist"), album: v("xesam:album"), url: v("xesam:url"), art: v("mpris:artUrl"), len: Number(v("mpris:length") || 0) / 1000, pos: p.Position ? Number(p.Position.data) / 1000 : -1 }));
+    l.push(G.readTrack({ app: n.slice(23), title: v("xesam:title"), artist: v("xesam:artist"), album: v("xesam:album"), url: v("xesam:url"), id: v("mpris:trackid"), art: v("mpris:artUrl"), len: Number(v("mpris:length") || 0) / 1000, pos: p.Position ? Number(p.Position.data) / 1000 : -1 }));
   }
   return best(l);
 }
@@ -57,8 +57,8 @@ async function macProcs() {
 async function macTrack(procs) {
   const l = [];
   for (const [app, exe] of [["Spotify", "/Spotify.app/"], ["Music", "/Music.app/"]]) if (procs.some((p) => p.exe.includes(exe))) {
-    const s = (await run("osascript", ["-e", `tell application "${app}"\nif player state is playing then return name of current track & linefeed & artist of current track & linefeed & album of current track & linefeed & (duration of current track as text) & linefeed & (player position as text)\nend tell`])).split("\n"), n = (x) => Number(String(x || "").replace(",", "."));
-    if (s[0]) l.push(G.readTrack({ app, title: s[0], artist: s[1], album: s[2], len: app === "Spotify" ? n(s[3]) : n(s[3]) * 1000, pos: n(s[4]) * 1000 }));
+    const s = (await run("osascript", ["-e", `tell application "${app}"\nif player state is playing then return name of current track & linefeed & artist of current track & linefeed & album of current track & linefeed & (duration of current track as text) & linefeed & (player position as text)${app === "Spotify" ? " & linefeed & (id of current track)" : ""}\nend tell`])).split("\n"), n = (x) => Number(String(x || "").replace(",", "."));
+    if (s[0]) l.push(G.readTrack({ app, title: s[0], artist: s[1], album: s[2], len: app === "Spotify" ? n(s[3]) : n(s[3]) * 1000, pos: n(s[4]) * 1000, id: s[5] || "" }));
   }
   return best(l);
 }
@@ -87,7 +87,7 @@ async function fromWin(x) {
 function report(g, t) {
   const at = Date.now(), key = t && [t.name, t.detail, t.by].join("\n");
   if (!t) track = null; else { const start = t.pos >= 0 ? at - t.pos : track && track.key === key ? track.start : at; if (!track || track.key !== key || Math.abs(track.start - start) > 4000) track = { key, start, t }; }
-  now = [...(g ? [{ type: "playing", name: g.name, ...(g.detail && { detail: g.detail }), since: g.since, ...(g.steam && { steam: g.steam }) }] : []), ...(track ? [{ type: "listening", name: track.t.name, detail: track.t.detail, by: track.t.by, since: track.start, ...(track.t.len && track.t.pos >= 0 && { len: track.t.len }), ...(track.t.cover && { cover: track.t.cover }) }] : [])];
+  now = [...(g ? [{ type: "playing", name: g.name, ...(g.detail && { detail: g.detail }), since: g.since, ...(g.steam && { steam: g.steam }) }] : []), ...(track ? [{ type: "listening", name: track.t.name, detail: track.t.detail, by: track.t.by, since: track.start, ...(track.t.len && track.t.pos >= 0 && { len: track.t.len }), ...(track.t.cover && { cover: track.t.cover }), ...(track.t.track && { track: track.t.track }) }] : [])];
   const s = JSON.stringify(now); if (s !== told) { told = s; ctx.tell(list()); }
 }
 const list = () => now.map(({ since, ...a }) => ({ ...a, ago: Math.max(0, Date.now() - since) }));

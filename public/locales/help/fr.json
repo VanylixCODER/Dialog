@@ -150,7 +150,7 @@
   },
   "playing": {
    "q": "Comment mes amis voient-ils à quoi je joue ou ce que j'écoute ?",
-   "a": "L'application pour ordinateur repère les jeux de Steam, Epic Games, GOG et d'autres jeux connus, et la musique de Spotify, YouTube Music et d'autres lecteurs. Elle demande avant de montrer quoi que ce soit. Ce qui est montré, et à qui, se règle dans Paramètres, Confidentialité.",
+   "a": "L'application pour ordinateur repère les jeux de Steam, Epic Games, GOG et d'autres jeux connus, et la musique de Spotify, YouTube Music et d'autres lecteurs. Elle demande avant de montrer quoi que ce soit. Ce qui est montré, et à qui, se règle dans Paramètres, Confidentialité. Appuyez sur la chanson d'un ami pour l'ouvrir dans le service de musique. Un jeu dit de quoi il s'agit et, s'il est sur Steam, un bouton l'y ouvre.",
    "k": "activité jeu joue écoute musique spotify rich presence discord"
   },
   "bot": {
@@ -160,7 +160,7 @@
   },
   "emoji": {
    "q": "Comment trouver un emoji par son nom ?",
-   "a": "Tapez deux-points et le début du nom, par exemple :salut, puis choisissez dans la liste. Avec les deux-points à la fin, comme dans :fire:, il devient tout de suite un emoji. Vous pouvez aussi chercher dans la fenêtre des emojis.",
+   "a": "Tapez deux-points et le début du nom, par exemple :salut, puis choisissez dans la liste. Avec les deux-points à la fin, comme dans :fire:, il devient tout de suite un emoji. Vous pouvez aussi chercher dans la fenêtre des emojis. L'aspect des emojis, 3D, plats ou ceux de votre appareil, se choisit dans Réglages, Préférences. Un emoji envoyé seul s'anime.",
    "k": "emoji nom deux points recherche gif lien"
   },
   "offline": {
@@ -180,8 +180,18 @@
   },
   "sounds": {
    "q": "Comment mettre ma propre sonnerie et mes sons ?",
-   "a": "Ouvrez Réglages, Son et appels, puis cherchez « Vos sons ». Appuyez sur Modifier à côté de la sonnerie, des messages, des mentions ou d'un son d'appel, puis choisissez une chanson, un enregistrement ou une vidéo. Faites glisser les deux poignées autour du passage voulu et enregistrez. Vous pouvez découper plusieurs sons dans le même fichier. Une sonnerie dure au plus une minute, les autres sons dix secondes. Ils restent sur cet appareil.",
+   "a": "Ouvrez Réglages, Son et appels. Appuyez sur les ciseaux à côté de la sonnerie, des messages, des mentions ou d'un son d'appel, puis choisissez une chanson, un enregistrement ou une vidéo. Faites glisser les deux poignées autour du passage voulu et enregistrez. Vous pouvez découper plusieurs sons dans le même fichier. Une sonnerie dure au plus une minute, les autres sons dix secondes. Ils restent sur cet appareil.",
    "k": "sonnerie son personnalisé musique mp3 couper découper chanson changer"
+  },
+  "talk": {
+   "q": "Comment utiliser appuyer pour parler, même dans un jeu ?",
+   "a": "Ouvrez Réglages, Son et appels, et choisissez Appuyer pour parler ou Activer d'une touche : un appui active, le suivant coupe. Appuyez ensuite sur le champ, puis sur la touche ou le bouton de souris voulu. Dans l'app pour ordinateur, une touche que vous avez choisie marche aussi quand un jeu ou un autre programme est devant. Dialog ne guette que vos touches, seulement pendant un appel ou quand ça sonne, et n'enregistre rien. Les autres actions et leurs touches sont dans Réglages, Raccourcis clavier.",
+   "k": "appuyer pour parler push to talk ptt touche bouton raccourci jeu couper micro discord"
+  },
+  "players": {
+   "q": "Puis-je écouter Spotify et YouTube dans une discussion ?",
+   "a": "Oui. Envoyez un lien vers un titre, un album, une playlist, un podcast ou une vidéo de Spotify, YouTube ou YouTube Music : il devient une carte avec un bouton de lecture. Rien n'est chargé de là-bas avant que vous appuyiez. Spotify décide de ce que vous entendez : sans compte Spotify connecté dans ce navigateur, c'est en général un court extrait, et dans l'app pour ordinateur toujours pour les titres. La flèche ouvre le lien dans Spotify ou YouTube. La publicité dans une vidéo dépend de YouTube.",
+   "k": "spotify youtube musique playlist podcast chanson vidéo lecteur écouter publicité"
   }
  },
  "title": "Aide",

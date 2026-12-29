@@ -2,9 +2,9 @@
 // the question asked once in the computer app, and the settings.
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Clapperboard, Gamepad2, Music2, Pencil, Plus, Trash2 } from "lucide-react";
-import { useT } from "../lib/i18n";
-import { actLine, clock, doing, getShare, setAct, setShare, shell, useAct, type Act, type Share } from "../lib/activity";
+import { Clapperboard, ExternalLink, Gamepad2, Music2, Pencil, Plus, Trash2 } from "lucide-react";
+import { getLang, useT } from "../lib/i18n";
+import { aboutGame, actLine, clock, doing, getShare, setAct, setShare, shell, songLink, useAct, type Act, type Game, type Share } from "../lib/activity";
 import { fail, useStore } from "../lib/store";
 import { Avatar, IconBtn, Sheet, useTick } from "../ui/ui";
 import { Card, Row } from "./Settings";
@@ -19,20 +19,21 @@ function Pic({ a }: { a: Act }) {
   const src = a.steam ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${a.steam}/header.jpg` : a.cover ? `https://i.scdn.co/image/${a.cover}` : "", [bad, setBad] = useState(""), I = ICON[a.type];
   return <span className="act-pic" data-type={a.type}>{src && bad !== src ? <img src={src} alt="" referrerPolicy="no-referrer" loading="lazy" draggable={false} onError={() => setBad(src)} /> : <I size={26} />}</span>;
 }
-export function ActCard({ a }: { a: Act }) {
+// `still`: only an example, nothing to open or to ask about.
+export function ActCard({ a, still }: { a: Act; still?: boolean }) {
   const t = useT(); useTick(1000);
-  const gone = Date.now() - a.since, song = a.type === "listening", len = a.len || 0;
-  return (
-    <div className="act-card" data-type={a.type}>
-      <Pic a={a} />
+  const gone = Date.now() - a.since, song = a.type === "listening", len = a.len || 0, to = a.type === "listening" && !still ? songLink(a) : null, lang = getLang(), [g, setG] = useState<Game | null>(null);
+  useEffect(() => { if (a.type !== "playing" || still) return; let on = true; setG(null); void aboutGame(a).then((x) => on && setG(x)); return () => { on = false; }; }, [a.type, a.name, a.steam, lang, still]);
+  const steam = a.steam || g?.steam, body = <>
+      <Pic a={steam && !a.steam ? { ...a, steam } : a} />
       <span className="act-text">
         <small>{song ? (a.name && a.name !== "Music" ? t("rp_listening", { name: a.name }) : t("rp_music")) : t(a.type === "playing" ? "rp_play" : "rp_watch")}</small>
         <b>{song ? a.detail || a.name : a.name}</b>
         {(song ? a.by : a.detail) && <span>{song ? a.by : a.detail}</span>}
         {len > 0 ? <span className="act-bar"><i><u style={{ width: Math.min(100, (gone / len) * 100) + "%" }} /></i><em>{clock(Math.min(gone, len))}</em><em>{clock(len)}</em></span> : !song && <em className="act-time">{clock(gone)}</em>}
-      </span>
-    </div>
-  );
+      </span></>;
+  if (to) return <a className="act-card act-go" data-type={a.type} href={to.url} target="_blank" rel="noopener noreferrer" title={t("em_open", { name: to.site })}>{body}<ExternalLink className="act-out" size={17} aria-label={t("em_open", { name: to.site })} /></a>;
+  return <div className="act-card" data-type={a.type}>{body}{!still && a.type === "playing" && (g?.text || steam) && <div className="act-more">{g?.text && <p>{g.text}{g.from === "Wikipedia" && <small> {g.from}</small>}</p>}{steam && <a className="btn small" href={"https://store.steampowered.com/app/" + steam} target="_blank" rel="noopener noreferrer"><ExternalLink size={15} />{t(g?.free ? "game_free" : "game_steam")}</a>}</div>}</div>;
 }
 export function ActCards({ login }: { login: string }) {
   const l = useAct(doing(login));
@@ -45,7 +46,7 @@ export function ActAsk() {
   const answer = (on: boolean) => { useAct.setState({ ask: false }); void setAct("set", { asked: true, games: on, music: on }); if (on) void setShare({ on: true }).catch(fail); };
   return (
     <Sheet open={open} onClose={() => answer(false)} title={t("rp_ask")} className="ask act-ask">
-      <ActCard a={{ type: "playing", name: "Portal 2", since: ago, steam: 620 }} />
+      <ActCard a={{ type: "playing", name: "Portal 2", since: ago, steam: 620 }} still />
       <p>{t("rp_ask_d")}</p>
       <div className="row end"><button type="button" className="btn ghost" onClick={() => answer(false)}>{t("not_now")}</button><button type="button" data-autofocus className="btn primary" onClick={() => answer(true)}>{t("rp_yes")}</button></div>
     </Sheet>

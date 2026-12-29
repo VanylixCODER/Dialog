@@ -150,7 +150,7 @@
   },
   "playing": {
    "q": "Jak znajomi widzą, w co gram lub czego słucham?",
-   "a": "Aplikacja na komputer rozpoznaje gry ze Steam, Epic Games, GOG i inne znane oraz muzykę ze Spotify, YouTube Music i innych odtwarzaczy. Najpierw pyta o zgodę. Co i komu pokazywać, wybierasz w Ustawieniach, w sekcji Prywatność.",
+   "a": "Aplikacja na komputer rozpoznaje gry ze Steam, Epic Games, GOG i inne znane oraz muzykę ze Spotify, YouTube Music i innych odtwarzaczy. Najpierw pyta o zgodę. Co i komu pokazywać, wybierasz w Ustawieniach, w sekcji Prywatność. Naciśnij utwór znajomego, aby otworzyć go w serwisie muzycznym. Przy grze widać, o czym jest, a jeśli jest na Steam, przycisk ją tam otworzy.",
    "k": "aktywność gra gram słucham muzyka spotify rich presence discord"
   },
   "bot": {
@@ -160,7 +160,7 @@
   },
   "emoji": {
    "q": "Jak znaleźć emoji po nazwie?",
-   "a": "Wpisz dwukropek i początek nazwy, na przykład :salut, i wybierz z listy. Z dwukropkiem na końcu, jak w :fire:, od razu zmieni się w emoji. Możesz też szukać w oknie emoji.",
+   "a": "Wpisz dwukropek i początek nazwy, na przykład :salut, i wybierz z listy. Z dwukropkiem na końcu, jak w :fire:, od razu zmieni się w emoji. Możesz też szukać w oknie emoji. Wygląd emoji, 3D, płaskie lub jak na urządzeniu, wybierzesz w Ustawieniach, Preferencje. Emoji wysłane pojedynczo się rusza.",
    "k": "emoji nazwa dwukropek szukaj gif link"
   },
   "offline": {
@@ -180,8 +180,18 @@
   },
   "sounds": {
    "q": "Jak ustawić własny dzwonek i dźwięki?",
-   "a": "Otwórz Ustawienia, Dźwięk i rozmowy, i znajdź „Twoje dźwięki”. Naciśnij Zmień obok dzwonka, wiadomości, wzmianek lub dźwięku rozmowy i wybierz piosenkę, nagranie lub film. Przeciągnij dwa uchwyty wokół wybranego fragmentu i zapisz. Z jednego pliku możesz wyciąć kilka dźwięków. Dzwonek może trwać do minuty, inne dźwięki do dziesięciu sekund. Zostają na tym urządzeniu.",
+   "a": "Otwórz Ustawienia, Dźwięk i rozmowy. Naciśnij nożyczki obok dzwonka, wiadomości, wzmianek lub dźwięku rozmowy i wybierz piosenkę, nagranie lub film. Przeciągnij dwa uchwyty wokół wybranego fragmentu i zapisz. Z jednego pliku możesz wyciąć kilka dźwięków. Dzwonek może trwać do minuty, inne dźwięki do dziesięciu sekund. Zostają na tym urządzeniu.",
    "k": "dzwonek własny dźwięk muzyka mp3 wyciąć przyciąć piosenka zmienić"
+  },
+  "talk": {
+   "q": "Jak używać naciśnij i mów, także w grze?",
+   "a": "Otwórz Ustawienia, Dźwięk i rozmowy, i wybierz „Naciśnij i mów” lub „Przełączanie klawiszem”: jedno naciśnięcie włącza, następne wyłącza. Potem naciśnij pole i wybrany klawisz albo przycisk myszy. W aplikacji na komputer klawisz wybrany przez ciebie działa też wtedy, gdy na wierzchu jest gra lub inny program. Dialog zwraca uwagę tylko na twoje klawisze, tylko podczas rozmowy lub gdy ktoś dzwoni, i niczego nie zapisuje. Inne działania i ich klawisze są w Ustawieniach, Skróty klawiszowe.",
+   "k": "naciśnij i mów push to talk ptt klawisz przycisk skrót gra wyciszenie discord"
+  },
+  "players": {
+   "q": "Czy mogę odtwarzać Spotify i YouTube na czacie?",
+   "a": "Tak. Wyślij link do utworu, albumu, playlisty, podcastu lub filmu ze Spotify, YouTube albo YouTube Music, a stanie się kartą z przyciskiem odtwarzania. Dopóki go nie naciśniesz, nic się stamtąd nie ładuje. To Spotify decyduje, ile usłyszysz: bez zalogowania do Spotify w tej przeglądarce to zwykle krótki fragment, a w aplikacji na komputer utwory zawsze są fragmentami. Strzałka otwiera link w Spotify lub YouTube. O reklamach w filmie decyduje YouTube.",
+   "k": "spotify youtube muzyka playlista podcast piosenka film odtwarzacz słuchać reklamy"
   }
  },
  "title": "Pomoc",

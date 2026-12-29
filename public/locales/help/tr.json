@@ -150,7 +150,7 @@
   },
   "playing": {
    "q": "Arkadaşlarım ne oynadığımı veya dinlediğimi nasıl görür?",
-   "a": "Bilgisayar uygulaması Steam, Epic Games, GOG ve bilinen diğer oyunları, ayrıca Spotify, YouTube Music ve diğer oynatıcılardaki müziği fark eder. Göstermeden önce sorar. Neyin kime gösterileceği Ayarlar, Gizlilik bölümündedir.",
+   "a": "Bilgisayar uygulaması Steam, Epic Games, GOG ve bilinen diğer oyunları, ayrıca Spotify, YouTube Music ve diğer oynatıcılardaki müziği fark eder. Göstermeden önce sorar. Neyin kime gösterileceği Ayarlar, Gizlilik bölümündedir. Bir arkadaşının şarkısına basarsan müzik hizmetinde açılır. Oyunda ne olduğu yazar, Steam'de varsa bir düğme onu orada açar.",
    "k": "etkinlik oyun oynuyor müzik dinliyor spotify rich presence discord"
   },
   "bot": {
@@ -160,7 +160,7 @@
   },
   "emoji": {
    "q": "Emojiyi adıyla nasıl bulurum?",
-   "a": "İki nokta ve adın başını yaz, örneğin :salut, sonra listeden seç. Sonuna da iki nokta koyarsan, :fire: gibi, hemen emojiye dönüşür. Emoji penceresinde de arayabilirsin.",
+   "a": "İki nokta ve adın başını yaz, örneğin :salut, sonra listeden seç. Sonuna da iki nokta koyarsan, :fire: gibi, hemen emojiye dönüşür. Emoji penceresinde de arayabilirsin. Emojilerin görünüşü, 3B, düz ya da cihazınki gibi, Ayarlar, Tercihler bölümünde seçilir. Tek başına gönderilen emoji hareket eder.",
    "k": "emoji ad iki nokta ara gif baglanti"
   },
   "offline": {
@@ -180,8 +180,18 @@
   },
   "sounds": {
    "q": "Kendi zil sesimi ve seslerimi nasıl ayarlarım?",
-   "a": "Ayarlar, Ses ve aramalar bölümünü aç ve \"Kendi seslerin\" kısmını bul. Zil sesi, mesajlar, bahsetmeler ya da bir arama sesinin yanındaki Değiştir'e bas ve bir şarkı, kayıt ya da video seç. İki tutamacı istediğin bölümün çevresine sürükle ve kaydet. Aynı dosyadan birden çok ses kesebilirsin. Zil sesi en fazla bir dakika, diğer sesler en fazla on saniye olabilir. Bu cihazda kalırlar.",
+   "a": "Ayarlar, Ses ve aramalar bölümünü aç. Zil sesi, mesajlar, bahsetmeler ya da bir arama sesinin yanındaki makasa bas ve bir şarkı, kayıt ya da video seç. İki tutamacı istediğin bölümün çevresine sürükle ve kaydet. Aynı dosyadan birden çok ses kesebilirsin. Zil sesi en fazla bir dakika, diğer sesler en fazla on saniye olabilir. Bu cihazda kalırlar.",
    "k": "zil sesi melodi özel ses müzik mp3 kes kırp şarkı değiştir"
+  },
+  "talk": {
+   "q": "Bas konuş özelliğini oyunda da nasıl kullanırım?",
+   "a": "Ayarlar, Ses ve aramalar bölümünü aç ve Bas konuş ya da Tuşla aç kapat'ı seç: bir basış açar, sonraki kapatır. Sonra tuş alanına ve istediğin tuşa ya da fare düğmesine bas. Bilgisayar uygulamasında kendi seçtiğin tuş, önde bir oyun ya da başka bir program varken de çalışır. Dialog yalnızca senin tuşlarına, yalnızca arama sırasında veya çalarken bakar ve hiçbir şey saklamaz. Diğer eylemler ve tuşları Ayarlar, Tuş atamaları bölümünde.",
+   "k": "bas konuş push to talk ptt tuş düğme kısayol atama oyun sessiz discord"
+  },
+  "players": {
+   "q": "Sohbette Spotify ve YouTube çalabilir miyim?",
+   "a": "Evet. Spotify, YouTube ya da YouTube Music'ten bir şarkı, albüm, çalma listesi, podcast veya video bağlantısı gönder; oynat düğmeli bir karta dönüşür. Sen basana kadar oradan hiçbir şey yüklenmez. Ne kadar duyacağına Spotify karar verir: o tarayıcıda Spotify hesabı açık değilse genelde kısa bir bölüm, bilgisayar uygulamasında şarkılarda her zaman öyledir. Ok, bağlantıyı Spotify'da ya da YouTube'da açar. Videoda reklam olup olmayacağına YouTube karar verir.",
+   "k": "spotify youtube müzik çalma listesi podcast şarkı video oynatıcı dinle reklam"
   }
  },
  "title": "Yardım",

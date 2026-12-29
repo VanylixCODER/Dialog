@@ -27,7 +27,9 @@
     "electron-builder": "^26.18.0"
   },
   "dependencies": {
+    "@jellybrick/dbus-next": "^0.11.4",
     "electron-updater": "^6.8.11",
+    "uiohook-napi": "^1.5.5",
     "webtorrent": "^3.0.21"
   },
   "build": {
@@ -44,7 +46,9 @@
       "!node_modules/{utp-native,bufferutil,utf-8-validate}/**",
       "!node_modules/**/{test,tests,docs,examples,example}/**",
       "!node_modules/**/*.bare",
-      "!node_modules/webtorrent/dist/**"
+      "!node_modules/webtorrent/dist/**",
+      "!node_modules/uiohook-napi/{libuiohook,src,binding.gyp}/**",
+      "!node_modules/uiohook-napi/binding.gyp"
     ],
     "asarUnpack": [
       "src/activity-win.ps1"

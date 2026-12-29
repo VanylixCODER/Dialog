@@ -28,6 +28,10 @@ npm run beta:build            # language check + types + build into public/beta/
 | `src/files/` | Files over the upload limit, from device to device: `swarm.ts` who sends what, `link.ts` the connection (direct, else through `../shares.js`), `disk.ts` where the bytes are, `library.ts` the Downloads list. `localStorage.dialog_files_relay = 1` skips the direct way |
 | `src/lib/servers.ts`, `src/views/{ServerList,ServerHome,ServerSettings,Servers}.tsx`, `src/styles/servers.css` | Servers: the list with channels, the welcome page, the settings window, the small windows (new, invite, a webhook bot's card). Rights are `PERM`, the same numbers as in `../servers.js` |
 | `src/lib/share.ts`, `src/views/Share.tsx` | Forwarding to several chats at once. The same window opens for what another app shares into Dialog: from Android through `sharedTake`/`sharedRead`, from an installed web app through `share_target` and `public/sw.js` |
+| `src/lib/binds.ts`, `src/views/Keys.tsx` | Which key does what: push to talk, mute, answer… `bindTo(action, down)` gives an action its work. In the desktop app the person's own keys work in games too (`../desktop/src/keys.js`) |
+| `src/views/Sound.tsx`, `src/views/SoundCut.tsx` | Settings, Sound & calls: devices, the microphone test (`testMic` in `src/call/engine.ts`), how you speak, every sound, and cutting your own |
+| `src/lib/emoji.tsx` | Emoji as pictures from `../public/emoji/` (3D, flat, or the device's own), and the film of a single one |
+| `src/lib/embed.ts`, `src/views/Embed.tsx` | Spotify and YouTube links that play in the chat. Titles and pictures come through `../outside.js`; the player loads on a press |
 | `src/ui/Glide.tsx` | The highlight that glides to the chosen row in lists and menus, and the timings for opening things |
 | `locales/` | Text, one file per language. `en.json` is the source |
 | `../links.js`, `../v2.js` | Server side: `/go/…` links, alerts, and the `/api/v2` routes |
@@ -44,9 +48,10 @@ They need a local server on a **throwaway** database (the root `.env` points at 
 DOTENV_CONFIG_PATH=/path/to/test.env node server.js
 npm run test:v2                         # server rules (api.mjs, then servers.mjs)
 npm run test:ui                         # real browsers, all parts at once
-node beta/test/ui.mjs calls             # one part: messages links calls mic mixed screens desk files doing tongues leaving servers extras oldextras; ONLY="busy|muted" picks steps by name
+node beta/test/ui.mjs calls             # one part: messages links calls mic mixed screens desk files doing tongues leaving servers extras oldextras sounds emoji keys players; ONLY="busy|muted" picks steps by name
 node beta/test/servers.mjs               # server rules of servers: channels, roles, invites, webhook bots, voice
 node beta/test/activity.mjs             # which game and which song (no server needed)
+node beta/test/keys-desktop.mjs         # push to talk while a game is in front, in the real desktop app (Linux)
 node beta/test/landing.mjs              # the main page: its window, the logo, 22 languages, the mirrored pages
 beta/test/run-ui.sh /path/to/folder     # also saves screenshots
 ```

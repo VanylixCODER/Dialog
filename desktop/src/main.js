@@ -17,6 +17,7 @@ const sound = require("./sound");
 const files = require("./files");
 const torrents = require("./torrents");
 const activity = require("./activity");
+const keys = require("./keys");
 
 const isDev = !app.isPackaged && process.argv.includes("--dev");
 const startHidden = process.argv.includes("--hidden");
@@ -206,7 +207,7 @@ function createMainWindow() {
   wc.on("did-start-navigation", (_e, url, inPage, isMainFrame) => {
     if (inPage || !isMainFrame) return;
     appReady = false; void sound.stop();
-    updatesInPage = false; downloads = null; activity.unwatch();
+    updatesInPage = false; downloads = null; activity.unwatch(); keys.unwatch();
     if (lastStatus !== "offline") setStatus("connecting");
   });
   wc.on("did-finish-load", () => {
@@ -424,6 +425,7 @@ function setupIpc() {
   files.setup({ mine, win });
   torrents.setup({ mine, win, toPage });
   activity.setup({ mine, win, tell: (l) => toPage("activity", l) }, ipcMain);
+  keys.setup({ mine, toPage, show: showMainWindow }, ipcMain);
   on("update", (id) => { if (id === "hello") { updatesInPage = true; toPage("update", updater.state()); } else updater.act(id); });
   ipcMain.on("version", (e) => { e.returnValue = app.getVersion(); });
   ipcMain.handle("prefs", (e, p) => (site && e.sender === site.webContents ? (p ? setPrefs(p) : store.prefs()) : null));
@@ -508,5 +510,5 @@ if (gotLock) app.whenReady().then(() => {
   app.on("activate", showMainWindow);
 });
 
-app.on("before-quit", () => { app.isQuitting = true; store.flush(); files.flush(); torrents.flush(); torrents.clean(); activity.stop(); void sound.stop(); });
+app.on("before-quit", () => { app.isQuitting = true; store.flush(); files.flush(); torrents.flush(); torrents.clean(); activity.stop(); keys.unwatch(); void sound.stop(); });
 app.on("window-all-closed", () => { if (app.isQuitting) app.quit(); });     // otherwise stay in the tray

@@ -3,6 +3,7 @@ import { Clock3, Delete, Plus, Search, Send, Star, X } from "lucide-react";
 import { act, fail } from "../lib/store";
 import { api, ApiError } from "../lib/api";
 import { getLang, t as tr, useT, type Key } from "../lib/i18n";
+import { Emo, useEmoji } from "../lib/emoji";
 import { mediaLink } from "../lib/links";
 import { find, load, TABS, type E } from "../../../public/js/emoji-find.js";
 import { closeMenu, confirm, cx, Empty, IconBtn, openMenu, Spinner, usePhone } from "../ui/ui";
@@ -12,15 +13,15 @@ const DEF = ["👍", "❤️", "😂", "🔥", "🎉", "😮", "😢", "🙏"];
 
 const GIFSK = [110, 76, 92, 130, 84, 104, 72, 118].map((h, i) => <i key={i} className="sk" style={{ height: h, display: "block", marginBottom: 6 }} />);
 export function EmojiGrid({ onPick, erase }: { onPick: (e: string) => void; erase?: () => void }) {
-  const t = useT(), phone = usePhone(), [q, setQ] = useState(""), [all, setAll] = useState<E[] | null>(null), box = useRef<HTMLDivElement>(null), first = useMemo(() => [...recent(), ...DEF.filter((e) => !recent().includes(e))].slice(0, 24), []);
-  useEffect(() => { void load(getLang()).then(setAll); }, []);
+  const t = useT(), phone = usePhone(), [q, setQ] = useState(""), [all, setAll] = useState<E[] | null>(null), own = useEmoji((s) => s.set === "own"), box = useRef<HTMLDivElement>(null), first = useMemo(() => [...recent(), ...DEF.filter((e) => !recent().includes(e))].slice(0, 24), []);
+  useEffect(() => { void load(getLang(), own).then(setAll); }, [own]);
   const pick = (e: string) => { localStorage.setItem("dialog_beta_emoji", JSON.stringify([e, ...recent().filter((x) => x !== e)].slice(0, 24))); onPick(e); };
   const groups = useMemo(() => TABS.map((k, i) => [k, (all || []).filter((x) => x.g === i)] as [string, E[]]).filter((g) => g[1].length), [all]), hits = useMemo(() => (q.trim() && all ? find(q, 80) : null), [q, all]);
-  const one = (e: string, code?: string) => <button key={e} type="button" title={code && `:${code}:`} aria-label={code ? code.replace(/_/g, " ") : undefined} onClick={() => pick(e)}>{e}</button>, jump = (i: number) => { const b = box.current!, g = b.children[i] as HTMLElement; b.scrollTo({ top: g.offsetTop - b.offsetTop, behavior: "smooth" }); };
+  const one = (e: string, code?: string) => <button key={e} type="button" title={code && `:${code}:`} aria-label={code ? code.replace(/_/g, " ") : undefined} onClick={() => pick(e)}><Emo e={e} /></button>, jump = (i: number) => { const b = box.current!, g = b.children[i] as HTMLElement; b.scrollTo({ top: g.offsetTop - b.offsetTop, behavior: "smooth" }); };
   return (
     <div className="emo">
       <label className="find-in emo-find"><Search size={15} /><input value={q} autoFocus={!phone} onChange={(e) => setQ(e.target.value)} placeholder={t("emo_find")} aria-label={t("emo_find")} onKeyDown={(e) => { if (e.key === "Enter" && hits?.[0]) { e.preventDefault(); pick(hits[0].e); } if (e.key === "Escape" && q) { e.stopPropagation(); setQ(""); } }} />{q && <IconBtn label={t("close")} tip={false} className="small" onClick={() => setQ("")}><X size={14} /></IconBtn>}</label>
-      <div className="emo-tabs">{!hits && <><button type="button" aria-label={t("emo_recent")} onClick={() => jump(0)}><Clock3 size={17} /></button>{groups.map(([k], i) => <button key={k} type="button" aria-label={k} onClick={() => jump(i + 1)}>{k}</button>)}</>}{erase && <button type="button" className="emo-del" aria-label={tr("remove")} onClick={erase}><Delete size={20} /></button>}</div>
+      <div className="emo-tabs">{!hits && <><button type="button" aria-label={t("emo_recent")} onClick={() => jump(0)}><Clock3 size={17} /></button>{groups.map(([k], i) => <button key={k} type="button" aria-label={k} onClick={() => jump(i + 1)}><Emo e={k} lazy={false} /></button>)}</>}{erase && <button type="button" className="emo-del" aria-label={tr("remove")} onClick={erase}><Delete size={20} /></button>}</div>
       <div className="emo-box" ref={box}>{hits ? (hits.length ? <div className="emo-grid">{hits.map((x) => one(x.e, x.codes[0]))}</div> : <p className="dim emo-none">{t("nothing_found")}</p>) : <><div className="emo-grid">{first.map((e) => one(e))}</div>{groups.map(([k, l]) => <div key={k} className="emo-grid">{l.map((x) => one(x.e, x.codes[0]))}</div>)}</>}</div>
     </div>
   );

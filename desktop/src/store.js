@@ -6,7 +6,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 
-const DEFAULTS = { notify: true, tray: true, window: null, look: null, lang: "", tried: "", told: "", call: null, folder: "", activity: null, news: null };
+const DEFAULTS = { notify: true, tray: true, window: null, look: null, lang: "", tried: "", told: "", call: null, folder: "", activity: null, news: null, portalKeys: false };
 const file = () => path.join(app.getPath("userData"), "shell.json");
 let data = null, timer = null;
 function all() { if (!data) { try { data = { ...DEFAULTS, ...JSON.parse(fs.readFileSync(file(), "utf8")) }; } catch { data = { ...DEFAULTS }; } } return data; }

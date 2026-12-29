@@ -6,7 +6,8 @@ import { t } from "../lib/i18n";
 import { findChannel } from "../lib/servers";
 import { audioCtx, sfx, startLoop, stopLoop } from "../lib/sound";
 import { micError, micName, openMic, picked, wanted, watchMic } from "./mic";
-import { IDLE, useCall, type Peer, type Ring, type Stage } from "./state";
+import { bindTo } from "../lib/binds";
+import { IDLE, talkMode, useCall, useTalk, type Peer, type Ring, type Stage } from "./state";
 
 const get = useCall.getState, set = useCall.setState;
 const me = () => useStore.getState().me!.login;
@@ -72,12 +73,32 @@ export function level(login: string) {
   return Math.min(1, s / 38 / 130);
 }
 
-// Settings → test microphone: the level shows under the name "~test". Returns how to stop it.
-export async function testMic(moved: () => void): Promise<(() => void) | null> {
-  let st: MediaStream, off = () => {}; const use = (s: MediaStream) => { st?.getTracks().forEach((x) => x.stop()); st = s; meter("~test", s.getAudioTracks()[0]); };
-  try { use(await openMic(devices().mic)); } catch (e) { noMic(e); return null; }
-  off = listen(st!.getAudioTracks()[0], (s) => { use(s); moved(); });
-  return () => { off(); meter("~test", null); st.getTracks().forEach((x) => x.stop()); };
+// Settings, test the microphone: you hear yourself, straight from the microphone to the headphones, the way the others would
+// (with the noise filter if it is on). In a call nobody hears the test, and you don't hear them. Echo cancelling is off: it would
+// cancel your own voice. The level shows under the name "~test".
+export type Test = { stop: () => void; delay: () => number };
+let testing = false;
+export async function testMic(on: { moved: () => void; loud: () => void }): Promise<Test | null> {
+  const s = get(), was = s.phase === "active" ? { mic: s.mic, deaf: s.deaf } : null;
+  let c: AudioContext | null = null, st: MediaStream | null = null, src: MediaStreamAudioSourceNode | null = null, rn: any = null, off = () => {}, over = false, watch = 0;
+  const { spk } = devices(); testing = true;
+  if (was) { clearTimeout(letGo); for (const p of peers.values()) p.voice.muted = p.screenAudio.muted = true; if (was.mic) setMic(false, true); set({ deaf: true }); }
+  const stop = () => {
+    if (over) return; over = true; testing = false; clearInterval(watch); off(); meter("~test", null); st?.getTracks().forEach((x) => x.stop()); rn?.destroy?.(); void c?.close().catch(() => {});
+    if (was && get().phase === "active") { for (const p of peers.values()) p.voice.muted = p.screenAudio.muted = was.deaf; set({ deaf: was.deaf }); if (was.mic && !was.deaf) setMic(true, true); }
+  };
+  try {
+    try { c = new AudioContext({ latencyHint: 0, ...(spk && { sinkId: spk }) } as AudioContextOptions); } catch { c = new AudioContext({ latencyHint: 0 }); }
+    const out = c.createGain(); out.connect(c.destination); if (c.state === "suspended") void c.resume();
+    if (noiseOn()) try { rn = await rnnoise(c); rn.connect(out); } catch { rn = null; }
+    const use = (x: MediaStream) => { src?.disconnect(); if (st !== x) st?.getTracks().forEach((y) => y.stop()); st = x; src = c!.createMediaStreamSource(x); src.connect(rn || out); meter("~test", x.getAudioTracks()[0]); };
+    use(await openMic(devices().mic, { echoCancellation: false, latency: 0 } as MediaTrackConstraints)); if (over) { st!.getTracks().forEach((x) => x.stop()); return null; }
+    off = listen(st!.getAudioTracks()[0], (x) => { if (over) return x.getTracks().forEach((y) => y.stop()); use(x); on.moved(); });
+    // Loudspeakers beside the microphone start to howl: loud without a pause, which no voice is.
+    const an = c.createAnalyser(), buf = new Float32Array(4096); an.fftSize = 4096; out.connect(an); let hot = 0;
+    watch = window.setInterval(() => { an.getFloatTimeDomainData(buf); let p = 0; for (const v of buf) p = Math.max(p, Math.abs(v)); hot = p > 0.85 ? hot + 1 : 0; if (hot === 15) { out.gain.value = 0; on.loud(); } }, 100);
+    return { stop, delay: () => Math.round(((c!.baseLatency || 0) + (c!.outputLatency || 0) + (st!.getAudioTracks()[0].getSettings() as { latency?: number }).latency! || 0) * 1000) };
+  } catch (e) { stop(); noMic(e); return null; }
 }
 
 // ---------- volume per person (shared with the classic app on this device) ----------
@@ -215,7 +236,7 @@ export async function joinCall(room: string, title: string, kind: "dm" | "group"
   set({ phase: "active", since: joinedAt, mic: !stage, ...(stage && { stage: { speakers: [], hands: [], max: ch?.seats || 0 }, answeredAt: joinedAt }) }); if (stage) st?.getAudioTracks().forEach((x) => { x.enabled = false; });
   emit("call-join", { room, title }); (kind === "voice" ? sfx.join : sfx.start)();
   if (!st) return void keepAwake();
-  if (ptt()) setMic(false, true);
+  if (talkMode() !== "open") setMic(false, true);
   mind(st.getAudioTracks()[0]);
   if (noiseOn()) void noise(true);
   if (kind === "dm") ringT = window.setTimeout(() => { if (get().phase === "active" && !peers.size) startLoop("ringback", devices().spk); }, 600);
@@ -346,33 +367,35 @@ export async function toggleScreen(sound = false, from: Window = window) {
 export const canShare = !!navigator.mediaDevices && "getDisplayMedia" in navigator.mediaDevices;
 
 // Noise suppression (RNNoise, self-hosted wasm). If it can't start, the plain microphone stays.
-let nz: { node: AudioNode & { destroy?: () => void }; src: AudioNode; out: MediaStreamTrack } | null = null, wasm: ArrayBuffer | null = null, worklet = false;
+let nz: { node: AudioNode & { destroy?: () => void }; src: AudioNode; out: MediaStreamTrack } | null = null, wasm: ArrayBuffer | null = null; const worklets = new WeakSet<AudioContext>();
+async function rnnoise(c: AudioContext) {
+  const m = await import("@sapphi-red/web-noise-suppressor"); wasm ||= await m.loadRnnoise({ url: "/vendor/rnnoise/rnnoise.wasm", simdUrl: "/vendor/rnnoise/rnnoise_simd.wasm" });
+  if (!worklets.has(c)) { await c.audioWorklet.addModule("/vendor/rnnoise/workletProcessor.js"); worklets.add(c); }
+  return new m.RnnoiseWorkletNode(c, { wasmBinary: wasm, maxChannels: 1 });
+}
 export const noiseOn = () => localStorage.getItem("dialog_rnn") === "1";
 export async function noise(onn: boolean) {
   localStorage.setItem("dialog_rnn", onn ? "1" : "0"); if (get().phase !== "active" || !local) return;
   const raw = local.getAudioTracks()[0];
   if (!onn) { stopNoise(); await Promise.all(audioSenders().map((s) => s.replaceTrack(raw))); return; }
   try {
-    const c = audioCtx()!, m = await import("@sapphi-red/web-noise-suppressor");
-    wasm ||= await m.loadRnnoise({ url: "/vendor/rnnoise/rnnoise.wasm", simdUrl: "/vendor/rnnoise/rnnoise_simd.wasm" });
-    if (!worklet) { await c.audioWorklet.addModule("/vendor/rnnoise/workletProcessor.js"); worklet = true; }
-    const src = c.createMediaStreamSource(new MediaStream([raw])), node = new m.RnnoiseWorkletNode(c, { wasmBinary: wasm, maxChannels: 1 }), dest = c.createMediaStreamDestination();
+    const c = audioCtx()!, node = await rnnoise(c), src = c.createMediaStreamSource(new MediaStream([raw])), dest = c.createMediaStreamDestination();
     src.connect(node).connect(dest); const out = dest.stream.getAudioTracks()[0]; out.enabled = get().mic;
     stopNoise(); nz = { node, src, out }; await Promise.all(audioSenders().map((s) => s.replaceTrack(out)));
   } catch { localStorage.setItem("dialog_rnn", "0"); stopNoise(); await Promise.all(audioSenders().map((s) => s.replaceTrack(raw))); toast({ kind: "error", title: t("noise_fail") }); }
 }
 function stopNoise() { if (!nz) return; nz.src.disconnect(); nz.node.disconnect(); nz.node.destroy?.(); nz = null; }
 
-// Push to talk: hold Space (when not typing).
-export const ptt = () => localStorage.getItem("dialog_ptt") === "1";
-export function setPtt(v: boolean) { localStorage.setItem("dialog_ptt", v ? "1" : "0"); if (get().phase === "active") setMic(!v, true); }
-const typing = (e: KeyboardEvent) => /^(input|textarea|select|button)$/i.test((e.target as Element)?.tagName || "") || (e.target as HTMLElement)?.isContentEditable;
-export function bindTalkKey(w: Window) {
-  const down = (e: KeyboardEvent) => { if (e.code === "Space" && !e.repeat && get().phase === "active" && ptt() && !typing(e)) { e.preventDefault(); if (!get().mic) setMic(true); } };
-  const up = (e: KeyboardEvent) => { if (e.code === "Space" && get().phase === "active" && ptt() && !typing(e) && get().mic) setMic(false); };
-  w.addEventListener("keydown", down); w.addEventListener("keyup", up); return () => { w.removeEventListener("keydown", down); w.removeEventListener("keyup", up); };
-}
-bindTalkKey(window);
+// Push to talk. Which key it is: lib/binds.ts; how it works: useTalk in state.ts.
+let letGo = 0;
+useTalk.subscribe((n, o) => { if (n.mode !== o.mode && get().phase === "active") { clearTimeout(letGo); setMic(n.mode === "open", true); } });
+const inCall = () => get().phase === "active" && !testing;
+bindTo("talk", () => { clearTimeout(letGo); if (get().deaf) return; if (talkMode() === "toggle") setMic(!get().mic); else if (!get().mic) setMic(true); }, {
+  up: () => { if (talkMode() !== "hold") return; clearTimeout(letGo); letGo = window.setTimeout(() => { if (get().phase === "active" && talkMode() === "hold" && get().mic) setMic(false); }, useTalk.getState().wait); },
+  when: () => inCall() && talkMode() !== "open" && !!local });
+bindTo("mic", () => { if (get().deaf) return setDeaf(false); setMic(!get().mic); }, { when: () => inCall() && !!local });
+bindTo("deaf", () => setDeaf(!get().deaf), { when: inCall }); bindTo("cam", () => void toggleCam(), { when: () => inCall() && !!local }); bindTo("share", () => void toggleScreen(), { when: () => inCall() && !!local && canShare });
+bindTo("leave", () => endCall(), { when: () => get().phase === "active" }); bindTo("answer", () => answer(get().ring!), { when: () => !!get().ring }); bindTo("decline", () => decline(get().ring!), { when: () => !!get().ring });
 
 export const mod = (action: string, target?: string) => emit("call-mod", { action, target });
 

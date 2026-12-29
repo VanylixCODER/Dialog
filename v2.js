@@ -16,6 +16,7 @@ import {
   isAdult, setBorn, addFeedback, feedbackSince, feedbackOf, getFeedback, setFeedback, adminFeedback, adminReports, adminUsers, adminTrends, adminStats, reportMediaSummary, countPendingReports,
   listAwards, createAward, updateAward, deleteAward, grantAward, revokeAward, userAwards, awardOwners, shownAwards, setShownAwards, listAwardCodes, addAwardCode, dropAwardCode, redeemAwardCode, mutualFriends, hideMessages,
 } from "./db.js";
+import { mountOutside } from "./outside.js";
 import { mountShares } from "./shares.js";
 import { asksAge, forgetPerson, channelHeader, channelRights, isChannel, mountServers, speakAs } from "./servers.js";
 import { bigIsFine, MAX_IMAGE_BYTES, pictureInfo, pictureKind, tooManyPixels } from "./pictures.js";
@@ -40,6 +41,7 @@ export function mountV2(app, io, d) {
   });
 
   const shares = mountShares(route, io, d);   // files too big for this server
+  mountOutside(route, d);                     // Spotify, YouTube, Steam: what a link or a game is
   const servers = mountServers(app, route, d);
 
   // ---------- links ----------

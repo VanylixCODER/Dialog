@@ -150,7 +150,7 @@
   },
   "playing": {
    "q": "How do friends see what I'm playing or listening to?",
-   "a": "The computer app notices games from Steam, Epic Games, GOG and other well-known ones, and music from Spotify, YouTube Music and other players. It asks before showing anything. What is shown, and to whom, is in Settings, Privacy.",
+   "a": "The computer app notices games from Steam, Epic Games, GOG and other well-known ones, and music from Spotify, YouTube Music and other players. It asks before showing anything. What is shown, and to whom, is in Settings, Privacy. Press a friend's song to open it in the music service. A game shows what it is about, and if it is in Steam, a button opens it there.",
    "k": "rich presence game playing listening music spotify status activity discord"
   },
   "bot": {
@@ -160,7 +160,7 @@
   },
   "emoji": {
    "q": "How do I find an emoji by its name?",
-   "a": "Type a colon and the start of the name, for example :salut, and choose one from the list. With the closing colon, as in :fire:, it turns into the emoji at once. You can also search in the emoji window.",
+   "a": "Type a colon and the start of the name, for example :salut, and choose one from the list. With the closing colon, as in :fire:, it turns into the emoji at once. You can also search in the emoji window. How emoji look, 3D, flat or like on your device, is in Settings, Preferences. One emoji sent alone moves.",
    "k": "emoji name colon shortcode search gif link"
   },
   "offline": {
@@ -180,8 +180,18 @@
   },
   "sounds": {
    "q": "How do I set my own ringtone and sounds?",
-   "a": "Open Settings, Sound & calls, and look for Your sounds. Press Change next to the ringtone, messages, mentions or any sound in a call, then choose a song, a recording or a video. Drag the two handles around the part you want and save it. You can cut several sounds from the same file. A ringtone can be up to one minute long, other sounds up to ten seconds. They stay on this device.",
+   "a": "Open Settings, Sound & calls. Press the scissors next to the ringtone, messages, mentions or any sound in a call, then choose a song, a recording or a video. Drag the two handles around the part you want and save it. You can cut several sounds from the same file. A ringtone can be up to one minute long, other sounds up to ten seconds. They stay on this device.",
    "k": "ringtone custom sound music mp3 cut trim own change song"
+  },
+  "talk": {
+   "q": "How do I use push to talk, also in a game?",
+   "a": "Open Settings, Sound & calls, and choose Push to talk, or Press to switch: one press on, the next one off. Then press the key field and the key or mouse button you want. In the computer app, a key you chose yourself also works while a game or another program is in front. Dialog looks only for your keys, only during a call or while it rings, and keeps nothing. Other actions and their keys are in Settings, Keybinds.",
+   "k": "push to talk ptt key button bind keybind shortcut hotkey game mute toggle discord"
+  },
+  "players": {
+   "q": "Can I play Spotify and YouTube in a chat?",
+   "a": "Yes. Send a link to a song, album, playlist, podcast or video from Spotify, YouTube or YouTube Music, and it becomes a card with a play button. Nothing is loaded from there until you press play. Spotify decides how much you hear: without a Spotify account in that browser it is usually a short preview, and in the computer app always for songs. The arrow opens it in Spotify or YouTube. Whether a video has ads is up to YouTube.",
+   "k": "spotify youtube music playlist podcast song video player embed listen ads"
   }
  },
  "title": "Help",
