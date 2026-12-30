@@ -53,7 +53,7 @@ They need a local server on a **throwaway** database (the root `.env` points at 
 DOTENV_CONFIG_PATH=/path/to/test.env node server.js
 npm run test:v2                         # server rules (api.mjs, then servers.mjs)
 npm run test:ui                         # real browsers, all parts at once
-node beta/test/ui.mjs calls             # one part: messages links calls mic mixed screens desk files doing tongues leaving servers extras oldextras sounds emoji keys players editor stickers pip plugins plugdo speech; ONLY="busy|muted" picks steps by name
+node beta/test/ui.mjs calls             # one part: messages links calls mic mixed screens desk files doing tongues leaving servers extras oldextras sounds emoji keys players editor stickers pip plugins plugdo plugdocs speech; ONLY="busy|muted" picks steps by name
 SPEECH=talk.wav node beta/test/ui.mjs speech   # the fake microphone plays that recording (a voice, 48 kHz)
 node beta/test/plugins-desktop.mjs       # plugins in the real desktop app: local ports, the layer over a game
 node beta/test/servers.mjs               # server rules of servers: channels, roles, invites, webhook bots, voice
