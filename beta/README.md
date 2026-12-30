@@ -33,6 +33,8 @@ npm run beta:build            # language check + types + build into public/beta/
 | `src/lib/emoji.tsx` | Emoji as pictures from `../public/emoji/` (flat, Material, or the device's own), and the film of a single one |
 | `src/edit/` | The camera and the editor for photos, videos and stickers: `open.ts` + `ways.ts` how to get in, `Camera.tsx`, `Editor.tsx` the window, `draw.ts` what the result looks like, `tint.ts` colours, `film.ts` reading and writing videos on the device with [Mediabunny](https://github.com/Vanilagy/mediabunny) (MPL-2.0, used unchanged) |
 | `src/views/Stickers.tsx`, `src/lib/stickers.ts` | Stickers in the picker: search, sets, favourites; and the window behind a sticker somebody sent |
+| `src/plugins/` | Plugins: `engine.ts` runs them and checks every request, `places.tsx` + `Slot.tsx` where they appear, `nodes.tsx` the building blocks, `store.ts` what is installed, `examples.ts`; pages: `views/{Plugins,PluginEdit,AdminPlugins}.tsx` |
+| `src/speech/`, `src/lib/speech.ts` | Voice messages to text on the device: a small Whisper runner in a worker on `onnxruntime-web`; tiny is enough for English only, base for the rest |
 | `src/views/MiniCall.tsx` | What Android's little window shows during a call |
 | `src/lib/embed.ts`, `src/views/Embed.tsx` | Spotify and YouTube links that play in the chat. Titles and pictures come through `../outside.js`; the player loads on a press |
 | `src/ui/Glide.tsx` | The highlight that glides to the chosen row in lists and menus, and the timings for opening things |
@@ -51,7 +53,9 @@ They need a local server on a **throwaway** database (the root `.env` points at 
 DOTENV_CONFIG_PATH=/path/to/test.env node server.js
 npm run test:v2                         # server rules (api.mjs, then servers.mjs)
 npm run test:ui                         # real browsers, all parts at once
-node beta/test/ui.mjs calls             # one part: messages links calls mic mixed screens desk files doing tongues leaving servers extras oldextras sounds emoji keys players editor stickers pip; ONLY="busy|muted" picks steps by name
+node beta/test/ui.mjs calls             # one part: messages links calls mic mixed screens desk files doing tongues leaving servers extras oldextras sounds emoji keys players editor stickers pip plugins plugdo speech; ONLY="busy|muted" picks steps by name
+SPEECH=talk.wav node beta/test/ui.mjs speech   # the fake microphone plays that recording (a voice, 48 kHz)
+node beta/test/plugins-desktop.mjs       # plugins in the real desktop app: local ports, the layer over a game
 node beta/test/servers.mjs               # server rules of servers: channels, roles, invites, webhook bots, voice
 node beta/test/activity.mjs             # which game and which song (no server needed)
 node beta/test/keys-desktop.mjs         # push to talk while a game is in front, in the real desktop app (Linux)

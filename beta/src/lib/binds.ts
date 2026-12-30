@@ -38,6 +38,16 @@ const typing = (el: Element | null | undefined, key: string) => !!el && (/^(inpu
 type Hands = { down: () => void; up?: () => void; when?: () => boolean };
 const hands = new Map<Action, Hands>();
 export const bindTo = (a: Action, down: () => void, o: Omit<Hands, "down"> = {}) => { hands.set(a, { down, ...o }); };
+// Keys of plugins (src/plugins/engine.ts), under names of their own. Dialog's own keys go first.
+export type ExtraKey = { bind: string; name: string; down: () => void; up?: () => void };
+export const useExtra = create<{ keys: Record<string, ExtraKey> }>(() => ({ keys: {} }));
+const extraOn = new Map<string, Set<string>>(), extraLast = new Map<string, { by: string; at: number }>();
+function extraPress(id: string, by: "page" | "shell") {
+  const k = useExtra.getState().keys[id]; if (!k || deaf) return false; const on = extraOn.get(id); if (on) { on.add(by); return true; }
+  const l = extraLast.get(id), now = performance.now(); if (l && l.by !== by && now - l.at < 500) return true; extraOn.set(id, new Set([by])); extraLast.set(id, { by, at: now }); k.down(); return true;
+}
+function extraRelease(id: string, by?: string) { const on = extraOn.get(id); if (!on) return; if (by) { on.delete(by); if (on.size) return; } extraOn.delete(id); useExtra.getState().keys[id]?.up?.(); }
+export const okBind = (b: unknown): b is string => typeof b === "string" && /^((Ctrl|Alt|Shift|Meta)\+){0,3}[A-Z]\w{1,24}$/.test(b);
 const held = new Map<Action, Set<string>>(), last = new Map<Action, { by: string; at: number }>();
 let deaf = 0;   // > 0 while a new key is being chosen
 // The same press can come from the page and from the desktop app: the second one is not a second press.
@@ -59,11 +69,15 @@ export function listenKeys(w: Window) {
       if ("repeat" in e && e.repeat) { if (held.has(a) || !hands.get(a)?.when || hands.get(a)!.when!()) e.preventDefault(); return; }
       if (press(a, "page")) { e.preventDefault(); return; }
     }
+    for (const [id, k] of Object.entries(useExtra.getState().keys)) {
+      const { key, mods } = parts(k.bind); if (key !== code || (!modOf(key) && !(mods.every((m) => now.includes(m)) && mods.length === now.length)) || (writes(k.bind) && typing(from, key))) continue;
+      if ("repeat" in e && e.repeat) return e.preventDefault(); if (extraPress(id, "page")) { e.preventDefault(); return; }
+    }
   };
-  const off = (code: string) => { for (const a of [...held.keys()]) { const { key, mods } = parts(bindOf(a)); if (key === code || mods.includes(modOf(code))) release(a); } };
+  const off = (code: string) => { for (const a of [...held.keys()]) { const { key, mods } = parts(bindOf(a)); if (key === code || mods.includes(modOf(code))) release(a); } for (const id of [...extraOn.keys()]) { const k = useExtra.getState().keys[id], p = k && parts(k.bind); if (!p || p.key === code || p.mods.includes(modOf(code))) extraRelease(id); } };
   const down = (e: KeyboardEvent) => { if (!e.isComposing) hit(e, e.code); }, up = (e: KeyboardEvent) => off(e.code);
   const mdown = (e: MouseEvent) => hit(e, mouse(e.button)), mup = (e: MouseEvent) => { const m = mouse(e.button); if (!m) return; if (ALL.some((a) => parts(bindOf(a)).key === m)) e.preventDefault(); off(m); };
-  const blur = () => { for (const a of [...held.keys()]) release(a, "page"); };   // the key's release goes to another program
+  const blur = () => { for (const a of [...held.keys()]) release(a, "page"); for (const id of [...extraOn.keys()]) extraRelease(id, "page"); };   // the key's release goes to another program
   w.addEventListener("keydown", down); w.addEventListener("keyup", up); w.addEventListener("mousedown", mdown); w.addEventListener("mouseup", mup); w.addEventListener("blur", blur);
   return () => { w.removeEventListener("keydown", down); w.removeEventListener("keyup", up); w.removeEventListener("mousedown", mdown); w.removeEventListener("mouseup", mup); w.removeEventListener("blur", blur); };
 }
@@ -102,9 +116,9 @@ export const keyShell: KeyShell | null = (window.dialogDesktop as any)?.keys || 
 const wanted = (): Action[] => { const c = useCall.getState(); return ["show", ...(c.ring ? ["answer", "decline"] as const : []), ...(c.phase === "active" ? [...(talkMode() === "open" ? [] : ["talk"] as const), "mic", "deaf", "cam", "leave"] as const : [])]; };
 export function shareKeys(name: (a: Action) => string) {
   if (!keyShell) return; let told = "[]";
-  const tell = () => { const own = useBinds.getState().own, l = wanted().filter((a) => own[a]).map((id) => ({ id, bind: own[id]!, name: name(id) })), s = JSON.stringify(l); if (s !== told) { told = s; keyShell!.set(l); } };
-  keyShell.on((id, down) => { const a = id as Action; if (!ALL.includes(a)) return; if (!down) return release(a); const b = bindOf(a); if (document.hasFocus() && writes(b) && typing(document.activeElement, parts(b).key)) return; press(a, "shell"); });
+  const tell = () => { const own = useBinds.getState().own, l = wanted().filter((a) => own[a]).map((id) => ({ id, bind: own[id]!, name: name(id) })).concat(Object.entries(useExtra.getState().keys).map(([id, k]) => ({ id: id as Action, bind: k.bind, name: k.name }))).slice(0, 20), s = JSON.stringify(l); if (s !== told) { told = s; keyShell!.set(l); } };
+  keyShell.on((id, down) => { const a = id as Action, x = useExtra.getState().keys[id]; if (x) { if (!down) extraRelease(id, "shell"); else if (!(document.hasFocus() && writes(x.bind) && typing(document.activeElement, parts(x.bind).key))) extraPress(id, "shell"); return; } if (!ALL.includes(a)) return; if (!down) return release(a); const b = bindOf(a); if (document.hasFocus() && writes(b) && typing(document.activeElement, parts(b).key)) return; press(a, "shell"); });
   // All of them once, for the system's own list on Wayland (keys-portal.js).
   const all = () => keyShell!.names([...GROUPS.voice, ...GROUPS.call.filter((a) => a !== "share"), "show" as const].map((id) => ({ id, bind: bindOf(id) === DEF[id] && id === "talk" ? "" : bindOf(id), name: name(id) })));
-  all(); useBinds.subscribe(all); useBinds.subscribe(tell); useCall.subscribe(tell); useTalk.subscribe(tell); tell();
+  all(); useBinds.subscribe(all); useBinds.subscribe(tell); useCall.subscribe(tell); useTalk.subscribe(tell); useExtra.subscribe(tell); tell();
 }

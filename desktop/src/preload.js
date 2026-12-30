@@ -74,6 +74,11 @@ contextBridge.exposeInMainWorld("dialogDesktop", {
     state: () => ipcRenderer.invoke("keys", "state"), allow: () => ipcRenderer.invoke("keys", "allow"),
     on: (f) => { ipcRenderer.on("key", (_e, id, down) => f(id, down)); }
   },
+  // src/plugins.js: programs on this computer that plugins may talk to, and the layer over a game.
+  plugins: {
+    request: (o) => ipcRenderer.invoke("plugins", "request", o).catch((e) => { throw new Error(String(e.message).replace(/^.*?Error: /, "")); }), listen: (port, key) => ipcRenderer.invoke("plugins", "listen", port, key), unlisten: (port, key) => ipcRenderer.invoke("plugins", "unlisten", port, key),
+    on: (f) => { ipcRenderer.on("plugin-local", (_e, port, x) => f(port, x)); }, overlay: true
+  },
   // src/updater.js, drawn by the page.
   update: { on: (f) => { ipcRenderer.on("update", (_e, s, ask) => f(s, ask)); ipcRenderer.send("update", "hello"); }, act: (id) => ipcRenderer.send("update", String(id)) },
   isDesktop: true,

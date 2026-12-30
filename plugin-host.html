@@ -1,0 +1,89 @@
+<!doctype html><html><head><meta charset="utf-8"><title>plugin</title><style>html,body,iframe{margin:0;width:100%;height:100%;border:0;background:transparent;display:block;overflow:hidden}</style></head><body><script>
+// Where a plugin runs. plugins.js serves this page without an origin and with a list of the addresses the plugin may talk to.
+// The code itself runs in a worker inside it: there it has no page to draw on and nothing of ours to reach (in the Android app a
+// page, even a sandboxed one, could call the app's own functions), and an endless loop stops the plugin instead of Dialog.
+// The one way out is a message to beta/src/plugins/engine.ts, which checks every request against what the plugin may do.
+(() => {
+  if (self.origin !== "null") return;   // opened without its sandbox: do nothing
+
+  function runtime() {
+    "use strict";
+    const post = self.postMessage.bind(self), later = self.setTimeout.bind(self); let n = 0, info = {}, saved = {}, fn = 0;
+    const waits = new Map(), fns = new Map(), hears = new Map(), sets = new Map();
+    const call = (m, ...a) => new Promise((ok, no) => { const id = ++n; waits.set(id, [ok, no]); post({ t: "call", id, m, a }); });
+    const quiet = (m, ...a) => { call(m, ...a).catch((e) => console.error(m + ": " + e.message)); };
+    const say = (k) => (...a) => post({ t: "log", k, x: a.map((v) => { try { return v instanceof Error ? String(v.stack || v) : typeof v === "string" ? v : JSON.stringify(v, null, 1); } catch { return String(v); } }).join(" ").slice(0, 4000) });
+    for (const k of ["log", "info", "warn", "error", "debug"]) console[k] = say(k);
+    // Functions stay here; the app gets their number and calls it back.
+    const pack = (v, own, d = 0) => { if (typeof v === "function") { const id = ++fn; fns.set(id, v); own.push(id); return { $f: id }; } if (d > 24 || v === null || typeof v !== "object") return v; if (Array.isArray(v)) return v.filter((x) => x !== false && x !== null && x !== undefined).map((x) => pack(x, own, d + 1)); const o = {}; for (const k of Object.keys(v)) if (v[k] !== undefined) o[k] = pack(v[k], own, d + 1); return o; };
+    const drop = (l) => later(() => l.forEach((i) => fns.delete(i)), 3000);   // a press may still be on its way
+    // Something shown: update() draws it again, remove() takes it away.
+    const shown = (m, args, node) => {
+      const id = ++n; let own = [], cur = node, gone = false; const draw = () => { const old = own; own = []; quiet(m, id, ...args, pack(typeof cur === "function" ? cur() : cur, own)); drop(old); };
+      const close = () => { gone = true; const old = own; own = []; drop(old); }; sets.set(id, close); draw();
+      return { update(x) { if (gone) return; if (x !== undefined) cur = x; draw(); }, remove() { if (gone) return; close(); sets.delete(id); quiet("gone", id); } };
+    };
+    const on = (ev, f) => { if (typeof f !== "function") throw new TypeError("a function is missing"); let s = hears.get(ev); if (!s) { hears.set(ev, (s = new Set())); quiet("hear", ev, true); } s.add(f); return () => { s.delete(f); if (!s.size) { hears.delete(ev); quiet("hear", ev, false); } }; };
+    const only = (ev) => (f) => { hears.set(ev, new Set([f])); quiet("hear", ev, true); return () => { hears.delete(ev); quiet("hear", ev, false); }; };
+    const el = (k) => (a, b, c) => { const kid = (x) => (x === undefined ? [] : Array.isArray(x) ? x : [x]); if (["row", "col", "card"].includes(k)) return { k, ...(b || {}), c: kid(a) }; if (k === "button") return { k, text: a, press: b, ...(c || {}) }; if (k === "link") return { k, text: a, url: b }; if (k === "image") return { k, src: a, ...(b || {}) }; if (k === "progress") return { k, value: a, ...(b || {}) }; if (k === "line") return { k }; if (["input", "area", "switch", "select", "slider"].includes(k)) return { k, ...(a || {}) }; return { k, text: a, ...(b || {}) }; };
+    const ui = { put: (place, node, o = {}) => shown("put", [String(place), o], node), window: (o, node) => { const own = []; const w = shown("window", [pack(typeof o === "string" ? { title: o } : o, own)], node); return w; }, toast: (text, body) => quiet("toast", String(text), body === undefined ? "" : String(body)) };
+    for (const k of ["text", "title", "badge", "code", "icon", "button", "input", "area", "switch", "select", "slider", "image", "link", "progress", "line", "row", "col", "card"]) ui[k] = el(k);
+    const dialog = {
+      get id() { return info.id; }, get version() { return info.version; }, get platform() { return info.platform; }, get lang() { return info.lang; }, get theme() { return info.theme; },
+      ui, toast: ui.toast,
+      settings: async (l, f) => { if (f) on("settings", f); return Object.assign(saved, await call("settings", l)); },
+      storage: { get: (k, or) => call("get", String(k)).then((v) => (v === undefined || v === null ? or : v)), set: (k, v) => call("set", String(k), v), remove: (k) => call("set", String(k), null) },
+      style: { set: (css) => quiet("style", String(css)), clear: () => quiet("style", "") },
+      page: { put: (sel, node, o = {}) => shown("page", [String(sel), o], node), hide: (sel) => { const id = ++n; quiet("hide", id, String(sel)); return { remove: () => quiet("gone", id) }; } },
+      menu: (where, o, f) => { const own = [], id = ++n; quiet("menu", id, String(where), pack({ ...(typeof o === "string" ? { text: o } : o), run: f || o.run }, own)); return { remove: () => { drop(own); quiet("gone", id); } }; },
+      command: (name, about, f) => { const own = [], id = ++n; quiet("command", id, String(name), typeof about === "function" ? "" : String(about || ""), pack(f || about, own)); return { remove: () => { drop(own); quiet("gone", id); } }; },
+      messages: { on: (ev, f) => (typeof ev === "function" ? on("message", ev) : on(ev === "chat" ? "chat" : "message", f)), list: () => call("list"), chat: () => call("chat"), send: (text, o) => call("send", String(text), o || {}), beforeSend: only("beforeSend"), show: only("show") },
+      calls: { on: (f) => on("call", f), now: () => call("callNow"), mute: (v) => call("mute", v), leave: () => call("leave") },
+      games: { on: (f) => on("game", f), now: () => call("gameNow") },
+      me: { get: () => call("me"), status: (s) => call("status", String(s)) },
+      keys: { on: (key, f, up) => { const own = [], id = ++n; quiet("key", id, String(key), pack(f, own), up ? pack(up, own) : null); return { remove: () => { drop(own); quiet("gone", id); } }; } },
+      overlay: { show: (node, o = {}) => shown("overlay", [o], node) },
+      panel: { open: (o = {}) => call("panel", typeof o === "string" ? { title: o } : o), close: () => call("panel", null), post: (x) => call("panelPost", x), on: (f) => on("panel", f) },
+      local: { get: (port, path = "/", o = {}) => call("local", Number(port), String(path), { ...o, method: "GET" }), post: (port, path, body, o = {}) => call("local", Number(port), String(path), { ...o, method: "POST", body: typeof body === "string" ? body : JSON.stringify(body) }), listen: (port, f) => { on("local:" + Number(port), f); return call("listen", Number(port)); } },
+      notify: (title, body = "") => call("notify", String(title), String(body)), sound: { play: (src, volume = 1) => call("sound", String(src), Number(volume)) },
+      copy: (text) => call("copy", String(text)), open: (url) => call("open", String(url)), t: (o) => o[info.lang] || o[String(info.lang).split("-")[0]] || o.en || Object.values(o)[0] || "",
+    };
+    for (const k of Object.keys(dialog)) if (dialog[k] && typeof dialog[k] === "object" && !Object.getOwnPropertyDescriptor(dialog, k).get) Object.freeze(dialog[k]);
+    Object.defineProperty(self, "dialog", { value: Object.freeze(dialog) }); Object.defineProperty(self, "postMessage", { value: () => { throw new Error("use dialog.*"); } });
+    self.addEventListener("message", async (e) => {
+      const m = e.data; e.stopImmediatePropagation();
+      if (m.t === "ping") return post({ t: "pong" });
+      if (m.t === "info") { info = { ...info, ...m.info }; return; }
+      if (m.t === "ret") { const w = waits.get(m.id); waits.delete(m.id); if (w) m.e ? w[1](new Error(m.e)) : w[0](m.v); return; }
+      if (m.t === "run") { info = m.info; saved = m.info.saved || {}; try { importScripts(m.url); post({ t: "ready" }); } catch (x) { post({ t: "err", x: String(x && x.stack || x).replace(/blob:[^\s:)]+/g, "main.js") }); } return; }
+      let v; try {
+        if (m.t === "fn") v = await fns.get(m.f)?.(...(m.a || []));
+        else if (m.t === "shut") { sets.get(m.f)?.(); sets.delete(m.f); }
+        else if (m.t === "ev") { if (m.n === "settings") Object.assign(saved, m.v); for (const f of [...(hears.get(m.n) || [])]) { const r = await f(m.v); if (r !== undefined) v = r; } }
+      } catch (x) { post({ t: "err", soft: true, x: String(x && x.stack || x).replace(/blob:[^\s:)]+/g, "main.js") }); }
+      if (m.id) { const own = []; post({ t: "ans", id: m.id, v: v === undefined ? null : pack(v, own) }); }
+    });
+    self.addEventListener("unhandledrejection", (e) => { e.preventDefault(); post({ t: "err", soft: true, x: String(e.reason && e.reason.stack || e.reason).replace(/blob:[^\s:)]+/g, "main.js") }); });
+  }
+
+  // What a plugin's own page gets: window.dialog.post(x), dialog.on(f), and the colours of Dialog as CSS variables.
+  const HELPER = `<script>(()=>{const fs=[];const dialog={theme:{},post:(x)=>parent.postMessage({plg:x},"*"),on:(f)=>{fs.push(f)},close:()=>parent.postMessage({plgClose:1},"*")};addEventListener("message",(e)=>{if(e.source!==parent)return;const d=e.data||{};if(d.look){Object.assign(dialog.theme,d.look);for(const k in d.look)document.documentElement.style.setProperty("--"+k,d.look[k])}if("plg" in d)fs.forEach((f)=>f(d.plg))});for(const k of ["RTCPeerConnection","webkitRTCPeerConnection","WebTransport"])try{Object.defineProperty(window,k,{value:undefined})}catch{}window.dialog=dialog;addEventListener("keydown",(e)=>{if(e.key==="Escape"&&!e.defaultPrevented)dialog.close()})})()<\/script><style>:root{color-scheme:light dark}body{margin:0;font:15px/1.5 system-ui,sans-serif;color:var(--text);background:transparent}</style>`;
+
+  addEventListener("message", (e) => {
+    if (e.source !== parent || !e.ports[0]) return; const app = e.ports[0], m = e.data; if (self.__on) return; self.__on = 1;
+    if (m.t === "run") {
+      const w = new Worker(URL.createObjectURL(new Blob(["(" + runtime + ")()"], { type: "text/javascript" })));
+      w.onmessage = (x) => app.postMessage(x.data); w.onerror = (x) => { x.preventDefault(); app.postMessage({ t: "err", soft: true, x: `${x.message} (main.js:${x.lineno})` }); };
+      app.onmessage = (x) => w.postMessage(x.data);
+      w.postMessage({ t: "run", info: m.info, url: URL.createObjectURL(new Blob([m.code], { type: "text/javascript" })) });
+    } else if (m.t === "panel") {
+      const f = document.createElement("iframe"); f.setAttribute("sandbox", "allow-scripts"); f.allow = "fullscreen; autoplay"; let up = false; const wait = [];
+      f.onload = () => { up = true; f.contentWindow.postMessage({ look: m.look }, "*"); app.postMessage({ t: "ready" }); wait.splice(0).forEach((x) => f.contentWindow.postMessage({ plg: x }, "*")); };
+      f.srcdoc = HELPER + m.html; document.body.append(f);
+      addEventListener("message", (x) => { if (x.source !== f.contentWindow) return; if (x.data && "plg" in x.data) app.postMessage({ t: "plg", x: x.data.plg }); else if (x.data?.plgClose) app.postMessage({ t: "close" }); });
+      app.onmessage = (x) => { if (x.data.look) f.contentWindow.postMessage({ look: x.data.look }, "*"); else if (up) f.contentWindow.postMessage({ plg: x.data.x }, "*"); else wait.push(x.data.x); };
+    }
+  });
+  parent.postMessage({ plgHost: 1 }, "*");
+})();
+</script></body></html>

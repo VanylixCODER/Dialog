@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Plugins | Dialog</title>
+  <meta name="description" content="Write plugins for Dialog in a little JavaScript: new buttons, new looks, game overlays, your own page in a window. Everything a plugin can do, with examples." />
+  <meta name="theme-color" content="#060a08" />
+  <link rel="icon" href="/src/lil_dialog.webp" />
+  <script>try{document.documentElement.dataset.theme=localStorage.dialog_site_theme||"matrix"}catch{}</script>
+  <link rel="preload" href="/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="/css/site.css" />
+  <style>
+    .codebox { position: relative; } .codebox .cp { position: absolute; top: 10px; right: 10px; width: 38px; height: 38px; display: grid; place-items: center; border-radius: var(--r-s); background: var(--card-2); color: var(--muted); } .codebox .cp:hover { color: var(--text); } .codebox .cp .ic { width: 18px; height: 18px; } .codebox .cp.ok { color: var(--accent-text); }
+    td code { white-space: nowrap; } @media (max-width: 640px) { td code { white-space: normal; } }
+  </style>
+</head>
+<body>
+
+  <nav class="nav">
+    <div class="wrap">
+      <a class="brand-row" href="/"><img src="/src/landing/logo.webp" alt="Dialog" width="120" height="52" /></a>
+      <div class="nav-links" id="navLinks">
+        <a href="/#app">Features</a>
+        <a href="/#security">Security</a>
+        <a href="/download">Download</a>
+        <a href="/bots">Bots</a>
+        <a href="/plugins" class="on">Plugins</a>
+        <a href="https://github.com/VanylixCODER/Dialog" target="_blank" rel="noopener">GitHub</a>
+      </div>
+      <div class="nav-right">
+        <a class="btn btn-accent" href="/login">Open Dialog</a>
+        <button class="nav-burger" id="burger" aria-label="Menu"><i></i><i></i></button>
+      </div>
+    </div>
+  </nav>
+
+  <header class="page-head doc-head">
+    <div class="wrap">
+      <h1>Plugins</h1>
+      <p class="lede">A plugin changes Dialog on your own device: a new button, other colours, a layer over your game. It is a little JavaScript, and it never runs on our server.</p>
+      <div class="btn-row">
+        <a class="btn btn-accent" href="/app/plugins/create">Create a plugin</a>
+        <a class="btn btn-line" href="/app/plugins">Open the workshop</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="doc">
+    <div class="toc">
+      <b>On this page</b>
+      <ol>
+        <li><a href="#start">Your first plugin</a></li>
+        <li><a href="#files">The three files</a></li>
+        <li><a href="#rights">Rights</a></li>
+        <li><a href="#ui">Putting things on the screen</a></li>
+        <li><a href="#looks">Changing how Dialog looks</a></li>
+        <li><a href="#messages">Messages</a></li>
+        <li><a href="#calls">Calls, status, keys, notifications</a></li>
+        <li><a href="#games">Games</a></li>
+        <li><a href="#settings">Settings and memory</a></li>
+        <li><a href="#net">Websites</a></li>
+        <li><a href="#panel">A page of your own</a></li>
+        <li><a href="#limits">Limits</a></li>
+        <li><a href="#publish">Publishing</a></li>
+        <li><a href="#off">If something breaks</a></li>
+      </ol>
+    </div>
+
+    <h2 id="start">1. Your first plugin</h2>
+<p>In Dialog open <strong>Settings</strong>, <strong>Plugins</strong>, then <strong>My plugins</strong> and <strong>Create a plugin</strong>. Paste this into <code>main.js</code> and press <strong>Try it</strong>:</p>
+<pre><code>dialog.command("roll", "Roll a die", () =&gt; {
+  return "I rolled " + (1 + Math.floor(Math.random() * 6));
+});</code></pre>
+<p>Type <code>/roll</code> in any chat that isn't end-to-end encrypted. What the function gives back is sent as your message.</p>
+<p>While you try a plugin you can walk around the app with it. A small bar at the bottom takes you back to the code or stops it. The create page has six examples to start from, and shows everything your plugin writes with <code>console.log</code>.</p>
+<p>You can write and try plugins in the browser too. Installing one from the workshop needs the app, for the computer or for Android.</p>
+
+    <h2 id="files">2. The three files</h2>
+<div class="tbl-wrap"><table>
+<tr><th>File</th><th>What it is</th><th>Limit</th></tr>
+<tr><td><code>main.js</code></td><td>The plugin itself, plain JavaScript. It runs in a worker of its own, so there is no <code>document</code> or <code>window</code>. Use <code>dialog</code> for everything.</td><td>390 KB</td></tr>
+<tr><td><code>style.css</code></td><td>Optional. Colours and shapes for the whole app, on for as long as the plugin is.</td><td>97 KB</td></tr>
+<tr><td><code>panel.html</code></td><td>Optional. A page of your own that opens in a window, with its own HTML, canvas and scripts. Computer app only.</td><td>390 KB</td></tr>
+</table></div>
+<p>A plugin has to be one file each: loading more code from the internet doesn't work, and neither does a library from a CDN. Paste what you need.</p>
+
+    <h2 id="rights">3. Rights</h2>
+<p>Dialog reads your code and works out what it may do. You can add a right by hand if it misses one. People see this list before they install, and a call without its right fails.</p>
+<div class="tbl-wrap"><table>
+<tr><th>Right</th><th>Lets a plugin</th><th>Where</th></tr>
+<tr><td><code>ui</code></td><td>add buttons, boxes, menus and commands</td><td>Everywhere</td></tr>
+<tr><td><code>style</code></td><td>change colours and looks</td><td>Everywhere</td></tr>
+<tr><td><code>page</code></td><td>rebuild parts of the app's screens</td><td>Everywhere</td></tr>
+<tr><td><code>panel</code></td><td>open a page of its own</td><td>Computer app</td></tr>
+<tr><td><code>read</code></td><td>read the open chat</td><td>Everywhere</td></tr>
+<tr><td><code>show</code></td><td>change how messages are shown to you</td><td>Everywhere</td></tr>
+<tr><td><code>send</code></td><td>write messages for you, and change yours before they go out</td><td>Everywhere</td></tr>
+<tr><td><code>calls</code></td><td>see who is in your call, mute you, hang up</td><td>Everywhere</td></tr>
+<tr><td><code>me</code></td><td>know your name and change your status</td><td>Everywhere</td></tr>
+<tr><td><code>games</code></td><td>know what you play and listen to</td><td>Computer app</td></tr>
+<tr><td><code>keys</code></td><td>react to keys of its own, in games too</td><td>Computer app</td></tr>
+<tr><td><code>notify</code></td><td>show notifications</td><td>Everywhere</td></tr>
+<tr><td><code>sound</code></td><td>play sounds</td><td>Everywhere</td></tr>
+<tr><td><code>overlay</code></td><td>draw over games</td><td>Computer app</td></tr>
+<tr><td><code>net</code></td><td>talk to the websites you list, at most 8</td><td>Everywhere</td></tr>
+<tr><td><code>local</code></td><td>talk to programs on this computer, at most 4 ports</td><td>Computer app</td></tr>
+</table></div>
+<p>The more a plugin may do, the heavier it is. Light, medium or heavy is shown on its card, with its size.</p>
+<div class="note"><strong>Not possible, with any right.</strong> End-to-end encrypted chats don't exist for plugins. A plugin also can't see passwords, sessions or cookies, chats that aren't open, or files on the computer, and it can't use the camera or microphone.</div>
+
+    <h2 id="ui">4. Putting things on the screen</h2>
+<p><code>dialog.ui.put(place, content)</code> shows something and gives back an object with <code>update(content)</code> and <code>remove()</code>. Content can be a function, which runs again at every <code>update()</code>.</p>
+<pre><code>let n = 0;
+const box = dialog.ui.put("chat.top", () =&gt; dialog.ui.row([
+  dialog.ui.text("Pressed " + n + " times"),
+  dialog.ui.button("Press", () =&gt; { n++; box.update(); }, { icon: "zap" }),
+], { gap: 8, align: "center" }));</code></pre>
+<div class="tbl-wrap"><table>
+<tr><th>Place</th><th>Where that is</th></tr>
+<tr><td><code>side.top</code></td><td>Above the chat list</td></tr>
+<tr><td><code>side.bottom</code></td><td>Below the chat list</td></tr>
+<tr><td><code>chat.head</code></td><td>In the bar at the top of a chat</td></tr>
+<tr><td><code>chat.top</code></td><td>Under that bar</td></tr>
+<tr><td><code>chat.bottom</code></td><td>Above the message field</td></tr>
+<tr><td><code>composer</code></td><td>Next to the message field</td></tr>
+<tr><td><code>call</code></td><td>In the call</td></tr>
+<tr><td><code>float</code></td><td>A small box people can drag anywhere</td></tr>
+</table></div>
+<h3>Building blocks</h3>
+<div class="tbl-wrap"><table>
+<tr><th>Block</th><th>Example</th></tr>
+<tr><td>Text</td><td><code>ui.text("Hello", { size: 18, bold: true, dim: true })</code></td></tr>
+<tr><td>Title, badge, code</td><td><code>ui.title("Score")</code> <code>ui.badge("new", { bg: "accent" })</code> <code>ui.code("a = 1")</code></td></tr>
+<tr><td>Icon</td><td><code>ui.icon("music", { size: 20, color: "good" })</code></td></tr>
+<tr><td>Button</td><td><code>ui.button("Save", fn, { icon: "check", look: "main", tip: "Save it", off: false })</code> Looks: <code>main</code>, <code>ghost</code>, <code>bad</code></td></tr>
+<tr><td>Text field</td><td><code>ui.input({ label, value, hint, type: "number", change: fn, enter: fn, clear: true })</code> or <code>ui.area({ rows: 4 })</code></td></tr>
+<tr><td>Switch, list, slider</td><td><code>ui.switch({ label, value, change })</code> <code>ui.select({ value, options: ["a", "b"], change })</code> <code>ui.slider({ min, max, step, value, change })</code></td></tr>
+<tr><td>Picture</td><td><code>ui.image("data:image/png;base64,…", { width: 80, round: 8, press: fn })</code> Also from a website on your list</td></tr>
+<tr><td>Progress, line, link</td><td><code>ui.progress(3, { max: 10 })</code> <code>ui.line()</code> <code>ui.link("Site", "https://…")</code></td></tr>
+<tr><td>Row, column, card</td><td><code>ui.row([…], { gap: 8, align: "center", justify: "between", wrap: true, press: fn })</code>, the same for <code>ui.col</code> and <code>ui.card</code></td></tr>
+</table></div>
+<p>Every block also takes <code>color</code>, <code>bg</code>, <code>size</code>, <code>width</code>, <code>height</code>, <code>pad</code>, <code>round</code>, <code>opacity</code>, <code>grow</code>, <code>align</code> and <code>mono</code>. Colours can be any CSS colour or <code>accent</code>, <code>text</code>, <code>dim</code>, <code>good</code>, <code>bad</code>, <code>warn</code>, <code>soft</code>, <code>panel</code>, which follow the person's theme.</p>
+<p>Icons: <code>bell</code>, <code>bookmark</code>, <code>bot</code>, <code>calendar</code>, <code>camera</code>, <code>check</code>, <code>down</code>, <code>left</code>, <code>right</code>, <code>up</code>, <code>help</code>, <code>clock</code>, <code>cloud</code>, <code>code</code>, <code>copy</code>, <code>dice</code>, <code>download</code>, <code>hide</code>, <code>eye</code>, <code>file</code>, <code>flag</code>, <code>folder</code>, <code>game</code>, <code>globe</code>, <code>hash</code>, <code>heart</code>, <code>home</code>, <code>image</code>, <code>info</code>, <code>keyboard</code>, <code>language</code>, <code>link</code>, <code>list</code>, <code>lock</code>, <code>map</code>, <code>chat</code>, <code>mic</code>, <code>mic-off</code>, <code>minus</code>, <code>moon</code>, <code>music</code>, <code>pause</code>, <code>edit</code>, <code>phone</code>, <code>pin</code>, <code>play</code>, <code>plus</code>, <code>power</code>, <code>puzzle</code>, <code>refresh</code>, <code>search</code>, <code>send</code>, <code>settings</code>, <code>shield</code>, <code>back</code>, <code>next</code>, <code>sparkles</code>, <code>stop</code>, <code>star</code>, <code>sun</code>, <code>target</code>, <code>timer</code>, <code>trash</code>, <code>trophy</code>, <code>user</code>, <code>users</code>, <code>video</code>, <code>sound</code>, <code>close</code>, <code>zap</code>. An emoji works too.</p>
+<h3>Windows, menus, commands, messages</h3>
+<pre><code>const win = dialog.ui.window({ title: "Notes", wide: true }, dialog.ui.text("Hello"));
+win.remove();
+
+dialog.toast("Saved", "You can close it now");
+
+// "message": when somebody right-clicks one. Also "chat" and "composer".
+dialog.menu("message", { text: "Copy in capitals", icon: "copy" }, (m) =&gt; dialog.copy(m.text.toUpperCase()));
+
+// Whatever the command gives back is sent. Give nothing back and nothing is sent.
+dialog.command("shrug", "Adds a shrug", (args, chat) =&gt; args + " ¯\\_(ツ)_/¯");</code></pre>
+
+    <h2 id="looks">5. Changing how Dialog looks</h2>
+<p>Put CSS into <code>style.css</code>, or change it while running with <code>dialog.style.set(css)</code> and <code>dialog.style.clear()</code>. Style sheets can't load anything from the internet, so pictures have to be <code>data:</code> addresses.</p>
+<pre><code>.msg.mine .bub:not(.bare) { background: #7c5cff; color: #fff; }
+.msg .bub { border-radius: 18px; }</code></pre>
+<p>The theme's colours are CSS variables: <code>--bg-0</code>, <code>--bg-1</code>, <code>--surface-1</code>, <code>--surface-2</code>, <code>--border-1</code>, <code>--text</code>, <code>--text-strong</code>, <code>--text-dim</code>, <code>--accent-400</code>, <code>--on-accent</code>, <code>--ok</code>, <code>--warn</code>, <code>--danger</code>.</p>
+<h3>Rebuilding a screen</h3>
+<pre><code>dialog.page.hide(".some-part");                          // take something away
+dialog.page.put(".some-part", dialog.ui.text("Hi"), { at: "after" });</code></pre>
+<p><code>at</code> is <code>before</code>, <code>after</code>, <code>start</code> or <code>end</code> (the usual one). <code>all: true</code> puts it next to every match, up to 60. These selectors belong to the app and can change with an update, so prefer the places above when one fits. Plugin settings and the page where rights are agreed to can't be changed by a plugin.</p>
+
+    <h2 id="messages">6. Messages</h2>
+<pre><code>// New messages in the open chat.
+const stop = dialog.messages.on((m) =&gt; console.log(m.from.name, m.text, m.mine));
+dialog.messages.on("chat", (chat) =&gt; console.log(chat ? chat.name : "no chat, or an encrypted one"));
+
+const last = await dialog.messages.list();       // up to 100 from the open chat
+await dialog.messages.send("Hello", { reply: last[0].id });
+
+// Before one of yours goes out: give back other text, or false to hold it back.
+dialog.messages.beforeSend(({ text, chat }) =&gt; text.replace(/teh/g, "the"));
+
+// How a message looks, for you only.
+dialog.messages.show((m) =&gt; {
+  if (m.text.includes("!!!")) return { color: "#ffb020", note: dialog.ui.text("loud", { dim: true }) };
+});</code></pre>
+<p>A message has <code>id</code>, <code>text</code>, <code>type</code>, <code>from</code> (<code>login</code>, <code>name</code>), <code>mine</code>, <code>at</code>, <code>chat</code> and, for an answer, <code>reply</code>. <code>show</code> may give back <code>text</code>, <code>note</code>, <code>color</code> or <code>hide: true</code>. Changed text is marked with the plugin's name. <code>beforeSend</code> has 1.5 seconds; after that the message goes out as it was.</p>
+
+    <h2 id="calls">7. Calls, status, keys, notifications</h2>
+<pre><code>dialog.calls.on((call) =&gt; {
+  // { on, title, since, mic, deaf, people: [{ login, name, me, mic, cam, screen, speaking }] }
+  if (call.on) console.log(call.people.filter((p) =&gt; p.speaking).map((p) =&gt; p.name));
+});
+dialog.calls.mute(true);          // no argument: switch
+dialog.calls.leave();
+
+const me = await dialog.me.get(); // { login, name, status, text }
+await dialog.me.status("dnd");    // online, dnd, invisible, or any text up to 80 letters
+
+const key = dialog.keys.on("Ctrl+Shift+KeyP", () =&gt; console.log("down"), () =&gt; console.log("up"));
+key.remove();
+
+dialog.notify("Time for a break", "25 minutes are over");
+dialog.sound.play("data:audio/mpeg;base64,…", 0.5);</code></pre>
+
+    <h2 id="games">8. Games</h2>
+<p>All of this needs the computer app, and most of it version 1.9 or newer.</p>
+<pre><code>dialog.games.on((list) =&gt; console.log(list));    // what is being played or heard right now
+
+// Something over the game. It lets every click through.
+const over = dialog.overlay.show(dialog.ui.text("0 : 0", { size: 28, bold: true }), { at: "tr", opacity: 0.9 });
+
+// Many games offer live data on this very computer. This one is League of Legends.
+const r = await dialog.local.get(2999, "/liveclientdata/activeplayer", { https: true });
+console.log(r.status, JSON.parse(r.body));
+
+// Others send it by themselves, for example Counter-Strike's game state.
+await dialog.local.listen(3900, (x) =&gt; over.update(dialog.ui.text(x.body.round?.phase || "")));</code></pre>
+<p><code>at</code> is a corner or an edge: <code>tl</code>, <code>t</code>, <code>tr</code>, <code>l</code>, <code>r</code>, <code>bl</code>, <code>b</code>, <code>br</code>. <code>x</code> and <code>y</code> are the distance from it, <code>bare: true</code> leaves out the background. A game in exclusive fullscreen covers everything; borderless or windowed works.</p>
+<p><code>dialog.local.post(port, path, body)</code> sends something. Ports go from 1024 to 65535, have to be on your list, and only ever reach this computer. Read the rules of the game first: some don't allow helpers of any kind, and plugins that give an unfair advantage aren't let into the workshop.</p>
+
+    <h2 id="settings">9. Settings and memory</h2>
+<pre><code>const set = await dialog.settings({
+  color: { type: "color", label: "Colour", value: "#7c5cff" },
+  loud: { type: "switch", label: { en: "Loud", ru: "Громко" }, value: true },
+  size: { type: "slider", label: "Size", value: 14, min: 10, max: 30 },
+}, (now) =&gt; console.log("changed", now));
+
+await dialog.storage.set("best", 12);
+const best = await dialog.storage.get("best", 0);   // 0 if there is nothing yet
+await dialog.storage.remove("best");</code></pre>
+<p>People find these settings under <strong>Installed</strong>. Types: <code>switch</code>, <code>text</code>, <code>area</code>, <code>number</code>, <code>slider</code>, <code>select</code> (with <code>options</code>), <code>color</code>, <code>key</code>. Both stay on that device and are deleted with the plugin.</p>
+<p>Also there: <code>dialog.lang</code>, <code>dialog.t({ en: "Hi", de: "Hallo" })</code>, <code>dialog.theme</code>, <code>dialog.platform</code> (<code>windows</code>, <code>mac</code>, <code>linux</code>, <code>android</code>, <code>web</code>), <code>dialog.version</code>, <code>dialog.copy(text)</code> right after a press, and <code>dialog.open(url)</code>, which asks first.</p>
+
+    <h2 id="net">10. Websites</h2>
+<p><code>fetch</code> and <code>WebSocket</code> work, but only with the sites on your list, over https or wss. The site has to allow requests from anywhere (CORS). It sees the person's IP address, so say in the description what you send there.</p>
+<pre><code>const r = await fetch("https://api.example.com/score");
+dialog.toast("Score", String((await r.json()).score));</code></pre>
+<p>Never put a secret key into a plugin. Everybody who installs it can read the code.</p>
+
+    <h2 id="panel">11. A page of your own</h2>
+<p><code>panel.html</code> is a normal page with HTML, canvas and scripts, in a window of its own. It talks to <code>main.js</code> by message:</p>
+<pre><code>// main.js
+await dialog.panel.open({ title: "Board", width: 640, height: 420 });
+dialog.panel.on((x) =&gt; { if (x.saved) dialog.storage.set("board", x.saved); });
+dialog.panel.post({ hello: 1 });</code></pre>
+<pre><code>&lt;!-- panel.html --&gt;
+&lt;button onclick="dialog.post({ saved: 'yes' })"&gt;Save&lt;/button&gt;
+&lt;script&gt;
+  dialog.on((x) =&gt; console.log(x.hello));
+  document.body.style.color = dialog.theme.accent;   // or var(--accent) in CSS
+&lt;/script&gt;</code></pre>
+<p>In the page <code>dialog</code> has only <code>post</code>, <code>on</code>, <code>close</code> and <code>theme</code>.</p>
+
+    <h2 id="limits">12. Limits</h2>
+<p>These keep one plugin from slowing down Dialog or annoying people.</p>
+<div class="tbl-wrap"><table>
+<tr><th>What</th><th>Limit</th></tr>
+<tr><td>Requests to Dialog</td><td>600 a second, then the plugin is stopped</td></tr>
+<tr><td>No answer (an endless loop)</td><td>About 20 seconds, then it is stopped</td></tr>
+<tr><td>Things on the screen</td><td>40, each with up to 400 blocks</td></tr>
+<tr><td>Messages it sends</td><td>10 a minute</td></tr>
+<tr><td>Status changes</td><td>6 a minute</td></tr>
+<tr><td>Notifications</td><td>4 a minute</td></tr>
+<tr><td>Small messages (<code>toast</code>)</td><td>5 in 10 seconds</td></tr>
+<tr><td>Keys</td><td>8</td></tr>
+<tr><td>A sound</td><td>2 MB</td></tr>
+<tr><td>An answer from a program on the computer</td><td>2 MB, 4 seconds</td></tr>
+</table></div>
+
+    <h2 id="publish">13. Publishing</h2>
+<p>On the create page you add a name, a description of at least 20 letters, 1 to 4 tags and 3 or 4 pictures, then press <strong>Send for checking</strong>. An administrator reads the code and tries it out. You get an alert with the answer, and with the reason if it's a no. You can have up to 20 plugins.</p>
+<p>A new version goes the same way. Until it is let through, everybody keeps the one they have. If it wants to do nothing more than before, it then arrives by itself; if it wants more, people are asked.</p>
+<p>It will be turned down if it</p>
+<ul>
+<li>hides what it does: scrambled code, or a description that doesn't say what it sends where;</li>
+<li>collects messages or names without a good reason that people can see;</li>
+<li>gives an unfair advantage in games, or breaks the rules of another service;</li>
+<li>copies somebody else's work without permission, or breaks the <a href="/guidelines">community guidelines</a>.</li>
+</ul>
+<p>Something bad in the workshop? Write to <a href="mailto:vanylix@proton.me">vanylix@proton.me</a>. A plugin that is taken down stops on every device the next time it looks for updates.</p>
+
+    <h2 id="off">14. If something breaks</h2>
+<p>Press <code>Ctrl+Alt+Shift+P</code> and all plugins are off. Opening Dialog with <code>?noplugins=1</code> at the end of the address does the same. They stay off until you switch them on again. If Dialog closes twice right after starting, it turns them off by itself. <strong>Installed</strong> has a switch for each one and one for all.</p>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap">
+      <span>© <span id="yr"></span> Dialog, AGPL-3.0</span>
+      <div class="links">
+        <a href="/">Home</a>
+        <a href="/download">Downloads</a>
+        <a href="/help">Help</a>
+        <a href="https://github.com/VanylixCODER/Dialog" target="_blank" rel="noopener">GitHub</a>
+        <a href="/terms">Terms</a>
+        <a href="/privacy">Privacy</a>
+        <a href="/login">Sign in</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="/js/aos.js"></script><script src="/js/icons.js"></script><script src="/js/site-play.js"></script>
+  <script>
+    { const mk = (t, p = {}, ...c) => { const n = Object.assign(document.createElement(t), p); n.append(...c); return n; }, pic = (n) => { const s = mk("span", { className: "ic" }); s.innerHTML = Play.icon(n); return s; };
+      Play.$$(".doc pre").forEach((p) => { const b = mk("div", { className: "codebox" }); p.replaceWith(b); const c = mk("button", { className: "cp", type: "button", ariaLabel: "Copy" }, pic("copy")); c.onclick = async () => { if (!(await Play.copy(p.textContent))) return; c.replaceChildren(pic("check")); c.classList.add("ok"); setTimeout(() => { c.replaceChildren(pic("copy")); c.classList.remove("ok"); }, 1400); }; b.append(p, c); });
+    }
+  </script>
+</body>
+</html>

@@ -1,7 +1,7 @@
 import { isPhone } from "../lib/theme";
 import { useEffect, useMemo, useRef, useState, useLayoutEffect } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Bot, Bell, BellOff, ChevronDown, Download, EyeOff, Gauge, Hash, LogOut, Megaphone, MessageCircle, Network, Phone, Pin, PinOff, Plus, Podcast, Search, Settings as Cog, UserRound, UserRoundPlus, Users, UsersRound, Volume2, X } from "lucide-react";
+import { Bot, Bell, BellOff, ChevronDown, Download, EyeOff, Gauge, Hash, LogOut, Megaphone, MessageCircle, Network, Phone, Pin, PinOff, Plus, Podcast, Search, Settings as Cog, UserRound, UserRoundPlus, Users, UsersRound, Volume2, X, Puzzle } from "lucide-react";
 import { accounts, act, fail, loadAccounts, MAX_ACCOUNTS, preview, setStatus, signedOut, signOut, switchAccount, useStore, type Acc } from "../lib/store";
 import { api, ApiError } from "../lib/api";
 import { go, useRoute, useUnder } from "../lib/router";
@@ -11,6 +11,9 @@ import { serverCount } from "../lib/servers";
 import { useFiles } from "../files/library";
 import { useCall } from "../call/state";
 import type { Chat, Person } from "../lib/types";
+import { isSecret } from "../lib/e2e";
+import { Slot } from "../plugins/Slot";
+import { menuOf } from "../plugins/hooks";
 import { Avatar, confirm, cx, Empty, IconBtn, openMenu, useHold, usePhone, type Item } from "../ui/ui";
 import { Glide, TAB } from "../ui/Glide";
 import { SkRows } from "../ui/Skeleton";
@@ -57,6 +60,7 @@ export function Sidebar() {
         <IconBtn label={t("new_chat")} onClick={add}><Plus size={20} /></IconBtn>
       </header>
       <Parts part={part} set={setPart} />
+      <Slot at="side.top" />
       <label className="find-in side-find"><Search size={17} /><input ref={box} value={q} onChange={(e) => { setQ(e.target.value); setHit(0); }} onKeyDown={keys} placeholder={t("side_find")} aria-label={t("side_find")} role="combobox" aria-expanded={!!x} aria-controls="side-hits" autoCapitalize="none" autoComplete="off" spellCheck={false} />{q ? <IconBtn label={t("close")} tip={false} className="small" onClick={() => { setQ(""); box.current?.focus(); }}><X size={16} /></IconBtn> : !phone && <kbd>/</kbd>}</label>
       {x ? <Hits q={x} at={hit} setCount={(n) => { count.current = n; }} done={() => { if (phone) return; setQ(""); }} /> : <>{part === "chats" && <div className="tabs" role="tablist">
         {(["all", "unread", "groups"] as const).map((k) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{tab === k && <motion.i layoutId="list-tab" className="tab-ind" transition={TAB} />}<span>{t(k)}</span></button>)}
@@ -64,6 +68,7 @@ export function Sidebar() {
       <div className="pull-box">{phone && <Pull list={nav} />}<nav className="list" ref={nav} aria-label={t(part)}>{part === "chats" && <Glide of=".chat-row[data-on]" />}
         {part === "servers" ? <ServerList /> : list.length ? list.map((c) => <Row key={c.room} c={c} />) : <Empty title={t(tab === "all" ? "no_chats" : "nothing_found")} sub={tab === "all" ? t("no_chats_sub") : undefined} />}
       </nav></div></>}
+      <Slot at="side.bottom" />
       <AnimatePresence>{!phone && (mode === "mini" || mode === "window") && <CallBar />}</AnimatePresence>
       <Dock />
     </aside>
@@ -97,7 +102,7 @@ async function meMenu(el: HTMLElement) {
       ...list.map((a): Item => ({ icon: <Avatar login={a.login} name={a.name} size={28} />, label: a.name, note: "\u200e@" + a.login, radio: true, checked: a.login === me.login, run: async () => { if (a.login !== me.login && !(await switchAccount(a.login))) fail(new ApiError("unauth", 401, null)); } })),
       { icon: <Plus size={17} />, label: t(full ? "accounts_full" : "add_account"), off: full, run: () => signedOut() }] as Item[]), "-",
       ...(me.admin ? [{ icon: <Gauge size={17} />, label: t("admin"), note: todo ? t("admin_wait", { n: todo }) : undefined, run: () => go("/app/admin") }] : []),
-      { icon: <Cog size={17} />, label: t("settings"), run: () => go("/app/settings") },
+      { icon: <Puzzle size={17} />, label: t("plugins"), run: () => go("/app/plugins") }, { icon: <Cog size={17} />, label: t("settings"), run: () => go("/app/settings") },
       { icon: <LogOut size={17} />, label: t("sign_out"), danger: true, run: async () => { if (await confirm(t("sign_out_q"), t("sign_out"))) void signOut(); } }]);
   };
   show(phone ? [] : await Promise.race([loadAccounts(), new Promise<Acc[]>((ok) => setTimeout(() => ok(accounts()), 400))]));
@@ -105,9 +110,11 @@ async function meMenu(el: HTMLElement) {
 
 export function chatMenu(c: Chat): Item[] {
   const set = (p: object) => act(api("/api/v2/chat", { room: c.room, ...p }));
+  const extra = isSecret(c.room) ? [] : menuOf("chat");
   return [
     { icon: c.pinned ? <PinOff size={17} /> : <Pin size={17} />, label: t(c.pinned ? "unpin" : "pin"), run: () => set({ pinned: !c.pinned }) },
     c.muted ? { icon: <Volume2 size={17} />, label: t("unmute"), run: () => set({ muted: null }) } : { icon: <BellOff size={17} />, label: t("mute"), sub: [{ label: t("mute_1h"), run: () => set({ muted: Date.now() + 36e5 }) }, { label: t("mute_8h"), run: () => set({ muted: Date.now() + 288e5 }) }, { label: t("mute_ever"), run: () => set({ muted: 0 }) }] },
+    ...extra.map((x): Item => ({ icon: <Puzzle size={17} />, label: x.text, run: () => x.run({ id: c.room, name: c.name, kind: c.kind }) })),
     ...(c.kind === "dm" ? [{ icon: <EyeOff size={17} />, label: t("hide_chat"), run: () => set({ hidden: true }) }] : c.owner ? [] : ["-", { icon: <EyeOff size={17} />, label: t("leave"), danger: true, run: async () => { if (await confirm(t("leave_q", { name: c.name }), t("leave"))) void act(api(`/api/groups/${c.id}/leave`, {})); } }] as Item[]),
   ];
 }
@@ -131,7 +138,7 @@ export const Dots = () => <span className="dots" aria-hidden="true"><i /><i /><i
 
 export function Dock() {
   const t = useT(), r = useRoute(), loading = useFiles((s) => Object.values(s.items).reduce((n, x) => n + ((x.dir === "in" || x.dir === "torrent") && x.state === "on" ? 1 : 0), 0)), todo = useStore((s) => s.todo), alerts = useStore((s) => s.alerts), hasAlerts = useStore((s) => s.push.alerts !== false), unread = useStore((s) => s.chats.reduce((n, c) => n + (c.unread && !c.muted ? 1 : 0), 0) + serverCount(s.servers)), reqs = useStore((s) => s.people.incoming.length + s.people.invites.length + s.people.asks.length);
-  const at = r.view === "people" ? "people" : r.view === "alerts" ? "alerts" : r.view === "downloads" ? "dock_down" : r.view === "settings" || r.view === "admin" ? "dock_settings" : "dock_chats";
+  const at = r.view === "people" ? "people" : r.view === "alerts" ? "alerts" : r.view === "downloads" ? "dock_down" : r.view === "settings" || r.view === "admin" || r.view === "plugins" ? "dock_settings" : "dock_chats";
   const items = [["/app", "dock_chats", MessageCircle, unread], ["/app/people", "people", Users, reqs], ...(hasAlerts ? [["/app/alerts", "alerts", Bell, alerts] as const] : []), ["/app/downloads", "dock_down", Download, loading], ["/app/settings", "dock_settings", Cog, todo]] as const;
   // Five equal places: the labels all shrink together until the longest fits, and leave when they'd be too small.
   const box = useRef<HTMLElement>(null), names = items.map((x) => t(x[1])).join();

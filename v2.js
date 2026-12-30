@@ -14,10 +14,11 @@ import {
   allDmAutoClear, mediaIn, messagesBefore, messagesFrom, getPinned, getDmSettings, favMessageIds, listGroupAddRequests,
   listNotifications, getNotification, unreadNotifications, readNotifications, deleteNotifications, pendingWarnings, isBlockedBy, mutualGroups,
   isAdult, setBorn, addFeedback, feedbackSince, feedbackOf, getFeedback, setFeedback, adminFeedback, adminReports, adminUsers, adminTrends, adminStats, reportMediaSummary, countPendingReports,
-  listAwards, createAward, updateAward, deleteAward, grantAward, revokeAward, userAwards, awardOwners, shownAwards, setShownAwards, listAwardCodes, addAwardCode, dropAwardCode, redeemAwardCode, mutualFriends, hideMessages,
+  listAwards, createAward, updateAward, deleteAward, grantAward, revokeAward, userAwards, awardOwners, shownAwards, setShownAwards, listAwardCodes, addAwardCode, dropAwardCode, redeemAwardCode, mutualFriends, hideMessages, pluginsWaiting,
 } from "./db.js";
 import { mountOutside } from "./outside.js";
 import { mountShares } from "./shares.js";
+import { mountPlugins } from "./plugins.js";
 import { asksAge, forgetPerson, channelHeader, channelRights, isChannel, mountServers, speakAs } from "./servers.js";
 import { bigIsFine, MAX_IMAGE_BYTES, pictureInfo, pictureKind, tooManyPixels } from "./pictures.js";
 import { mediaLink, pullMedia } from "./media-links.js";
@@ -114,7 +115,7 @@ export function mountV2(app, io, d) {
       invites: invites.map((i) => ({ id: i.id, groupId: String(i.groupId), name: i.groupName, channel: !!i.channel, from: i.fromLogin, fromName: (names.get(i.fromLogin) || {}).name || i.fromLogin })),
     };
   }
-  const adminTodo = async () => (await countPendingReports()) + ((await adminFeedback({ limit: 1 })).counts.new || 0);
+  const adminTodo = async () => (await countPendingReports()) + ((await adminFeedback({ limit: 1 })).counts.new || 0) + (await pluginsWaiting());
   route("get", "/api/v2/boot", async (req, res, me) => {
     const [chats, mine, people, card, prefs, push, alerts, warnings, adult] = await Promise.all([
       chatsOf(me), servers.list(me), peopleOf(me), getProfileCard(me.login), getPrefs(me.login), d.prefsFor(me.login), unreadNotifications(me.login), pendingWarnings(me.login), isAdult(me.login)]);
@@ -531,12 +532,13 @@ export function mountV2(app, io, d) {
 
   // ---------- admin panel ----------
   const admin = (method, path, fn) => route(method, path, async (req, res, me) => (d.isAdmin(me.login) ? fn(req, res, me) : res.status(403).json({ error: "forbidden" })));
+  mountPlugins(route, admin, { ...d, tellAdmins, everyone: (ev, x) => io.emit(ev, x) }, uploads);
   const one = (v, list) => (list.includes(v) ? v : ""), text = (v) => String(v || "").trim().slice(0, 80).toLowerCase(), from = (v) => Math.max(0, Math.min(100000, Number(v) || 0));
   let trends = null;   // counting two weeks of messages once a minute is plenty
   admin("get", "/api/v2/admin/overview", async (req, res) => {
     if (!trends || Date.now() - trends.at > 60e3) trends = { at: Date.now(), days: await adminTrends(14), stats: await adminStats() };
-    const [reports, feedback, sys] = await Promise.all([adminReports({ status: "pending", limit: 5 }), adminFeedback({ status: "new", limit: 5 }), d.sysInfo()]);
-    res.json({ stats: { ...trends.stats, online: d.onlineLogins().size }, days: trends.days, reports, feedback, sys });
+    const [reports, feedback, sys, plugins] = await Promise.all([adminReports({ status: "pending", limit: 5 }), adminFeedback({ status: "new", limit: 5 }), d.sysInfo(), pluginsWaiting()]);
+    res.json({ stats: { ...trends.stats, online: d.onlineLogins().size }, days: trends.days, reports, feedback, sys, plugins });
   });
   admin("get", "/api/v2/admin/system", async (req, res) => res.json(await d.sysInfo()));
   admin("get", "/api/v2/admin/reports", async (req, res) => {

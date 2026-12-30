@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Command } from "cmdk";
-import { Bot, CircleHelp, Bell, Hash, Megaphone, Moon, Network, Volume2, Palette as Pal, Search, Settings as Cog, UserRound, Users, UsersRound } from "lucide-react";
+import { Bot, CircleHelp, Bell, Hash, Megaphone, Moon, Network, Volume2, Palette as Pal, Puzzle, Search, Settings as Cog, UserRound, Users, UsersRound } from "lucide-react";
 import { callBuddy } from "./buddy-open";
 import { setStatus, useStore } from "../lib/store";
 import { api } from "../lib/api";
@@ -19,7 +19,7 @@ function Body() {
   const t = useT(), chats = useSorted(), friends = useStore((s) => s.people.friends), servers = useStore((s) => s.servers), [q, setQ] = useState(""), [found, setFound] = useState<Person[]>([]);
   useEffect(() => { if (q.trim().length < 2) return setFound([]); let on = true; const i = setTimeout(() => api<{ users: Person[] }>("/api/users/search?q=" + encodeURIComponent(q.trim().replace(/^@/, ""))).then((r) => on && setFound(r.users), () => {}), 180); return () => { on = false; clearTimeout(i); }; }, [q]);
   const have = new Set(chats.map((c) => c.login)), extra = friends.filter((f) => !have.has(f.login)), known = new Set([...have, ...friends.map((f) => f.login)]), run = (f: () => void) => () => { shut(); f(); };
-  const pages: [string, Key, typeof Cog][] = [["people", "people", Users], ...(useStore.getState().push.alerts !== false ? [["alerts", "alerts", Bell] as [string, Key, typeof Cog]] : []), ["settings/general", "tab_general", Cog], ["settings/profile", "tab_profile", UserRound], ["settings/account", "tab_account", Cog], ["settings/look", "tab_look", Pal], ["settings/look-studio", "studio", Pal], ["settings/sound", "tab_sound", Cog], ["settings/notifications", "tab_notifications", Cog], ["settings/privacy", "tab_privacy", Cog], ["settings/devices", "tab_devices", Cog], ["settings/feedback", "tab_feedback", Cog], ...(useStore.getState().me?.admin ? [["admin", "admin", Cog] as [string, Key, typeof Cog]] : [])];
+  const pages: [string, Key, typeof Cog][] = [["people", "people", Users], ...(useStore.getState().push.alerts !== false ? [["alerts", "alerts", Bell] as [string, Key, typeof Cog]] : []), ["plugins", "plugins", Puzzle], ["plugins/create", "pl_make", Puzzle], ["settings/general", "tab_general", Cog], ["settings/profile", "tab_profile", UserRound], ["settings/account", "tab_account", Cog], ["settings/look", "tab_look", Pal], ["settings/look-studio", "studio", Pal], ["settings/sound", "tab_sound", Cog], ["settings/notifications", "tab_notifications", Cog], ["settings/privacy", "tab_privacy", Cog], ["settings/devices", "tab_devices", Cog], ["settings/feedback", "tab_feedback", Cog], ...(useStore.getState().me?.admin ? [["admin", "admin", Cog] as [string, Key, typeof Cog]] : [])];
   return (
     <Command label={t("search")} loop>
       <div className="find-in"><Search size={17} /><Command.Input autoFocus value={q} onValueChange={setQ} placeholder={t("search_ph")} /></div>

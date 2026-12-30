@@ -22,6 +22,7 @@ import { openDialog } from "./Dialogs";
 import { Bubble, SysLine } from "./Message";
 import { Composer, type Mode } from "./Composer";
 import { Info } from "./Info";
+import { Slot } from "../plugins/Slot";
 import { ActLine } from "./Activity";
 import { doing, useAct } from "../lib/activity";
 import { openMiniApp } from "./MiniApp";
@@ -47,7 +48,9 @@ export function ChatView({ link, wantCall }: { link: string; wantCall: boolean }
         <Head room={room} panel={panel} setPanel={setPanel} />
         <PinnedBar room={room} />
         <AnimatePresence>{panel === "search" && <SearchBar room={room} onClose={() => setPanel("")} />}</AnimatePresence>
+        <Slot at="chat.top" />
         <List room={room} setMode={setMode} />
+        <Slot at="chat.bottom" />
         <Composer key={room.room} room={room} mode={mode} setMode={setMode} />
       </section>
       <AnimatePresence>{panel === "info" && <Info key="info" room={room} onClose={() => setPanel("")} />}</AnimatePresence>
@@ -86,6 +89,7 @@ function Head({ room, panel, setPanel }: { room: Room; panel: string; setPanel: 
       {at && room.can.call && !inCall && <button type="button" className="btn primary small join-call" onClick={() => joinVoice(at.s, at.c)}><Volume2 size={16} /> {t("join")}{at.c.people.length ? ` · ${at.c.people.length}` : ""}</button>}
       {!room.server && room.can.call && !inCall && (live ? <button type="button" className="btn primary small join-call" onClick={() => joinCall(room.room, room.name, room.kind === "dm" ? "dm" : "group")}><Phone size={16} /> {t("join")} · {live}</button>
         : <IconBtn label={t("start_call")} onClick={() => joinCall(room.room, room.name, room.kind === "dm" ? "dm" : "group")}><Phone size={19} /></IconBtn>)}
+      <Slot at="chat.head" />
       <IconBtn label={t("search_chat")} aria-pressed={panel === "search"} onClick={() => setPanel(panel === "search" ? "" : "search")}><Search size={19} /></IconBtn>
       <IconBtn label={t("more")} onClick={(e) => openMenu(e.currentTarget, [{ icon: <InfoIcon size={17} />, label: t(room.kind === "dm" ? "profile" : "members"), run: () => setPanel("info") }, ...(room.mine ? [{ icon: <Pencil size={17} />, label: t("bt_edit"), run: () => go("/app/settings/bots-" + room.login) }] : []), ...(chat ? chatMenu(chat) : []), ...(at ? [...channelMenu(at.s, at.c).slice(at.c.voice ? 1 : 0), { icon: <Star size={17} />, label: t("favourites"), run: more! }] : [])])}><EllipsisVertical size={19} /></IconBtn>
     </header>

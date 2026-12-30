@@ -202,6 +202,21 @@
    "q": "¿Puedo reproducir Spotify y YouTube en un chat?",
    "a": "Sí. Envía un enlace a una canción, álbum, lista, pódcast o vídeo de Spotify, YouTube o YouTube Music y se convierte en una tarjeta con botón de reproducir. Hasta que lo pulses no se carga nada de allí. Spotify decide cuánto oyes: sin sesión de Spotify en ese navegador suele ser un fragmento corto, y en la app para ordenador siempre lo es en las canciones. La flecha lo abre en Spotify o YouTube. Si un vídeo tiene anuncios lo decide YouTube.",
    "k": "spotify youtube música lista pódcast canción vídeo reproductor escuchar anuncios"
+  },
+  "plugins": {
+   "q": "¿Qué son los plugins y cómo consigo uno?",
+   "a": "Los plugins son pequeños añadidos hechos por otras personas: botones nuevos, otros colores, datos del juego en pantalla. El taller está en Ajustes, Plugins. Cada página muestra imágenes, lo que el plugin puede hacer y cuánto cambia. Para instalarlos necesitas la aplicación de Dialog; algunos solo funcionan en el ordenador. Un administrador lee cada plugin antes de publicarlo. Si algo se rompe, pulsa Ctrl+Alt+Shift+P y se apagan todos.",
+   "k": "plugin complemento extensión mod taller instalar tema apagar roto"
+  },
+  "plugmake": {
+   "q": "¿Cómo hago un plugin?",
+   "a": "Abre Plugins, Mis plugins, Crear un plugin. Empieza con un ejemplo o escribe el tuyo en JavaScript y pruébalo al momento. Para compartirlo, añade nombre, descripción, etiquetas y 3 o 4 imágenes, y envíalo. Recibirás un aviso cuando un administrador decida. Todo lo que puede hacer un plugin está en dialogmsg.xyz/plugins.",
+   "k": "crear plugin publicar escribir código javascript desarrollador api"
+  },
+  "voicetext": {
+   "q": "¿Puedo leer un mensaje de voz como texto?",
+   "a": "Sí, gratis y sin límite. Pulsa el botón de texto en el mensaje de voz. La primera vez tu dispositivo descarga unos archivos; después funciona también sin conexión. Todo lo hace tu dispositivo y la grabación no se envía a ningún sitio. En Ajustes, en la parte de sonido y llamadas, eliges el idioma, la versión pequeña o la precisa y si el texto aparece solo. Puede equivocarse, sobre todo en grabaciones con ruido.",
+   "k": "mensaje de voz texto transcripción transcribir reconocimiento leer"
   }
  },
  "title": "Ayuda",

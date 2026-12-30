@@ -8,7 +8,7 @@ import { api } from "./api";
 
 export type Route =
   | { view: "home" } | { view: "chat"; path: string; key: string; msg: number; call: boolean }
-  | { view: "server"; id: string } | { view: "people"; tab: string } | { view: "alerts" } | { view: "downloads" } | { view: "settings"; tab: string } | { view: "admin"; tab: string } | { view: "auth"; mode: "login" | "signup" | "forgot"; next: string } | { view: "lost" };
+  | { view: "server"; id: string } | { view: "people"; tab: string } | { view: "alerts" } | { view: "downloads" } | { view: "plugins"; tab: string } | { view: "settings"; tab: string } | { view: "admin"; tab: string } | { view: "auth"; mode: "login" | "signup" | "forgot"; next: string } | { view: "lost" };
 
 export function parse(loc: string): Route {
   const u = new URL(loc, location.origin), [, , a, b, c] = u.pathname.split("/");
@@ -19,6 +19,7 @@ export function parse(loc: string): Route {
   if (a === "people") return { view: "people", tab: b || "" };
   if (a === "alerts") return { view: "alerts" };
   if (a === "downloads") return { view: "downloads" };
+  if (a === "plugins") return { view: "plugins", tab: b || "" };
   if (a === "settings") return { view: "settings", tab: b || "" };
   if (a === "admin") return { view: "admin", tab: b || "" };
   if (a === "login" || a === "signup" || a === "forgot") return { view: "auth", mode: a, next: safeNext(u.searchParams.get("next")) };

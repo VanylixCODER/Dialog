@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Camera, SquareSlash, Check, FileText, HardDriveUpload, ImageIcon, Keyboard, Lock, Paperclip, Pencil, Reply, SendHorizontal, Smile, UserRound, VenetianMask, X } from "lucide-react";
+import { Camera, SquareSlash, Check, FileText, HardDriveUpload, ImageIcon, Keyboard, Lock, Paperclip, Pencil, Puzzle, Reply, SendHorizontal, Smile, UserRound, VenetianMask, X } from "lucide-react";
 import { ui } from "../lib/sound";
 import { limitOf, act, emit, fail, preview, reload, send, setAtBottom, toast, useStore } from "../lib/store";
 import { api, ApiError } from "../lib/api";
@@ -17,6 +17,8 @@ import { Avatar, cx, IconBtn, openMenu, Sheet, usePhone } from "../ui/ui";
 import { remember, shell } from "../files/disk";
 import { Picker } from "./Emoji";
 import { canEdit, editable, hasCamera, openStudio } from "../edit/open";
+import { menuOf, usePlug } from "../plugins/hooks";
+import { Slot } from "../plugins/Slot";
 import { MicButton, RecBar, useRecorder } from "./Recorder";
 
 export type Mode = { kind: "reply" | "edit"; m: Msg } | null;
@@ -82,14 +84,21 @@ function Box({ room, mode, setMode }: { room: Room; mode: Mode; setMode: (m: Mod
   const change1 = async (f: Pend) => { if (!(await editable(f.file))) return toast({ kind: "error", title: t("ed_bad") }); openStudio({ kind: f.file.type.startsWith("video/") ? "video" : "photo", file: f.file, done: ({ file }) => { if (file !== f.file) setFiles((l) => l.map((x) => { if (x.id !== f.id) return x; if (x.url) URL.revokeObjectURL(x.url); return { ...x, file, url: URL.createObjectURL(file) }; })); } }); };
   const camera = () => { area.current?.blur(); setPick(false); openStudio({ kind: "photo", file: null, send: room.name, done: (x) => { ui("send"); setAtBottom(true); send(room.room, { file: x.file, name: x.file.name, text: x.caption, reply, as }); setMode(null); } }); };
   const big = files.some((f) => f.file.size > limitOf(f.file, raw));
+  // A plugin's own command: what it gives back goes out in its place. Plugins that look at a message before it leaves come after.
+  const cmds = usePlug((s) => s.cmds), turn2 = useRef<Promise<unknown>>(Promise.resolve());
+  const through = (s: string, go: (s: string) => void) => {
+    const c = !secret && /^\/(\w+)(?:\s+([\s\S]*))?$/.exec(s), own = c && !room.commands?.some((x) => x.command.replace(/^\//, "") === c[1]) && usePlug.getState().cmds.find((x) => x.name === c[1].toLowerCase()), before = secret ? null : usePlug.getState().before; if (!own && !before) return go(s);
+    const back = () => { if (area.current && !area.current.value) setText(s); };
+    turn2.current = turn2.current.then(async () => { let v: string | false = s; if (own) { const a = await own.run(c![2] || ""); if (typeof a !== "string" || !a.trim()) return; v = a.trim().slice(0, 4000); } else if (before) v = await before(s, room.room); if (v === false) back(); else go(v); }).catch(() => go(s));
+  };
   function submit(sure?: unknown) {
     const s = swap(text.trim()); if (big && !edit && sure !== true && localStorage.getItem("dialog_big_ok") !== "1") return setWarn(true);
     if (edit) { if (s && s !== edit.text) emit("msg-edit", { id: edit.id, text: s }); drafts.set(room.room, ""); setMode(null); return; }
     if (!s && !files.length) return;
     setAtBottom(true); setPick(false);
     ui("send");
-    if (files.length) files.forEach((f, i) => { send(room.room, { file: f.file, name: f.file.name, asFile: raw && !f.file.type.startsWith("audio/"), text: i === files.length - 1 ? s : "", reply: i ? null : reply, as }); if (f.url) URL.revokeObjectURL(f.url); });
-    else send(room.room, { text: s, reply, as, link: secret ? "" : mediaLink(s) });
+    if (files.length) files.forEach((f, i) => { const go = (text: string) => send(room.room, { file: f.file, name: f.file.name, asFile: raw && !f.file.type.startsWith("audio/"), text, reply: i ? null : reply, as }); if (i === files.length - 1 && s) through(s, go); else go(""); if (f.url) URL.revokeObjectURL(f.url); });
+    else through(s, (text) => send(room.room, { text, reply, as, link: secret ? "" : mediaLink(text) }));
     setText(""); setFiles([]); setRaw(false); setMode(null); stop();
   }
   const stop = () => { if (typed.current) { typed.current = 0; emit("typing", false); } };
@@ -110,11 +119,11 @@ function Box({ room, mode, setMode }: { room: Room; mode: Mode; setMode: (m: Mod
   const sugs = useMemo((): Sug[] => {
     if (!word || word === shut) return []; const q = word.slice(1).toLowerCase();
     if (word[0] === ":") return emo ? find(q, 8).map((x) => ({ key: x.e, emoji: x.e, label: `:${x.codes[0]}:`, sub: "", put: x.e + " " })) : [];
-    if (word[0] === "/") return text.startsWith("/") && caret === word.length ? (room.commands || []).filter((c) => c.command.replace(/^\//, "").startsWith(q)).slice(0, 8).map((c) => ({ key: c.command, label: "/" + c.command.replace(/^\//, ""), sub: c.description, put: "/" + c.command.replace(/^\//, "") + " " })) : [];
+    if (word[0] === "/") return text.startsWith("/") && caret === word.length ? [...(room.commands || []), ...(secret ? [] : cmds.map((c) => ({ command: c.name, description: c.about || c.plugName })))].filter((c) => c.command.replace(/^\//, "").startsWith(q)).slice(0, 8).map((c, i) => ({ key: c.command + i, label: "/" + c.command.replace(/^\//, ""), sub: c.description, put: "/" + c.command.replace(/^\//, "") + " " })) : [];
     if (room.kind !== "group" && room.kind !== "server") return [];
     const people = (room.members || []).filter((m) => m.login !== me.login && (m.login.startsWith(q) || m.name.toLowerCase().includes(q))).map((m) => ({ key: m.login, login: m.login, label: m.name, sub: "@" + m.login, put: "@" + m.login + " " }));
     return [...people, ...(room.kind === "group" ? (["all", "online", "incall"] as const) : room.can.all ? (["all", "online"] as const) : []).filter((k) => k.startsWith(q)).map((k) => ({ key: k, label: "\u200e@" + k, sub: t(("mention_" + k) as Key), put: "@" + k + " " }))].slice(0, 8);
-  }, [word, shut, room, me.login, t, emo]);
+  }, [word, shut, room, me.login, t, emo, cmds]);
   const take = (s: Sug) => { const i = caret - word.length; change(text.slice(0, i) + s.put + text.slice(caret), i + s.put.length); requestAnimationFrame(() => { const a = area.current!; a.focus(); a.setSelectionRange(i + s.put.length, i + s.put.length); }); };
 
   function key(e: React.KeyboardEvent<HTMLTextAreaElement>) {
@@ -130,7 +139,7 @@ function Box({ room, mode, setMode }: { room: Room; mode: Mode; setMode: (m: Mod
   }
   const paste = (e: React.ClipboardEvent) => { const l = [...e.clipboardData.files]; if (l.length) { e.preventDefault(); add(l); } };
   async function pickAny() { const w = window as any; if (!w.showOpenFilePicker || shell() || navigator.webdriver) return any.current?.click(); try { const hs: FileSystemFileHandle[] = await w.showOpenFilePicker({ multiple: true }), l = await Promise.all(hs.map((h) => h.getFile())); l.forEach((f, i) => remember(f, hs[i])); add(l, true); } catch { /* closed */ } }
-  const attach = (e: React.MouseEvent<HTMLElement>) => openMenu(e.currentTarget, [...(hasCamera() ? [{ icon: <Camera size={17} />, label: t("camera"), run: camera }] : []), { icon: <ImageIcon size={17} />, label: t("attach_media"), run: () => media.current?.click() }, { icon: <FileText size={17} />, label: t("attach_file"), run: pickAny }]);
+  const attach = (e: React.MouseEvent<HTMLElement>) => openMenu(e.currentTarget, [...(hasCamera() ? [{ icon: <Camera size={17} />, label: t("camera"), run: camera }] : []), { icon: <ImageIcon size={17} />, label: t("attach_media"), run: () => media.current?.click() }, { icon: <FileText size={17} />, label: t("attach_file"), run: pickAny }, ...menuOf("composer").map((x) => ({ icon: <Puzzle size={17} />, label: x.text, run: async () => { const v = await (x.run(area.current?.value || "") as unknown as Promise<unknown>); if (typeof v === "string" && area.current) { change(v.slice(0, 4000), Math.min(4000, v.length)); area.current.focus(); } } }))]);
   const picker = <Picker only={secret} erase={phone ? erase : undefined} pick={{ emoji: put, gif: (gif) => { send(room.room, { gif, reply, as }); setPick(false); setMode(null); }, link: (link) => { send(room.room, { text: link, link, reply, as }); setPick(false); setMode(null); }, sticker: (sticker, stickerName) => { send(room.room, { sticker, stickerName, reply, as }); setPick(false); setMode(null); } }} />;
   const speak = (e: React.MouseEvent<HTMLElement>) => openMenu(e.currentTarget, [{ head: t("sv_as") }, ...(room.can.asOnly ? [] : [{ icon: <Avatar login={me.login} name={me.name} size={28} />, label: me.name, note: t("you"), radio: true, checked: !as, run: () => setPersona(room.room, 0) }]),
     ...room.hooks!.map((h) => ({ icon: <Avatar hook={h.id} name={h.name} size={28} />, label: h.name, note: t("sv_tag"), radio: true, checked: as?.id === h.id, run: () => { stop(); setPersona(room.room, h.id); area.current?.focus(); } })), ...(room.can.hooks ? ["-" as const, { icon: <VenetianMask size={17} />, label: t("sv_new_hook"), run: () => openDialog({ kind: "svset", id: room.server!.id, tab: "hooks", edit: "new", channel: room.id }) }] : [])]);
@@ -145,6 +154,7 @@ function Box({ room, mode, setMode }: { room: Room; mode: Mode; setMode: (m: Mod
         <AnimatePresence initial={false}>{as && !edit && <motion.div key="as" className="comp-mode" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.14 }}><div><Avatar hook={as.id} name={as.name} size={30} /><span><b>{t("sv_as_now", { name: as.name })}</b><span>{t("sv_as_d")}</span></span>{!room.can.asOnly && <IconBtn label={t("sv_as_me")} className="small" onClick={() => setPersona(room.room, 0)}><UserRound size={16} /></IconBtn>}</div></motion.div>}</AnimatePresence>
         {files.length > 0 && <div className="tray"><div>{files.map((f) => <span key={f.id} className="tray-it">{f.url && !raw ? (f.file.type.startsWith("video") ? <video src={f.url} muted /> : <img src={f.url} alt="" />) : <FileText size={22} />}<small>{f.file.name}<br />{size(f.file.size)}</small>{f.url && !raw && canEdit(f.file) && <button type="button" className="tray-ed" aria-label={`${t("edit")} ${f.file.name}`} onClick={() => void change1(f)}><Pencil size={13} /></button>}<button type="button" aria-label={`${t("remove")} ${f.file.name}`} onClick={() => remove(f.id)}><X size={14} /></button></span>)}</div>{files.some((f) => f.url) && <label className="tray-raw"><input type="checkbox" checked={raw} onChange={(e) => setRaw(e.target.checked)} /> {t("as_file")}</label>}{big && <p className="tray-big"><HardDriveUpload size={16} />{t("big_note", { n: Math.round(maxFile / 1048576) })}</p>}</div>}
         <Sheet open={warn} onClose={() => setWarn(false)} title={t("big_title")} className="big-warn"><p>{t("big_text", { n: Math.round(maxFile / 1048576) })}</p><p>{t("big_text2")}</p><label className="tray-raw"><input type="checkbox" checked={quiet} onChange={(e) => setQuiet(e.target.checked)} /> {t("big_dont")}</label><div className="row end"><button type="button" className="btn ghost" onClick={() => setWarn(false)}>{t("cancel")}</button><button type="button" data-autofocus className="btn primary" onClick={() => { if (quiet) localStorage.setItem("dialog_big_ok", "1"); setWarn(false); submit(true); }}>{t("big_go")}</button></div></Sheet>
+        <Slot at="composer" />
         <div className="comp-row">
           {busy ? <RecBar r={rec} /> : <>
             {!secret && !edit ? <IconBtn label={t("attach")} onClick={attach}><Paperclip size={20} /></IconBtn> : secret ? <span className="ib comp-lock" title={t("secret_on")}><Lock size={17} /></span> : null}

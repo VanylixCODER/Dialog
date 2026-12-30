@@ -3,7 +3,7 @@
 // replaces it a moment later. Who is an administrator is the server's call; every route checks again.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { motion } from "framer-motion";
-import { Activity, ArrowLeft, Ban, Check, Clock, Cpu, Flag, Gauge, HardDrive, Hourglass, Inbox, KeyRound, LogOut, Mail, Medal, MemoryStick, MessageCircle, MessageSquareHeart, MessagesSquare, Pencil, Search, Server, ShieldCheck, ShieldOff, Unplug, Users, UsersRound, X } from "lucide-react";
+import { Activity, ArrowLeft, Ban, Check, Clock, Cpu, Flag, Gauge, HardDrive, Hourglass, Inbox, KeyRound, LogOut, Mail, Medal, MemoryStick, MessageCircle, MessageSquareHeart, MessagesSquare, Pencil, Puzzle, Search, Server, ShieldCheck, ShieldOff, Unplug, Users, UsersRound, X } from "lucide-react";
 import { act, refresh, toast, useStore } from "../lib/store";
 import { api } from "../lib/api";
 import { back, go } from "../lib/router";
@@ -16,6 +16,7 @@ import { SkCards, SkRows } from "../ui/Skeleton";
 import { REASONS } from "./Dialogs";
 import { openDialog } from "./Dialogs";
 import { AdminMedals } from "./AdminMedals";
+import { AdminPlugins } from "./AdminPlugins";
 import { a, type AK } from "./admin-text";
 import "../styles/admin.css";
 
@@ -24,10 +25,10 @@ type Report = { id: number; reporter: string; reporterName: string | null; targe
 type Fb = { id: number; login: string; name: string | null; kind: string; text: string; media: string | null; client: string; status: string; reply: string | null; handledBy: string | null; at: number; updatedAt: number };
 type User = { login: string; name: string; email: string; verified: boolean; banned: boolean; ip: string; unstable: string; since: number; seen: number; reports: number; admin: boolean; online: boolean; devices: number };
 type Sys = { mem: { total: number; free: number; rss: number }; disk: { total: number; free: number } | null; load: number[]; cores?: number; uptime: number; procUptime: number; push: boolean; fcm: boolean; mail: boolean };
-type Over = { stats: Record<string, number>; days: { from: number; users: number[]; messages: number[]; reports: number[] }; reports: Page<Report>; feedback: Page<Fb>; sys: Sys };
+type Over = { stats: Record<string, number>; days: { from: number; users: number[]; messages: number[]; reports: number[] }; reports: Page<Report>; feedback: Page<Fb>; plugins?: number; sys: Sys };
 type Page<T> = { items: T[]; more: boolean; counts?: Counts; reasons?: Counts };
 
-const TABS = [["", "overview", Gauge], ["reports", "reports", Flag], ["feedback", "feedback", MessageSquareHeart], ["users", "users", Users], ["medals", "medals", Medal], ["system", "system", Server]] as const;
+const TABS = [["", "overview", Gauge], ["reports", "reports", Flag], ["feedback", "feedback", MessageSquareHeart], ["users", "users", Users], ["plugins", "plugins", Puzzle], ["medals", "medals", Medal], ["system", "system", Server]] as const;
 const num = (n: number) => new Intl.NumberFormat(getLang() === "en" ? undefined : getLang()).format(n);
 const short = (n: number) => new Intl.NumberFormat(getLang() === "en" ? undefined : getLang(), { notation: "compact", maximumFractionDigits: 1 }).format(n);
 const open = (tab: string) => go("/app/admin" + (tab ? "/" + tab : ""), { replace: true });
@@ -40,14 +41,14 @@ export function Admin({ tab }: { tab: string }) {
     <section className="page panel adm">
       <header className="page-head"><IconBtn label={tr("back")} tip={false} onClick={() => back("/app")}><ArrowLeft size={21} /></IconBtn><h1>{tr("admin")}</h1></header>
       <div className="tabs wide" role="tablist">{TABS.map(([k, l, Icon]) => <button key={k} type="button" role="tab" aria-selected={at === k} aria-label={a(l)} onClick={() => open(k)}>{at === k && <motion.i layoutId="adm-tab" className="tab-ind" transition={TAB} />}<span><Icon size={16} />{(!phone || at === k) && a(l)}{!k && todo > 0 && <b className="badge">{todo}</b>}</span></button>)}</div>
-      {at === "reports" ? <Reports /> : at === "feedback" ? <FeedbackList /> : at === "users" ? <People /> : at === "medals" ? <AdminMedals /> : at === "system" ? <System /> : <Overview />}
+      {at === "reports" ? <Reports /> : at === "feedback" ? <FeedbackList /> : at === "users" ? <People /> : at === "plugins" ? <AdminPlugins /> : at === "medals" ? <AdminMedals /> : at === "system" ? <System /> : <Overview />}
     </section>
   );
 }
 
 // ---------- lists ----------
 const seen = new Map<string, Page<any>>();   // address → last answer
-function useList<T extends { id?: number; login?: string }>(path: string, args: Record<string, string>, match: (x: T, q: string) => boolean) {
+export function useList<T extends { id?: number; login?: string }>(path: string, args: Record<string, string>, match: (x: T, q: string) => boolean) {
   const q = args.q || "", url = path + "?" + new URLSearchParams(Object.entries(args).filter(([, v]) => v)), base = path + "?" + new URLSearchParams(Object.entries(args).filter(([k, v]) => v && k !== "q"));
   const [, bump] = useState(0), [busy, setBusy] = useState(false), cur = useRef(url); cur.current = url;
   const load = useCallback(async (more = false) => {
@@ -64,14 +65,14 @@ function useList<T extends { id?: number; login?: string }>(path: string, args: 
   return { page, busy, load, patch: (id: number | string, p: Partial<T> | null) => { for (const [k, v] of seen) if (k.startsWith(path)) seen.set(k, { ...v, items: p ? v.items.map((x) => ((x.id ?? x.login) === id ? { ...x, ...p } : x)) : v.items.filter((x) => (x.id ?? x.login) !== id) }); bump((n) => n + 1); void load(); refresh(); } };
 }
 type Tab = { key: string; label: string; n?: number };
-function Seg({ tabs, at, set, label }: { tabs: Tab[]; at: string; set: (k: string) => void; label: string }) { return <div className="pills" role="radiogroup" aria-label={label}>{tabs.map((x) => <button key={x.key} type="button" role="radio" aria-checked={at === x.key} onClick={() => set(x.key)}>{x.label}{x.n !== undefined && x.n > 0 && <b>{num(x.n)}</b>}</button>)}</div>; }
-function Find({ q, set, ph, busy }: { q: string; set: (s: string) => void; ph: string; busy?: boolean }) {
+export function Seg({ tabs, at, set, label }: { tabs: Tab[]; at: string; set: (k: string) => void; label: string }) { return <div className="pills" role="radiogroup" aria-label={label}>{tabs.map((x) => <button key={x.key} type="button" role="radio" aria-checked={at === x.key} onClick={() => set(x.key)}>{x.label}{x.n !== undefined && x.n > 0 && <b>{num(x.n)}</b>}</button>)}</div>; }
+export function Find({ q, set, ph, busy }: { q: string; set: (s: string) => void; ph: string; busy?: boolean }) {
   const box = useRef<HTMLInputElement>(null);
   useEffect(() => { const f = (e: KeyboardEvent) => { if (e.key === "/" && !(e.target as HTMLElement).matches?.("input, textarea, [contenteditable]")) { e.preventDefault(); box.current?.focus(); } }; addEventListener("keydown", f); return () => removeEventListener("keydown", f); }, []);
   return <label className="find-in" data-busy={busy || undefined}><Search size={16} /><input ref={box} value={q} placeholder={ph} aria-label={ph} autoCapitalize="none" spellCheck={false} onChange={(e) => set(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") { set(""); e.currentTarget.blur(); } }} />{q ? <IconBtn label={t("close")} tip={false} className="small" onClick={() => set("")}><X size={15} /></IconBtn> : <kbd>/</kbd>}</label>;
 }
 // The list on the left, the chosen one on the right; on a narrow window it opens as a sheet.
-function Split<T extends { id?: number; login?: string }>({ page, busy, more, row, detail, title }: { page?: Page<T>; busy: boolean; more: () => void; row: (x: T) => ReactNode; detail: (x: T, done: () => void) => ReactNode; title: (x: T) => string }) {
+export function Split<T extends { id?: number; login?: string }>({ page, busy, more, row, detail, title }: { page?: Page<T>; busy: boolean; more: () => void; row: (x: T) => ReactNode; detail: (x: T, done: () => void) => ReactNode; title: (x: T) => string }) {
   const win = useWin(), wide = win.w > 1180, [id, setId] = useState<number | string | null>(null), list = page?.items || [], key = (x: T) => (x.id ?? x.login)!, x = list.find((y) => key(y) === id), last = useRef<T | null>(null); if (x) last.current = x;
   const step = (e: React.KeyboardEvent) => { if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return; e.preventDefault(); const all = [...e.currentTarget.querySelectorAll<HTMLElement>(".adm-row")], i = all.indexOf(document.activeElement as HTMLElement), n = all[Math.max(0, Math.min(all.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)))]; n?.focus(); if (wide) n?.click(); };
   const shut = () => setId(null), shown = x || last.current;
@@ -86,7 +87,7 @@ function Split<T extends { id?: number; login?: string }>({ page, busy, more, ro
     </div>
   );
 }
-const Pill = ({ s, children }: { s: string; children: ReactNode }) => <i className="pill" data-s={s}>{children}</i>;
+export const Pill = ({ s, children }: { s: string; children: ReactNode }) => <i className="pill" data-s={s}>{children}</i>;
 const reason = (r: string) => (REASONS.includes(r) ? t(("r_" + r) as Key) : r);
 const Facts = ({ rows }: { rows: [string, ReactNode][] }) => <dl className="facts">{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>;
 
@@ -198,13 +199,14 @@ function Overview() {
   const load = () => void api<Over>("/api/v2/admin/overview").then((r) => { seen.set("overview", r as any); setD(r); }, () => {}); useEffect(() => { load(); const i = setInterval(load, 30000); return () => clearInterval(i); }, []); useNews(load);
   if (!d) return <div className="page-body"><SkCards n={6} h={92} /><SkCards n={3} h={190} /><SkRows n={4} /></div>;
   const s = d.stats, tiles: [ReactNode, string, number, string, string][] = [[<Activity size={18} />, a("s_online"), s.online, "", "users"], [<Users size={18} />, a("s_users"), s.users, a("s_verified", { n: Math.round((s.verified / Math.max(1, s.users)) * 100) }), "users"], [<MessagesSquare size={18} />, a("s_messages"), s.messages, a("s_sessions", { n: num(s.sessions) }), ""], [<UsersRound size={18} />, a("s_groups"), s.groups, `${a("s_bots")}: ${num(s.bots)}`, ""], [<Ban size={18} />, a("s_banned"), s.banned, `IP: ${num(s.banned_ips)}`, "users"]];
-  const pend = d.reports.counts?.pending || 0, fresh = d.feedback.counts?.new || 0;
+  const pend = d.reports.counts?.pending || 0, fresh = d.feedback.counts?.new || 0, plug = d.plugins || 0;
   return (
     <div className="page-body adm-over">
       <div className="stats">{tiles.map(([ic, l, n, sub, to]) => <button key={l} type="button" disabled={!to} onClick={() => open(to)}><span>{ic}{l}</span><b title={num(n)}>{n > 99999 ? short(n) : num(n)}</b>{sub && <small>{sub}</small>}</button>)}</div>
       <h4>{a("need")}</h4>
-      {!pend && !fresh ? <p className="note adm-ok"><Check size={17} />{a("need_none")}</p> : <div className="adm-need">
+      {!pend && !fresh && !plug ? <p className="note adm-ok"><Check size={17} />{a("need_none")}</p> : <div className="adm-need">
         {pend > 0 && <section><header><Flag size={17} /><b>{a("reports")}</b><i className="badge">{pend}</i><button type="button" className="btn ghost small" onClick={() => open("reports")}>{a("see_all")}</button></header>{d.reports.items.map((r) => <button key={r.id} type="button" className="adm-row" onClick={() => open("reports")}><ReportRow r={r} /></button>)}</section>}
+        {plug > 0 && <section><header><Puzzle size={17} /><b>{a("plugins")}</b><i className="badge">{plug}</i><button type="button" className="btn ghost small" onClick={() => open("plugins")}>{a("see_all")}</button></header></section>}
         {fresh > 0 && <section><header><MessageSquareHeart size={17} /><b>{a("feedback")}</b><i className="badge">{fresh}</i><button type="button" className="btn ghost small" onClick={() => open("feedback")}>{a("see_all")}</button></header>{d.feedback.items.map((f) => <button key={f.id} type="button" className="adm-row" onClick={() => open("feedback")}><FbRow f={f} /></button>)}</section>}</div>}
       <div className="charts"><Bars title={a("c_messages")} from={d.days.from} data={d.days.messages} /><Bars title={a("c_users")} from={d.days.from} data={d.days.users} /><Bars title={a("c_reports")} from={d.days.from} data={d.days.reports} /></div>
       <Meters s={d.sys} />

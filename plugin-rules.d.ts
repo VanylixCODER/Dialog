@@ -1,0 +1,17 @@
+export type Perm = "ui" | "style" | "page" | "panel" | "read" | "show" | "send" | "calls" | "me" | "games" | "keys" | "notify" | "sound" | "overlay" | "net" | "local";
+export type PTag = "looks" | "chat" | "calls" | "games" | "music" | "fun" | "tools" | "language" | "access" | "work";
+export type PFiles = { main: string; style: string; panel: string };
+export type Odd = { file: keyof PFiles; line: number; what: "eval" | "hidden" | "constructor" | "rtc" | "raw" | "long" };
+export type Checked = { name: string; about: string; news: string; tags: PTag[]; files: PFiles; perms: Perm[]; hosts: string[]; ports: number[]; size: number; level: number };
+export const PERMS: Record<Perm, number>, DESK_ONLY: Perm[], TAGS: PTag[], LIMITS: Record<"name" | "about" | "aboutMin" | "news" | "tags" | "shotsMin" | "shots" | "main" | "style" | "panel" | "hosts" | "ports", number>;
+export function mobileOk(perms: Perm[]): boolean;
+export function levelOf(perms: Perm[]): number;
+export function cleanHosts(l: unknown): string[];
+export function cleanPorts(l: unknown): number[];
+export function styleProblem(css: string): "" | "import" | "url";
+export function usesOf(files: PFiles): Perm[];
+export function hostsIn(files: PFiles): string[];
+export function portsIn(files: PFiles): number[];
+export function oddities(files: PFiles): Odd[];
+export function checkPlugin(b: object): { ok?: Checked; error?: string };
+export const HOST_V: number;

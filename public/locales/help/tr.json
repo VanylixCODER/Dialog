@@ -202,6 +202,21 @@
    "q": "Sohbette Spotify ve YouTube çalabilir miyim?",
    "a": "Evet. Spotify, YouTube ya da YouTube Music'ten bir şarkı, albüm, çalma listesi, podcast veya video bağlantısı gönder; oynat düğmeli bir karta dönüşür. Sen basana kadar oradan hiçbir şey yüklenmez. Ne kadar duyacağına Spotify karar verir: o tarayıcıda Spotify hesabı açık değilse genelde kısa bir bölüm, bilgisayar uygulamasında şarkılarda her zaman öyledir. Ok, bağlantıyı Spotify'da ya da YouTube'da açar. Videoda reklam olup olmayacağına YouTube karar verir.",
    "k": "spotify youtube müzik çalma listesi podcast şarkı video oynatıcı dinle reklam"
+  },
+  "plugins": {
+   "q": "Eklentiler nedir ve nasıl alırım?",
+   "a": "Eklentiler başkalarının yaptığı küçük eklerdir: yeni düğmeler, başka renkler, ekranda oyun bilgileri. Atölye Ayarlar, Eklentiler bölümündedir. Her sayfada resimler, eklentinin neler yapabildiği ve ne kadar değiştirdiği yazar. Yüklemek için Dialog uygulaması gerekir; bazıları yalnızca bilgisayarda çalışır. Her eklentiyi yayımlanmadan önce bir yönetici okur. Bir şey bozulursa Ctrl+Alt+Shift+P'ye bas, hepsi kapanır.",
+   "k": "eklenti atölye yükle tema kapat bozuldu mod plugin"
+  },
+  "plugmake": {
+   "q": "Nasıl eklenti yaparım?",
+   "a": "Eklentiler, Eklentilerim, Eklenti oluştur yolunu aç. Bir örnekle başla ya da JavaScript ile kendin yaz ve hemen dene. Paylaşmak için ad, açıklama, etiket ve 3 veya 4 resim ekleyip gönder. Yönetici karar verince bildirim alırsın. Bir eklentinin yapabileceği her şey dialogmsg.xyz/plugins adresinde anlatılıyor.",
+   "k": "eklenti yap yayımla kod yaz javascript geliştirici api"
+  },
+  "voicetext": {
+   "q": "Sesli mesajı yazı olarak okuyabilir miyim?",
+   "a": "Evet, ücretsiz ve sınırsız. Sesli mesajdaki yazı düğmesine bas. İlk seferde cihazın bir kez dosya indirir; sonra bağlantı olmadan da çalışır. Her şeyi cihazın yapar, kayıt hiçbir yere gönderilmez. Ayarlarda, ses ve aramalar bölümünde dili, küçük ya da doğru sürümü ve yazının kendiliğinden çıkıp çıkmayacağını seçersin. Özellikle gürültülü kayıtlarda bazı kelimeler yanlış olabilir.",
+   "k": "sesli mesaj yazı metin döküm konuşma tanıma oku"
   }
  },
  "title": "Yardım",

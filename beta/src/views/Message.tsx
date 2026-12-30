@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Check, CheckCheck, Clock, Copy, CornerUpLeft, Download, Ellipsis, EyeOff, FileText, Flag, Forward, Link2, Lock, Pencil, Phone, PhoneMissed, PhoneOff, Pin, PinOff, RotateCw, SmilePlus, Star, StarOff, Trash2, Video, X, ImageIcon, Sticker, Wand2 } from "lucide-react";
+import { Check, CheckCheck, Clock, Copy, CornerUpLeft, Download, Ellipsis, EyeOff, FileText, Flag, Forward, Link2, Lock, Pencil, Phone, PhoneMissed, PhoneOff, Pin, PinOff, Puzzle, RotateCw, SmilePlus, Star, StarOff, Trash2, Video, X, ImageIcon, Sticker, Wand2 } from "lucide-react";
 import { act, discard, emit, hideForMe, on, patchRoom, preview, retry, toast, useStore } from "../lib/store";
 import { api } from "../lib/api";
 import { go } from "../lib/router";
@@ -25,6 +25,8 @@ import { canEdit } from "../edit/open";
 import { editSent, fileOf, makeSticker } from "../edit/ways";
 import { isFav, loadStickers, setFav, useStickers } from "../lib/stickers";
 import type { Mode } from "./Composer";
+import { menuOf, plain as forPlugin, usePlug } from "../plugins/hooks";
+import { Notes } from "../plugins/Slot";
 
 export function SysLine({ m, k }: { m: Msg; k: string }) {
   const t = useT(), Icon = m.type === "call_missed" ? PhoneMissed : m.type === "call_ended" ? PhoneOff : m.type === "call_started" ? Phone : null;
@@ -55,6 +57,7 @@ export function Bubble({ k, m, room, first, last, group, color, mine, fav, seen,
       ...(r?.can.pin ? [{ icon: pinned ? <PinOff size={17} /> : <Pin size={17} />, label: t(pinned ? "unpin_msg" : "pin_msg"), run: () => act(api("/api/pin", { room, id: pinned ? null : m.id })) }] : []),
       // A DM's address is "the other person", so it would point somewhere else for whoever gets it.
       ...(group && r ? [{ icon: <Link2 size={17} />, label: t("copy_link"), run: () => copy(`${location.origin}${r.link.replace("/app/", "/go/")}?m=${m.id}`) }] : []),
+      ...(m.type === "e2e" ? [] : menuOf("message").map((x) => ({ icon: <Puzzle size={17} />, label: x.text, run: () => x.run(forPlugin(m, me.login)) }))),
       "-", ...(!mine && m.fromLogin ? [{ icon: <Flag size={17} />, label: t("report"), danger: true, run: () => openDialog({ kind: "report", login: m.fromLogin!, name: m.name, room, m }) }] : []),
       { icon: <EyeOff size={17} />, label: t("del_me"), danger: true, run: async () => { if (await confirm(t("del_me_q"), t("del"))) { ui("del"); void hideForMe(room, m.id); } } },
       ...(all ? [{ icon: <Trash2 size={17} />, label: t("del_all"), danger: true, run: async () => { if (await confirm(t("del_confirm"), t("del"))) { ui("del"); emit("msg-delete", { id: m.id }); } } }] : []),
@@ -70,17 +73,18 @@ export function Bubble({ k, m, room, first, last, group, color, mine, fav, seen,
     onTouchEnd: () => { const s = swipe.current; swipe.current = null; if (!s?.on) return; const ready = row.current?.querySelector(".bub-wrap")?.hasAttribute("data-ready"); drag(0); if (ready && useStore.getState().rooms[room]?.can.post) { navigator.vibrate?.(8); reply(); } },
     onTouchCancel: () => { swipe.current = null; drag(0); },
   };
+  const mark = usePlug((s) => (m.id ? s.marks[m.id] : undefined)), changed = mark?.text !== undefined && mark.text !== m.text; if (mark?.hide) return null;
   const bare = m.type === "sticker" || (m.type === "text" && !m.replyTo && !m.fwdName && bigEmoji(m.text)), media = ["image", "video", "gif"].includes(m.type);
   return (
-    <div ref={row} className={cx("msg", mine && "mine", first && "first", last && "last", born && "born")} data-k={k} data-id={m.id || undefined} data-type={m.type}>
+    <div ref={row} className={cx("msg", mine && "mine", first && "first", last && "last", born && "born")} data-k={k} data-id={m.id || undefined} data-type={m.type} style={mark?.color ? ({ "--plg": mark.color } as React.CSSProperties) : undefined} data-plg={mark?.color ? "" : undefined}>
       {group && !mine && <span className="msg-ava">{last && <button type="button" tabIndex={-1} aria-label={m.name} onClick={who}><Avatar login={m.fromLogin || undefined} hook={m.hook} name={m.name} size={34} /></button>}</span>}
       <div className="bub-wrap" {...touch}>
         <div className={cx("bub", bare && "bare", media && "media", media && !m.text && !m.replyTo && !m.fwdName && "only")} {...hold}>
           {group && !mine && first && <button type="button" className="who" data-role={color ? "" : undefined} style={{ "--h": hue(m.fromLogin || m.name), "--rc": color } as React.CSSProperties} onClick={who}>{m.name}{m.hook && <em className="tag">{t("sv_tag")}</em>}</button>}
           {m.fwdName && <span className="fwd"><Forward size={13} /> {t("forwarded", { name: m.fwdName })}</span>}
           {!!m.replyTo && <button type="button" className="quote" onClick={() => { const l = useStore.getState().rooms[room]?.link; if (l && m.replyType) go(`${l}?m=${m.replyTo}`, { replace: true }); }}><b>{m.replyName || "…"}</b><span>{m.replyType ? emo(preview({ type: m.replyType, text: m.replyText })) : t("quote_gone")}</span></button>}
-          <Body m={m} me={me.login} room={room} big={bare} />
-          <span className="meta" title={m.id ? exact(m.ts) : undefined}>{fav && <Star size={11} fill="currentColor" aria-label={t("favourites")} />}{m.edited && <i>{t("edited")}</i>}<time>{clock(m.ts)}</time>{mine && <Ticks state={m.state} seen={seen} />}</span>
+          <Body m={changed ? { ...m, text: mark.text! } : m} me={me.login} room={room} big={bare} />{mark?.notes && <Notes l={mark.notes} />}
+          <span className="meta" title={m.id ? exact(m.ts) : undefined}>{changed && <span className="plg-by" title={mark.by}><Puzzle size={11} aria-label={t("pl_changed", { name: mark.by })} /></span>}{fav && <Star size={11} fill="currentColor" aria-label={t("favourites")} />}{m.edited && <i>{t("edited")}</i>}<time>{clock(m.ts)}</time>{mine && <Ticks state={m.state} seen={seen} />}</span>
         </div>
         {m.id > 0 && <div className="bub-tools"><button type="button" aria-label={t("react")} onClick={(e) => openEmoji(e.currentTarget, react)}><SmilePlus size={16} /></button><button type="button" aria-label={t("reply")} onClick={reply}><CornerUpLeft size={16} /></button><button type="button" aria-label={t("more")} onClick={(e) => menu(e.currentTarget)}><Ellipsis size={16} /></button></div>}
         <span className="swipe-ic" aria-hidden="true"><CornerUpLeft size={17} /></span>

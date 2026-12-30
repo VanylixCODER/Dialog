@@ -11,6 +11,8 @@ One repository holds a server, two web clients, two apps and the public website.
 | `v2.js` | `/api/v2` for the new client |
 | `media-links.js` | A link to a GIF, picture, film or sound becomes the file itself; decides by the first bytes, 25 MB at most |
 | `servers.js` | Servers: text and voice channels, auditoriums, headings, own voice channels, roles, invites by link and by name, webhook bots, ordinary bots, statistics. Room key `@ch:<server>.<channel>` |
+| `plugins.js`, `plugin-rules.js`, `plugin-host.html` | The plugin workshop: sending in, checking, handing out. The rules are shared with the app; the host page is where a plugin runs (no origin, its own CSP). Changed the host page? Count up `HOST_V` |
+| `speech.js` | `/speech/<name>`: the files that turn voice into text on the device, fetched once from Hugging Face and jsDelivr, checked by sha256, kept in `UPLOAD_DIR/speech` |
 | `outside.js` | What Spotify, YouTube, Steam and Wikipedia say about a link or a game: titles, pictures (passed through), descriptions |
 | `shares.js` | Files over the upload limit: names, fingerprints, who has one right now, and the relay for devices that can't connect directly. The bytes are never stored |
 | `pictures.js` | Is an upload really a picture, and how many pixels: pictures may be up to 300 MB, other files 75 |
@@ -41,7 +43,7 @@ Plain pages in `public/`, no framework, nothing loaded from other sites.
 
 | Path | What it is |
 |---|---|
-| `landing.html`, `download.html`, `bots.html`, `terms.html`, `privacy.html`, `guidelines.html`, `invite.html`, `reset.html` | The pages |
+| `landing.html`, `download.html`, `bots.html`, `plugins.html`, `terms.html`, `privacy.html`, `guidelines.html`, `invite.html`, `reset.html` | The pages |
 | `help.html`, `help.json`, `locales/help/` | The help page at `/help`: order and links, and the answers in ten languages. Buddy in the app (Ctrl+B) answers from the same files |
 | `js/buddy.js` | How Buddy falls, looks and searches the answers. Used by the help page and the app |
 | `dialos.html` | Dial OS, the Easter egg. Dial 0 |

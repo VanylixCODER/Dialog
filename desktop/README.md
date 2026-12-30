@@ -22,6 +22,7 @@ If `ELECTRON_RUN_AS_NODE` is set in your terminal (VS Code does this), start it 
 | `src/loader/` | The start screen: rotating logo, "Starting Dialog", and the update |
 | `src/updater.js` | Updates, see below |
 | `src/keys.js`, `src/keys-hook.js`, `src/keys-portal.js` | Keys that work in other programs, see below |
+| `src/plugins.js` | What plugins can do only on a computer: ask or hear programs on 127.0.0.1, the see-through layer over a game |
 | `src/activity.js`, `src/games.js`, `src/activity-win.ps1` | Rich presence, see below |
 | `src/sound.js` | Shared sound on Linux, see below |
 | `src/roblox.js` | Which Roblox game is open, read from Roblox's own log |

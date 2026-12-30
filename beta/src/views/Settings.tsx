@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowLeft, Bell, Bot, Bug, Camera, ChevronDown, ChevronRight, CircleHelp, Copy, Download, Flag, Gauge, ImageIcon, ImagePlus, KeyRound, Keyboard, Languages, LayoutGrid, Lightbulb, LogOut, Medal, MessageSquareHeart, Mic, MonitorSmartphone, Paintbrush, Palette, Play, Plus, Search, Shield, SlidersHorizontal, Smartphone, Trash2, UserRound, UserRoundPlus, UsersRound, Volume2, X } from "lucide-react";
+import { ArrowLeft, Bell, Bot, Bug, Camera, ChevronDown, ChevronRight, CircleHelp, Copy, Download, Flag, Gauge, ImageIcon, ImagePlus, KeyRound, Keyboard, Languages, LayoutGrid, Lightbulb, LogOut, Medal, MessageSquareHeart, Mic, MonitorSmartphone, Paintbrush, Palette, Play, Plus, Puzzle, Search, Shield, SlidersHorizontal, Smartphone, Trash2, UserRound, UserRoundPlus, UsersRound, Volume2, X } from "lucide-react";
 import { accountGone, accounts, loadAccounts, MAX_ACCOUNTS, act, boot, dropAccount, fail, setStatus, showAlerts, signedOut, signOut, switchAccount, toast, useStore } from "../lib/store";
 import { api, ApiError, upload } from "../lib/api";
 import { back, go, useUnder } from "../lib/router";
@@ -21,18 +21,19 @@ import { Medals } from "./Medals";
 import { copy } from "./Message";
 import { callBuddy } from "./buddy-open";
 import { Bots } from "./Bots";
+import { PluginSettings } from "./Plugins";
 import { ActSettings } from "./Activity";
 import { turn, useOffline } from "../lib/offline";
 import { possible } from "../lib/copy";
 import { Sound } from "./Sound";
 import { Keys } from "./Keys";
 
-type Tab = "general" | "prefs" | "profile" | "medals" | "account" | "look" | "sound" | "keys" | "notifications" | "privacy" | "devices" | "bots" | "feedback";
-const TABS: [Tab, Key, typeof Bell, number][] = [["general", "tab_general", LayoutGrid, 210], ["prefs", "tab_prefs", SlidersHorizontal, 100], ["profile", "tab_profile", UserRound, 160], ["medals", "tab_medals", Medal, 60], ["account", "tab_account", KeyRound, 40], ["look", "tab_look", Palette, 285], ["sound", "tab_sound", Volume2, 330], ["keys", "tab_keys", Keyboard, 30], ["notifications", "tab_notifications", Bell, 4], ["privacy", "tab_privacy", Shield, 130], ["devices", "tab_devices", MonitorSmartphone, 235], ["bots", "tab_bots", Bot, 190], ["feedback", "tab_feedback", MessageSquareHeart, 350]];
+type Tab = "general" | "prefs" | "profile" | "medals" | "account" | "look" | "sound" | "keys" | "notifications" | "privacy" | "devices" | "bots" | "plugins" | "feedback";
+const TABS: [Tab, Key, typeof Bell, number][] = [["general", "tab_general", LayoutGrid, 210], ["prefs", "tab_prefs", SlidersHorizontal, 100], ["profile", "tab_profile", UserRound, 160], ["medals", "tab_medals", Medal, 60], ["account", "tab_account", KeyRound, 40], ["look", "tab_look", Palette, 285], ["sound", "tab_sound", Volume2, 330], ["keys", "tab_keys", Keyboard, 30], ["notifications", "tab_notifications", Bell, 4], ["privacy", "tab_privacy", Shield, 130], ["devices", "tab_devices", MonitorSmartphone, 235], ["bots", "tab_bots", Bot, 190], ["plugins", "plugins", Puzzle, 275], ["feedback", "tab_feedback", MessageSquareHeart, 350]];
 // What the search box knows: a setting's name and the page it is on.
 const FIND: [Tab, Key[]][] = [["general", ["language", "shortcuts", "old_ui"]], ["prefs", ["ui_scale", "text_size", "dense", "ava_shape", "emo_set", "motion", "pv_group", "pv_auto", "pv_friend", "pv_dm", "pv_receipts", "offl", "rp_title"]], ["profile", ["change_photo", "change_banner", "display_name", "about", "activity"]], ["medals", ["md_shown", "md_inv", "md_code", "md_locked"]], ["account", ["accounts", "add_account", "change_password", "change_email", "twofa", "export", "del_acc"]], ["look", ["theme", "studio", "workshop", "wallpaper"]],
-  ["sound", ["microphone", "speaker", "camera", "test_mic", "noise", "talk_title", "snd_on", "snd_ring", "snd_ringback", "snd_msg", "snd_mention", "snd_call", "snd_ui", "ring_place"]], ["keys", ["ka_talk", "ka_mic", "ka_deaf", "ka_answer", "k_search", "k_buddy", "keys_out"]], ["notifications", ["nt_push", "nt_dm", "nt_group", "nt_mention", "nt_call", "nt_preview", "nt_quiet", "alerts_show"]], ["privacy", ["blocked", "rp_hide"]], ["devices", ["devices_others"]], ["bots", ["new_bot", "mapp"]], ["feedback", ["fb_idea", "fb_problem", "fb_question", "fb_person"]]];
-const PANES = { general: General, prefs: Preferences, profile: Profile, medals: Medals, account: Account, look: Look, sound: Sound, keys: Keys, notifications: Notifications, privacy: Privacy, devices: Devices, bots: Bots, feedback: Feedback };
+  ["sound", ["microphone", "speaker", "camera", "test_mic", "noise", "talk_title", "snd_on", "snd_ring", "snd_ringback", "snd_msg", "snd_mention", "snd_call", "snd_ui", "ring_place"]], ["keys", ["ka_talk", "ka_mic", "ka_deaf", "ka_answer", "k_search", "k_buddy", "keys_out"]], ["notifications", ["nt_push", "nt_dm", "nt_group", "nt_mention", "nt_call", "nt_preview", "nt_quiet", "alerts_show"]], ["privacy", ["blocked", "rp_hide"]], ["devices", ["devices_others"]], ["bots", ["new_bot", "mapp"]], ["plugins", ["pl_shop", "pl_inst", "pl_make", "pl_master"]], ["feedback", ["fb_idea", "fb_problem", "fb_question", "fb_person"]]];
+const PANES = { general: General, prefs: Preferences, profile: Profile, medals: Medals, account: Account, look: Look, sound: Sound, keys: Keys, notifications: Notifications, privacy: Privacy, devices: Devices, bots: Bots, plugins: PluginSettings, feedback: Feedback };
 const open = (tab: string, replace = false) => go("/app/settings/" + tab, { replace });
 const leave = async () => { if (await confirm(t0("sign_out_q"), t0("sign_out"))) void signOut(); };
 

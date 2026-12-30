@@ -202,6 +202,21 @@
    "q": "Kann ich Spotify und YouTube im Chat abspielen?",
    "a": "Ja. Schick einen Link zu einem Song, Album, einer Playlist, einem Podcast oder Video von Spotify, YouTube oder YouTube Music, und er wird zu einer Karte mit Abspielknopf. Vorher wird von dort nichts geladen. Wie viel du hörst, entscheidet Spotify: ohne Spotify-Anmeldung in diesem Browser meist nur eine kurze Vorschau, in der Computer-App bei Songs immer. Der Pfeil öffnet alles in Spotify oder YouTube. Ob ein Video Werbung hat, entscheidet YouTube.",
    "k": "spotify youtube musik playlist podcast song video player anhören werbung"
+  },
+  "plugins": {
+   "q": "Was sind Plugins und wie bekomme ich eins?",
+   "a": "Plugins sind kleine Erweiterungen von anderen Leuten: neue Knöpfe, andere Farben, Spieldaten auf dem Bildschirm. Die Werkstatt findest du unter Einstellungen, Plugins. Jede Seite zeigt Bilder, was das Plugin darf und wie viel es ändert. Zum Installieren brauchst du die Dialog-App; manche laufen nur am Computer. Ein Administrator liest jedes Plugin vor der Veröffentlichung. Wenn etwas kaputtgeht, drücke Strg+Alt+Umschalt+P, dann sind alle aus.",
+   "k": "plugin erweiterung addon mod werkstatt installieren design aus kaputt"
+  },
+  "plugmake": {
+   "q": "Wie mache ich ein Plugin?",
+   "a": "Öffne Plugins, Meine Plugins, Plugin erstellen. Fang mit einem Beispiel an oder schreibe dein eigenes in JavaScript und probiere es sofort aus. Zum Teilen gibst du Name, Beschreibung, Tags und 3 oder 4 Bilder an und schickst es ein. Du bekommst eine Meldung, sobald ein Administrator entschieden hat. Alles, was Plugins können, steht auf dialogmsg.xyz/plugins.",
+   "k": "plugin erstellen veröffentlichen schreiben code javascript entwickler api"
+  },
+  "voicetext": {
+   "q": "Kann ich eine Sprachnachricht als Text lesen?",
+   "a": "Ja, kostenlos und ohne Grenze. Drücke auf den Textknopf an der Sprachnachricht. Beim ersten Mal lädt dein Gerät einmalig Dateien herunter, danach geht es auch ohne Verbindung. Dein Gerät macht alles selbst, die Aufnahme wird nirgendwohin geschickt. In den Einstellungen unter Ton und Anrufe wählst du die Sprache, die kleine oder die genaue Version und ob Texte von selbst erscheinen. Wörter können falsch sein, vor allem bei lauten Aufnahmen.",
+   "k": "sprachnachricht text umschrift transkription spracherkennung lesen"
   }
  },
  "title": "Hilfe",

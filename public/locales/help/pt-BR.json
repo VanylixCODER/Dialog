@@ -202,6 +202,21 @@
    "q": "Posso tocar Spotify e YouTube em um chat?",
    "a": "Sim. Envie um link de uma música, álbum, playlist, podcast ou vídeo do Spotify, YouTube ou YouTube Music e ele vira um cartão com botão de tocar. Até você apertar, nada é carregado de lá. O Spotify decide quanto você ouve: sem uma conta do Spotify conectada nesse navegador costuma ser um trecho curto, e no app para computador as músicas são sempre um trecho. A seta abre no Spotify ou no YouTube. Se um vídeo tem anúncios, quem decide é o YouTube.",
    "k": "spotify youtube música playlist podcast vídeo player ouvir anúncios"
+  },
+  "plugins": {
+   "q": "O que são plugins e como consigo um?",
+   "a": "Plugins são pequenos acréscimos feitos por outras pessoas: botões novos, outras cores, dados do jogo na tela. A oficina fica em Configurações, Plugins. Cada página mostra imagens, o que o plugin pode fazer e quanto ele muda. Para instalar é preciso ter o app do Dialog; alguns só funcionam no computador. Um administrador lê cada plugin antes de publicar. Se algo quebrar, aperte Ctrl+Alt+Shift+P e todos desligam.",
+   "k": "plugin extensão mod oficina instalar tema desligar quebrado"
+  },
+  "plugmake": {
+   "q": "Como faço um plugin?",
+   "a": "Abra Plugins, Meus plugins, Criar um plugin. Comece por um exemplo ou escreva o seu em JavaScript e teste na hora. Para compartilhar, coloque nome, descrição, etiquetas e 3 ou 4 imagens e envie. Você recebe um alerta quando um administrador decidir. Tudo o que um plugin pode fazer está explicado em dialogmsg.xyz/plugins.",
+   "k": "criar plugin publicar escrever código javascript desenvolvedor api"
+  },
+  "voicetext": {
+   "q": "Posso ler uma mensagem de voz como texto?",
+   "a": "Sim, grátis e sem limite. Aperte o botão de texto na mensagem de voz. Na primeira vez o aparelho baixa alguns arquivos; depois funciona também sem conexão. O seu aparelho faz tudo e a gravação não é enviada a lugar nenhum. Nas configurações de som e chamadas você escolhe o idioma, a versão pequena ou a precisa e se o texto aparece sozinho. Algumas palavras podem sair erradas, principalmente com barulho.",
+   "k": "mensagem de voz texto transcrição transcrever reconhecimento ler"
   }
  },
  "title": "Ajuda",

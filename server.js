@@ -78,6 +78,8 @@ import {
 } from "./db.js";
 import { cacheDel } from "./cache.js";
 import { parseRoom, linkTo } from "./links.js";
+import { mountPluginHost } from "./plugins.js";
+import { mountSpeech } from "./speech.js";
 import { mountV2 } from "./v2.js";
 import { botServers, channelBots, channelName, channelPeople, forgetPerson, isChannel, keepsHook, levelOf, mayInChannel, outranks, PERM, seesChannel, serversErased, voiceEmpty, voiceSeat, writesChannel } from "./servers.js";
 import { sendVerifyEmail, sendResetEmail, sendWelcomeEmail, mailEnabled } from "./mail.js";
@@ -345,6 +347,9 @@ app.use((req, res, next) => {
   next();
 });
 
+mountPluginHost(app);
+mountSpeech(app, process.env.UPLOAD_DIR || join(__dirname, ".uploads"));
+
 // ── CSRF guard ────────────────────────────────────────────────────────────────
 // Now that a session can ride an ambient cookie, a cross-site page could try to
 // POST with the victim's cookie attached. SameSite=Lax already stops the cookie
@@ -497,6 +502,9 @@ app.get(["/dialos", "/dialos/"], (_req, res) =>
   res.sendFile(join(__dirname, "public", "dialos.html"))
 );
 // Bot API documentation.
+app.get(["/plugins", "/plugin-api"], (_req, res) =>
+  res.sendFile(join(__dirname, "public", "plugins.html"))
+);
 app.get(["/bots", "/bot-api", "/docs", "/api-docs"], (_req, res) =>
   res.sendFile(join(__dirname, "public", "bots.html"))
 );

@@ -20,6 +20,7 @@ import { Wave } from "../bencho/Wave";
 import { openDialog } from "./Dialogs";
 import { OPEN, TAB } from "../ui/Glide";
 import { Avatar, closeMenu, cx, openMenu, useMedia, usePhone, useTick, useWin, type Item } from "../ui/ui";
+import { Slot } from "../plugins/Slot";
 
 const canPop = matchMedia("(any-pointer: fine)").matches && !window.Android;
 const SPRING = OPEN;
@@ -140,6 +141,7 @@ export function CallPanel({ mode, doc = document }: { mode: "dock" | "full" | "w
         {!own ? <CB label={t("shrink")} onClick={shrink}>{dock ? <Minus size={18} /> : <Minimize2 size={18} />}</CB> : sh && !mac ? <span className="win-bs"><CB label={t("shrink")} onClick={() => void sh("min")}><Minus size={17} /></CB><CB label={t("enlarge")} onClick={() => void sh("max")}><Square size={14} /></CB><CB label={t("win_back")} onClick={shrink}><X size={18} /></CB></span> : null}</header>
       <div className="tiles" ref={area} data-pip={pip || undefined}>{tiles.map((x, i) => at[x.key] && <TileView key={x.key} x={x} r={at[x.key]} pip={pip && i === 0} focused={on === x.key} onFocus={() => setFocus(on === x.key ? "" : x.key)} />)}{hall && !tiles.length && <p className="hall-none"><Podcast size={30} />{t("stage_none")}</p>}</div>
       {hall && <Audience />}
+      <Slot at="call" />
       <footer className="stage-bar">
         {!up ? <HandBtn /> : <><Split label={pick ? t("microphone") : ""} off={!s.mic} open={(el) => void choose(el, "mic")}><CB label={talk === "open" || !key ? t(s.mic ? "mic_off" : "mic_on") : t(talk === "hold" ? "talk_hint_hold" : "talk_hint_toggle", { k: keyNames(key, t).join(" + ") })} off={!s.mic} onClick={() => setMic(!s.mic)}>{s.mic ? <Mic size={21} /> : <MicOff size={21} />}</CB></Split>
         <CB label={t(s.cam ? "cam_off" : "cam_on")} on={s.cam} onClick={() => void toggleCam()}>{s.cam ? <Camera size={21} /> : <CameraOff size={21} />}</CB>

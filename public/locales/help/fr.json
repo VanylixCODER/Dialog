@@ -202,6 +202,21 @@
    "q": "Puis-je écouter Spotify et YouTube dans une discussion ?",
    "a": "Oui. Envoyez un lien vers un titre, un album, une playlist, un podcast ou une vidéo de Spotify, YouTube ou YouTube Music : il devient une carte avec un bouton de lecture. Rien n'est chargé de là-bas avant que vous appuyiez. Spotify décide de ce que vous entendez : sans compte Spotify connecté dans ce navigateur, c'est en général un court extrait, et dans l'app pour ordinateur toujours pour les titres. La flèche ouvre le lien dans Spotify ou YouTube. La publicité dans une vidéo dépend de YouTube.",
    "k": "spotify youtube musique playlist podcast chanson vidéo lecteur écouter publicité"
+  },
+  "plugins": {
+   "q": "Que sont les plugins et comment en obtenir un ?",
+   "a": "Les plugins sont de petits ajouts faits par d'autres personnes : de nouveaux boutons, d'autres couleurs, des données de jeu à l'écran. L'atelier se trouve dans Réglages, Plugins. Chaque page montre des images, ce que le plugin peut faire et ce qu'il change. Pour en installer un, il faut l'application Dialog ; certains ne marchent que sur ordinateur. Un administrateur lit chaque plugin avant sa publication. Si quelque chose casse, appuyez sur Ctrl+Alt+Shift+P et tous s'arrêtent.",
+   "k": "plugin extension module mod atelier installer thème désactiver cassé"
+  },
+  "plugmake": {
+   "q": "Comment créer un plugin ?",
+   "a": "Ouvrez Plugins, Mes plugins, Créer un plugin. Partez d'un exemple ou écrivez le vôtre en JavaScript, puis essayez-le tout de suite. Pour le partager, ajoutez un nom, une description, des étiquettes et 3 ou 4 images, et envoyez-le. Vous recevrez une alerte quand un administrateur aura décidé. Tout ce qu'un plugin peut faire est expliqué sur dialogmsg.xyz/plugins.",
+   "k": "créer plugin publier écrire code javascript développeur api"
+  },
+  "voicetext": {
+   "q": "Puis-je lire un message vocal sous forme de texte ?",
+   "a": "Oui, gratuitement et sans limite. Appuyez sur le bouton de texte du message vocal. La première fois, votre appareil télécharge des fichiers ; ensuite cela marche aussi sans connexion. Tout se fait sur votre appareil et l'enregistrement n'est envoyé nulle part. Dans Réglages, partie son et appels, vous choisissez la langue, la petite version ou la précise, et si le texte s'affiche tout seul. Des mots peuvent être faux, surtout dans un enregistrement bruyant.",
+   "k": "message vocal texte transcription transcrire reconnaissance vocale lire"
   }
  },
  "title": "Aide",

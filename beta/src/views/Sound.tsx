@@ -1,5 +1,5 @@
 // Settings, Sound & calls: what you speak and hear with, when the microphone is on, and every sound in one list.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AudioLines, Camera, ChevronDown, Headphones, Hand, Mic, Play, RotateCcw, Scissors, Square, ToggleRight, type LucideIcon } from "lucide-react";
 import { devices, level, noise, noiseOn, setDevice, testMic, type Test } from "../call/engine";
 import { PLACES, setPlace, setTalk, usePlace, useTalk, type Place, type Talk } from "../call/state";
@@ -12,9 +12,12 @@ import { cx, IconBtn, Sheet, usePhone } from "../ui/ui";
 import { Card, Row } from "./Settings";
 import { Cutter, SOUND_NAME } from "./SoundCut";
 import { KeyPick, Outside } from "./Keys";
+import { canSpeech, dropFiles, fetchAll, look, setSpeech, SIZES, useSpeech, type Size } from "../lib/speech";
+import { LANGS } from "../speech/whisper";
+import { size } from "../lib/format";
 
 const canSpk = "setSinkId" in HTMLMediaElement.prototype;
-export function Sound() { return <><Voice /><HowTalk /><Sounds /></>; }
+export function Sound() { return <><Voice /><HowTalk /><Sounds /><Speech /></>; }
 
 // ---------- microphone and headphones ----------
 const BARS = 28;
@@ -81,5 +84,20 @@ function Sounds() {
       </Card>
       <Sheet open={!!cut} onClose={() => setCut(null)} title={t("cs_cut")} wide className="cs-win">{cut && <Cutter first={cut} onDone={() => setCut(null)} />}</Sheet>
     </>
+  );
+}
+
+// ---------- voice messages as text ----------
+function Speech() {
+  const t = useT(), { prefs, have, got } = useSpeech(), here = have[prefs.size], names = useMemo(() => { const d = new Intl.DisplayNames([document.documentElement.lang || "en"], { type: "language" }); return LANGS.map((l) => { let n = l; try { n = d.of(l) || l; } catch { /* its code will do */ } return [l, n[0].toUpperCase() + n.slice(1)] as const; }).filter(([l, n]) => n.toLowerCase() !== l).sort((a, b) => a[1].localeCompare(b[1])); }, []);
+  useEffect(() => { void look(); }, []); if (!canSpeech) return null;
+  return (
+    <Card title={t("vt_title")}>
+      <p className="dim small">{t("vt_d")}</p>
+      <Row title={t("vt_size")} sub={t("vt_size_d")}><select value={prefs.size} aria-label={t("vt_size")} disabled={got !== null} onChange={(e) => setSpeech({ size: e.target.value as Size })}><option value="base">{t("vt_base")} · {size(SIZES.base.bytes)}</option><option value="tiny">{t("vt_tiny")} · {size(SIZES.tiny.bytes)}</option></select></Row>
+      <Row title={t("vt_lang")}><select value={prefs.lang} aria-label={t("vt_lang")} onChange={(e) => setSpeech({ lang: e.target.value })}><option value="">{t("vt_auto_lang")}</option>{names.map(([l, n]) => <option key={l} value={l}>{n}</option>)}</select></Row>
+      <Row title={t("vt_auto")} sub={t("vt_auto_d")}><Switch on={prefs.auto && !!here} label={t("vt_auto")} disabled={got !== null} onChange={async (v) => { if (!v || here || (await fetchAll(prefs.size))) setSpeech({ auto: v }); }} /></Row>
+      <div className="row vt-files"><small className="dim" role="status">{got !== null ? `${t("loading")} ${Math.round(got * 100)}%` : t(here ? "vt_here" : "vt_not_here")}</small>{here ? <button type="button" className="btn ghost small" onClick={() => void dropFiles()}>{t("vt_drop")}</button> : <button type="button" className="btn small" disabled={got !== null} onClick={() => void fetchAll(prefs.size)}>{t("vt_get")}</button>}</div>
+    </Card>
   );
 }

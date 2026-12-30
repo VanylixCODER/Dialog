@@ -202,6 +202,21 @@
    "q": "Czy mogę odtwarzać Spotify i YouTube na czacie?",
    "a": "Tak. Wyślij link do utworu, albumu, playlisty, podcastu lub filmu ze Spotify, YouTube albo YouTube Music, a stanie się kartą z przyciskiem odtwarzania. Dopóki go nie naciśniesz, nic się stamtąd nie ładuje. To Spotify decyduje, ile usłyszysz: bez zalogowania do Spotify w tej przeglądarce to zwykle krótki fragment, a w aplikacji na komputer utwory zawsze są fragmentami. Strzałka otwiera link w Spotify lub YouTube. O reklamach w filmie decyduje YouTube.",
    "k": "spotify youtube muzyka playlista podcast piosenka film odtwarzacz słuchać reklamy"
+  },
+  "plugins": {
+   "q": "Czym są wtyczki i jak je zainstalować?",
+   "a": "Wtyczki to małe dodatki zrobione przez innych: nowe przyciski, inne kolory, dane z gry na ekranie. Warsztat jest w Ustawieniach, w dziale Wtyczki. Na stronie wtyczki są obrazki, co może robić i ile zmienia. Do instalacji potrzebna jest aplikacja Dialog; niektóre działają tylko na komputerze. Administrator czyta każdą wtyczkę przed publikacją. Jeśli coś się zepsuje, naciśnij Ctrl+Alt+Shift+P, a wszystkie się wyłączą.",
+   "k": "wtyczka dodatek mod rozszerzenie warsztat instalacja wyłączyć plugin"
+  },
+  "plugmake": {
+   "q": "Jak zrobić wtyczkę?",
+   "a": "Otwórz Wtyczki, Moje wtyczki, Utwórz wtyczkę. Zacznij od przykładu albo napisz własną w JavaScripcie i od razu ją wypróbuj. Aby się nią podzielić, dodaj nazwę, opis, tagi i 3 lub 4 obrazki, a potem ją wyślij. Dostaniesz powiadomienie, gdy administrator zdecyduje. Wszystko, co potrafią wtyczki, opisano na dialogmsg.xyz/plugins.",
+   "k": "utworzyć wtyczkę opublikować kod javascript programista api plugin"
+  },
+  "voicetext": {
+   "q": "Czy mogę przeczytać wiadomość głosową jako tekst?",
+   "a": "Tak, za darmo i bez limitu. Naciśnij przycisk tekstu przy wiadomości głosowej. Za pierwszym razem urządzenie pobierze pliki, potem działa to także bez połączenia. Wszystko robi twoje urządzenie, a nagranie nigdzie nie jest wysyłane. W ustawieniach dźwięku i rozmów wybierasz język, małą lub dokładną wersję oraz to, czy tekst pojawia się sam. Słowa mogą być błędne, zwłaszcza w głośnych nagraniach.",
+   "k": "wiadomość głosowa tekst transkrypcja rozpoznawanie mowy czytać"
   }
  },
  "title": "Pomoc",

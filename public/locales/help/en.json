@@ -202,6 +202,21 @@
    "q": "Can I play Spotify and YouTube in a chat?",
    "a": "Yes. Send a link to a song, album, playlist, podcast or video from Spotify, YouTube or YouTube Music, and it becomes a card with a play button. Nothing is loaded from there until you press play. Spotify decides how much you hear: without a Spotify account in that browser it is usually a short preview, and in the computer app always for songs. The arrow opens it in Spotify or YouTube. Whether a video has ads is up to YouTube.",
    "k": "spotify youtube music playlist podcast song video player embed listen ads"
+  },
+  "plugins": {
+   "q": "What are plugins and how do I get one?",
+   "a": "Plugins are small additions made by other people: new buttons, other colours, games data on your screen. Open Settings, Plugins to get to the workshop. Each page shows pictures, what the plugin may do and how much it changes. To install one you need the Dialog app; some work only on a computer. An administrator reads every plugin before it is published. If something breaks, press Ctrl+Alt+Shift+P and all of them are off.",
+   "k": "plugin addon mod extension workshop install theme overlay off broken"
+  },
+  "plugmake": {
+   "q": "How do I make a plugin?",
+   "a": "Open Plugins, My plugins, Create a plugin. Start from an example or write your own in JavaScript, and press Try it to see it at once. To share it, add a name, a description, tags and 3 or 4 pictures, and send it in. You get an alert when an administrator has decided. Everything a plugin can do is explained at dialogmsg.xyz/plugins.",
+   "k": "create plugin publish write code javascript developer api workshop"
+  },
+  "voicetext": {
+   "q": "Can I read a voice message as text?",
+   "a": "Yes, for free and without a limit. Press the text button on a voice message. The first time, your device downloads one set of files; after that it works without a connection too. Your device does all of it, and the recording is sent nowhere. In Settings, Sound & calls you choose the language, the small or the accurate version, and whether texts appear by themselves. It can get words wrong, mostly in noisy recordings.",
+   "k": "voice message text transcription transcribe speech recognition read listen"
   }
  },
  "title": "Help",

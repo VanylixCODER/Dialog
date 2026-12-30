@@ -12,10 +12,12 @@ export default defineConfig({
   // Arabic, Hebrew and Persian: every rule that knows left from right gets a mirrored twin. :where() adds no weight to it, so
   // the order of the rules decides as before, and the other languages see no difference.
   css: { postcss: { plugins: [postcssRTLCSS({ mode: "override", rtlPrefix: ':where([dir="rtl"])' })] } },
+  // The speech engine's 15 MB come from /speech (speech.js), not from the build.
+  worker: { format: "es", plugins: () => [{ name: "no-engine", enforce: "pre", transform: (c, id) => (id.includes("onnxruntime-web") ? c.replace(/new URL\("ort-wasm-simd-threaded\.wasm",\s*import\.meta\.url\)/g, 'new URL("/speech/none", self.location.origin)') : undefined) }] },
   build: { outDir: "../public/beta", emptyOutDir: true, assetsInlineLimit: 0, target: "es2022" },
   server: {
     port: 5180,
     // `npm run dev` against a local server (BACKEND=https://localhost:3999)
-    proxy: Object.fromEntries(["/api", "/uploads", "/src", "/js", "/emoji", "/go", "/socket.io", "/vendor", "/ringtone.mp3", "/sw.js"].map((p) => [p, { target: process.env.BACKEND || "https://localhost:3999", secure: false, ws: p === "/socket.io" }])),
+    proxy: Object.fromEntries(["/api", "/uploads", "/src", "/js", "/emoji", "/go", "/socket.io", "/vendor", "/ringtone.mp3", "/sw.js", "/plugin-host", "/speech"].map((p) => [p, { target: process.env.BACKEND || "https://localhost:3999", secure: false, ws: p === "/socket.io" }])),
   },
 });

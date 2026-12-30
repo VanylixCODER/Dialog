@@ -34,12 +34,14 @@ addEventListener("dialog-boot", (e) => { const b = (e as CustomEvent).detail; if
 on("presence", ({ login, activity, activities }: { login: string; activity?: Act | null; activities?: Act[] }) => { const l = local(activities || (activity ? [activity] : [])); useAct.setState((s) => { if (!l.length && !s.acts[login]) return {}; const acts = { ...s.acts }; if (l.length) acts[login] = l; else delete acts[login]; return { acts }; }); });
 addEventListener("dialog-signed-out", () => { useAct.setState({ acts: {}, ask: false }); void shell?.do("watch", false); });
 
+export const useMine = create<{ acts: Act[] }>(() => ({ acts: [] }));   // what runs here, whoever may see it: for plugins
 if (shell) {
   let mine: object[] = [];
+  const keep = () => useMine.setState({ acts: local(mine as Act[]) });
   const send = () => { if (useStore.getState().live) emit("presence-activity", mine); };
-  shell.on((l) => { mine = l; send(); });
+  shell.on((l) => { mine = l; send(); keep(); });
   onReady(async () => {
-    const prefs: ActPrefs = await shell.do("get"); useAct.setState({ prefs }); mine = await shell.do("watch", true); if (mine.length) send();
+    const prefs: ActPrefs = await shell.do("get"); useAct.setState({ prefs }); mine = await shell.do("watch", true); if (mine.length) send(); keep();
     // Asked once per computer, and not in the first seconds.
     if (!prefs.asked) setTimeout(async () => { const p: ActPrefs = await shell.do("get"); if (!p.asked && useStore.getState().phase === "ready") useAct.setState({ ask: true }); }, 6000);
   });

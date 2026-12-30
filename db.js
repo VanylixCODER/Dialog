@@ -301,6 +301,42 @@ export async function initSchema() {
     KEY idx_pins_login (login)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`);
 
+  // Plugins (plugins.js). They run on people's own devices; here is the workshop: every version somebody sent in, and which
+  // one an admin let through. live = the published version. Code and pictures of replaced versions are dropped.
+  await pool.query(`CREATE TABLE IF NOT EXISTS plugins (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    owner VARCHAR(24) NOT NULL,
+    live INT NULL,
+    removed TINYINT NOT NULL DEFAULT 0,
+    installs INT NOT NULL DEFAULT 0,
+    created_at BIGINT NOT NULL,
+    updated_at BIGINT NOT NULL,
+    KEY idx_plugins_owner (owner),
+    KEY idx_plugins_live (live)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS plugin_versions (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    plugin_id INT NOT NULL,
+    v INT NOT NULL,
+    status VARCHAR(10) NOT NULL,
+    name VARCHAR(40) NOT NULL,
+    about TEXT NOT NULL,
+    news VARCHAR(500) NOT NULL DEFAULT '',
+    tags VARCHAR(120) NOT NULL,
+    rights TEXT NOT NULL,
+    shots TEXT NOT NULL,
+    files MEDIUMTEXT NOT NULL,
+    size INT NOT NULL,
+    level TINYINT NOT NULL,
+    mobile TINYINT NOT NULL,
+    note VARCHAR(1000) NOT NULL DEFAULT '',
+    by_login VARCHAR(24) NULL,
+    created_at BIGINT NOT NULL,
+    decided_at BIGINT NULL,
+    KEY idx_pv_plugin (plugin_id, status),
+    KEY idx_pv_status (status, id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`);
+
   // User-created themes (theme studio + workshop). tokens = JSON of the editor values.
   await pool.query(`CREATE TABLE IF NOT EXISTS themes (
     id INT AUTO_INCREMENT PRIMARY KEY,
@@ -871,7 +907,7 @@ export async function mediaInUse(media) {
   const file = media.slice(9);   // without /uploads/
   for (const [sql, v] of [
     ["SELECT 1 FROM messages WHERE media=? LIMIT 1", media], ["SELECT 1 FROM stickers WHERE media=? LIMIT 1", media], ["SELECT 1 FROM sticker_favs WHERE media=? LIMIT 1", media],
-    ["SELECT 1 FROM feedback WHERE media=? LIMIT 1", media], ["SELECT 1 FROM news_posts WHERE media=? LIMIT 1", media], ["SELECT 1 FROM themes WHERE LOCATE(?, tokens) LIMIT 1", file],
+    ["SELECT 1 FROM feedback WHERE media=? LIMIT 1", media], ["SELECT 1 FROM news_posts WHERE media=? LIMIT 1", media], ["SELECT 1 FROM themes WHERE LOCATE(?, tokens) LIMIT 1", file], ["SELECT 1 FROM plugin_versions WHERE LOCATE(?, shots) LIMIT 1", file],
   ]) if ((await query(sql, [v])).length) return true;
   return false;
 }
@@ -1578,7 +1614,8 @@ export async function exportAccount(login) {
      FROM messages WHERE from_login=? OR hook_by=? ORDER BY id ASC LIMIT 20000`, [login, login]
   );
   const servers = await query("SELECT s.id, s.name, s.owner, m.joined_at AS joinedAt FROM sv_servers s JOIN sv_members m ON m.server_id=s.id WHERE m.login=?", [login]);
-  return { exportedAt: Date.now(), user, devices, groups, servers, contacts, feedback, reports, warnings, messages };
+  const plugins = await query("SELECT p.id, v.v, v.name, v.about, v.status, v.note, v.files AS code, v.created_at AS at FROM plugin_versions v JOIN plugins p ON p.id=v.plugin_id WHERE p.owner=? AND v.status<>'old'", [login]);
+  return { exportedAt: Date.now(), user, devices, groups, servers, plugins, contacts, feedback, reports, warnings, messages };
 }
 
 
@@ -1675,6 +1712,9 @@ export async function eraseAccount(login) {
       await q("DELETE FROM news_comments WHERE author_login=?", [l]);
       for (const r of await q("SELECT tokens FROM themes WHERE owner=?", [l])) for (const u of String(r.tokens).match(/\/uploads\/[a-f0-9]{64}\.[a-z0-9]{1,5}/g) || []) media.add(u);
       await q("DELETE FROM themes WHERE owner=?", [l]);
+      for (const r of await q("SELECT v.shots FROM plugin_versions v JOIN plugins p ON p.id=v.plugin_id WHERE p.owner=?", [l])) for (const u of JSON.parse(r.shots)) media.add(u);
+      await q("DELETE v FROM plugin_versions v JOIN plugins p ON p.id=v.plugin_id WHERE p.owner=?", [l]); await q("DELETE FROM plugins WHERE owner=?", [l]);
+      await q("UPDATE plugin_versions SET by_login=NULL WHERE by_login=?", [l]);
       await q("DELETE x FROM share_msgs x JOIN shares s ON s.id=x.share WHERE s.owner=?", [l]);
       await q("DELETE FROM shares WHERE owner=?", [l]);
       await q("DELETE FROM bot_updates WHERE bot_login=?", [l]);
@@ -2231,3 +2271,49 @@ export const isServerBanned = async (server, login) => (await query("SELECT 1 FR
 export const serverBans = async (server) => await query("SELECT b.login, u.name, b.by_login AS byLogin, b.at FROM sv_bans b JOIN users u ON u.login=b.login WHERE b.server_id=? ORDER BY b.at DESC LIMIT 500", [server]);
 // { room: n } unread alerts (mentions, replies) in servers' channels.
 export const channelPings = async (login) => Object.fromEntries((await query("SELECT room, COUNT(*) AS n FROM notifications WHERE login=? AND read_at IS NULL AND kind IN ('mention','reply') AND room LIKE '@ch:%' GROUP BY room", [login])).map((r) => [r.room, Number(r.n)]));
+
+// ---------- Plugins (rules: plugins.js) ----------
+const PV = "v.id AS vid, v.v, v.status, v.name, v.about, v.news, v.tags, v.rights, v.shots, v.size, v.level, v.mobile, v.note, v.created_at AS at, v.decided_at AS decidedAt, p.id, p.owner, p.live, p.removed, p.installs, p.created_at AS since, u.name AS ownerName";
+const PJ = "plugin_versions v JOIN plugins p ON p.id=v.plugin_id JOIN users u ON u.login=p.owner";
+const pvRow = ({ rights, ...r }) => ({ ...r, ...JSON.parse(rights), tags: r.tags.split(","), shots: JSON.parse(r.shots), mobile: !!r.mobile, removed: !!r.removed, at: Number(r.at), decidedAt: Number(r.decidedAt) || 0, since: Number(r.since) });
+export async function listPlugins({ q = "", tag = "", sort = "", mobile = false, offset = 0, limit = 24 }) {
+  const w = ["v.id=p.live", "p.removed=0", "u.banned=0"], a = [], like = "%" + q.replace(/[\\%_]/g, "\\$&") + "%";
+  if (q) { w.push("(v.name LIKE ? OR v.about LIKE ? OR p.owner LIKE ?)"); a.push(like, like, like); } if (tag) { w.push("FIND_IN_SET(?, v.tags)"); a.push(tag); } if (mobile) w.push("v.mobile=1");
+  return (await query(`SELECT ${PV} FROM ${PJ} WHERE ${w.join(" AND ")} ORDER BY ${sort === "new" ? "v.decided_at DESC" : "p.installs DESC, v.decided_at DESC"}, p.id DESC LIMIT ? OFFSET ?`, [...a, limit + 1, offset])).map(pvRow);
+}
+export const getPlugin = async (id) => (await query("SELECT id, owner, live, removed FROM plugins WHERE id=?", [id]))[0] || null;
+export const pluginVersion = async (vid) => { const r = await query(`SELECT ${PV} FROM ${PJ} WHERE v.id=?`, [vid]); return r[0] ? pvRow(r[0]) : null; };
+export const pluginFiles = async (vid) => { const r = await query("SELECT files FROM plugin_versions WHERE id=?", [vid]); return r[0]?.files ? JSON.parse(r[0].files) : null; };
+// The newest versions first; the ones an update replaced are left out.
+export const pluginsOf = async (login) => (await query(`SELECT ${PV} FROM ${PJ} WHERE p.owner=? AND v.status<>'old' ORDER BY p.id DESC, v.id DESC`, [login])).map(pvRow);
+export const versionsOf = async (id) => (await query(`SELECT ${PV} FROM ${PJ} WHERE p.id=? AND v.status<>'old' ORDER BY v.id DESC`, [id])).map(pvRow);
+export const pluginStates = async (ids) => (ids.length ? await query("SELECT p.id, p.live, p.removed, v.v, v.rights FROM plugins p LEFT JOIN plugin_versions v ON v.id=p.live WHERE p.id IN (?)", [ids]) : []).map((r) => ({ id: r.id, v: r.v || 0, removed: !!r.removed, ...(r.rights && JSON.parse(r.rights)) }));
+export const pluginCount = async (login) => Number((await query("SELECT COUNT(*) AS n FROM plugins WHERE owner=?", [login]))[0].n);
+export const newPlugin = async (login) => Number((await execute("INSERT INTO plugins (owner, created_at, updated_at) VALUES (?,?,?)", [login, Date.now(), Date.now()])).insertId);
+// A version nobody needs any more keeps its line (what was decided, and when) but not its code or pictures.
+async function shelve(id, status, but = 0) {
+  const l = await query("SELECT shots FROM plugin_versions WHERE plugin_id=? AND status=? AND id<>?", [id, status, but]);
+  await execute("UPDATE plugin_versions SET status='old', files='', shots='[]' WHERE plugin_id=? AND status=? AND id<>?", [id, status, but]); return l.flatMap((r) => JSON.parse(r.shots));
+}
+export async function addPluginVersion(id, x) {
+  const v = Number((await query("SELECT COALESCE(MAX(v),0)+1 AS n FROM plugin_versions WHERE plugin_id=?", [id]))[0].n), at = Date.now();
+  const vid = Number((await execute("INSERT INTO plugin_versions (plugin_id, v, status, name, about, news, tags, rights, shots, files, size, level, mobile, created_at) VALUES (?,?,'pending',?,?,?,?,?,?,?,?,?,?,?)",
+    [id, v, x.name, x.about, x.news, x.tags.join(","), JSON.stringify({ perms: x.perms, hosts: x.hosts, ports: x.ports }), JSON.stringify(x.shots), JSON.stringify(x.files), x.size, x.level, x.mobile ? 1 : 0, at])).insertId);
+  const free = [...(await shelve(id, "pending", vid)), ...(await shelve(id, "declined", vid))]; await execute("UPDATE plugins SET updated_at=? WHERE id=?", [at, id]); mediaFreed(free); return { vid, v };
+}
+// Only a version that still waits: two admins, or one double press, decide once.
+export async function decidePlugin(vid, id, ok, note, by) {
+  if (!(await execute("UPDATE plugin_versions SET status=?, note=?, by_login=?, decided_at=? WHERE id=? AND status='pending'", [ok ? "live" : "declined", note, by, Date.now(), vid])).affectedRows) return false;
+  if (ok) { await execute("UPDATE plugins SET live=?, removed=0, updated_at=? WHERE id=?", [vid, Date.now(), id]); mediaFreed(await shelve(id, "live", vid)); } return true;
+}
+export const removePlugin = async (id, on, note) => { await execute("UPDATE plugins SET removed=?, updated_at=? WHERE id=?", [on ? 1 : 0, Date.now(), id]); await execute("UPDATE plugin_versions v JOIN plugins p ON p.live=v.id SET v.note=? WHERE p.id=?", [note, id]); };
+export async function deletePlugin(id) { const l = await query("SELECT shots FROM plugin_versions WHERE plugin_id=?", [id]); await execute("DELETE FROM plugin_versions WHERE plugin_id=?", [id]); await execute("DELETE FROM plugins WHERE id=?", [id]); mediaFreed(l.flatMap((r) => JSON.parse(r.shots))); }
+export const countInstall = (id) => execute("UPDATE plugins SET installs=installs+1 WHERE id=?", [id]);
+export const pluginsWaiting = async () => Number((await query("SELECT COUNT(*) AS n FROM plugin_versions WHERE status='pending'"))[0].n);
+export async function adminPlugins({ status, q = "", offset = 0, limit = 30 }) {
+  const w = [status === "live" ? "v.id=p.live AND p.removed=0" : status === "removed" ? "v.id=p.live AND p.removed=1" : "v.status=?"], a = ["pending", "declined"].includes(status) ? [status] : [], like = "%" + q.replace(/[\\%_]/g, "\\$&") + "%";
+  if (q) { w.push("(v.name LIKE ? OR p.owner LIKE ?)"); a.push(like, like); }
+  const l = (await query(`SELECT ${PV} FROM ${PJ} WHERE ${w.join(" AND ")} ORDER BY v.id ${status === "pending" ? "ASC" : "DESC"} LIMIT ? OFFSET ?`, [...a, limit + 1, offset])).map(pvRow);
+  const [c] = await query("SELECT (SELECT COUNT(*) FROM plugin_versions WHERE status='pending') AS pending, (SELECT COUNT(*) FROM plugin_versions WHERE status='declined') AS declined, (SELECT COUNT(*) FROM plugins WHERE live IS NOT NULL AND removed=0) AS live, (SELECT COUNT(*) FROM plugins WHERE removed=1) AS removed");
+  return { items: l.slice(0, limit), more: l.length > limit, counts: Object.fromEntries(Object.entries(c).map(([k, n]) => [k, Number(n)])) };
+}

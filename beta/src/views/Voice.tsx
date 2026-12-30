@@ -1,6 +1,8 @@
 // Voice messages: the bars are the recording itself, decoded when the message comes into view.
 import { useEffect, useRef, useState } from "react";
-import { Pause, Play } from "lucide-react";
+import { CaptionsOff, Captions, Copy, Pause, Play, RotateCcw } from "lucide-react";
+import { canSpeech, glance, showText, toText, useSpeech } from "../lib/speech";
+import { copy } from "./Message";
 import { useT } from "../lib/i18n";
 import { dur } from "../lib/format";
 
@@ -35,13 +37,25 @@ export function Voice({ src, id }: { src: string; id: number }) {
   const seek = (p: number) => { const a = audio(); if (secs) { a.currentTime = Math.max(0, Math.min(1, p)) * secs; setAt(a.currentTime); } };
   const part = secs ? at / secs : 0;
   return (
-    <div className="voice" ref={box} data-voice={id}>
+    <><div className="voice" ref={box} data-voice={id}>
       <button type="button" className="v-play" aria-label={t(on ? "pause" : "play")} onClick={toggle}>{on ? <Pause size={19} fill="currentColor" /> : <Play size={19} fill="currentColor" />}</button>
       <div className="v-bars" role="slider" tabIndex={0} aria-label={t("voice_msg")} aria-valuemin={0} aria-valuemax={Math.round(secs)} aria-valuenow={Math.round(at)} aria-valuetext={dur(at)}
         onPointerDown={(e) => { const r = e.currentTarget.getBoundingClientRect(); seek((e.clientX - r.left) / r.width); }} onKeyDown={(e) => { if (e.key === "ArrowRight") seek((at + 3) / secs); if (e.key === "ArrowLeft") seek((at - 3) / secs); }}>
         {Array.from({ length: N }, (_, i) => <i key={i} data-on={i / N < part || undefined} style={{ height: `${(w?.bars[i] ?? 0.12) * 100}%` }} />)}
       </div>
       <span className="v-end"><time>{dur(on || at ? at : secs)}</time>{(on || at > 0) && <button type="button" onClick={() => { const r = rate === 1 ? 1.5 : rate === 1.5 ? 2 : 1; setRate(r); if (el.current) el.current.playbackRate = r; }}>{rate}×</button>}</span>
-    </div>
+      <ToText src={src} />
+    </div><Words src={src} /></>
   );
+}
+// The button that turns it into text, and the text under it.
+function ToText({ src }: { src: string }) {
+  const t = useT(), said = useSpeech((s) => s.said[src]), got = useSpeech((s) => s.got), box = useRef<HTMLButtonElement>(null), busy = !!said?.run, open = !!said?.open && !busy;
+  useEffect(() => { const o = new IntersectionObserver(([e]) => { if (e.isIntersecting) { o.disconnect(); void glance(src); } }); o.observe(box.current!); return () => o.disconnect(); }, [src]);
+  if (!canSpeech) return null; const I = open ? CaptionsOff : Captions;
+  return <button ref={box} type="button" className="v-text" aria-label={t(open ? "vt_hide" : "vt_show")} title={t(open ? "vt_hide" : "vt_show")} aria-busy={busy || undefined} disabled={busy || got !== null} onClick={() => (said && !said.bad ? showText(src, !said.open) : void toText(src))}><I size={18} /></button>;
+}
+function Words({ src }: { src: string }) {
+  const t = useT(), said = useSpeech((s) => s.said[src]), got = useSpeech((s) => s.got); if (!said?.open) return null;
+  return <div className="v-words" aria-live="polite">{said.text ? <p dir="auto">{said.text}{said.run && "…"}</p> : <p className="dim">{t(said.bad ? "vt_bad" : said.run ? "vt_run" : "vt_none")}</p>}{said.run && <i className="v-prog"><b style={{ width: Math.max(4, (got ?? said.done ?? 0) * 100) + "%" }} /></i>}{!said.run && <span>{said.text && <button type="button" aria-label={t("copy")} title={t("copy")} onClick={() => copy(said.text)}><Copy size={14} /></button>}<button type="button" aria-label={t("vt_again")} title={t("vt_again")} onClick={() => void toText(src, true)}><RotateCcw size={14} /></button></span>}</div>;
 }

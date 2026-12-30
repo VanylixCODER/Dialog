@@ -18,6 +18,7 @@ const files = require("./files");
 const torrents = require("./torrents");
 const activity = require("./activity");
 const keys = require("./keys");
+const plugins = require("./plugins");
 
 const isDev = !app.isPackaged && process.argv.includes("--dev");
 const startHidden = process.argv.includes("--hidden");
@@ -207,7 +208,7 @@ function createMainWindow() {
   wc.on("did-start-navigation", (_e, url, inPage, isMainFrame) => {
     if (inPage || !isMainFrame) return;
     appReady = false; void sound.stop();
-    updatesInPage = false; downloads = null; activity.unwatch(); keys.unwatch();
+    updatesInPage = false; downloads = null; activity.unwatch(); keys.unwatch(); plugins.closeAll();
     if (lastStatus !== "offline") setStatus("connecting");
   });
   wc.on("did-finish-load", () => {
@@ -258,13 +259,14 @@ async function callWinDo(what, on) {
 app.on("web-contents-created", (_e, wc) => {
   wc.setWindowOpenHandler(({ url, frameName }) => {
     const to = links.decide(url);
+    if (to.popup && frameName === "dialog-overlay" && site && wc === site.webContents) return { action: "allow", overrideBrowserWindowOptions: { ...plugins.overlayOptions(), webPreferences: { contextIsolation: true, nodeIntegration: false, preload: undefined, devTools: isDev, backgroundThrottling: false } } };
     // Blank popups are the page's own; the call's window is the one that matters.
     if (to.popup) return { action: "allow", overrideBrowserWindowOptions: { ...(frameName === "dialog-call" ? callWinOptions() : {}), autoHideMenuBar: true, backgroundColor: look().bg, webPreferences: { contextIsolation: true, nodeIntegration: false, preload: undefined, devTools: isDev, backgroundThrottling: false } } };
     if (to.out) links.openOut(to.out);
     else if (to.app && site) site.webContents.loadURL(to.app);
     return { action: "deny" };
   });
-  wc.on("did-create-window", (w, d) => { if (d.frameName === "dialog-call") watchCallWin(w); });
+  wc.on("did-create-window", (w, d) => { if (d.frameName === "dialog-call") watchCallWin(w); else if (d.frameName === "dialog-overlay") plugins.watchOverlay(w); });
   const guard = (e, url, inPage, isMainFrame) => {
     if (isMainFrame === false || url.startsWith("file:")) return;      // our own pages; frames obey the site's policy
     const to = links.decide(url);
@@ -426,6 +428,7 @@ function setupIpc() {
   torrents.setup({ mine, win, toPage });
   activity.setup({ mine, win, tell: (l) => toPage("activity", l) }, ipcMain);
   keys.setup({ mine, toPage, show: showMainWindow }, ipcMain);
+  plugins.setup({ mine, toPage }, ipcMain);
   on("update", (id) => { if (id === "hello") { updatesInPage = true; toPage("update", updater.state()); } else updater.act(id); });
   ipcMain.on("version", (e) => { e.returnValue = app.getVersion(); });
   ipcMain.handle("prefs", (e, p) => (site && e.sender === site.webContents ? (p ? setPrefs(p) : store.prefs()) : null));
@@ -502,7 +505,7 @@ if (gotLock) app.whenReady().then(() => {
 
   updater.setup({
     splash: createLoader, show: sendLoader, atStart: !startHidden, auto: !isDev,
-    inPage: () => updatesInPage && appReady, page: (s) => toPage("update", s),
+    inPage: () => updatesInPage && (appReady || !!mainWin?.isVisible()), page: (s) => toPage("update", s),
     done: () => { if (appReady) showApp(); else setStatus(lastStatus || "connecting"); },
     onReady: () => { updateReady = true; updateTrayState({ update: true }); sendBar(); }
   });
