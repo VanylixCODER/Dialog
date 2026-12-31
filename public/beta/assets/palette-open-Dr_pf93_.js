@@ -1,1 +1,0 @@
-import{t}from"./react-B-ZbaPur.js";import{j as e}from"./engine-B3k64BzP.js";import{q as n}from"./store-CCiypWAL.js";var r=t(()=>({open:!1,used:!1})),i=()=>r.setState({open:!1});e(`palette`,()=>r.setState(t=>({open:!t.open,used:!0})),{when:()=>n.getState().phase===`ready`});export{r as n,i as t};

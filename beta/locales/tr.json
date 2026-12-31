@@ -1436,6 +1436,8 @@
   "e_pl_decided": "Buna başkası karar verdi bile",
   "n_plugin_ok": "{name} artık atölyede",
   "n_plugin_no": "{name} atölyede değil",
+  "n_copied": "Biri oturumunun kopyasını kullanmaya çalıştı ve engellendi: {name}",
+  "n_signin": "Hesabında yeni oturum: {name}",
   "vt_show": "Yazıya çevir",
   "vt_hide": "Yazıyı gizle",
   "vt_again": "Yeniden dene",

@@ -217,6 +217,11 @@
    "q": "Posso leggere un messaggio vocale come testo?",
    "a": "Sì, gratis e senza limiti. Premi il pulsante del testo sul messaggio vocale. La prima volta il dispositivo scarica alcuni file; poi funziona anche senza connessione. Fa tutto il tuo dispositivo e la registrazione non viene inviata da nessuna parte. Nelle impostazioni, alla voce suono e chiamate, scegli la lingua, la versione piccola o quella precisa e se il testo appare da solo. Qualche parola può essere sbagliata, soprattutto con rumore.",
    "k": "messaggio vocale testo trascrizione trascrivere riconoscimento leggere"
+  },
+  "stolen": {
+   "q": "Possono rubarmi l'accesso?",
+   "a": "Un accesso funziona solo nel browser o nell'app in cui è stato fatto. Se qualcuno copia il suo cookie su un altro dispositivo, Dialog lo rifiuta e ti avvisa. Ti avvisa anche degli accessi da nuovi dispositivi. Se non eri tu, cambia la password: tutti gli altri dispositivi escono subito. Attiva anche l'accesso in due passaggi. Contro un virus sul tuo computer questo non basta.",
+   "k": "hackerato rubare sessione cookie token copia sicurezza virus"
   }
  },
  "title": "Aiuto",

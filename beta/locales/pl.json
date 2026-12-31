@@ -1436,6 +1436,8 @@
   "e_pl_decided": "Ktoś już o niej zdecydował",
   "n_plugin_ok": "{name} jest teraz w warsztacie",
   "n_plugin_no": "{name} nie trafiła do warsztatu",
+  "n_copied": "Ktoś próbował użyć skopiowanego logowania i został zablokowany: {name}",
+  "n_signin": "Nowe logowanie na twoje konto: {name}",
   "vt_show": "Zamień na tekst",
   "vt_hide": "Ukryj tekst",
   "vt_again": "Spróbuj ponownie",

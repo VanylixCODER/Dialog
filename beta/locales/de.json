@@ -1436,6 +1436,8 @@
   "e_pl_decided": "Darüber hat schon jemand entschieden",
   "n_plugin_ok": "{name} ist jetzt in der Werkstatt",
   "n_plugin_no": "{name} ist nicht in der Werkstatt",
+  "n_copied": "Jemand wollte eine kopierte Anmeldung von dir benutzen und wurde blockiert: {name}",
+  "n_signin": "Neue Anmeldung bei deinem Konto: {name}",
   "vt_show": "In Text umwandeln",
   "vt_hide": "Text ausblenden",
   "vt_again": "Noch einmal versuchen",

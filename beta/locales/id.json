@@ -1436,6 +1436,8 @@
   "e_pl_decided": "Seseorang sudah memutuskan yang ini",
   "n_plugin_ok": "{name} sekarang ada di bengkel",
   "n_plugin_no": "{name} tidak ada di bengkel",
+  "n_copied": "Seseorang mencoba memakai salinan sesi masukmu dan diblokir: {name}",
+  "n_signin": "Ada yang baru masuk ke akunmu: {name}",
   "vt_show": "Ubah jadi teks",
   "vt_hide": "Sembunyikan teks",
   "vt_again": "Coba lagi",

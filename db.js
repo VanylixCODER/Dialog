@@ -204,6 +204,8 @@ export async function initSchema() {
   try { await pool.query("ALTER TABLE sessions ADD COLUMN last_seen BIGINT NULL"); } catch {}
   // Self-destruct: after this the token stops resolving and the row is swept.
   try { await pool.query("ALTER TABLE sessions ADD COLUMN expires_at BIGINT NULL"); } catch {}
+  // The public half of the key this sign-in is tied to (device-key.js).
+  try { await pool.query("ALTER TABLE sessions ADD COLUMN dkey VARCHAR(100) NULL"); } catch {}
 
   await pool.query(`CREATE TABLE IF NOT EXISTS chat_groups (
     id BIGINT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(64) NOT NULL,
@@ -764,8 +766,14 @@ export async function getSessionExpiry(token) {
 // Housekeeping so dead rows don't linger.
 export async function sweepExpiredSessions() {
   const r = await execute("DELETE FROM sessions WHERE expires_at IS NOT NULL AND expires_at < ?", [Date.now()]);
+  // Never tied to a browser and unused for 90 days: a forgotten cookie that would work anywhere.
+  await execute("DELETE FROM sessions WHERE dkey IS NULL AND GREATEST(COALESCE(last_seen,0), UNIX_TIMESTAMP(created_at)*1000) < ?", [Date.now() - 90 * 864e5]);
   return r.affectedRows || 0;
 }
+// "" = not tied yet, null = there is no such session.
+export async function deviceKey(token) { const r = await query("SELECT dkey FROM sessions WHERE token=?", [token]); return r[0] ? r[0].dkey || "" : null; }
+export async function setDeviceKey(token, k) { return (await execute("UPDATE sessions SET dkey=? WHERE token=? AND dkey IS NULL", [k, token])).affectedRows > 0; }
+export async function sessionInfo(token) { return (await query("SELECT login, ua, ip, last_seen AS lastSeen FROM sessions WHERE token=?", [token]))[0] || null; }
 export async function deleteSession(token) { await execute("DELETE FROM sessions WHERE token=?", [token]); }
 export async function tokensForLogin(login) { const r = await query("SELECT token FROM sessions WHERE login=?", [login]); return r.map((x) => x.token); }
 

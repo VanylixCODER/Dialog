@@ -1,4 +1,7 @@
 const socket = io();
+// Signed-in browsers prove who they are with their own key (js/device-key.js).
+socket.on("prove", (n, cb) => window.DialogKey?.answer(n).then(cb, () => {}));
+socket.on("connect_error", (e) => { if (e.message === "prove") Promise.resolve(window.DialogKey?.prove()).then((ok) => (ok ? socket.connect() : location.reload()), () => setTimeout(() => socket.connect(), 3000)); });
 const $ = (id) => document.getElementById(id);
 
 // Capture ?invite=<code> from URL на самом раннем этапе (до login-flow). Function declaration hoisting
@@ -7639,7 +7642,7 @@ async function wipeLocalTraces() {
   try { if (window.caches) for (const k of await caches.keys()) await caches.delete(k); } catch {}
   try {
     if (indexedDB && indexedDB.databases) {
-      for (const db of await indexedDB.databases()) if (db.name) indexedDB.deleteDatabase(db.name);
+      for (const db of await indexedDB.databases()) if (db.name && db.name !== "dialog-key") indexedDB.deleteDatabase(db.name);
     }
   } catch {}
   try {

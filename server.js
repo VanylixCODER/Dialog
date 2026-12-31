@@ -62,7 +62,7 @@ import {
   registerE2eDevice, e2eDevices,
   setUserReportBan, clearUserReport, setEmailWithStamp,
   messagesFrom, firstMessageIdAtOrAfter, searchMessages, pinMessage, getPinned, replySnippet,
-  listSessions, deleteSessionOf, deleteOtherSessions, touchSession,
+  listSessions, sessionInfo, deleteSessionOf, deleteOtherSessions, touchSession,
   setTotpSecret, enableTotp, disableTotp, getTotp,
   setGroupPublic, setBotPublic, listPublicGroups, listPublicBots,
   createScheduled, listScheduled, dueScheduled, markScheduledSent, deleteScheduled,
@@ -80,6 +80,7 @@ import { cacheDel } from "./cache.js";
 import { parseRoom, linkTo } from "./links.js";
 import { mountPluginHost } from "./plugins.js";
 import { mountSpeech } from "./speech.js";
+import { allowed, mountDeviceKeys, proveSocket, watchSocket } from "./device-key.js";
 import { mountV2 } from "./v2.js";
 import { botServers, channelBots, channelName, channelPeople, forgetPerson, isChannel, keepsHook, levelOf, mayInChannel, outranks, PERM, seesChannel, serversErased, voiceEmpty, voiceSeat, writesChannel } from "./servers.js";
 import { sendVerifyEmail, sendResetEmail, sendWelcomeEmail, mailEnabled } from "./mail.js";
@@ -289,7 +290,8 @@ const io = new Server(httpServer, { maxHttpBufferSize: B64_BUFFER_MB * 1024 * 10
 // sends no token in the payload (the new default). Never blocks the connection.
 io.use((socket, next) => {
   try { socket.handshake._sessTok = cookieToken({ headers: socket.handshake.headers }); } catch {}
-  next();
+  // Tied to a key and not proven: the page signs, then connects again (public/js/device-key.js).
+  allowed(socket.handshake._sessTok, parseCookies(socket.handshake)).then((ok) => next(ok ? undefined : new Error("prove")), () => next(new Error("prove")));
 });
 
 // The native apps (Electron desktop / Android WebView) must never see the
@@ -367,6 +369,29 @@ app.use((req, res, next) => {
   try { if (new URL(origin).host === req.headers.host) return next(); } catch {}
   return res.status(403).json({ error: "bad_origin" });
 });
+
+// ---------- A sign-in belongs to one browser (device-key.js) ----------
+// "Chrome, Windows": what a person recognises their devices by.
+const deviceName = (ua) => { const u = String(ua || ""), has = (l) => (l.find(([r]) => r.test(u)) || ["", ""])[1]; return [has([[/DialogApp|Electron/, "Dialog"], [/Edg/, "Edge"], [/OPR|Opera/, "Opera"], [/YaBrowser/, "Yandex"], [/Firefox|FxiOS/, "Firefox"], [/Chrome|CriOS/, "Chrome"], [/Safari/, "Safari"]]), has([[/Android/, "Android"], [/iPhone|iPad/, "iOS"], [/Windows/, "Windows"], [/Mac OS/, "macOS"], [/Linux|X11/, "Linux"]])].filter(Boolean).join(", ") || "?"; };
+const toldStolen = new Map();
+mountDeviceKeys(app, {
+  cookies: parseCookies, setCookie: (res, s) => appendCookie(res, s), used: (token) => { touchSession(token).catch(() => {}); },
+  drop: (res, n) => appendCookie(res, n + "=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0"),
+  // The session is in use elsewhere and somebody without its key came with it. Somebody who just cleared their own browser
+  // looks the same as before (same device, same address), and isn't told.
+  stolen: async (token, req) => {
+    try {
+      const x = await sessionInfo(token), ip = normIp(req.ip) || "", name = deviceName(req.headers["user-agent"]); if (!x || (x.ip === ip && deviceName(x.ua) === name) || Date.now() - (toldStolen.get(token) || 0) < 864e5) return;
+      if (toldStolen.size > 5000) toldStolen.clear(); toldStolen.set(token, Date.now());
+      await alertUser(x.login, { kind: "copied", title: name, body: ip, link: "/go/settings/devices" }, { kind: "copied", title: "Dialog", body: `Somebody tried to use a copied sign-in of yours and was blocked: ${name}` });
+    } catch (e) { console.error("copied", e.message); }
+  },
+});
+// Somebody signed in with the password on a device this account hasn't been used on: its owner hears about it.
+async function newDevice(login, token, req) {
+  const name = deviceName(req.headers["user-agent"]), l = (await listSessions(login)).filter((s) => s.token !== token); if (!l.length || l.some((s) => deviceName(s.ua) === name)) return;
+  const ip = normIp(req.ip) || ""; await alertUser(login, { kind: "signin", title: name, body: ip, link: "/go/settings/devices" }, { kind: "signin", title: "Dialog", body: "New sign-in to your account: " + name });
+}
 
 // ---------- Auth rate limiting ----------
 // Brute force is the realistic attack on a login form, and there was nothing in the way.
@@ -560,7 +585,7 @@ async function authUser(req) { return auth.userByToken(sessionToken(req)); }
 // the same order as every request: cookie, then token. A phone app can still hold the token of the account it used before.
 async function socketUser(socket, token, login) {
   const mine = typeof login === "string" && /^[a-z0-9_]{3,24}$/.test(login) ? parseCookies(socket.handshake)["dlg_sess_" + login] : "", first = login ? [socket.handshake._sessTok, token] : [token, socket.handshake._sessTok]; let any = null;
-  for (const tok of new Set([mine, ...first])) { if (!tok || typeof tok !== "string") continue; const p = await auth.userByToken(tok); if (p && (!login || p.login === login)) return { p, tok }; if (p) any ||= { p, tok }; }
+  for (const tok of new Set([mine, ...first])) { if (!tok || typeof tok !== "string" || !(await proveSocket(socket, tok, parseCookies(socket.handshake)).catch(() => false))) continue; const p = await auth.userByToken(tok); if (p && (!login || p.login === login)) return { p, tok }; if (p) any ||= { p, tok }; }
   return any;
 }
 // Accounts this browser is really signed into (expired sessions don't count), the active one first.
@@ -596,6 +621,7 @@ app.post("/api/login", async (req, res) => {
     // Checked after sign-in: only now is it known whether this is one of the accounts already here.
     if ((await browserAccounts(req)).filter((a) => a.login !== out.profile.login).length >= MAX_ACCOUNTS) { await auth.logout(out.token); throw new Error("too_many_accounts"); }
     setUserLastIp(out.profile.login, normIp(req.ip)).catch(() => {});
+    newDevice(out.profile.login, out.token, req).catch((e) => console.error("new device", e.message));
     evaluateAwards(out.profile.login).catch(() => {});
     setSession(res, out.profile.login, out.token);
     res.json(out);
@@ -800,7 +826,7 @@ app.post("/api/account/password", async (req, res) => {
     const keep = sessionToken(req);
     for (const tk of await import("./db.js").then((m) => m.tokensForLogin(me.login))) {
       if (tk === keep) { await import("./cache.js").then((c) => c.cacheDel("sess:" + tk)); continue; }
-      await import("./db.js").then((m) => m.deleteSession(tk)); await import("./cache.js").then((c) => c.cacheDel("sess:" + tk));
+      await import("./db.js").then((m) => m.deleteSession(tk)); await import("./cache.js").then((c) => c.cacheDel("sess:" + tk)); dropSockets(tk);
     }
     res.json({ ok: true, changedAt: Date.now(), retryAt: Date.now() + PW_COOLDOWN_MS });
   } catch (e) { res.status(400).json({ error: e.message }); }
@@ -867,7 +893,7 @@ app.post("/api/reset", async (req, res) => {
     if (!row) return res.status(400).json({ error: "reset_link_invalid" });
     await auth.setPassword(row.login, password);
     // Invalidate every existing session for safety.
-    for (const tk of await import("./db.js").then((m) => m.tokensForLogin(row.login))) { await import("./db.js").then((m) => m.deleteSession(tk)); await import("./cache.js").then((c) => c.cacheDel("sess:" + tk)); }
+    for (const tk of await import("./db.js").then((m) => m.tokensForLogin(row.login))) { await import("./db.js").then((m) => m.deleteSession(tk)); await import("./cache.js").then((c) => c.cacheDel("sess:" + tk)); dropSockets(tk); }
     res.json({ ok: true });
   } catch (e) { res.status(400).json({ error: e.message }); }
 });
@@ -2767,6 +2793,7 @@ io.on("connection", (socket) => {
   socket._ip = sockIp;
   if (ipIsBanned(sockIp)) { socket.emit("banned", { ip: true }); socket.disconnect(true); return; }
   socket.emit("server-info", { region: SERVER_REGION });
+  watchSocket(socket);
 
   socket.on("away", (v) => { socket._away = v === true; });
   socket.on("latency", (cb) => { if (typeof cb === "function") cb(Date.now()); });

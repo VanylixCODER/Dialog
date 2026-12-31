@@ -217,6 +217,11 @@
    "q": "Puis-je lire un message vocal sous forme de texte ?",
    "a": "Oui, gratuitement et sans limite. Appuyez sur le bouton de texte du message vocal. La première fois, votre appareil télécharge des fichiers ; ensuite cela marche aussi sans connexion. Tout se fait sur votre appareil et l'enregistrement n'est envoyé nulle part. Dans Réglages, partie son et appels, vous choisissez la langue, la petite version ou la précise, et si le texte s'affiche tout seul. Des mots peuvent être faux, surtout dans un enregistrement bruyant.",
    "k": "message vocal texte transcription transcrire reconnaissance vocale lire"
+  },
+  "stolen": {
+   "q": "Peut-on voler ma connexion ?",
+   "a": "Une connexion ne marche que dans le navigateur ou l'application où elle a été faite. Si quelqu'un copie son cookie sur un autre appareil, Dialog le refuse et vous prévient dans les alertes. Vous êtes aussi prévenu des connexions sur de nouveaux appareils. Si ce n'était pas vous, changez le mot de passe : tous les autres appareils sont déconnectés aussitôt. Activez aussi la connexion en deux étapes. Rien de cela ne protège d'un virus sur votre ordinateur.",
+   "k": "piraté voler session cookie jeton copie sécurité virus"
   }
  },
  "title": "Aide",

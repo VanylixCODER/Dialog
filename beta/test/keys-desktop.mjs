@@ -3,6 +3,7 @@
 // Linux only. It runs on a screen of its own (kwin without a display, a plain Xwayland inside it), so nothing shows up on the
 // desktop of whoever runs it, and their keys are not heard. Needs dbus-run-session, kwin_wayland, Xwayland, python3, libXtst.
 import { _electron, chromium } from "playwright";
+import { cookies } from "./session.mjs";
 import { spawn, spawnSync, execFileSync } from "child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
@@ -31,7 +32,7 @@ const play = () => new Promise((ok) => { game = spawn("python3", [tmp + "/game.p
 mkdirSync(tmp + "/bin"); writeFileSync(tmp + "/bin/busctl", "#!/bin/sh\nexit 1\n", { mode: 0o755 }); mkdirSync(tmp + "/home"); mkdirSync(tmp + "/data"); writeFileSync(tmp + "/data/shell.json", JSON.stringify({ tray: false, activity: { asked: true } }));
 const app = await _electron.launch({ executablePath: process.env.APP || D + "/node_modules/electron/dist/electron", args: [...(process.env.APP ? ["--ignore-certificate-errors"] : [D, "--dev"]), "--user-data-dir=" + tmp + "/data", "--no-sandbox", "--ozone-platform=x11", "--disable-gpu", "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"], env: { ...process.env, DIALOG_URL: BASE, ELECTRON_RUN_AS_NODE: undefined, HOME: tmp + "/home", PATH: tmp + "/bin:" + process.env.PATH }, timeout: 30000 });
 let p; for (let i = 0; i < 100 && !p; i++) { p = app.windows().find((w) => w.url().startsWith(BASE)); if (!p) await new Promise((r) => setTimeout(r, 200)); } p.setDefaultTimeout(12000);
-const br = await chromium.launch({ executablePath: process.env.CHROMIUM || "/usr/bin/chromium", args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] }), ctx = await br.newContext({ ignoreHTTPSErrors: true, permissions: ["microphone"] }); await ctx.addCookies([{ name: "dlg_sess_" + B.login, value: B.token, url: BASE }, { name: "dlg_active", value: B.login, url: BASE }]); const b = await ctx.newPage(); b.setDefaultTimeout(12000); await b.goto(BASE + "/app"); await b.locator(".dock:visible").first().waitFor();
+const br = await chromium.launch({ executablePath: process.env.CHROMIUM || "/usr/bin/chromium", args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] }), ctx = await br.newContext({ ignoreHTTPSErrors: true, permissions: ["microphone"] }); await ctx.addCookies(await cookies(B.login, BASE)); const b = await ctx.newPage(); b.setDefaultTimeout(12000); await b.goto(BASE + "/app"); await b.locator(".dock:visible").first().waitFor();
 const shot = (n) => OUT && p.screenshot({ path: `${OUT}/${n}.png` }), listens = () => app.evaluate(({ app }) => app.getAppMetrics().some((m) => m.name === "Dialog keys" || m.serviceName === "Dialog keys")), until = async (f, v) => { for (let i = 0; i < 40; i++) { if ((await f()) === v) return true; await new Promise((r) => setTimeout(r, 100)); } return false; };
 const mic = () => p.evaluate(() => window.__pcs?.at(-1)?.getSenders().find((s) => s.track?.kind === "audio")?.track.enabled), pick = async (n, key) => { await p.locator(".set-row", { has: p.locator("b", { hasText: new RegExp("^" + n + "$") }) }).locator(".key-set").click(); await p.keyboard.press(key); await p.waitForTimeout(300); };
 

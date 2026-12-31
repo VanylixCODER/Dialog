@@ -1436,6 +1436,8 @@
   "e_pl_decided": "Đã có người quyết định cái này",
   "n_plugin_ok": "{name} hiện đã có trong xưởng",
   "n_plugin_no": "{name} không có trong xưởng",
+  "n_copied": "Có người thử dùng bản sao phiên đăng nhập của bạn và đã bị chặn: {name}",
+  "n_signin": "Đăng nhập mới vào tài khoản của bạn: {name}",
   "vt_show": "Chuyển thành chữ",
   "vt_hide": "Ẩn chữ",
   "vt_again": "Thử lại",

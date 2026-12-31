@@ -1436,6 +1436,8 @@
   "e_pl_decided": "Iemand heeft hier al over beslist",
   "n_plugin_ok": "{name} staat nu in de werkplaats",
   "n_plugin_no": "{name} staat niet in de werkplaats",
+  "n_copied": "Iemand probeerde een kopie van je aanmelding te gebruiken en is geblokkeerd: {name}",
+  "n_signin": "Nieuwe aanmelding bij je account: {name}",
   "vt_show": "Omzetten in tekst",
   "vt_hide": "Tekst verbergen",
   "vt_again": "Opnieuw proberen",

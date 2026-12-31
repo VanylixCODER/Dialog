@@ -10,7 +10,7 @@ export type Person = { login: string; name: string; bot?: boolean; status?: Stat
 export type Invite = { id: number; groupId: string; name: string; channel: boolean; from: string; fromName: string };
 export type Asked = { server: string; name: string; from: string; fromName: string };   // somebody asked me into a server
 export type People = { friends: Person[]; incoming: Person[]; sent: Person[]; blocked: Person[]; invites: Invite[]; asks: Asked[] };
-export type Notif = { id: number; kind: "mention" | "reply" | "call" | "friend" | "invite" | "feedback" | "medal" | "plugin"; actor: string | null; room: string | null; messageId: number | null; title: string; body: string; link: string; at: number; read: boolean };
+export type Notif = { id: number; kind: "mention" | "reply" | "call" | "friend" | "invite" | "feedback" | "medal" | "plugin" | "copied" | "signin"; actor: string | null; room: string | null; messageId: number | null; title: string; body: string; link: string; at: number; read: boolean };
 export type Msg = {
   id: number; localId?: string; room: string; fromLogin: string | null; hook?: number | null; name: string; ts: number; type: string; text: string; media?: string | null; mediaName?: string | null; mediaSize?: number | null;
   reactions?: Record<string, string[]>; edited?: boolean; replyTo?: number | null; replyName?: string | null; replyType?: string | null; replyText?: string | null; fwdFrom?: string | null; fwdName?: string | null;

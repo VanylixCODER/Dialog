@@ -217,6 +217,11 @@
    "q": "¿Puedo leer un mensaje de voz como texto?",
    "a": "Sí, gratis y sin límite. Pulsa el botón de texto en el mensaje de voz. La primera vez tu dispositivo descarga unos archivos; después funciona también sin conexión. Todo lo hace tu dispositivo y la grabación no se envía a ningún sitio. En Ajustes, en la parte de sonido y llamadas, eliges el idioma, la versión pequeña o la precisa y si el texto aparece solo. Puede equivocarse, sobre todo en grabaciones con ruido.",
    "k": "mensaje de voz texto transcripción transcribir reconocimiento leer"
+  },
+  "stolen": {
+   "q": "¿Pueden robarme la sesión?",
+   "a": "Una sesión solo funciona en el navegador o la app donde se inició. Si alguien copia su cookie a otro dispositivo, Dialog la rechaza y te avisa en Avisos. También te avisa de inicios de sesión en dispositivos nuevos. Si no fuiste tú, cambia la contraseña: los demás dispositivos se cierran al momento. Activa también la verificación en dos pasos. Nada de esto sirve contra un virus en tu propio ordenador.",
+   "k": "hackeo robar sesión cookie token copia seguridad virus"
   }
  },
  "title": "Ayuda",

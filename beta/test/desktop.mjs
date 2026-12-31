@@ -3,6 +3,7 @@
 //   PART=look|files|offline runs one part: side by side they take less time
 //   APP=desktop/dist/linux-unpacked/dialog-desktop.bin tests a packaged one
 import { _electron, chromium } from "playwright";
+import { cookies } from "./session.mjs";
 import { createHash, randomBytes } from "crypto";
 import { execFileSync, spawn } from "child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "fs";
@@ -38,7 +39,7 @@ const start = async (at = BASE) => {
 };
 let { app, p } = await start(); const via = (url, range) => app.evaluate(async ({ net }, [u, r]) => { const x = await net.fetch(u, { headers: r ? { Range: r } : {} }); return [x.status, Buffer.from(await x.arrayBuffer()).toString("base64")]; }, [url, range]);
 const shot = (n) => OUT && p.screenshot({ path: `${OUT}/${n}.png` });
-const br = await chromium.launch({ executablePath: process.env.CHROMIUM || "/usr/bin/chromium" }), ctx = await br.newContext({ ignoreHTTPSErrors: true }); await ctx.addCookies([{ name: "dlg_sess_" + B.login, value: B.token, url: BASE }, { name: "dlg_active", value: B.login, url: BASE }]); const b = await ctx.newPage(); b.setDefaultTimeout(12000); await b.goto(BASE + "/app/dm/" + A.login); await b.locator(".composer textarea").waitFor();
+const br = await chromium.launch({ executablePath: process.env.CHROMIUM || "/usr/bin/chromium" }), ctx = await br.newContext({ ignoreHTTPSErrors: true }); await ctx.addCookies(await cookies(B.login, BASE)); const b = await ctx.newPage(); b.setDefaultTimeout(12000); await b.goto(BASE + "/app/dm/" + A.login); await b.locator(".composer textarea").waitFor();
 await step("signs in", async () => { await p.waitForURL(/\/app\/login|\/login/); await p.fill('input[name="login"]', A.login); await p.fill('input[name="password"]', "secret12"); await p.click("form .btn.primary"); await p.locator(".dock:visible").first().waitFor(); });
 if (part("look")) {
 if (process.platform === "linux") await step("a running game reaches the friend's screen, once allowed, and leaves it when closed", async () => {

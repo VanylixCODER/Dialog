@@ -1,4 +1,5 @@
 // Service worker — Web Push (звонки и сообщения), даже при закрытом приложении.
+try { importScripts("/js/device-key.js"); } catch {}   // signs for the requests made in here
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 
@@ -30,7 +31,7 @@ const pack = () => (packing ||= (async () => {
   if (off) return; const c = await caches.open(APP), old = await c.match(SHELL); if (old && (await old.text()) === html) return;
   const list = await (await fetch("/beta/assets/files.json", { cache: "no-store" })).json(); if ((html.match(/\/beta\/assets\/[^"]+/g) || []).some((f) => !list.includes(f))) return;   // caught in the middle of an update
   await Promise.all(list.map(async (f) => { if (await c.match(f)) return; const r = await fetch(f); if (!r.ok) throw new Error(f); await c.put(f, r); }));
-  for (const f of ["/js/e2e.js", "/emoji/en.json", "/src/lil_dialog.webp"]) if (!(await c.match(f))) await fetch(f).then((r) => r.ok && c.put(f, r));
+  for (const f of ["/js/device-key.js", "/js/e2e.js", "/emoji/en.json", "/src/lil_dialog.webp"]) if (!(await c.match(f))) await fetch(f).then((r) => r.ok && c.put(f, r));
   await c.put(SHELL, new Response(html, { headers: res.headers }));
   for (const k of await c.keys()) { const p = new URL(k.url).pathname; if ((p.startsWith("/beta/assets/") && !list.includes(p)) || /^\/emoji\/(3d|move)[/.]/.test(p)) await c.delete(k); }
 })().finally(() => { packing = null; }));

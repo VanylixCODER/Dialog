@@ -1436,6 +1436,8 @@
   "e_pl_decided": "Cineva a decis deja despre acesta",
   "n_plugin_ok": "{name} este acum în atelier",
   "n_plugin_no": "{name} nu este în atelier",
+  "n_copied": "Cineva a încercat să folosească o copie a conectării tale și a fost blocat: {name}",
+  "n_signin": "Conectare nouă la contul tău: {name}",
   "vt_show": "Transformă în text",
   "vt_hide": "Ascunde textul",
   "vt_again": "Încearcă din nou",

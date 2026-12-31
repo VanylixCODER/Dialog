@@ -1436,6 +1436,8 @@
   "e_pl_decided": "이미 다른 사람이 결정했습니다",
   "n_plugin_ok": "{name} 이제 공방에 있습니다",
   "n_plugin_no": "{name} 공방에 올라가지 않았습니다",
+  "n_copied": "누군가 복사한 로그인 정보를 쓰려다 차단되었습니다: {name}",
+  "n_signin": "계정에 새 로그인: {name}",
   "vt_show": "글로 바꾸기",
   "vt_hide": "글 숨기기",
   "vt_again": "다시 시도",

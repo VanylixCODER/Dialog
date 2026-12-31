@@ -217,6 +217,11 @@
    "q": "Can I read a voice message as text?",
    "a": "Yes, for free and without a limit. Press the text button on a voice message. The first time, your device downloads one set of files; after that it works without a connection too. Your device does all of it, and the recording is sent nowhere. In Settings, Sound & calls you choose the language, the small or the accurate version, and whether texts appear by themselves. It can get words wrong, mostly in noisy recordings.",
    "k": "voice message text transcription transcribe speech recognition read listen"
+  },
+  "stolen": {
+   "q": "Can somebody steal my sign-in?",
+   "a": "A sign-in works only in the browser or app where it was made. If somebody copies its cookie to another device, Dialog refuses it and tells you in Alerts. You also hear about sign-ins on new kinds of devices. If one isn't yours, change your password: every other device is signed out at once. Turn on two-step sign-in too. Nothing helps against a virus on your own computer, so keep it clean.",
+   "k": "hacked stolen session cookie token id copy steal login safe virus"
   }
  },
  "title": "Help",

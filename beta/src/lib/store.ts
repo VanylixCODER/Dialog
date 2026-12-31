@@ -137,6 +137,9 @@ function connect() {
     if (again) { refresh(); reload(); }   // catch up on what was missed
   }));
   s.on("disconnect", () => set({ live: false }));
+  // The server wants to see this browser's key (public/js/device-key.js).
+  s.on("prove", (n: string, cb: (sig: string) => void) => void window.DialogKey?.answer(n).then(cb, () => {}));
+  s.on("connect_error", (e: Error) => { if (e.message === "prove") Promise.resolve(window.DialogKey?.prove()).then((ok) => (sock !== s ? 0 : ok ? s.connect() : void boot()), () => setTimeout(() => sock === s && s.connect(), 3000)); });
   for (const [ev, f] of listeners) s.on(ev, f);
 }
 // The system says the network is gone: say so now, not when the next ping fails half a minute later.

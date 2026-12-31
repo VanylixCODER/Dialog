@@ -44,6 +44,14 @@ npm run beta:build            # language check + types + build into public/beta/
 Every notification opens a `/go/…` link. The server checks who is asking, then redirects to the
 app, or to the old design for people with the cookie `dlg_ui=classic`.
 
+## Sign-ins belong to one browser
+
+`public/js/device-key.js` makes a key that can't be exported (IndexedDB `dialog-key`), the first page that uses a session ties
+the session to it (`sessions.dkey`), and `device-key.js` on the server then wants a signature every five minutes (cookie
+`dlg_proof`) and over every live connection (`prove`). So a request to `/api/` that doesn't go through `fetch` (XHR, a link)
+needs `await window.DialogKey?.fresh()` first, and a native POST from Android needs its path in `NATIVE_POSTS`. In tests every
+browser gets its own session (`beta/test/session.mjs`; `TEST_DB_PORT` and so on if the database isn't on 33316).
+
 ## Tests
 
 They need a local server on a **throwaway** database (the root `.env` points at a real one):
@@ -53,7 +61,7 @@ They need a local server on a **throwaway** database (the root `.env` points at 
 DOTENV_CONFIG_PATH=/path/to/test.env node server.js
 npm run test:v2                         # server rules (api.mjs, then servers.mjs)
 npm run test:ui                         # real browsers, all parts at once
-node beta/test/ui.mjs calls             # one part: messages links calls mic mixed screens desk files doing tongues leaving servers extras oldextras sounds emoji keys players editor stickers pip plugins plugdo plugdocs speech; ONLY="busy|muted" picks steps by name
+node beta/test/ui.mjs calls             # one part: messages links calls mic mixed screens desk files doing tongues leaving servers extras oldextras sounds emoji keys players editor stickers pip plugins plugdo plugdocs guard speech; ONLY="busy|muted" picks steps by name
 SPEECH=talk.wav node beta/test/ui.mjs speech   # the fake microphone plays that recording (a voice, 48 kHz)
 node beta/test/plugins-desktop.mjs       # plugins in the real desktop app: local ports, the layer over a game
 node beta/test/servers.mjs               # server rules of servers: channels, roles, invites, webhook bots, voice

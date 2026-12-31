@@ -217,6 +217,11 @@
    "q": "Sesli mesajı yazı olarak okuyabilir miyim?",
    "a": "Evet, ücretsiz ve sınırsız. Sesli mesajdaki yazı düğmesine bas. İlk seferde cihazın bir kez dosya indirir; sonra bağlantı olmadan da çalışır. Her şeyi cihazın yapar, kayıt hiçbir yere gönderilmez. Ayarlarda, ses ve aramalar bölümünde dili, küçük ya da doğru sürümü ve yazının kendiliğinden çıkıp çıkmayacağını seçersin. Özellikle gürültülü kayıtlarda bazı kelimeler yanlış olabilir.",
    "k": "sesli mesaj yazı metin döküm konuşma tanıma oku"
+  },
+  "stolen": {
+   "q": "Biri oturumumu çalabilir mi?",
+   "a": "Bir oturum yalnızca açıldığı tarayıcıda veya uygulamada çalışır. Biri çerezini başka bir cihaza kopyalarsa Dialog reddeder ve sana bildirir. Yeni cihazlardaki girişleri de öğrenirsin. Sen değilsen şifreni değiştir: diğer bütün cihazların oturumu hemen kapanır. İki adımlı girişi de aç. Bunlar kendi bilgisayarındaki bir virüse karşı korumaz.",
+   "k": "hack çalmak oturum çerez token kopya güvenlik virüs"
   }
  },
  "title": "Yardım",

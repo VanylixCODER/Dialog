@@ -1436,6 +1436,8 @@
   "e_pl_decided": "Somebody has already decided this one",
   "n_plugin_ok": "{name} is in the workshop now",
   "n_plugin_no": "{name} isn't in the workshop",
+  "n_copied": "Somebody tried to use a copied sign-in of yours and was blocked: {name}",
+  "n_signin": "New sign-in to your account: {name}",
   "vt_show": "Turn into text",
   "vt_hide": "Hide text",
   "vt_again": "Try again",

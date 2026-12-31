@@ -217,6 +217,11 @@
    "q": "Kann ich eine Sprachnachricht als Text lesen?",
    "a": "Ja, kostenlos und ohne Grenze. Drücke auf den Textknopf an der Sprachnachricht. Beim ersten Mal lädt dein Gerät einmalig Dateien herunter, danach geht es auch ohne Verbindung. Dein Gerät macht alles selbst, die Aufnahme wird nirgendwohin geschickt. In den Einstellungen unter Ton und Anrufe wählst du die Sprache, die kleine oder die genaue Version und ob Texte von selbst erscheinen. Wörter können falsch sein, vor allem bei lauten Aufnahmen.",
    "k": "sprachnachricht text umschrift transkription spracherkennung lesen"
+  },
+  "stolen": {
+   "q": "Kann jemand meine Anmeldung stehlen?",
+   "a": "Eine Anmeldung gilt nur in dem Browser oder der App, wo sie gemacht wurde. Kopiert jemand ihr Cookie auf ein anderes Gerät, lehnt Dialog es ab und meldet es dir unter den Hinweisen. Auch von Anmeldungen auf neuen Geräten erfährst du. Warst du es nicht, ändere dein Passwort: Alle anderen Geräte werden sofort abgemeldet. Schalte auch die Anmeldung in zwei Schritten ein. Gegen einen Virus auf deinem Computer hilft das nicht.",
+   "k": "gehackt gestohlen sitzung cookie token kopie anmeldung sicher virus"
   }
  },
  "title": "Hilfe",

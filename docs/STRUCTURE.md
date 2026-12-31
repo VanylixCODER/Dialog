@@ -12,6 +12,7 @@ One repository holds a server, two web clients, two apps and the public website.
 | `media-links.js` | A link to a GIF, picture, film or sound becomes the file itself; decides by the first bytes, 25 MB at most |
 | `servers.js` | Servers: text and voice channels, auditoriums, headings, own voice channels, roles, invites by link and by name, webhook bots, ordinary bots, statistics. Room key `@ch:<server>.<channel>` |
 | `plugins.js`, `plugin-rules.js`, `plugin-host.html` | The plugin workshop: sending in, checking, handing out. The rules are shared with the app; the host page is where a plugin runs (no origin, its own CSP). Changed the host page? Count up `HOST_V` |
+| `device-key.js` | Ties every sign-in to one browser: `/api/session/prove`, the check before every `/api/` route and on live connections. The page side is `public/js/device-key.js` (wraps `fetch`; loaded first by both designs and `sw.js`) |
 | `speech.js` | `/speech/<name>`: the files that turn voice into text on the device, fetched once from Hugging Face and jsDelivr, checked by sha256, kept in `UPLOAD_DIR/speech` |
 | `outside.js` | What Spotify, YouTube, Steam and Wikipedia say about a link or a game: titles, pictures (passed through), descriptions |
 | `shares.js` | Files over the upload limit: names, fingerprints, who has one right now, and the relay for devices that can't connect directly. The bytes are never stored |

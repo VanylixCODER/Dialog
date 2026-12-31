@@ -1436,6 +1436,8 @@
   "e_pl_decided": "已经有人处理过这个了",
   "n_plugin_ok": "{name} 已在工坊上架",
   "n_plugin_no": "{name} 未进入工坊",
+  "n_copied": "有人试图使用你被复制的登录信息，已被阻止：{name}",
+  "n_signin": "你的账号有新的登录：{name}",
   "vt_show": "转成文字",
   "vt_hide": "隐藏文字",
   "vt_again": "再试一次",

@@ -217,6 +217,11 @@
    "q": "Czy mogę przeczytać wiadomość głosową jako tekst?",
    "a": "Tak, za darmo i bez limitu. Naciśnij przycisk tekstu przy wiadomości głosowej. Za pierwszym razem urządzenie pobierze pliki, potem działa to także bez połączenia. Wszystko robi twoje urządzenie, a nagranie nigdzie nie jest wysyłane. W ustawieniach dźwięku i rozmów wybierasz język, małą lub dokładną wersję oraz to, czy tekst pojawia się sam. Słowa mogą być błędne, zwłaszcza w głośnych nagraniach.",
    "k": "wiadomość głosowa tekst transkrypcja rozpoznawanie mowy czytać"
+  },
+  "stolen": {
+   "q": "Czy ktoś może ukraść moje logowanie?",
+   "a": "Logowanie działa tylko w przeglądarce lub aplikacji, w której powstało. Jeśli ktoś skopiuje jego ciasteczko na inne urządzenie, Dialog je odrzuci i powiadomi cię w alertach. Dowiesz się też o logowaniach na nowych urządzeniach. Jeśli to nie ty, zmień hasło: wszystkie inne urządzenia zostaną od razu wylogowane. Włącz też logowanie dwuetapowe. Przed wirusem na twoim komputerze to nie ochroni.",
+   "k": "włamanie kradzież sesja cookie token kopia bezpieczeństwo wirus"
   }
  },
  "title": "Pomoc",

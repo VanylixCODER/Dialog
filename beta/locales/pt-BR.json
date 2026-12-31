@@ -1436,6 +1436,8 @@
   "e_pl_decided": "Alguém já decidiu sobre este",
   "n_plugin_ok": "{name} agora está na oficina",
   "n_plugin_no": "{name} não está na oficina",
+  "n_copied": "Alguém tentou usar uma cópia do seu acesso e foi bloqueado: {name}",
+  "n_signin": "Novo acesso à sua conta: {name}",
   "vt_show": "Transformar em texto",
   "vt_hide": "Ocultar texto",
   "vt_again": "Tentar de novo",

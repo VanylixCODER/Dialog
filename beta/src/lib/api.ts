@@ -1,7 +1,7 @@
 // All HTTP goes through here. The session is an HttpOnly cookie the page can't read; only the
 // native shells (one trusted origin) also carry it as a Bearer token.
 import type { AndroidShell, DesktopShell } from "./native";
-declare global { interface Window { Android?: AndroidShell; dialogDesktop?: DesktopShell } }
+declare global { interface Window { Android?: AndroidShell; dialogDesktop?: DesktopShell; DialogKey?: { fresh: () => Promise<void>; prove: () => Promise<boolean>; answer: (n: string) => Promise<string> } } }
 export const NATIVE = !!(window.Android || window.dialogDesktop) || /DialogApp|Electron/i.test(navigator.userAgent);
 let bearer: string | null = NATIVE ? localStorage.getItem("dialog_token") : null;
 export const getBearer = () => bearer;
@@ -50,7 +50,7 @@ export function upload(file: Blob, o: { name: string; type?: string; voice?: boo
     };
     xhr.onerror = () => no(new ApiError("network", 0, null));
     xhr.onabort = () => no(new ApiError("aborted", 0, null));
-    xhr.send(file);
+    void Promise.resolve(window.DialogKey?.fresh()).catch(() => {}).then(() => { if (xhr.readyState === 1) xhr.send(file); });
   });
   return { done, cancel: () => xhr.abort() };
 }
