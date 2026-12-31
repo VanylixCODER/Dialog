@@ -8,6 +8,7 @@ import { audioCtx } from "../lib/sound";
 import { devices } from "../call/engine";
 import { mirrored, useT } from "../lib/i18n";
 import { dur } from "../lib/format";
+import { OneSwitch } from "./Once";
 
 const MIN = 500, MAX = 15 * 60e3;
 const TYPE = () => ["audio/webm;codecs=opus", "audio/mp4", "audio/ogg;codecs=opus"].find((x) => window.MediaRecorder?.isTypeSupported(x)) || "";
@@ -48,7 +49,7 @@ export function useRecorder(onDone: (b: Blob, ms: number) => void) {
   return { state, pull, mic, end, rec };
 }
 type R = ReturnType<typeof useRecorder>;
-export function RecBar({ r }: { r: R }) {
+export function RecBar({ r, one }: { r: R; one?: { on: boolean; set: (v: boolean) => void } }) {
   const t = useT(), time = useRef<HTMLTimeElement>(null), bars = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     let id = 0, n = 0; const buf = new Uint8Array(new ArrayBuffer(128));
@@ -61,6 +62,7 @@ export function RecBar({ r }: { r: R }) {
     <motion.div className="rec" data-locked={r.state === "locked" || undefined} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onKeyDown={(e) => { if (e.key === "Escape") r.end(false); }}>
       {r.state === "locked" ? <button type="button" className="ib rec-del" autoFocus aria-label={t("cancel")} onClick={() => r.end(false)}><Trash2 size={19} /></button> : <i className="rec-dot" />}
       <time ref={time} role="timer">0:00</time><span className="rec-bars" ref={bars} aria-hidden="true">{Array.from({ length: 34 }, (_, i) => <i key={i} />)}</span>
+      {one && r.state === "locked" && <OneSwitch {...one} />}
       {r.state === "hold" && <span className="rec-hint" style={{ transform: `translateX(${(r.pull.x / 2) * way()}px)`, opacity: 1 + r.pull.x / 110 }}><ChevronLeft size={15} /> {t("rec_cancel")}</span>}
       {r.state === "hold" && <span className="rec-lock" style={{ transform: `translateY(${r.pull.y / 2}px)` }} title={t("rec_lock")}><Lock size={15} /><ChevronUp size={14} /></span>}
     </motion.div>

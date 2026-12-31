@@ -222,6 +222,11 @@
    "q": "Can somebody steal my sign-in?",
    "a": "A sign-in works only in the browser or app where it was made. If somebody copies its cookie to another device, Dialog refuses it and tells you in Alerts. You also hear about sign-ins on new kinds of devices. If one isn't yours, change your password: every other device is signed out at once. Turn on two-step sign-in too. Nothing helps against a virus on your own computer, so keep it clean.",
    "k": "hacked stolen session cookie token id copy steal login safe virus"
+  },
+  "once": {
+   "q": "Can I send a photo that can be seen only once?",
+   "a": "Yes: photos, videos and voice messages, in chats and groups. Add the photo or record your voice, press the “1” (View once), then send. It opens a single time for each person and is then deleted from the server. If nobody opens it, it goes after 14 days. The apps for Android, Windows and Mac block screenshots while it is open. A browser can't, and nothing stops somebody from photographing the screen, so only send things to people you trust.",
+   "k": "view once disappear self destruct photo video voice secret screenshot"
   }
  },
  "title": "Help",

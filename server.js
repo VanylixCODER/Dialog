@@ -80,6 +80,7 @@ import { cacheDel } from "./cache.js";
 import { parseRoom, linkTo } from "./links.js";
 import { mountPluginHost } from "./plugins.js";
 import { mountSpeech } from "./speech.js";
+import { mountOnce } from "./once.js";
 import { allowed, mountDeviceKeys, proveSocket, watchSocket } from "./device-key.js";
 import { mountV2 } from "./v2.js";
 import { botServers, channelBots, channelName, channelPeople, forgetPerson, isChannel, keepsHook, levelOf, mayInChannel, outranks, PERM, seesChannel, serversErased, voiceEmpty, voiceSeat, writesChannel } from "./servers.js";
@@ -2431,7 +2432,7 @@ async function postGate(login, room) {
 const mayReach = async (from, to) => (await areFriends(from, to)) || (await shareGroup(from, to)) || (await dmOpen(to));
 
 // `hook`: written by a webhook bot (servers.js), `hookBy`: the admin who typed it. The first goes to everyone, the second to nobody.
-async function deliverMessage({ room, fromLogin, name, from, type, text, media, mediaName, localId, buttons, replyTo, fwdFrom, fwdName, mediaSize, hook, hookBy }) {
+async function deliverMessage({ room, fromLogin, name, from, type, text, media, mediaName, localId, buttons, replyTo, fwdFrom, fwdName, mediaSize, hook, hookBy, once }) {
   const off = media ? offloadResult(media) : { media: null, size: 0 };
   // Secret DMs: the body is an opaque encrypted envelope. Preserve the "e2e" type
   // (don't let the no-media branch rewrite it to "text") and allow the larger
@@ -2439,7 +2440,7 @@ async function deliverMessage({ room, fromLogin, name, from, type, text, media, 
   const isE2E = type === "e2e";
   const payload = {
     from: from || fromLogin, fromLogin, name, ts: Date.now(),
-    type: isE2E ? "e2e" : (media ? (MEDIA_TYPES.has(type) ? type : "file") : "text"),
+    type: isE2E ? "e2e" : once ? "once" : (media ? (MEDIA_TYPES.has(type) ? type : "file") : "text"),
     // Keep the caption on media too (was previously dropped) — up to 1024 chars, Telegram-style.
     text: isE2E ? String(text || "").slice(0, 64000) : String(text || "").slice(0, media ? 1024 : 4000),
     media: off.media, mediaSize: off.size || Number(mediaSize) || null, mediaName: (mediaName || "").slice(0, 255),
@@ -2461,6 +2462,7 @@ async function deliverMessage({ room, fromLogin, name, from, type, text, media, 
   }
   payload.room = room;
   try { payload.id = await saveMessage({ ...payload, hookBy }); } catch (e) { console.error("saveMessage", e.message); }
+  if (once && payload.id) { try { await onceStore.add(payload.id, once); } catch (e) { console.error("once", e.message); await deleteMessage(payload.id, fromLogin); payload.id = 0; } }
   if (!payload.id) return null;
   io.to(room).emit("message", payload);
   const capPrev = payload.text ? " " + payload.text.slice(0, 110) : "";
@@ -2469,6 +2471,7 @@ async function deliverMessage({ room, fromLogin, name, from, type, text, media, 
     : payload.type === "sticker" ? "🩷 " + (payload.mediaName || "Sticker")
     : payload.type === "image" || payload.type === "gif" ? "🖼" + (capPrev || " Photo")
     : payload.type === "video" ? "🎬" + (capPrev || " Video")
+    : payload.type === "once" ? "① " + ({ image: "Photo", video: "Video" }[payload.mediaName] || "Voice message") + " to see once"
     : payload.type === "audio" ? "🎤 Voice" : "📎 " + (payload.mediaName || "File");
   let recips = [];
   const dmTo = dmPartner(room, fromLogin), inServer = isChannel(room), author = fromLogin || hookBy;
@@ -2503,9 +2506,11 @@ async function deliverMessage({ room, fromLogin, name, from, type, text, media, 
   return payload;
 }
 
+const onceStore = mountOnce(app, { UPLOAD_DIR, UPLOAD_TYPES, authUser, canAccessRoom, notifyUser, people: async (room) => { const l = []; for (const x of await roomMembers(room)) if (!(await isBot(x))) l.push(x); return l; } });
+
 // ---------- Bot fan-out (deliver incoming messages to bot participants) ----------
 async function maybeDeliverToBots(room, payload) {
-  if (payload.hook || (payload.fromLogin && await isBot(payload.fromLogin))) return; // don't echo a bot's own msg back
+  if (payload.type === "once" || payload.hook || (payload.fromLogin && await isBot(payload.fromLogin))) return; // don't echo a bot's own msg back
   // Which bots are in this chat?
   let botLogins = [];
   const dmTo = dmPartner(room, payload.fromLogin);
@@ -3879,7 +3884,7 @@ const v2 = mountV2(app, io, {
       res.set("Content-Type", m[1]); res.set("Cache-Control", "public, max-age=60"); res.send(Buffer.from(m[2], "base64"));
     } catch { sendPfpDefault(res); }
   },
-  authUser, sessionToken, notifyUser, isUserInRoom, effectiveStatus, activitiesFor, canAccessRoom, postGate, mayReach, forwardOf, deliverMessage, deliverToOnline,
+  onceStore, sweepFiles, authUser, sessionToken, notifyUser, isUserInRoom, effectiveStatus, activitiesFor, canAccessRoom, postGate, mayReach, forwardOf, deliverMessage, deliverToOnline,
   applyWatermarkBump, getRoomWatermarkSnapshot, callStatePayload, prefsFor, spamReason, canFriendRequest, safeMedia, saveSystemMessage,
   savePushPrefs: async (login, p) => { await setPushPrefs(login, p); pushPrefs.set(login, p); }, parseCookies, appendCookie, isAdmin: auth.isAdmin,
   adminLogins: auth.ADMIN_LOGINS, onlineLogins: () => userSockets, clearPushed, alertUser, evaluateAwards, awardProgress,

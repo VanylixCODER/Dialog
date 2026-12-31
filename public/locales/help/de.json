@@ -222,6 +222,11 @@
    "q": "Kann jemand meine Anmeldung stehlen?",
    "a": "Eine Anmeldung gilt nur in dem Browser oder der App, wo sie gemacht wurde. Kopiert jemand ihr Cookie auf ein anderes Gerät, lehnt Dialog es ab und meldet es dir unter den Hinweisen. Auch von Anmeldungen auf neuen Geräten erfährst du. Warst du es nicht, ändere dein Passwort: Alle anderen Geräte werden sofort abgemeldet. Schalte auch die Anmeldung in zwei Schritten ein. Gegen einen Virus auf deinem Computer hilft das nicht.",
    "k": "gehackt gestohlen sitzung cookie token kopie anmeldung sicher virus"
+  },
+  "once": {
+   "q": "Kann ich ein Foto schicken, das man nur einmal sieht?",
+   "a": "Ja: Fotos, Videos und Sprachnachrichten, in Chats und Gruppen. Foto anhängen oder Stimme aufnehmen, auf die „1“ (Einmal ansehen) drücken und senden. Jede Person kann es ein einziges Mal öffnen, danach wird es vom Server gelöscht. Öffnet es niemand, verschwindet es nach 14 Tagen. Die Apps für Android, Windows und Mac verhindern Screenshots, solange es offen ist. Ein Browser kann das nicht, und den Bildschirm kann man immer abfotografieren. Schick so etwas nur Leuten, denen du vertraust.",
+   "k": "einmal ansehen verschwinden foto video sprachnachricht geheim screenshot"
   }
  },
  "title": "Hilfe",

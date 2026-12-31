@@ -169,6 +169,10 @@ class WebAppInterface(
         CallService.update(context, title, sub, micOn, startMs, room)
     }
 
+    // Something to be seen once is open: no screenshots, no recording, and an empty card among the recent apps.
+    @JavascriptInterface
+    fun secure(on: Boolean) = MainActivity.setSecure(on)
+
     // Which shape the little call window should have: that of the picture in it.
     @JavascriptInterface
     fun callShape(w: Int, h: Int) = MainActivity.setShape(w, h)

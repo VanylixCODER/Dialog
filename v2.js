@@ -19,6 +19,7 @@ import {
 import { mountOutside } from "./outside.js";
 import { mountShares } from "./shares.js";
 import { mountPlugins } from "./plugins.js";
+import { isOnceKind } from "./once.js";
 import { asksAge, forgetPerson, channelHeader, channelRights, isChannel, mountServers, speakAs } from "./servers.js";
 import { bigIsFine, MAX_IMAGE_BYTES, pictureInfo, pictureKind, tooManyPixels } from "./pictures.js";
 import { mediaLink, pullMedia } from "./media-links.js";
@@ -154,6 +155,7 @@ export function mountV2(app, io, d) {
     } else { msgs = await messagesBefore(room, Number.MAX_SAFE_INTEGER, PAGE, me.login); more = msgs.length === PAGE; }
     const keep = (await getDmSettings(me.login, room)).autoClearMs;
     if (keep) { const n = msgs.length; msgs = msgs.filter((m) => m.ts >= Date.now() - keep); if (msgs.length < n) more = false; }
+    msgs = await d.onceStore.forMe(me.login, msgs);
     return { msgs: msgs.map((m) => clean(m, room)), more, newer };
   }
   // ?path=/app/dm/anna?m=12 → everything the chat screen needs, or why it can't be opened.
@@ -437,6 +439,8 @@ export function mountV2(app, io, d) {
       if (!room.startsWith("@dm:") || out.text.length > 64000) return { error: "bad_message" };
       out.type = "e2e";
     }
+    // To be seen once (once.js): a picture, film or voice message, among people.
+    const once = !!msg.once && !!msg.upload; if (once && (!isOnceKind(out.type) || msg.as || isChannel(room))) return { error: "once_kind" };
     out.text = out.type === "e2e" ? out.text : out.text.trim();
     if (!out.media && !out.text) return { error: "empty" };
     if (out.type === "text" && out.text.length > 4000) return { error: "too_long" };
@@ -448,9 +452,11 @@ export function mountV2(app, io, d) {
     if (msg.as && !as) return { error: "sv_no_hook" };
     if (as && share) return { error: "sv_hook_big" };   // these files say whose device they are on
     if (share) shares.before(share, room);
+    const only = once ? await d.onceStore.take(out.media, out.type, out.text.slice(0, 1024)) : null, was = out.media; if (once) Object.assign(out, { type: "once", text: "", media: null, mediaName: out.type, once: only });
     const p = await d.deliverMessage({ ...out, room, ...(as ? { fromLogin: null, name: as.name, hook: as.id, hookBy: m.login } : { fromLogin: m.login, name: m.name, from: socket.id }), localId: String(msg.localId), replyTo: msg.replyTo });
-    if (!p) return { error: "save_failed" };
-    if (msg.upload) uploads.get(String(msg.upload)).used = true;
+    if (!p) { if (only) await d.onceStore.drop(only); return { error: "save_failed" }; }
+    if (once) { uploads.delete(String(msg.upload)); d.sweepFiles([was]); }
+    else if (msg.upload) uploads.get(String(msg.upload)).used = true;
     if (share) await shares.after(share, p.id);
     if (!isChannel(room)) d.deliverToOnline(room, m.login, p.id);
     return { ok: true, msg: p };

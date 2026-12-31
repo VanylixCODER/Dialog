@@ -15,6 +15,7 @@ import { ShareCard } from "./ShareCard";
 import { note } from "../files/swarm";
 import { addTorrent } from "../files/torrents";
 import { Voice } from "./Voice";
+import { OnceTile } from "./Once";
 import { embedOf } from "../lib/embed";
 import { aboutEmbed, EmbedCard, type Info } from "./Embed";
 import { openDialog } from "./Dialogs";
@@ -50,7 +51,7 @@ export function Bubble({ k, m, room, first, last, group, color, mine, fav, seen,
       ...(r?.can.post ? [{ icon: <CornerUpLeft size={17} />, label: t("reply"), run: reply }] : []),
       ...(m.text && m.type !== "e2e" ? [{ icon: <Copy size={17} />, label: t("copy_text"), run: () => copy(sel || m.text) }] : []),
       ...((mine || hook) && plain ? [{ icon: <Pencil size={17} />, label: t("edit"), run: () => setMode({ kind: "edit", m }) }] : []),
-      ...(m.type !== "e2e" ? [{ icon: <Forward size={17} />, label: t("forward"), run: () => openDialog({ kind: "forward", m }) }] : []),
+      ...(m.type !== "e2e" && m.type !== "once" ? [{ icon: <Forward size={17} />, label: t("forward"), run: () => openDialog({ kind: "forward", m }) }] : []),
       ...(["image", "video"].includes(m.type) && m.media?.startsWith("/uploads/") && !/\.(gif|svg)$/i.test(m.media) && canEdit({ type: m.type + "/x" }) ? [...(r?.can.post ? [{ icon: <Wand2 size={17} />, label: t("ed_send"), run: () => void editSent(m, room) }] : []), ...(m.type === "image" ? [{ icon: <Sticker size={17} />, label: t("stk_make"), run: () => void fileOf(m.media!, m.mediaName || "photo.jpg").then(makeSticker, () => toast({ kind: "error", title: t("ed_bad") })) }] : [])] : []),
       ...(m.type === "sticker" && m.media?.startsWith("/uploads/") ? [{ icon: <Sticker size={17} />, label: t(isFav(m.media) ? "stk_unfav" : "stk_fav"), run: () => void setFav(m.media!, m.mediaName || "", !isFav(m.media!)) }] : []),
       { icon: fav ? <StarOff size={17} /> : <Star size={17} />, label: t(fav ? "unstar" : "star"), run: star },
@@ -108,6 +109,7 @@ function Body({ m, me, room, big }: { m: Msg; me: string; room: string; big: boo
   useEmoji((s) => s.set); const t = useT(), src = m.blob || m.media || "", cap = m.text ? <div className="txt">{format(m.text, me)}</div> : null;
   const up = m.state === "sending" && m.progress !== undefined ? <Progress p={m.progress} id={m.localId!} /> : null;
   switch (m.type) {
+    case "once": return <><OnceTile m={m} mine={m.fromLogin === me} />{up}</>;
     case "e2e": return <Secret env={m.text} me={me} />;
     case "image": case "gif": return <><div className="pic"><button type="button" aria-label={t("photo")} onClick={() => openMedia(room, m.id || 0, src)}><Photo m={m} src={src} /></button>{up}</div>{cap}</>;
     case "sticker": return <button type="button" className="stick-go" aria-label={m.mediaName || t("sticker")} onClick={() => openDialog({ kind: "sticker", m })}><img className="stick" src={src} alt={m.mediaName || t("sticker")} loading="lazy" /></button>;

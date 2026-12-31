@@ -28,6 +28,7 @@ export type DesktopShell = {
   activity?: import("./activity").ActShell;                                  // from 1.5: games and music
   downloads?: (n: number, label: string) => void;                            // from 1.7: the button in our own title bar
   update?: { on: (f: (s: UpState, ask?: boolean) => void) => void; act: (id: "install" | "site" | "seen") => void };   // from 1.5: updates drawn here
+  secure?: (on: boolean) => void;                                            // from 1.9: no screenshots while something to be seen once is open (Windows, Mac)
   callWin?: (what: "focus" | "pin" | "min" | "max" | "touch", on?: boolean) => Promise<boolean>;
 };
 export type UpState = { phase: "idle" | "checking" | "loading" | "ready" | "manual" | "latest" | "failed" | "flatpak" | "done"; v?: string; notes?: string; ask?: boolean; pct?: number; done?: number; total?: number; speed?: number };
@@ -38,6 +39,7 @@ export type AndroidShell = {
   transfer?: (title: string, text: string, pct: number) => void; transferEnd?: () => void; fileDone?: (title: string, name: string) => void;
   sharedTake?: () => string; sharedRead?: (i: number) => string;   // from 1.8: what another app shared into this one
   soundState?: () => string; soundChunk?: (slot: string, first: boolean, b64: string) => boolean; soundSave?: (slot: string, name: string, at: string) => boolean; soundClear?: (slot: string) => void;   // from 1.9: your own sounds
+  secure?: (on: boolean) => void;               // from 1.9: no screenshots while something to be seen once is open
   callShape?: (w: number, h: number) => void;   // from 1.9: which shape the little call window should have
   saveStart?: (name: string, mime: string) => string; saveChunk?: (id: string, b64: string) => boolean; saveEnd?: (id: string, open: boolean) => boolean;
 };

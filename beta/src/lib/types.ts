@@ -15,6 +15,7 @@ export type Msg = {
   id: number; localId?: string; room: string; fromLogin: string | null; hook?: number | null; name: string; ts: number; type: string; text: string; media?: string | null; mediaName?: string | null; mediaSize?: number | null;
   reactions?: Record<string, string[]>; edited?: boolean; replyTo?: number | null; replyName?: string | null; replyType?: string | null; replyText?: string | null; fwdFrom?: string | null; fwdName?: string | null;
   buttons?: { t: string; u?: string; d?: string }[][] | null;
+  once?: { seen?: boolean; gone?: boolean; by?: { login: string; name: string }[] };   // type "once" (mediaName: image, video or audio): whether I opened it; on mine, who did
   // hook: written by a webhook bot (then there is no fromLogin)
   state?: "sending" | "failed"; error?: string; progress?: number; blob?: string;   // only on messages of mine not confirmed yet
 };

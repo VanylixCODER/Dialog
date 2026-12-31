@@ -172,6 +172,9 @@ export async function initSchema() {
     ["sv_cats", "id BIGINT AUTO_INCREMENT PRIMARY KEY, server_id BIGINT NOT NULL, name VARCHAR(48) NULL, std VARCHAR(8) NULL, pos INT NOT NULL DEFAULT 0, KEY idx_scat_server (server_id)"],
     ["sv_asks", "server_id BIGINT NOT NULL, login VARCHAR(24) NOT NULL, by_login VARCHAR(24) NOT NULL, at BIGINT NOT NULL, PRIMARY KEY (server_id, login), KEY idx_sa_login (login)"],
     // "Delete for me": this person no longer sees this message; it is still there for the others.
+    // To be seen once (once.js): the file and its caption while somebody still may, and who opened it.
+    ["once_media", "message_id BIGINT PRIMARY KEY, file CHAR(48) NOT NULL, kind VARCHAR(8) NOT NULL, mime VARCHAR(40) NOT NULL, text VARCHAR(1024) NULL, at BIGINT NOT NULL"],
+    ["once_seen", "message_id BIGINT NOT NULL, login VARCHAR(24) NOT NULL, at BIGINT NOT NULL, k VARCHAR(64) NOT NULL, done TINYINT NOT NULL DEFAULT 0, PRIMARY KEY (message_id, login), KEY idx_os_login (login)"],
     ["msg_hidden", "login VARCHAR(24) NOT NULL, message_id BIGINT NOT NULL, room VARCHAR(64) NOT NULL, PRIMARY KEY (login, message_id), KEY idx_mh_msg (message_id), KEY idx_mh_room (room)"],
   ]) await pool.query(`CREATE TABLE IF NOT EXISTS ${name} (${cols}) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`);
   // listed: anyone may find it in Discover and walk in. icon: an emoji, or a picture as a data URL. owner: a voice channel somebody
@@ -872,6 +875,24 @@ export async function getPinned(room, login = "") {
      FROM messages WHERE room=? AND pinned=1${NOT_HIDDEN("messages.id")} LIMIT 1`, [room, login]
   );
   return r[0] || null;
+}
+// ---------- to be seen once (once.js) ----------
+export const addOnce = (id, o) => execute("INSERT INTO once_media (message_id, file, kind, mime, text, at) VALUES (?,?,?,?,?,?)", [id, o.file, o.kind, o.mime, o.text || null, Date.now()]);
+export async function getOnce(id) { const many = Array.isArray(id), r = await query("SELECT message_id AS id, file, kind, mime, text FROM once_media WHERE message_id IN (?)", [many ? id : [id]]); return many ? r : r[0] || null; }
+export const dropOnce = (id) => execute("DELETE FROM once_media WHERE message_id=?", [id]);
+export const onceSeen = (ids) => query("SELECT s.message_id AS id, s.login, u.name, s.at, s.k, s.done FROM once_seen s LEFT JOIN users u ON u.login=s.login WHERE s.message_id IN (?) ORDER BY s.at", [ids]);
+// The first window that asks gets it: the row is written once per person.
+export async function openOnce(id, login, k) {
+  const fresh = (await execute("INSERT IGNORE INTO once_seen (message_id, login, at, k) VALUES (?,?,?,?)", [id, login, Date.now(), k])).affectedRows > 0;
+  return { ...(await query("SELECT at, k, done FROM once_seen WHERE message_id=? AND login=?", [id, login]))[0], fresh };
+}
+export const endOnce = (id, login, k) => execute("UPDATE once_seen SET done=1 WHERE message_id=? AND login=? AND k=?", [id, login, k]);
+export async function runOutOnce(before) { const r = await query("SELECT DISTINCT message_id AS id FROM once_seen WHERE done=0 AND at<?", [before]); if (r.length) await execute("UPDATE once_seen SET done=1 WHERE done=0 AND at<?", [before]); return r.map((x) => Number(x.id)); }
+// Older than that, or without a message. Infinity: all of them.
+export async function lostOnce(before) {
+  if (before === Infinity) return query("SELECT message_id AS id, file FROM once_media");
+  await execute("DELETE s FROM once_seen s LEFT JOIN messages m ON m.id=s.message_id WHERE m.id IS NULL");
+  return query("SELECT o.message_id AS id, o.file FROM once_media o LEFT JOIN messages m ON m.id=o.message_id WHERE m.id IS NULL OR o.at<?", [before]);
 }
 // "Delete for me". Only messages of that room; the star and the alert about it go too. → the ids it worked for
 export async function hideMessages(login, room, list) {
@@ -1707,7 +1728,7 @@ export async function eraseAccount(login) {
         await q(`DELETE FROM ${t} WHERE login_col=? OR ${inDm(col)}`.replace("login_col", t === "scheduled_posts" ? "from_login" : "login"), [l, ...dm]);
       await q("DELETE FROM user_dms WHERE target_login=?", [l]);
       await q("DELETE FROM notifications WHERE actor=?", [l]);
-      for (const t of ["sessions", "email_tokens", "push_subs", "fcm_tokens", "e2e_devices", "user_awards", "award_show", "msg_favs", "msg_hidden", "sticker_favs", "warnings"]) await q(`DELETE FROM ${t} WHERE login=?`, [l]);
+      for (const t of ["sessions", "email_tokens", "push_subs", "fcm_tokens", "e2e_devices", "user_awards", "award_show", "msg_favs", "msg_hidden", "once_seen", "sticker_favs", "warnings"]) await q(`DELETE FROM ${t} WHERE login=?`, [l]);
       for (const t of ["relations", "presence_hidden"]) await q(`DELETE FROM ${t} WHERE login=? OR target=?`, [l, l]);
       await q("DELETE FROM group_pending WHERE login=? OR invited_by=?", [l, l]);
       await q("DELETE FROM group_add_requests WHERE from_login=? OR to_login=?", [l, l]);

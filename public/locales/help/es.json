@@ -222,6 +222,11 @@
    "q": "¿Pueden robarme la sesión?",
    "a": "Una sesión solo funciona en el navegador o la app donde se inició. Si alguien copia su cookie a otro dispositivo, Dialog la rechaza y te avisa en Avisos. También te avisa de inicios de sesión en dispositivos nuevos. Si no fuiste tú, cambia la contraseña: los demás dispositivos se cierran al momento. Activa también la verificación en dos pasos. Nada de esto sirve contra un virus en tu propio ordenador.",
    "k": "hackeo robar sesión cookie token copia seguridad virus"
+  },
+  "once": {
+   "q": "¿Puedo enviar una foto que solo se vea una vez?",
+   "a": "Sí: fotos, vídeos y mensajes de voz, en chats y grupos. Añade la foto o graba tu voz, pulsa el «1» (Ver una vez) y envía. Cada persona puede abrirlo una sola vez y luego se borra del servidor. Si nadie lo abre, desaparece a los 14 días. Las apps de Android, Windows y Mac impiden las capturas mientras está abierto. Un navegador no puede, y siempre se puede fotografiar la pantalla, así que envíalo solo a gente de confianza.",
+   "k": "ver una vez desaparecer foto vídeo voz secreto captura"
   }
  },
  "title": "Ayuda",

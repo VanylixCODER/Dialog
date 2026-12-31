@@ -222,6 +222,11 @@
    "q": "Czy ktoś może ukraść moje logowanie?",
    "a": "Logowanie działa tylko w przeglądarce lub aplikacji, w której powstało. Jeśli ktoś skopiuje jego ciasteczko na inne urządzenie, Dialog je odrzuci i powiadomi cię w alertach. Dowiesz się też o logowaniach na nowych urządzeniach. Jeśli to nie ty, zmień hasło: wszystkie inne urządzenia zostaną od razu wylogowane. Włącz też logowanie dwuetapowe. Przed wirusem na twoim komputerze to nie ochroni.",
    "k": "włamanie kradzież sesja cookie token kopia bezpieczeństwo wirus"
+  },
+  "once": {
+   "q": "Czy mogę wysłać zdjęcie do obejrzenia tylko raz?",
+   "a": "Tak: zdjęcia, filmy i wiadomości głosowe, w czatach i grupach. Dodaj zdjęcie albo nagraj głos, naciśnij „1” (Jednorazowo) i wyślij. Każda osoba może to otworzyć tylko raz, potem jest usuwane z serwera. Jeśli nikt nie otworzy, zniknie po 14 dniach. Aplikacje na Androida, Windows i Maca blokują zrzuty ekranu, gdy jest otwarte. Przeglądarka tego nie potrafi, a ekran zawsze można sfotografować, więc wysyłaj to tylko zaufanym osobom.",
+   "k": "jednorazowo znikające zdjęcie film głosowa sekret zrzut ekranu"
   }
  },
  "title": "Pomoc",

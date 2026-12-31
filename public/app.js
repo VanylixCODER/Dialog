@@ -1365,6 +1365,7 @@ document.addEventListener("click", (e) => {
 function preview(m) {
   if (!m) return "";
   if (m.type === "text") return m.text;
+  if (m.type === "once") return "① " + t(m.mediaName === "video" ? "pv_video" : m.mediaName === "audio" ? "pv_voice" : "pv_photo");
   if (m.type === "e2e") return "🔒 " + t("e2e_message");
   if (m.type === "sticker") return "🩷 " + (m.mediaName || t("pv_sticker"));
   if (m.type === "image" || m.type === "gif") return "🖼 " + t("pv_photo");
@@ -4190,6 +4191,7 @@ function renderMessage(m, scroll = true, ping = false, instant = false) {
     }
     if (m.type === "e2e") inner += `<div class="bubble e2e" data-e2e="${escapeHtml(m.text || "")}"><span class="e2e-wait">🔒 ${t("e2e_decrypting")}</span></div>`;
     else if (m.type === "text") inner += `<div class="bubble">${formatMessage(m.text)}</div>`;
+    else if (m.type === "once") inner += `<div class="bubble">${escapeHtml(preview(m))}<br><small>${t("once_new")}</small></div>`;
     // Stickers deliberately have no bubble chrome — the art is the message.
     else if (m.type === "sticker") inner += `<div class="bubble sticker"><img src="${m.media}" alt="${escapeHtml(m.mediaName || "")}" loading="lazy" decoding="async"></div>`;
     else if (m.type === "image" || m.type === "gif") inner += `<div class="bubble media${m.text ? " has-cap" : ""}"><img src="${smallPic(m)}" data-full="${m.media}" alt="" loading="lazy" decoding="async"><div class="media-ov"><button class="media-btn media-dl" data-name="${escapeHtml(m.mediaName || "image.png")}" title="${t("download")}">${window.ICON.download || "⬇"}</button></div>${m.text ? `<div class="media-cap">${formatMessage(m.text)}</div>` : ""}</div>`;

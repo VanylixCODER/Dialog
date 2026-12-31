@@ -1,0 +1,1 @@
+export{t as back,o as openLink}from"./router-D6RY-LUH.js";

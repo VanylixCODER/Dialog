@@ -430,6 +430,7 @@ function setupIpc() {
   keys.setup({ mine, toPage, show: showMainWindow }, ipcMain);
   plugins.setup({ mine, toPage }, ipcMain);
   on("update", (id) => { if (id === "hello") { updatesInPage = true; toPage("update", updater.state()); } else updater.act(id); });
+  on("secure", (v) => { if (mainWin && !mainWin.isDestroyed()) mainWin.setContentProtection(v === true); });
   ipcMain.on("version", (e) => { e.returnValue = app.getVersion(); });
   ipcMain.handle("prefs", (e, p) => (site && e.sender === site.webContents ? (p ? setPrefs(p) : store.prefs()) : null));
 

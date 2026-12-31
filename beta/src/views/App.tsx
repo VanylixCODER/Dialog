@@ -21,6 +21,7 @@ import { usePalette } from "./palette-open";
 import { useBuddy } from "./buddy-open";
 import { Dialogs } from "./Dialogs";
 import { Lightbox } from "./Lightbox";
+import { OnceViewer } from "./Once";
 import { MiniCall } from "./MiniCall";
 import { useStudio } from "../edit/open";
 import { Viewer } from "./Viewer";
@@ -74,7 +75,7 @@ function Shell() {
       {(mode === "dock" || mode === "full") && <CallPanel mode={mode} />}{dock && (top ? <Grip col="2 / 5" side="top" w={tall} set={setTall} /> : <Grip col={at === "right" ? 4 : 2} side={at} w={call} set={setCall} />)}<CallWindow /><DropZones />
       {(!phone || main) && <main className="main" key={phone ? (r.view === "chat" ? key : r.view) : "main"}><Suspense fallback={<SkPage />}>{main || <Blank />}</Suspense></main>}
       {phone && r.view !== "chat" && !(r.view === "settings" && r.tab) && <Dock />}
-      <Incoming />{!phone && <Suspense fallback={null}><SettingsWindow open={over} tab={now.view === "settings" ? now.tab : ""} /></Suspense>}<Suspense fallback={null}>{pal && <Palette />}</Suspense><Suspense fallback={null}>{buddy && <Buddy />}</Suspense><Dialogs /><Lightbox /><MiniCall /><Suspense fallback={null}>{studio && <Studio />}</Suspense><Viewer /><Warning /><UpdateAsk /><ActAsk /><AddTorrent /><MiniApp /><PlugLayer />
+      <Incoming />{!phone && <Suspense fallback={null}><SettingsWindow open={over} tab={now.view === "settings" ? now.tab : ""} /></Suspense>}<Suspense fallback={null}>{pal && <Palette />}</Suspense><Suspense fallback={null}>{buddy && <Buddy />}</Suspense><Dialogs /><Lightbox /><OnceViewer /><MiniCall /><Suspense fallback={null}>{studio && <Studio />}</Suspense><Viewer /><Warning /><UpdateAsk /><ActAsk /><AddTorrent /><MiniApp /><PlugLayer />
       <span className="sr" aria-live="polite">{was && !live ? t("offline_banner") : ""}</span>
     </div>
   );

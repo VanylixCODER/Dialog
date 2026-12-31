@@ -101,6 +101,8 @@ contextBridge.exposeInMainWorld("dialogDesktop", {
   // The call in a window of its own (beta/src/call/window.ts): "focus" | "pin" | "min" | "max", and
   // "touch": pass a click in there on to this page, which screen sharing asks for.
   callWin: (what, on) => ipcRenderer.invoke("call-win", String(what), !!on),
+  // Something to be seen once is open: the window stays black on screenshots and recordings (Windows, Mac).
+  secure: (on) => ipcRenderer.send("secure", on === true),
   // Kept for the classic app's "Loading" setting; the splash has no speed any more.
   setBootSpeed: () => {}
 });

@@ -2,9 +2,9 @@
 import { create } from "zustand";
 import { moves } from "../ui/image";
 
-export type Made = { file: File; caption: string; name: string; pack: string };
-// send: there is a caption and a Send button; otherwise "Done". cam: the file comes from the camera, so closing goes back to it.
-export type Job = { kind: "photo" | "video" | "sticker"; file: File | null; send?: string; cam?: boolean; packs?: string[]; done: (m: Made) => void | Promise<void> };
+export type Made = { file: File; caption: string; name: string; pack: string; once?: boolean };
+// one: it may be sent to be seen once. send: there is a caption and a Send button; otherwise "Done". cam: the file comes from the camera, so closing goes back to it.
+export type Job = { kind: "photo" | "video" | "sticker"; file: File | null; send?: string; one?: boolean; cam?: boolean; packs?: string[]; done: (m: Made) => void | Promise<void> };
 export const useStudio = create<{ job: Job | null }>(() => ({ job: null }));
 export const openStudio = (job: Job) => useStudio.setState({ job });
 export const closeStudio = () => useStudio.setState({ job: null });

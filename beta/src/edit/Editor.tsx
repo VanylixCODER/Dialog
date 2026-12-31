@@ -1,5 +1,6 @@
 // Edits a photo, a film (cut its start and end, words and stickers on top) or makes a sticker. draw.ts knows what the result
 // looks like, film.ts writes films; this is the window around them.
+import { OneSwitch } from "../views/Once";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowUpRight, Check, Clock3, Crop, Droplets, TrianglesCenterlineDashedVertical, Highlighter, Pause, Pencil, Play, Plus, Redo2, RotateCcw, RotateCw, Scissors, SendHorizontal, SlidersHorizontal, Smile, Trash2, Type, Undo2, Volume2, VolumeX, X } from "lucide-react";
@@ -36,7 +37,7 @@ export function Editor({ job }: { job: Job }) {
   const t = useT(), src = job.file!, sticker = job.kind === "sticker", isFilm = job.kind === "video";
   const [photo, setPhoto] = useState<HTMLCanvasElement | null>(null), [film, setFilm] = useState<Film | null>(null), [cut, setCut] = useState({ a: 0, b: 0 }), [mute, setMute] = useState(false), [playing, setPlaying] = useState(false), [time, setTime] = useState(0);
   const [hist, setHist] = useState<{ l: Edit[]; i: number }>(() => ({ l: [fresh()], i: 0 })), [live, setLive] = useState<Edit | null>(null), e = live || hist.l[hist.i], [tool, setTool] = useState<Tool>(sticker ? "cut" : ""), [sel, setSel] = useState(0), [typing, setTyping] = useState<Text | null>(null);
-  const [pen, setPen] = useState<Pen>("pen"), [color, setColor] = useState(COLORS[2]), [wide, setWide] = useState(28), [ratio, setRatio] = useState(0), [caption, setCaption] = useState(""), [name, setName] = useState(""), [pack, setPack] = useState(""), [busy, setBusy] = useState(-1), [box, setBox] = useState({ w: 0, h: 0 }), [, again] = useState(0);
+  const [pen, setPen] = useState<Pen>("pen"), [color, setColor] = useState(COLORS[2]), [wide, setWide] = useState(28), [ratio, setRatio] = useState(0), [caption, setCaption] = useState(""), [name, setName] = useState(""), [pack, setPack] = useState(""), [once, setOnce] = useState(false), [busy, setBusy] = useState(-1), [box, setBox] = useState({ w: 0, h: 0 }), [, again] = useState(0);
   const root = useRef<HTMLDivElement>(null), room = useRef<HTMLDivElement>(null), page = useRef<HTMLCanvasElement>(null), video = useRef<HTMLVideoElement>(null), stop = useRef<AbortController | null>(null), now = useRef(e), url = useMemo(() => (isFilm ? URL.createObjectURL(src) : ""), []); now.current = e;
   const W = photo?.width || film?.w || 0, H = photo?.height || film?.h || 0, ready = W > 0;
 
@@ -141,7 +142,7 @@ export function Editor({ job }: { job: Job }) {
       if (film) { if (dirty || (job.cam && src.type !== "video/mp4")) { const c = (stop.current = new AbortController()); file = await (await films()).writeFilm(film, x, cut, mute, setBusy, c.signal); } }
       else if (sticker) file = await cutOut(photo!, x, src.name);
       else if (dirty) { const a = cropPx(x, W, H), c = document.createElement("canvas"); c.width = Math.max(1, Math.round(a.w)); c.height = Math.max(1, Math.round(a.h)); draw(c.getContext("2d")!, photo!, W, H, x, a, Math.max(c.width / a.w, c.height / a.h)); const see = /png|webp|avif/.test(src.type) && seeThrough(c), b = await blob(c, see || src.type === "image/png" ? "image/png" : "image/jpeg", 0.93); file = new File([b], src.name.replace(/\.[^.]+$/, "") + (b.type === "image/png" ? ".png" : ".jpg"), { type: b.type }); }
-      await job.done({ file, caption: caption.trim(), name: name.trim(), pack: pack.trim() }); closeStudio();
+      await job.done({ file, caption: caption.trim(), name: name.trim(), pack: pack.trim(), once }); closeStudio();
     } catch (y) { setBusy(-1); stop.current = null; if ((y as Error).name === "AbortError") return; if ((y as { code?: string }).code) fail(y); else { console.error("[edit]", y); toast({ kind: "error", title: t(old(y) ? "ed_browser" : "ed_failed") }); } }
   }
   const key = (x: React.KeyboardEvent) => {
@@ -186,7 +187,7 @@ export function Editor({ job }: { job: Job }) {
           {tool === "cut" && <Panel key="cut"><div className="ed-chips" role="radiogroup" aria-label={t("stk_cut")}>{SHAPES.map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={e.shape === k} onClick={() => commit({ ...e, shape: k, free: [] })}>{t(l)}</button>)}</div><label className="ed-check"><input type="checkbox" checked={e.edge} onChange={(x) => commit({ ...e, edge: x.target.checked })} /> {t("stk_edge")}</label></Panel>}
         </AnimatePresence>
         {sticker ? <div className="ed-end"><input className="plain" value={name} maxLength={40} placeholder={t("group_name")} aria-label={t("group_name")} onChange={(x) => setName(x.target.value)} /><input className="plain" list="ed-packs" value={pack} maxLength={40} placeholder={t("stk_set")} aria-label={t("stk_set")} onChange={(x) => setPack(x.target.value)} /><datalist id="ed-packs">{job.packs?.map((p) => <option key={p} value={p} />)}</datalist><Go icon={<Check size={21} />} label={t("save")} busy={busy >= 0} off={!ready || (e.shape === "free" && e.free.length < 3)} run={() => void finish()} /></div>
-          : job.send !== undefined ? <div className="ed-end"><input className="plain" value={caption} maxLength={4000} placeholder={t("caption_ph")} aria-label={t("caption_ph")} onChange={(x) => setCaption(x.target.value)} onKeyDown={(x) => { if (x.key === "Enter" && !x.nativeEvent.isComposing) { x.preventDefault(); void finish(); } }} /><Go icon={<SendHorizontal size={21} />} label={t("send")} note={job.send} busy={busy >= 0} off={!ready} run={() => void finish()} /></div>
+          : job.send !== undefined ? <div className="ed-end"><input className="plain" value={caption} maxLength={4000} placeholder={t("caption_ph")} aria-label={t("caption_ph")} onChange={(x) => setCaption(x.target.value)} onKeyDown={(x) => { if (x.key === "Enter" && !x.nativeEvent.isComposing) { x.preventDefault(); void finish(); } }} />{job.one && <OneSwitch on={once} set={setOnce} />}<Go icon={<SendHorizontal size={21} />} label={t("send")} note={job.send} busy={busy >= 0} off={!ready} run={() => void finish()} /></div>
             : <div className="ed-end right"><button type="button" className="btn primary" disabled={!ready || busy >= 0} onClick={() => void finish()}><Check size={18} />{t("done")}</button></div>}
       </footer>
       {busy >= 0 && isFilm && <div className="ed-busy" role="status"><div className="ed-ring" style={{ "--p": busy } as React.CSSProperties}><b>{Math.round(busy * 100)}%</b></div><p>{t("ed_making")}</p><button type="button" className="btn" autoFocus onClick={() => stop.current?.abort()}>{t("cancel")}</button></div>}

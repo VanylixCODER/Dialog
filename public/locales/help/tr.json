@@ -222,6 +222,11 @@
    "q": "Biri oturumumu çalabilir mi?",
    "a": "Bir oturum yalnızca açıldığı tarayıcıda veya uygulamada çalışır. Biri çerezini başka bir cihaza kopyalarsa Dialog reddeder ve sana bildirir. Yeni cihazlardaki girişleri de öğrenirsin. Sen değilsen şifreni değiştir: diğer bütün cihazların oturumu hemen kapanır. İki adımlı girişi de aç. Bunlar kendi bilgisayarındaki bir virüse karşı korumaz.",
    "k": "hack çalmak oturum çerez token kopya güvenlik virüs"
+  },
+  "once": {
+   "q": "Yalnızca bir kez görülebilen bir fotoğraf gönderebilir miyim?",
+   "a": "Evet: sohbetlerde ve gruplarda fotoğraf, video ve sesli mesaj. Fotoğrafı ekle veya sesini kaydet, “1”e (Bir kez görüntüle) bas ve gönder. Herkes yalnızca bir kez açabilir, sonra sunucudan silinir. Kimse açmazsa 14 gün sonra kaybolur. Android, Windows ve Mac uygulamaları açıkken ekran görüntüsünü engeller. Tarayıcı bunu yapamaz ve ekranın fotoğrafı her zaman çekilebilir, bu yüzden yalnızca güvendiğin kişilere gönder.",
+   "k": "bir kez kaybolan fotoğraf video ses gizli ekran görüntüsü"
   }
  },
  "title": "Yardım",

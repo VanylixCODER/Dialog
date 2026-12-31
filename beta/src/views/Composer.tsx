@@ -19,6 +19,7 @@ import { Picker } from "./Emoji";
 import { canEdit, editable, hasCamera, openStudio } from "../edit/open";
 import { menuOf, usePlug } from "../plugins/hooks";
 import { Slot } from "../plugins/Slot";
+import { OneSwitch } from "./Once";
 import { MicButton, RecBar, useRecorder } from "./Recorder";
 
 export type Mode = { kind: "reply" | "edit"; m: Msg } | null;
@@ -55,7 +56,9 @@ function Box({ room, mode, setMode }: { room: Room; mode: Mode; setMode: (m: Mod
   const edit = mode?.kind === "edit" ? mode.m : null, reply = mode?.kind === "reply" ? mode.m : null;
   // Writing as a webhook bot of this channel instead of yourself.
   const pid2 = usePersona((s) => s[room.room]), as = room.hooks?.find((h) => h.id === pid2) || (room.can.asOnly && room.hooks?.[0]) || null;
-  const rec = useRecorder((b) => { send(room.room, { file: b, voice: true, reply, as }); setMode(null); });
+  // To be opened a single time: among people, for pictures, films and voice messages.
+  const [one, setOne] = useState(false), people = (room.kind === "dm" || room.kind === "group") && !room.bot && !secret && !as, mayOne = people && !raw && files.length > 0 && files.every((f) => /^(image|video)\//.test(f.file.type) && f.file.size <= limitOf(f.file)), seeOnce = one && mayOne;
+  const rec = useRecorder((b) => { send(room.room, { file: b, voice: true, reply, as, seeOnce: one && people }); setMode(null); setOne(false); });
 
   useLayoutEffect(() => { const a = area.current; if (!a) return; a.style.height = "0"; a.style.height = Math.min(a.scrollHeight, 180) + "px"; }, [text]);
   useEffect(() => { if (!edit) drafts.set(room.room, text); }, [text]);
@@ -82,7 +85,7 @@ function Box({ room, mode, setMode }: { room: Room; mode: Mode; setMode: (m: Mod
   }
   const remove = (id: number) => setFiles((p) => p.filter((f) => { if (f.id === id && f.url) URL.revokeObjectURL(f.url); return f.id !== id; }));
   const change1 = async (f: Pend) => { if (!(await editable(f.file))) return toast({ kind: "error", title: t("ed_bad") }); openStudio({ kind: f.file.type.startsWith("video/") ? "video" : "photo", file: f.file, done: ({ file }) => { if (file !== f.file) setFiles((l) => l.map((x) => { if (x.id !== f.id) return x; if (x.url) URL.revokeObjectURL(x.url); return { ...x, file, url: URL.createObjectURL(file) }; })); } }); };
-  const camera = () => { area.current?.blur(); setPick(false); openStudio({ kind: "photo", file: null, send: room.name, done: (x) => { ui("send"); setAtBottom(true); send(room.room, { file: x.file, name: x.file.name, text: x.caption, reply, as }); setMode(null); } }); };
+  const camera = () => { area.current?.blur(); setPick(false); openStudio({ kind: "photo", file: null, send: room.name, one: people, done: (x) => { ui("send"); setAtBottom(true); send(room.room, { file: x.file, name: x.file.name, text: x.caption, reply, as, seeOnce: x.once && people }); setMode(null); } }); };
   const big = files.some((f) => f.file.size > limitOf(f.file, raw));
   // A plugin's own command: what it gives back goes out in its place. Plugins that look at a message before it leaves come after.
   const cmds = usePlug((s) => s.cmds), turn2 = useRef<Promise<unknown>>(Promise.resolve());
@@ -97,9 +100,9 @@ function Box({ room, mode, setMode }: { room: Room; mode: Mode; setMode: (m: Mod
     if (!s && !files.length) return;
     setAtBottom(true); setPick(false);
     ui("send");
-    if (files.length) files.forEach((f, i) => { const go = (text: string) => send(room.room, { file: f.file, name: f.file.name, asFile: raw && !f.file.type.startsWith("audio/"), text, reply: i ? null : reply, as }); if (i === files.length - 1 && s) through(s, go); else go(""); if (f.url) URL.revokeObjectURL(f.url); });
+    if (files.length) files.forEach((f, i) => { const go = (text: string) => send(room.room, { file: f.file, name: f.file.name, asFile: raw && !f.file.type.startsWith("audio/"), text, reply: i ? null : reply, as, seeOnce }); if (i === files.length - 1 && s) through(s, go); else go(""); if (f.url) URL.revokeObjectURL(f.url); });
     else through(s, (text) => send(room.room, { text, reply, as, link: secret ? "" : mediaLink(text) }));
-    setText(""); setFiles([]); setRaw(false); setMode(null); stop();
+    setText(""); setFiles([]); setRaw(false); setOne(false); setMode(null); stop();
   }
   const stop = () => { if (typed.current) { typed.current = 0; emit("typing", false); } };
   // ":fire:" turns into the emoji as soon as its second colon is typed.
@@ -152,11 +155,11 @@ function Box({ room, mode, setMode }: { room: Room; mode: Mode; setMode: (m: Mod
       <div className="comp-box" data-secret={secret || undefined}>
         <AnimatePresence initial={false}>{mode && <motion.div key={mode.m.id} className="comp-mode" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.14 }}><div>{edit ? <Pencil size={17} /> : <Reply size={17} />}<span><b>{edit ? t("editing") : t("replying", { name: mode.m.name })}</b><span>{preview(mode.m)}</span></span><IconBtn label={t("cancel")} tip={false} className="small" onClick={() => setMode(null)}><X size={16} /></IconBtn></div></motion.div>}</AnimatePresence>
         <AnimatePresence initial={false}>{as && !edit && <motion.div key="as" className="comp-mode" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.14 }}><div><Avatar hook={as.id} name={as.name} size={30} /><span><b>{t("sv_as_now", { name: as.name })}</b><span>{t("sv_as_d")}</span></span>{!room.can.asOnly && <IconBtn label={t("sv_as_me")} className="small" onClick={() => setPersona(room.room, 0)}><UserRound size={16} /></IconBtn>}</div></motion.div>}</AnimatePresence>
-        {files.length > 0 && <div className="tray"><div>{files.map((f) => <span key={f.id} className="tray-it">{f.url && !raw ? (f.file.type.startsWith("video") ? <video src={f.url} muted /> : <img src={f.url} alt="" />) : <FileText size={22} />}<small>{f.file.name}<br />{size(f.file.size)}</small>{f.url && !raw && canEdit(f.file) && <button type="button" className="tray-ed" aria-label={`${t("edit")} ${f.file.name}`} onClick={() => void change1(f)}><Pencil size={13} /></button>}<button type="button" aria-label={`${t("remove")} ${f.file.name}`} onClick={() => remove(f.id)}><X size={14} /></button></span>)}</div>{files.some((f) => f.url) && <label className="tray-raw"><input type="checkbox" checked={raw} onChange={(e) => setRaw(e.target.checked)} /> {t("as_file")}</label>}{big && <p className="tray-big"><HardDriveUpload size={16} />{t("big_note", { n: Math.round(maxFile / 1048576) })}</p>}</div>}
+        {files.length > 0 && <div className="tray"><div>{files.map((f) => <span key={f.id} className="tray-it">{f.url && !raw ? (f.file.type.startsWith("video") ? <video src={f.url} muted /> : <img src={f.url} alt="" />) : <FileText size={22} />}<small>{f.file.name}<br />{size(f.file.size)}</small>{f.url && !raw && canEdit(f.file) && <button type="button" className="tray-ed" aria-label={`${t("edit")} ${f.file.name}`} onClick={() => void change1(f)}><Pencil size={13} /></button>}<button type="button" aria-label={`${t("remove")} ${f.file.name}`} onClick={() => remove(f.id)}><X size={14} /></button></span>)}</div>{files.some((f) => f.url) && <div className="tray-opts">{mayOne && <OneSwitch on={one} set={setOne} />}<label className="tray-raw"><input type="checkbox" checked={raw} onChange={(e) => setRaw(e.target.checked)} /> {t("as_file")}</label></div>}{big && <p className="tray-big"><HardDriveUpload size={16} />{t("big_note", { n: Math.round(maxFile / 1048576) })}</p>}</div>}
         <Sheet open={warn} onClose={() => setWarn(false)} title={t("big_title")} className="big-warn"><p>{t("big_text", { n: Math.round(maxFile / 1048576) })}</p><p>{t("big_text2")}</p><label className="tray-raw"><input type="checkbox" checked={quiet} onChange={(e) => setQuiet(e.target.checked)} /> {t("big_dont")}</label><div className="row end"><button type="button" className="btn ghost" onClick={() => setWarn(false)}>{t("cancel")}</button><button type="button" data-autofocus className="btn primary" onClick={() => { if (quiet) localStorage.setItem("dialog_big_ok", "1"); setWarn(false); submit(true); }}>{t("big_go")}</button></div></Sheet>
         <Slot at="composer" />
         <div className="comp-row">
-          {busy ? <RecBar r={rec} /> : <>
+          {busy ? <RecBar r={rec} one={people ? { on: one, set: setOne } : undefined} /> : <>
             {!secret && !edit ? <IconBtn label={t("attach")} onClick={attach}><Paperclip size={20} /></IconBtn> : secret ? <span className="ib comp-lock" title={t("secret_on")}><Lock size={17} /></span> : null}
             {!edit && room.hooks && (room.can.hooks || room.hooks.length > 0) && <IconBtn label={t("sv_as")} aria-haspopup="menu" aria-pressed={!!as} onClick={speak}><VenetianMask size={20} /></IconBtn>}
             {!edit && room.bot && !!room.commands?.length && <IconBtn label={t("pf_commands")} onClick={(e) => openMenu(e.currentTarget, room.commands!.map((c) => ({ label: "/" + c.command.replace(/^\//, ""), note: c.description, run: () => send(room.room, { text: "/" + c.command.replace(/^\//, "") }) })))}><SquareSlash size={20} /></IconBtn>}

@@ -1,1 +1,0 @@
-export{t as StickerCard}from"./Stickers-7ghwvJRG.js";

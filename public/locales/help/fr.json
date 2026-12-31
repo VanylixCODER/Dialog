@@ -222,6 +222,11 @@
    "q": "Peut-on voler ma connexion ?",
    "a": "Une connexion ne marche que dans le navigateur ou l'application où elle a été faite. Si quelqu'un copie son cookie sur un autre appareil, Dialog le refuse et vous prévient dans les alertes. Vous êtes aussi prévenu des connexions sur de nouveaux appareils. Si ce n'était pas vous, changez le mot de passe : tous les autres appareils sont déconnectés aussitôt. Activez aussi la connexion en deux étapes. Rien de cela ne protège d'un virus sur votre ordinateur.",
    "k": "piraté voler session cookie jeton copie sécurité virus"
+  },
+  "once": {
+   "q": "Puis-je envoyer une photo visible une seule fois ?",
+   "a": "Oui : photos, vidéos et messages vocaux, dans les discussions et les groupes. Ajoutez la photo ou enregistrez votre voix, appuyez sur le « 1 » (Vue unique) et envoyez. Chaque personne peut l'ouvrir une seule fois, puis il est supprimé du serveur. Si personne ne l'ouvre, il disparaît après 14 jours. Les applications Android, Windows et Mac bloquent les captures d'écran tant qu'il est ouvert. Un navigateur ne le peut pas, et on peut toujours photographier l'écran : n'envoyez cela qu'à des personnes de confiance.",
+   "k": "vue unique disparaître photo vidéo vocal secret capture"
   }
  },
  "title": "Aide",

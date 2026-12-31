@@ -59,6 +59,10 @@ class MainActivity : AppCompatActivity() {
             shape = Rational((r * 1000).toInt(), 1000)
             ui.post { self?.get()?.callChanged() }
         }
+        fun setSecure(on: Boolean) {
+            val f = android.view.WindowManager.LayoutParams.FLAG_SECURE
+            ui.post { self?.get()?.window?.let { if (on) it.addFlags(f) else it.clearFlags(f) } }
+        }
         fun isCallActive() = callActive
         // The app is in front of the person: the page shows messages and calls itself.
         @Volatile var onScreen = false

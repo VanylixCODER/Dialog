@@ -222,6 +222,11 @@
    "q": "Alguém pode roubar meu acesso?",
    "a": "Um acesso só funciona no navegador ou app em que foi feito. Se alguém copiar o cookie para outro aparelho, o Dialog recusa e avisa você nos alertas. Você também é avisado de acessos em aparelhos novos. Se não foi você, troque a senha: todos os outros aparelhos saem na hora. Ative também o acesso em duas etapas. Nada disso protege de um vírus no seu próprio computador.",
    "k": "hackeado roubar sessão cookie token cópia segurança vírus"
+  },
+  "once": {
+   "q": "Posso enviar uma foto que só dá para ver uma vez?",
+   "a": "Sim: fotos, vídeos e mensagens de voz, em conversas e grupos. Adicione a foto ou grave sua voz, toque no “1” (Ver uma vez) e envie. Cada pessoa pode abrir uma única vez, e depois é apagado do servidor. Se ninguém abrir, some depois de 14 dias. Os apps para Android, Windows e Mac bloqueiam capturas de tela enquanto está aberto. Um navegador não consegue, e sempre dá para fotografar a tela, então envie só para quem você confia.",
+   "k": "ver uma vez sumir foto vídeo voz segredo captura"
   }
  },
  "title": "Ajuda",

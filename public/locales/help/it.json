@@ -222,6 +222,11 @@
    "q": "Possono rubarmi l'accesso?",
    "a": "Un accesso funziona solo nel browser o nell'app in cui è stato fatto. Se qualcuno copia il suo cookie su un altro dispositivo, Dialog lo rifiuta e ti avvisa. Ti avvisa anche degli accessi da nuovi dispositivi. Se non eri tu, cambia la password: tutti gli altri dispositivi escono subito. Attiva anche l'accesso in due passaggi. Contro un virus sul tuo computer questo non basta.",
    "k": "hackerato rubare sessione cookie token copia sicurezza virus"
+  },
+  "once": {
+   "q": "Posso inviare una foto che si vede una sola volta?",
+   "a": "Sì: foto, video e messaggi vocali, nelle chat e nei gruppi. Aggiungi la foto o registra la voce, premi «1» (Visualizza una volta) e invia. Ogni persona può aprirlo una sola volta, poi viene eliminato dal server. Se nessuno lo apre, sparisce dopo 14 giorni. Le app per Android, Windows e Mac bloccano gli screenshot mentre è aperto. Un browser non può farlo, e lo schermo si può sempre fotografare: invialo solo a persone di cui ti fidi.",
+   "k": "una volta sparire foto video vocale segreto screenshot"
   }
  },
  "title": "Aiuto",

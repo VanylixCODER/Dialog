@@ -216,7 +216,7 @@ export function maybeRead() {
 }
 
 // ---------- sending ----------
-export type Draft = { text?: string; file?: File | Blob | Local; name?: string; voice?: boolean; asFile?: boolean; gif?: string; sticker?: string; stickerName?: string; forwardOf?: number; reply?: Msg | null; link?: string; as?: { id: number; name: string } | null; once?: { up?: Promise<Uploaded> } };   // once: the same file goes to several chats and is uploaded a single time; as: the webhook bot this is written as; link: a GIF, picture or film somewhere on the web, sent as if it were attached
+export type Draft = { text?: string; file?: File | Blob | Local; name?: string; voice?: boolean; asFile?: boolean; gif?: string; sticker?: string; stickerName?: string; forwardOf?: number; reply?: Msg | null; link?: string; as?: { id: number; name: string } | null; once?: { up?: Promise<Uploaded> }; seeOnce?: boolean };   // seeOnce: can be opened a single time (views/Once.tsx); once: the same file goes to several chats and is uploaded a single time; as: the webhook bot this is written as; link: a GIF, picture or film somewhere on the web, sent as if it were attached
 type Out = { msg: Msg; d: Draft; up?: Uploaded; big?: boolean; share?: string; envelope?: string; busy: boolean; cancel?: () => void; kept?: boolean };   // kept: also in the copy on this device, so closing the app loses nothing
 const outbox = new Map<string, Out>();
 const kindOf = (d: Draft) => (d.gif ? "gif" : d.sticker ? "sticker" : d.file ? (d.voice ? "audio" : !d.asFile && /^(image|video|audio)\//.test(d.file.type) ? d.file.type.split("/")[0] : "file") : "text");
@@ -229,10 +229,10 @@ export function send(room: string, d: Draft) {
   // Over the limit it stays on this device and goes from here to whoever downloads it (src/files).
   const big = !!d.file && d.file.size > limitOf(d.file, d.asFile); if (big && d.as) return fail(new ApiError("sv_hook_big", 0, null)); if (big && !("name" in d.file!)) return fail(new ApiError("file_too_big", 0, null));
   if (d.file && !d.file.size) return fail(new ApiError("empty", 0, null));
-  const localId = crypto.randomUUID(), blob = d.file && !big && !d.asFile && /^(image|video|audio)\//.test(d.file.type) ? URL.createObjectURL(d.file as Blob) : undefined;
+  const localId = crypto.randomUUID(), blob = d.file && !big && !d.asFile && !d.seeOnce && /^(image|video|audio)\//.test(d.file.type) ? URL.createObjectURL(d.file as Blob) : undefined;
   const msg: Msg = {
-    id: 0, localId, room, fromLogin: d.as ? null : me.login, name: d.as?.name || me.name, ...(d.as && { hook: d.as.id }), ts: Date.now(), type: big ? "file" : kindOf(d), text: (d.text || "").trim(), media: d.gif || d.sticker || blob || null, blob, state: "sending", progress: d.file ? 0 : undefined,
-    mediaName: d.voice ? "voice" : d.name || (d.file as File)?.name || d.stickerName || null, mediaSize: d.file?.size, ...(d.reply ? { replyTo: d.reply.id, replyName: d.reply.name, replyType: d.reply.type, replyText: d.reply.text } : {}),
+    id: 0, localId, room, fromLogin: d.as ? null : me.login, name: d.as?.name || me.name, ...(d.as && { hook: d.as.id }), ts: Date.now(), type: big ? "file" : d.seeOnce ? "once" : kindOf(d), text: d.seeOnce ? "" : (d.text || "").trim(), media: d.gif || d.sticker || blob || null, blob, state: "sending", progress: d.file ? 0 : undefined,
+    mediaName: d.seeOnce ? kindOf(d) : d.voice ? "voice" : d.name || (d.file as File)?.name || d.stickerName || null, mediaSize: d.file?.size, ...(d.reply ? { replyTo: d.reply.id, replyName: d.reply.name, replyType: d.reply.type, replyText: d.reply.text } : {}),
   };
   const o: Out = { msg, d, big, busy: false }; outbox.set(localId, o);
   patchRoom(room, (r) => ({ msgs: [...r.msgs, msg] }));
@@ -247,7 +247,7 @@ let restored = false;
 async function restoreOut() {
   const l = get().me?.login; if (restored || !wanted(l)) return; restored = true;
   for (const w of (await allOut(l!)).sort((a, b) => a.msg.ts - b.msg.ts)) {
-    if (outbox.has(w.localId)) continue; const f = w.d.file as File | undefined, blob = f && w.msg.type !== "file" ? URL.createObjectURL(f) : undefined;
+    if (outbox.has(w.localId)) continue; const f = w.d.file as File | undefined, blob = f && !["file", "once"].includes(w.msg.type) ? URL.createObjectURL(f) : undefined;
     const o: Out = { msg: { ...w.msg, state: "sending", error: undefined, ...(blob ? { blob, media: blob } : {}) }, d: w.d, busy: false, kept: true }; outbox.set(w.localId, o); patchRoom(o.msg.room, (r) => ({ msgs: [...r.msgs, o.msg] }));
   }
   if (get().live) flush();
@@ -271,16 +271,16 @@ async function deliver(o: Out) {
       let shown = 0;
       const shared = o.d.once?.up; if (shared) { try { o.up = await shared; } catch { return void setTimeout(() => void deliver(o), 1500); } setMsg(o, { progress: undefined }); }
       else {
-      const u = upload(o.d.file as Blob, { name: o.msg.mediaName || "file", voice: o.d.voice, asFile: o.d.asFile, onProgress: (p) => { if (p - shown > 0.02 || p === 1) { shown = p; setMsg(o, { progress: p }); } } });
+      const u = upload(o.d.file as Blob, { name: (!o.d.seeOnce && o.msg.mediaName) || "file", voice: o.d.voice, asFile: o.d.asFile, onProgress: (p) => { if (p - shown > 0.02 || p === 1) { shown = p; setMsg(o, { progress: p }); } } });
       if (o.d.once) { o.d.once.up = u.done; u.done.catch(() => { if (o.d.once) o.d.once.up = undefined; }); } o.cancel = u.cancel; const up = await u.done; o.cancel = undefined;
-      if (up.type === "image" && up.size > HEAVY) { const small = await smaller(o.d.file as Blob); if (small && (await uploadPreview(up.id, small)) && o.msg.blob) { URL.revokeObjectURL(o.msg.blob); const blob = URL.createObjectURL(small); setMsg(o, { blob, media: blob }); } }
+      if (up.type === "image" && up.size > HEAVY && !o.d.seeOnce) { const small = await smaller(o.d.file as Blob); if (small && (await uploadPreview(up.id, small)) && o.msg.blob) { URL.revokeObjectURL(o.msg.blob); const blob = URL.createObjectURL(small); setMsg(o, { blob, media: blob }); } }
       o.up = up;
       setMsg(o, { progress: undefined });
       }
     }
     // The server fetches it once and keeps its own copy, so nobody's address reaches that site. If it can't, the link goes as text.
     if (o.d.link && !o.up) { try { const up = await api<Uploaded>("/api/v2/fetch-media", { url: o.d.link }); o.up = up; setMsg(o, { type: up.type as Msg["type"], text: "", media: up.media, mediaName: up.name, mediaSize: up.size }); } catch (e) { if (e instanceof ApiError && e.code === "network") throw e; } o.d = { ...o.d, link: undefined }; }
-    const body: any = { room: o.msg.room, localId: o.msg.localId, text: o.msg.text, replyTo: o.msg.replyTo || undefined, upload: o.up?.id, share: o.share, gif: o.d.gif, sticker: o.d.sticker, name: o.d.stickerName, as: o.d.as?.id };
+    const body: any = { room: o.msg.room, localId: o.msg.localId, text: o.d.seeOnce ? (o.d.text || "").trim() : o.msg.text, once: o.d.seeOnce, replyTo: o.msg.replyTo || undefined, upload: o.up?.id, share: o.share, gif: o.d.gif, sticker: o.d.sticker, name: o.d.stickerName, as: o.d.as?.id };
     if (isSecret(o.msg.room) && o.msg.type === "text") {
       const me = get().me!.login, peer = o.msg.room.slice(4).split("~").find((l) => l !== me)!;
       try { o.envelope ||= await encrypt(o.msg.text, me, peer); } catch { throw new ApiError("secret", 0, null); }
@@ -373,8 +373,8 @@ on("msg-deleted", ({ id }) => set((s) => ({ rooms: Object.fromEntries(Object.ent
 const hidden = (room: string, ids: number[]) => patchRoom(room, (r) => without(r, new Set(ids.map(Number))));
 on("msg-hidden", ({ room, ids }) => hidden(room, ids));
 export async function hideForMe(room: string, id: number) { if (await act(api("/api/v2/hide", { room, ids: [id] }))) hidden(room, [id]); }
-const patchMsg = (id: number, p: Partial<Msg>) => { const r = get().room; if (r) patchRoom(r, (x) => ({ msgs: x.msgs.map((m) => (m.id === Number(id) ? { ...m, ...p } : m)) })); };
-export { patchMsg };
+export const patchMsg = (id: number, q: Partial<Msg> | ((m: Msg) => Partial<Msg>)) => { const r = get().room; if (r) patchRoom(r, (x) => ({ msgs: x.msgs.map((m) => (m.id === Number(id) ? { ...m, ...(typeof q === "function" ? q(m) : q) } : m)) })); };
+
 on("msg-edited", ({ id, text }) => patchMsg(id, { text, edited: true }));
 on("msg-reaction", ({ id, reactions }) => patchMsg(id, { reactions }));
 on("pinned", ({ room, pinned }) => patchRoom(room, () => ({ pinned })));
@@ -417,7 +417,7 @@ export function preview(l: { type: string; text?: string | null; mediaName?: str
   if (!l) return "";
   const x = l.text ? " · " + l.text : "";
   switch (l.type) {
-    case "text": return l.text || ""; case "e2e": return t("encrypted"); case "image": return t("photo") + x; case "gif": return "GIF"; case "video": return t("video") + x; case "sticker": return t("sticker");
+    case "text": return l.text || ""; case "e2e": return t("encrypted"); case "image": return t("photo") + x; case "gif": return "GIF"; case "once": return "① " + t(l.mediaName === "video" ? "video" : l.mediaName === "audio" ? "voice_msg" : "photo"); case "video": return t("video") + x; case "sticker": return t("sticker");
     case "audio": return l.mediaName === "voice" ? t("voice_msg") : l.mediaName || t("audio"); case "call_started": return !l.name ? t("call") : l.from === get().me?.login ? t("sys_call_you") : t("sys_call_started", { name: l.name }); case "call_ended": return t("sys_call_ended", { t: l.text || "" }); case "call_missed": return t("sys_call_missed");
     case "join": case "leave": return ""; default: return l.mediaName || t("file");
   }
